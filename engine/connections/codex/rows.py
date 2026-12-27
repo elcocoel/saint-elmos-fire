@@ -24,7 +24,7 @@ class Rows:
     row['kind']='approval';row['approval']={'title':action.get('confirmationTitle'),'detail':action.get('toolInput'),'options':action['options'],'state':'waiting'}
   elif kind in ('chat/turnComplete','chat/turnCancelled','chat/error'):
    row={'itemId':str(turn)+'-turn','kind':'turn','turn':{'state':active.get('state') or kind.split('/')[-1]},'text':action.get('part',{}).get('error',{}).get('message','')}
-  elif kind=='chat/inputRequested':row={'itemId':action['request']['id'],'kind':'question','text':'\n'.join(q.get('message','')for q in action['request'].get('questions',[]))}
+  elif kind=='chat/inputRequested':row={'itemId':action['request']['id'],'kind':'question','text':'\n'.join(q.get('message','')for q in action['request'].get('questions',[])) or action['request'].get('message','')}
   if row:
    key=(channel,row['itemId']);self.rev[key]=self.rev.get(key,0)+1;row.update(revision=self.rev[key],observedAt=int(time.time()*1000),turnItemId=turn)
    self.original(channel,{'type':'x-saint-elmo/item','item':row})

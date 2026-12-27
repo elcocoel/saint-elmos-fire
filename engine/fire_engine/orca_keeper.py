@@ -169,7 +169,7 @@ class OrcaKeeper:
 
     async def _restart_pid(self) -> int:
         """Only signal the Node server whose runtime file and pairing offer belong to this keeper."""
-        refusal = "Apply requires Orca’s headless server running through Fire."
+        refusal = "Only when Fire runs Orca"
         if orca_host_switch() is not None:
             raise OrcaUnavailable(refusal)
         try:
@@ -197,7 +197,7 @@ class OrcaKeeper:
             raise OrcaUnavailable(refusal) from exc
         return pid
 
-    async def _stop_server(self, pid: int, *, refusal: str = "Orca’s server did not stop. Settings were not written.") -> None:
+    async def _stop_server(self, pid: int, *, refusal: str = "Orca didn’t stop. Nothing changed") -> None:
         try:
             os.kill(pid, signal.SIGTERM)  # the server only, never its process group or the terminal daemon
             async with asyncio.timeout(STOP_S):
@@ -218,7 +218,7 @@ class OrcaKeeper:
                 pid = await self._restart_pid()
             except OrcaUnavailable:
                 return False
-            await self._stop_server(pid, refusal="Orca’s server did not stop.")
+            await self._stop_server(pid, refusal="Orca’s server didn’t stop")
             self.state, self.held_until = "idle", 0.0
             logger.info("orca keeper: stopped Fire's headless server; Orca isn't connected")
             return True
@@ -246,7 +246,7 @@ class OrcaKeeper:
                     problem = "timed out waiting for the Node server"
                 if problem is not None:
                     logger.warning("orca keeper: restart after Apply failed: %s", problem)
-                    raise OrcaUnavailable("Orca’s server could not restart. Try starting Orca again.")
+                    raise OrcaUnavailable("Orca didn’t restart. Start it again")
                 self.started_at = asyncio.get_running_loop().time()
                 self.state = "idle"
                 if not await self.wake():
@@ -314,7 +314,7 @@ class OrcaKeeper:
             self.state = "opening"
             try:
                 if mine is not None:
-                    await self._stop_server(mine, refusal="Orca’s server did not stop, so its app can’t open yet.")
+                    await self._stop_server(mine, refusal="Orca’s server didn’t stop")
                     logger.info("orca keeper: stopped Fire's headless server for Orca's app")
                 await launch()
             except BaseException:
@@ -424,7 +424,7 @@ class OrcaKeeper:
             self.state = "opening"
             self.stopped_at = time.time()
             try:
-                await self._stop_server(mine, refusal="Orca’s server did not stop, so its app can’t open yet.")
+                await self._stop_server(mine, refusal="Orca’s server didn’t stop")
             except BaseException:
                 self.held_until, self.state = 0.0, "idle"
                 raise

@@ -71,6 +71,7 @@ import {
   parseVoiceInboundMessage,
   VoiceMediaAssembler,
   type VoiceIdGateState,
+  type VoiceIdSetupReading,
   type VoiceInboundEvent,
   type VoiceSpeechIdentity,
   type VoiceTransportDiagnostic,
@@ -166,7 +167,7 @@ export type VoiceIdStatus = {
   encoder: boolean;
   enrolling: boolean;
   error?: string;
-};
+} & VoiceIdSetupReading;
 
 /**
  * What this boundary knows about a close, and nothing it does not. `deliberate`
@@ -1402,6 +1403,10 @@ export function createAudioSession(
               encoder: inbound.encoder,
               enrolling: inbound.enrolling,
               error: inbound.error,
+              setup: inbound.setup,
+              asked: inbound.asked,
+              heard: inbound.heard,
+              unrecognised: inbound.unrecognised,
             });
             break;
           }

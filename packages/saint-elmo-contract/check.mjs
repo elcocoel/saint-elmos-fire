@@ -2915,9 +2915,14 @@ var linkCount = 0;
 function plain(value) {
   return value === void 0 ? value : JSON.parse(JSON.stringify(value));
 }
+function pageFinished(state, action) {
+  const marked = (turn) => ({ ...turn, responseParts: (turn.responseParts ?? []).map((part) => part.kind === "inputRequest" && part.request.id === action.requestId ? { ...part, request: { ...part.request, _meta: { ...part.request._meta ?? {}, "saint-elmo/completedAt": action.completedAt } } } : part) });
+  return { ...state, turns: (state.turns ?? []).map(marked), ...state.activeTurn ? { activeTurn: marked(state.activeTurn) } : {} };
+}
 function reduceAny(channel, state, action) {
   const type = String(action?.type ?? "");
   if (type === "x-saint-elmo/queue") return { ...state, _meta: { ...state._meta ?? {}, "saint-elmo/queue": action.queue } };
+  if (type === "x-saint-elmo/pageFinished") return pageFinished(state, action);
   if (type.startsWith("x-")) return state;
   if (channel.startsWith("ahp-chat:")) return chatReducer(state, action, () => {
   });
@@ -3138,7 +3143,7 @@ var saint_elmo_schema_default = {
       }
     },
     HomeSection: {
-      description: "A home’s rail button and Fire view. Ids are unique within a home. Icons are named glyphs, and views are registered in Fire by home and view key. workspace-tree opens the shared workspace panel.",
+      description: "A home’s page: its button on a side strip or its place in Settings, and its Fire view. Ids are unique within a home. Icons are named glyphs, and views are registered in Fire by home and view key. workspace-tree opens the shared workspace panel.",
       type: "object",
       required: ["id", "label", "icon", "view"],
       properties: {
@@ -3147,7 +3152,9 @@ var saint_elmo_schema_default = {
         icon: { type: "string", pattern: "^[a-z0-9][a-z0-9-]{0,63}$" },
         headerIcon: { type: "string", pattern: "^[a-z0-9][a-z0-9-]{0,63}$", description: "Optional glyph for the panel heading. Defaults to the rail icon." },
         view: { type: "string", pattern: "^[a-z0-9][a-z0-9.-]{0,63}$" },
+        filter: { const: true, description: "The app's search: with view workspace-tree it opens the workspace panel with the filter ready to type in." },
         scope: { enum: ["folder", "source-control", "git", "ssh"] },
+        placement: { enum: ["top", "left", "project-header", "project-footer", "right", "settings"], description: "Where the page belongs: left (the default), about the whole app; right, about the open chat or its folder; settings, set once and forgotten; top, the app’s search above the app logos, at most one; project-header and project-footer, beside the project list’s own head and foot. A page with unavailable stands last in its place." },
         railVisible: { type: "boolean", description: "Fire's saved visibility in its rail, supplied by the engine." },
         unavailable: { type: "string", minLength: 1, maxLength: 300 },
         setting: {
@@ -3191,6 +3198,22 @@ var saint_elmo_schema_default = {
         "continue"
       ],
       description: "Optional capabilities, each checked on its own (contract.json → capabilities). The four core checks (Safe, Shown, Live, Driven) are not optional and are not listed."
+    },
+    RowMeta: {
+      description: `_meta["saint-elmo/row"] on subscribe: the chat is read for its row in the list. The user hasn't opened it, so nothing is asked of them for it: a chat that can't be read without them is refused.`,
+      const: true
+    },
+    OlderMeta: {
+      description: `_meta["saint-elmo/older"] on listSessions: one batch further down in the app's list than was read. The answer has the chats that weren't there, and a nextCursor while there is more below.`,
+      const: true
+    },
+    FindMeta: {
+      description: `_meta["saint-elmo/find"] on listSessions: the chats with these words, wherever they are in the app's list. The answer's own _meta has it as true.`,
+      oneOf: [{ type: "string", maxLength: 512 }, { const: true }]
+    },
+    WalkMeta: {
+      description: '_meta["saint-elmo/walk"] on listSessions: every chat, a batch at a time and newest first: "" at first, then the nextCursor of the answer before. No chat is added to the list for it.',
+      type: "string"
     },
     TreeMeta: {
       description: `_meta["saint-elmo/tree"] on each SessionSummary (listSessions, root/sessionAdded): where the chat sits in the home's tree, beyond AHP's project and workingDirectories.`,
@@ -3313,17 +3336,43 @@ var saint_elmo_schema_default = {
       required: ["session"],
       properties: { session: { type: "string", pattern: "^ahp-session:/.+" }, title: { type: "string" } }
     },
+    LastTurnMeta: {
+      description: '_meta["saint-elmo/lastTurn"] on a SessionSummary: the newest turn and how it ended.',
+      type: "object",
+      required: ["id", "state"],
+      properties: { id: { type: "string" }, state: { enum: ["complete", "error", "cancelled"] } }
+    },
     ContinuesMeta: { description: `_meta["saint-elmo/continues"] on a continued chat's SessionSummary: the session it carries on.`, type: "string", pattern: "^ahp-session:/.+" },
+    ContextMeta: {
+      description: `_meta["saint-elmo/context"] on a SessionSummary: what fills the chat's context after turn, as the app itself counts it, part by part (Orca's context report). A part that is deferred is loaded on demand and not in usedTokens. An app without its own count leaves it out: the turn's usage feeds the ring.`,
+      type: "object",
+      required: ["turn", "model", "usedTokens", "windowTokens", "percentage", "categories"],
+      properties: {
+        turn: { type: "string", minLength: 1 },
+        model: { type: "string", minLength: 1, maxLength: 256 },
+        usedTokens: { type: "integer", minimum: 0 },
+        windowTokens: { type: "integer", minimum: 1 },
+        percentage: { type: "number", minimum: 0 },
+        categories: { type: "array", maxItems: 64, items: { type: "object", required: ["name", "tokens"], properties: { name: { type: "string", minLength: 1, maxLength: 80 }, tokens: { type: "integer", minimum: 0 }, deferred: { const: true } } } }
+      }
+    },
     AccountUsageParams: { type: "object", required: ["channel"], properties: { channel: { $ref: "#/$defs/RootChannel" }, refresh: { enum: ["none", "stale", "all"], description: "none (the default): what the home has now, a cheap read. stale: refetch only what is stale. all: the home's own refresh button, every provider now." }, _meta: { $ref: "#/$defs/Meta" } } },
     AccountUsageResult: {
-      description: "x-saint-elmo/accountUsage: the usage meter, today's GET /api/usage body without ok (Orca's accounts.list as usage_routes.usage_view shapes it), so the meter draws any home's as it draws Orca's. rateLimits: one entry per provider the home knows (Orca's ids: claude, codex, gemini, antigravity, opencodeGo, kimi, minimax, grok, cursor, zcode, muse; another home's own provider ids are fine), each the provider's RateLimitState in Orca's shape (its windows, used percent and resets) or null when not read yet. configured: presence flags and saved-account counts only, never a secret. readAt: when the home read it, epoch ms. Account names, emails and ids stay out.",
+      description: "x-saint-elmo/accountUsage: the usage meter, today's GET /api/usage body without ok (Orca's accounts.list as usage_routes.usage_view shapes it), so the meter draws any home's as it draws Orca's. rateLimits: one entry per provider the home knows (Orca's ids: claude, codex, gemini, antigravity, opencodeGo, kimi, minimax, grok, cursor, zcode, muse; another home's own provider ids are fine, with the name to show as name), each the provider's RateLimitState in Orca's shape (its windows, used percent and resets) or null when not read yet. refused: the app says no in its own words (nobody is signed in): nothing shows, and it is asked again rarely, or at once after x-saint-elmo/usageChanged. configured: presence flags and saved-account counts only, never a secret. readAt: when the home read it, epoch ms. Account names, emails and ids stay out.",
       type: "object",
       required: ["rateLimits", "configured", "readAt"],
       properties: {
         rateLimits: { type: "object", additionalProperties: { anyOf: [{ type: "object" }, { type: "null" }] } },
         configured: { type: "object", additionalProperties: { type: ["boolean", "integer"] } },
-        readAt: { type: "integer", minimum: 0 }
+        readAt: { type: "integer", minimum: 0 },
+        refused: { type: "string", minLength: 1, maxLength: 300 }
       }
+    },
+    UsageChangedNotification: {
+      description: "x-saint-elmo/usageChanged: a notification on ahp-root:// when the account's usage is another one now: after a sign-in or a sign-out, or with the new reading in usage.",
+      type: "object",
+      required: ["channel"],
+      properties: { channel: { $ref: "#/$defs/RootChannel" }, usage: { $ref: "#/$defs/AccountUsageResult" } }
     },
     ChatParams: { type: "object", required: ["channel"], properties: { channel: { $ref: "#/$defs/ChatChannel" }, _meta: { $ref: "#/$defs/Meta" } } },
     CrewRow: { description: "One party in a chat's crew, Orca's shape (orchestration-crew.js, Orca 1.4.255). Ids are the home's own: partyKey names the party the way the home addresses it (for a chat, its session URI), and openTarget.sessionId is a session URI the bridge lists.", type: "object", required: ["partyKey", "role", "label", "agentKind", "status"], properties: { partyKey: { type: "string", minLength: 1 }, role: { enum: ["manager", "worker", "peer"] }, label: { type: "string", description: "The party's title as the panel shows it." }, agentKind: { type: "string", description: "The agent's id (codex, claude, ...), for its icon." }, hostLabel: { type: "string" }, status: { type: "string", description: "Its status word." }, task: { type: "object", required: ["title"], properties: { title: { type: "string" }, state: { type: "string" } } }, progress: { type: "string" }, latest: { type: "object", required: ["direction"], properties: { direction: { enum: ["to", "from"] }, preview: { type: "string" }, at: { type: ["string", "number"] }, sequence: { type: "integer" } } }, pendingQuestion: { type: "object", properties: { preview: { type: "string" }, at: { type: ["string", "number"] } } }, sendAddress: { type: "string" }, openTarget: { anyOf: [{ type: "object", required: ["kind", "sessionId"], properties: { kind: { const: "chat" }, sessionId: { type: "string" }, worktreeId: { type: "string" } } }, { type: "object", required: ["kind", "handle"], properties: { kind: { const: "terminal" }, handle: { type: "string" } } }, { type: "object", required: ["kind", "address"], properties: { kind: { const: "dispatch" }, address: { type: "string" } } }] }, source: { enum: ["home", "user"], description: "home: the app recorded it (a bridge's rows are always home; absent means home). user: the person named it in Fire." } } },
@@ -3381,7 +3430,7 @@ var saint_elmo_schema_default = {
     QueueResumeResult: { description: "x-saint-elmo/queueResume: today's POST /api/chats/{id}/queue/resume ({ok: true}); resumed is false when the queue wasn't paused, which is not an error.", type: "object", required: ["ok"], properties: { ok: { const: true }, resumed: { type: "boolean" } } },
     FindPathsParams: { type: "object", required: ["channel", "query"], properties: { channel: { $ref: "#/$defs/ChatChannel" }, query: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 1e3 }, _meta: { $ref: "#/$defs/Meta" } } },
     FindPathsResult: { description: "Draft. x-saint-elmo/findPaths: Quick Open over the chat's folders (Orca: files.searchPaths).", type: "object", required: ["paths"], properties: { paths: { type: "array", items: { type: "object", required: ["uri"], properties: { uri: { type: "string" }, relativePath: { type: "string" }, score: { type: "number" } } } }, truncated: { type: "boolean" } } },
-    SearchParams: { type: "object", required: ["channel", "query"], properties: { channel: { $ref: "#/$defs/ChatChannel" }, query: { type: "string" }, regex: { type: "boolean" }, caseSensitive: { type: "boolean" }, include: { type: "string" }, exclude: { type: "string" }, limit: { type: "integer", minimum: 1 }, _meta: { $ref: "#/$defs/Meta" } } },
+    SearchParams: { type: "object", required: ["channel", "query"], properties: { channel: { $ref: "#/$defs/ChatChannel" }, query: { type: "string" }, regex: { type: "boolean" }, caseSensitive: { type: "boolean" }, wholeWord: { type: "boolean" }, include: { type: "string" }, exclude: { type: "string" }, limit: { type: "integer", minimum: 1 }, _meta: { $ref: "#/$defs/Meta" } } },
     SearchResult: { description: "Draft. x-saint-elmo/search: find in files (Orca: files.search).", type: "object", required: ["matches"], properties: { matches: { type: "array", items: { type: "object", required: ["uri", "line"], properties: { uri: { type: "string" }, line: { type: "integer" }, column: { type: "integer" }, preview: { type: "string" } } } }, truncated: { type: "boolean" } } },
     GitStatusResult: { description: "Draft. x-saint-elmo/gitStatus: the chat folder's git status (Orca: git.status).", type: "object", required: ["files"], properties: { branch: { type: ["string", "null"] }, files: { type: "array", items: { type: "object", required: ["uri", "status"], properties: { uri: { type: "string" }, status: { type: "string" }, staged: { type: "boolean" } } } } } },
     GitDiffParams: { type: "object", required: ["channel"], properties: { channel: { $ref: "#/$defs/ChatChannel" }, uri: { type: "string" }, staged: { type: "boolean" }, _meta: { $ref: "#/$defs/Meta" } } },
@@ -3404,6 +3453,13 @@ var saint_elmo_schema_default = {
       type: "object",
       required: ["type", "queue"],
       properties: { type: { const: "x-saint-elmo/queue" }, queue: { $ref: "#/$defs/QueueMeta" } }
+    },
+    CompletedAtMeta: { description: 'ChatInputRequest._meta["saint-elmo/completedAt"]: when the user was through with the page the request asked for, in ms.', type: "integer", minimum: 0 },
+    PageFinishedAction: {
+      description: 'x-saint-elmo/pageFinished: a server action on a chat channel, for a page a server asked for (ChatInputRequest.url) that the user is through with, as the app tells. It sets ChatInputRequest._meta["saint-elmo/completedAt"] on that request, in the running turn or an ended one. A plain AHP client ignores it.',
+      type: "object",
+      required: ["type", "requestId", "completedAt"],
+      properties: { type: { const: "x-saint-elmo/pageFinished" }, requestId: { type: "string" }, completedAt: { $ref: "#/$defs/CompletedAtMeta" } }
     },
     HomeStateNotification: {
       description: "x-saint-elmo/homeState: a notification on ahp-root:// when the bridge loses or regains its home app (today's 'Orca is not reachable' notice).",

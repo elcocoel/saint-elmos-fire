@@ -16,6 +16,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export PATH DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1
 trap '' HUP INT TERM    # closing Fire or signing out halfway doesn't stop it
 exec 3>&1 1>&2          # 3: the one word for Fire; the package manager's own go to the log Fire gave as stderr
+                        # what this script says itself starts with "App update: " there (app-update.cjs heard)
 [ $# -eq 5 ] || exit 2
 kind=$1 file=$2 sha=$3 version=$4 opened=$5
 app=/opt/Fire before=/opt/.Fire-before
@@ -139,7 +140,7 @@ as_before() { [ "$(listed)" = "$was" ] && [ "$(answers)" = "$old" ]; }
 old=$(answers) was=$(listed) package=
 [ "$kind" = deb ] || package=$(rpm -q fire-desktop)
 : >"$work/outside"
-keep || { echo 'The old Fire could not be kept, so nothing was changed.'; exit 1; }
+keep || { echo 'App update: The old Fire could not be kept, so nothing was changed.'; exit 1; }
 install
 good || install    # a killed or half-done install is finished by a second one
 if good; then
@@ -150,7 +151,7 @@ if good; then
         i=$((i + 1)); [ "$i" -gt 1500 ] && break; sleep 0.5    # longer than reopen.sh waits for the window
     done
     [ -e "$opened" ] && exit 0
-    echo 'The new Fire showed no window: the old one goes back in.'
+    echo 'App update: The new Fire showed no window: the old one goes back in.'
 fi
 back
 exit 1

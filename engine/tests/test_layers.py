@@ -305,8 +305,8 @@ def test_no_message_names_orca_for_another_apps_chat_or_for_no_chat(tmp_path):
     async def scenario():
         async with fixture_door(tmp_path) as (client, lane, _fixture, _homes, orca):
             none = await client.post("/api/turn", headers=ORIGIN, json={"text": "hi"})
-            assert none.status_code == 409 and none.json()["error"] == "No chat is selected."
-            assert (await lane.submit("hi", origin="typed")).error == "No chat is selected."
+            assert none.status_code == 409 and none.json()["error"] == "No chat selected"
+            assert (await lane.submit("hi", origin="typed")).error == "No chat selected"
             await lane.select(HISTORY)
             name = lane.app_name(HISTORY)
             assert name and "Orca" not in name and lane.app_name("a-chat-of-orcas") == "Orca"

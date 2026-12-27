@@ -58,7 +58,7 @@ export default function KeyboardShortcuts({ onPendingChange }: {
     setBusy(true);
     setError(undefined);
     try { await saveShortcut(change); }
-    catch { setError({ id, text: id ? 'Fire couldn’t save this shortcut.' : 'Fire couldn’t save the terminal preference.' }); }
+    catch { setError({ id, text: id ? 'Shortcut not saved' : 'Not saved' }); }
     finally { setBusy(false); }
   }
 
@@ -96,12 +96,12 @@ export default function KeyboardShortcuts({ onPendingChange }: {
       const row = rows.find(item => item.action.id === id);
       if (!row) return;
       if (row.action.indexed && !chord.endsWith('Digit1')) {
-        setError({ id, text: 'Press the shortcut for item 1. Items 2–9 use the same modifiers.' });
+        setError({ id, text: 'Press it for item 1. 2–9 follow' });
         return;
       }
       // Bare typing keys are reserved in the application and tab scopes, where a text field may have focus.
       if (['global', 'tabs', 'agent'].includes(row.action.scope) && /^(?:Key[A-Z]|Digit[0-9]|Space|Tab|Enter|Escape|Backspace)$/.test(chord)) {
-        setError({ id, text: 'Add a modifier or choose a function key.' });
+        setError({ id, text: 'Add ⌘, Ctrl, Alt or use an F key' });
         return;
       }
       const next = [...row.bindings];
@@ -109,7 +109,7 @@ export default function KeyboardShortcuts({ onPendingChange }: {
       const conflicts = bindingConflicts(id, next, platform, overrides ?? {});
       if (new Set(next).size !== next.length || conflicts.length) {
         const labels = conflicts.map(key => shortcutById.get(key)?.label).join(', ');
-        setError({ id, text: labels ? 'Already assigned to ' + labels + '.' : 'This shortcut is already assigned here.' });
+        setError({ id, text: labels ? 'Already assigned to ' + labels + '.' : 'Already used here' });
         return;
       }
       finish();
@@ -120,12 +120,12 @@ export default function KeyboardShortcuts({ onPendingChange }: {
   }, [platform, recording, rows, overrides]);
 
   return <SettingsPage title="Keyboard shortcuts" card>
-        <SettingsRows rows={[{ kind: 'picker', name: 'Shortcuts in terminal', help: 'Which one gets a key that Fire and the terminal both use.', userOnly: true,
+        <SettingsRows rows={[{ kind: 'picker', name: 'Shortcuts in terminal', help: 'For keys both use', userOnly: true,
           value: state.terminalPolicy, off: busy, options: Object.entries(terminalPolicies).map(([value, label]) => ({ value, label })),
           set: policy => void save({ terminalPolicy: policy === 'terminal-first' ? policy : 'fire-first' }) }]} />
         <ShortcutFileActions onPendingChange={onPendingChange} />
         {error && !error.id && <SettingsNote tone="error">{error.text}</SettingsNote>}
-        <SettingsFold label="Customize shortcuts" description="Find a command and record its keys." value={`${rows.length} commands`}>
+        <SettingsFold label="Customize shortcuts" value={`${rows.length} commands`}>
         <div className="fm-shortcut-columns">
           <div className="fm-shortcut-filters">
             <div className="fm-shortcut-search-heading"><label htmlFor="fm-shortcut-search">Find shortcuts</label>
@@ -139,7 +139,7 @@ export default function KeyboardShortcuts({ onPendingChange }: {
             </nav>
           </div>
           <div className="fm-shortcut-list" role="region" aria-label="Shortcut commands" tabIndex={0}>
-            {!visible.length && <p>No shortcuts match.</p>}
+            {!visible.length && <p>No matches</p>}
             {groups.map(([scope, title]) => {
               const commands = visible.filter(row => row.action.scope === scope);
               if (!commands.length) return null;

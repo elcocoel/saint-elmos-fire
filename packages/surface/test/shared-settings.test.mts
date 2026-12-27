@@ -19,6 +19,7 @@ scope.window = Object.assign(globalThis, {
   localStorage: local,
   dispatchEvent: (event: { key: string; newValue: string | null }) => { heard.push({ key: event.key, newValue: event.newValue }); return true; },
   addEventListener: (type: string, listener: () => void) => { (listeners[type] ??= []).push(listener); },
+  removeEventListener: () => {},
 });
 scope.StorageEvent = class { key: string; newValue: string | null; constructor(_type: string, init: { key: string; newValue: string | null }) { this.key = init.key; this.newValue = init.newValue; } };
 scope.location = { href: 'http://127.0.0.1:8848/' };
@@ -31,7 +32,7 @@ let away: 'no' | 'gone' | 'full' = 'no';
 scope.fetch = async (_url: string, init?: { method?: string; body?: string; keepalive?: boolean }) => {
   if (init?.method === 'POST') {
     if (away === 'gone') throw new TypeError('fetch failed');
-    if (away === 'full') return { ok: false, json: async () => ({ ok: false }) };
+    if (away === 'full') return { ok: false, json: async () => ({ ok: false, error: 'Disk full' }) };
     keptAlive.push(!!init.keepalive);
     const { values } = JSON.parse(init.body!) as { values: Record<string, string | null> };
     posted.push(values);
@@ -111,20 +112,27 @@ test('a change made just before the page goes away still reaches the engine (a r
   assert.equal(engine.values['switchboard:speech-pipeline'], 'chatterbox_parakeet_pvad');
 });
 
-test('a setting the engine couldn\'t save is sent again when it can be', async () => {
+test('a setting the engine couldn\'t save says so and is sent again when it can be; an engine that is away says nothing', async () => {
+  const { onSayLine } = await import('@elmo/ui/say-line');
+  const said: string[] = [];
+  const dispatch = window.dispatchEvent;
+  const stop = onSayLine((text) => said.push(text));
+  window.dispatchEvent = ((event: CustomEvent) => { for (const listener of listeners['fire:say-line'] ?? []) (listener as unknown as (e: unknown) => void)(event); return true; }) as never;
   try {
     away = 'full';
     window.localStorage.setItem('constellation.appearance.themeId', 'riso');
     await settle();
+    assert.deepEqual(said, ['Setting not saved']);
     assert.equal(local.getItem('constellation.appearance.themeId'), 'riso', 'the window keeps what was picked');
     away = 'gone';
     await push({ event: 'surface_ready' });
     await settle();
+    assert.equal(said.length, 1);
     away = 'no';
     posted.length = 0;
     await push({ event: 'surface_ready' });
     await settle();
     assert.deepEqual(posted, [{ 'constellation.appearance.themeId': 'riso' }]);
     assert.equal(engine.values['constellation.appearance.themeId'], 'riso');
-  } finally { away = 'no'; }
+  } finally { away = 'no'; stop?.(); window.dispatchEvent = dispatch; }
 });

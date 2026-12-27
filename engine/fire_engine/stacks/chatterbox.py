@@ -26,6 +26,7 @@ import time
 from functools import partial
 
 from fire_engine import chatterbox
+from fire_engine.stacks.base import NOT_SPOKEN
 from fire_engine.stacks.newest_asr import (
     PARAKEET_UNIFIED,
     UNIFIED,
@@ -76,7 +77,7 @@ class ChatterboxSpeaking:
             tts_latency = time.monotonic() - tts_start
             if encoded is None:
                 detail = "Chatterbox returned no audio; response was text-only"
-                await self._send_json({"event": "pipeline_fault", "stage": "tts", "detail": detail, "recoverable": True})
+                await self._send_json({"event": "pipeline_fault", "stage": "tts", "detail": NOT_SPOKEN, "recoverable": True})
                 logger.warning("voice pipeline_fault stage=tts detail=%s", detail)
                 return False
             await self._send_json({"event": "metrics", "metrics": {"tts": {"latency": tts_latency}}})
@@ -89,9 +90,8 @@ class ChatterboxSpeaking:
             return sent
         except Exception:
             logger.exception("TTS failed")
-            detail = "TTS render failed; response was text-only"
             try:
-                await self._send_json({"event": "pipeline_fault", "stage": "tts", "detail": detail, "recoverable": True})
+                await self._send_json({"event": "pipeline_fault", "stage": "tts", "detail": NOT_SPOKEN, "recoverable": True})
             except Exception:
                 pass
             return False

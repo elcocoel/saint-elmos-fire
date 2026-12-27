@@ -9,7 +9,11 @@ import importlib.util
 import json
 import sqlite3
 
+import pytest
+
 from fire_engine.connections import LIBRARY_DIR
+from test_codex_reasoning import _read
+from test_connections import _new_chat, root  # noqa: F401 - root is a fixture
 
 
 def _permissions():
@@ -119,6 +123,22 @@ def test_the_permissions_control_sets_sandbox_and_approvals_together(tmp_path):
     assert P.turn_args("full-access") == {"approvalPolicy": "never", "approvalsReviewer": "user"}
 
 
+@pytest.mark.parametrize("written", ["table", "keys"])
+def test_a_change_in_the_chat_keeps_closed_what_the_users_config_closes(tmp_path, written):
+    """Codex takes a policy that leaves these two out as open: /tmp and the temp folder are said as the config says them."""
+    def folders(mode="workspace", mission=(), **config):
+        own = {"sandbox_workspace_write": config} if written == "table" else {f"sandbox_workspace_write.{key}": value for key, value in config.items()}
+        policy = P.sandbox_policy(mode, mission, own)
+        return policy["excludeSlashTmp"], policy["excludeTmpdirEnvVar"]
+
+    assert folders() == (False, False), "a config that says nothing: as Codex has them"
+    assert folders(exclude_slash_tmp=True) == (True, False) and folders(exclude_tmpdir_env_var=True) == (False, True)
+    for mode in ("workspace", "auto"):
+        assert folders(mode, exclude_slash_tmp=True, exclude_tmpdir_env_var=True) == (True, True)
+    assert folders("ask", [str(tmp_path)], exclude_slash_tmp=True, exclude_tmpdir_env_var=True) == (True, True), "with a mission's folders too"
+    assert P.sandbox_policy("workspace", [], None)["excludeSlashTmp"] is False
+
+
 def test_the_mode_codex_reports_back():
     assert P.chosen({"sandbox": {"type": "dangerFullAccess"}, "approvalPolicy": "never"}) == "full-access"
     assert P.chosen({"sandbox": {"type": "readOnly"}}) == "ask"
@@ -129,3 +149,18 @@ def test_the_mode_codex_reports_back():
 def test_the_modes_go_narrowest_first_so_an_app_only_widens():
     assert P.MODES == ["ask", "workspace", "auto", "full-access"]
     assert P.setting("full-access")["default"] == "full-access" and P.setting(None)["default"] == "workspace"
+
+
+def test_every_change_in_the_chat_is_sent_with_what_the_config_of_its_folder_closes(root):  # noqa: F811
+    calls, closed = root / "calls.jsonl", {"sandbox_mode": "workspace-write", "sandbox_workspace_write": {"exclude_slash_tmp": True, "exclude_tmpdir_env_var": True}}
+
+    async def change(homes, lane):
+        chat = await _new_chat(homes, "codex", root)
+        for key, value in (("permissionMode", "auto"), ("effort", "high")):
+            await lane.set_chat_option(chat, key, value)
+
+    _read(root, change, FAKE_LOG=str(calls), FAKE_CODEX_CONFIG=json.dumps(closed))
+    asked = [json.loads(line) for line in calls.read_text().splitlines()]
+    updates = [row["params"]["sandboxPolicy"] for row in asked if row.get("method") == "thread/settings/update"]
+    assert len(updates) == 2 and all(one["excludeSlashTmp"] and one["excludeTmpdirEnvVar"] for one in updates), updates
+    assert [row["params"].get("cwd") for row in asked if row.get("method") == "config/read"][-1] == str(root.resolve()), "a project may have a config of its own"

@@ -1,6 +1,6 @@
-// fire: the themes to pick from, in groups, in a space of their own that scrolls. One shared piece, for setup and for any
-// other page that picks a theme. It takes the room its container gives it and never asks for more: more themes mean more
-// to scroll, with as many columns as fit. The chosen one is in view when it opens and whenever it changes. A theme says
+// fire: the themes to pick from, in groups, in a space of their own that scrolls. The list in Fire's one
+// appearance choice (AppearanceChoice.tsx), which alone draws it. It takes the room its container gives it and never asks
+// for more: more themes mean more to scroll, in two columns. The chosen one is in view when it opens and whenever it changes. A theme says
 // its group in its catalogue entry. How one theme is drawn is ThemeFace's alone (and its block in theme-picker.css), from
 // that theme's own tokens in the mode shown, so a new theme needs nothing here.
 'use client';

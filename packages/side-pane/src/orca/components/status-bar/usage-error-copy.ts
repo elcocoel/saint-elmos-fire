@@ -60,7 +60,7 @@ export function isClaudeUsageWaitingForClaude(p: ProviderRateLimits): boolean {
 export function getProviderUsageStatusLabel(p: ProviderRateLimits): string {
   const delegatedCliProvider = getDelegatedCliRefreshProvider(p)
   if (delegatedCliProvider === 'grok') {
-    return 'Run Grok to refresh'
+    return 'Run Grok Build to refresh'
   }
   if (delegatedCliProvider === 'kimi') {
     return 'Run Kimi to refresh'

@@ -71,22 +71,22 @@ def attachment_data(file) -> dict:
         contents = file["contents"]
         if (not name.lower().endswith((".txt", ".json", ".log", ".md"))
                 or not isinstance(contents, str) or "\x00" in contents or len(contents.encode()) > TEXT_LIMIT):
-            raise ValueError("Text attachments must be under 32 KB.")
+            raise ValueError("Text files up to 32 KB")
         return {"name": name, "contents": contents}
     if set(file) != {"name", "mediaType", "base64"}:
         raise ValueError("Choose a text file or image.")
     media_type, encoded = file["mediaType"], file["base64"]
     if not isinstance(encoded, str) or len(encoded) > (IMAGE_LIMIT + 2) // 3 * 4:
-        raise ValueError("Image attachments must be under 256 KB.")
+        raise ValueError("Images up to 256 KB")
     try:
         body = b64decode(encoded, validate=True)
     except (DecodeError, ValueError) as exc:
-        raise ValueError("Could not read the image.") from exc
+        raise ValueError("This image can’t be read") from exc
     matches = ((media_type == "image/png" and body.startswith(b"\x89PNG\r\n\x1a\n"))
                or (media_type == "image/jpeg" and body.startswith(b"\xff\xd8\xff"))
                or (media_type == "image/webp" and body.startswith(b"RIFF") and body[8:12] == b"WEBP"))
     if not matches or len(body) > IMAGE_LIMIT:
-        raise ValueError("Choose a PNG, JPEG or WebP image under 256 KB.")
+        raise ValueError("PNG, JPEG or WebP, up to 256 KB")
     return {"name": name, "mediaType": media_type, "base64": encoded}
 
 
@@ -104,7 +104,7 @@ class Reports:
         with self.file.open("rb") as stream:
             raw = stream.read(8193)
         if len(raw) > 8192:
-            raise ValueError("Diagnostic file is too large.")
+            raise ValueError("The file is too large")
         record = json.loads(raw)
         if (not isinstance(record, dict) or record.get("name") != "fire-diagnostics.json"
                 or record.get("status") not in ("ready", "sent") or not isinstance(record.get("contents"), str)):
@@ -139,12 +139,12 @@ class Reports:
         revision = request.get("diagnosticRevision")
         attachment = self.read() if revision is not None else None
         if revision is not None and (not attachment or attachment["revision"] != revision):
-            raise ValueError("The diagnostic file changed. Review it again.")
+            raise ValueError("The file changed. Review it again")
         if kind == "diagnostics" and not attachment:
-            raise ValueError("Create a diagnostic file first.")
+            raise ValueError("Create the file first")
         files = request.get("attachments", [])
         if not isinstance(files, list) or len(files) > 2:
-            raise ValueError("Choose up to two attachments.")
+            raise ValueError("Two attachments at most")
         attachments = [attachment_data(file) for file in files]
         if attachment:
             attachments.append({"name": attachment["name"], "contents": attachment["contents"]})
@@ -165,7 +165,7 @@ class Reports:
         _, payload, revision = lookup
         attachment = self.read() if revision is not None else None
         if revision is not None and (not attachment or attachment["revision"] != revision):
-            raise ValueError("The diagnostic file changed. Review it again.")
+            raise ValueError("The file changed. Review it again")
         # No retries after an ambiguous network response. A new review is required before sending again.
         del self.drafts[identifier]
         reference = await asyncio.to_thread(self.transport, self.destination, payload)
@@ -193,7 +193,7 @@ def mount(app: FastAPI, *, destination=None, transport=send_feedback):
                 record = await asyncio.to_thread(store.read)
                 return {"report": record, "destination": store.destination}
             except (ValueError, OSError):
-                raise HTTPException(409, "Could not read the diagnostic file.") from None
+                raise HTTPException(409, "The file can’t be read") from None
 
     @app.post("/api/help/diagnostics")
     async def diagnostic_action(request: Request, body: dict):
@@ -214,12 +214,12 @@ def mount(app: FastAPI, *, destination=None, transport=send_feedback):
                         try:
                             await asyncio.to_thread(store.transport, store.destination, {"reference": previous["reference"]}, "DELETE")
                         except OSError:
-                            raise HTTPException(502, "Fire could not confirm deletion.") from None
+                            raise HTTPException(502, "Maybe not deleted. Look again") from None
                     await asyncio.to_thread(store.file.unlink)
                     return {"report": None}
-                raise HTTPException(409, "The diagnostic file changed. Review it again.")
+                raise HTTPException(409, "The file changed. Review it again")
             except (ValueError, OSError):
-                raise HTTPException(409, "Could not change the diagnostic file.") from None
+                raise HTTPException(409, "The file didn’t change") from None
 
     @app.post("/api/help/feedback/review")
     async def review(request: Request):
@@ -227,7 +227,7 @@ def mount(app: FastAPI, *, destination=None, transport=send_feedback):
         raw = bytearray()
         async for chunk in request.stream():
             if len(raw) + len(chunk) > REVIEW_LIMIT:
-                raise HTTPException(413, "The attachments are too large.")
+                raise HTTPException(413, "Attachments are too large")
             raw.extend(chunk)
         async with store.lock:
             try:
@@ -249,4 +249,4 @@ def mount(app: FastAPI, *, destination=None, transport=send_feedback):
             except ValueError as exc:
                 raise HTTPException(409, str(exc)) from None
             except OSError:
-                raise HTTPException(502, "Fire could not confirm delivery.") from None
+                raise HTTPException(502, "Maybe not sent") from None

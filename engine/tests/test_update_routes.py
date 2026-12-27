@@ -371,7 +371,7 @@ def test_bootstrap_counts_prepared_packages_in_plain_words(tmp_path):
     run = subprocess.run(["/bin/bash", "./bootstrap"], cwd=engine, env=env, capture_output=True, text=True, timeout=60)
     assert run.returncode == 0, run.stderr
     lines = [line[10:] for line in run.stdout.splitlines() if line.startswith("progress: ")]
-    setup = "Setting up on this machine. This happens once."
+    setup = "First-time setup…"
     shares = [int(line.rsplit(" ", 1)[1][:-1]) for line in lines]
     assert all(line.startswith(setup) for line in lines), lines
     assert shares[0] == 1 and shares[-1] == 100 and shares == sorted(shares) and len(set(shares)) >= 4, shares

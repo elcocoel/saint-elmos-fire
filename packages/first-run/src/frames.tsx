@@ -8,7 +8,8 @@ import { ArrowRight, Check, Cpu, Memory, Microphone, Pause, Play, SpeakerHigh, T
 import { actionLabel, type AppDownload } from '@elmo/orca-client/homes';
 import { gb, receiptSize, takesLine } from '@elmo/ui/size';
 import { DisclosureSummary } from '@elmo/ui/DisclosureSummary';
-import { ThemePicker, type PickerTheme } from '@elmo/ui/ThemePicker';
+import { AppearanceChoice } from '@elmo/ui/AppearanceChoice';
+import type { PickerTheme } from '@elmo/ui/ThemePicker';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
 import { FirstRunPanel, type DownloadCue } from './FirstRunPanel';
 import type { SetProgress } from './downloads';
@@ -31,28 +32,27 @@ export const COPY = {
   connected: 'Connected',
   // 1 · settle everything
   welcome: 'Welcome to Fire',
-  tagline: 'Choose your languages and review your speech setup.',
+  tagline: 'Choose your languages',
   hearsAndSpeaks: (names: string) => `Hears and speaks ${names}`,
   notCovered: (names: string) => `Not covered: ${names}`,
-  over: (peak: string, budget: string) => `Up to ${peak} at once: more than the ${budget} available for voice. It may slow the machine down.`,
+  over: (peak: string, budget: string) => `Needs ${peak}, over your ${budget}`,
   // 2 · your agent (and, secondary, appearance)
   appsTitle: 'Your agent',
-  appsLine: 'Connect the agent app you’ll talk to.',
-  uses: 'Memory the voice uses',
+  appsLine: 'Connect an agent app',
+  uses: 'Memory',
   toDownload: 'To download',
   listening: 'Listening',
   voiceOf: (label: string) => `${label} voice`,
   addOn: 'Language add-on',
   software: 'Software',
   noAgent: 'No agent app connected',
-  lightOrDark: 'Light or dark',
   optimize: 'Optimize for me',
   downloadAll: 'Download all',
   mixAndMatch: 'Mix and match',
   installed: 'Installed',
   coming: 'Coming',
   noneOfYours: 'None of your languages',
-  waiting: (name: string) => `Waiting for you to sign in to ${name}`,
+  waiting: (name: string) => `Sign in to ${name}`,
 } as const;
 
 export function Next({ onNext, label = COPY.next, disabled, describedBy }: { onNext: () => void; label?: string; disabled?: boolean; describedBy?: string }) {
@@ -211,7 +211,7 @@ export function DownloadPlan({ answer, draftModels, onPreset, onToggle, onRemove
   const selected = answer.options.filter((option) => option.installed || (draftModels ? draftModels.includes(option.id) : option.picked));
   return <section className="fr-download-plan" aria-label="Your downloads">
     <div className="fr-download-head fm-section-band">
-      <h3 className="fm-section-label fr-area-label">Your speech setup</h3>
+      <h3 className="fm-section-label fr-area-label">Speech</h3>
       <div className="fr-presets" role="group" aria-label="Speech setup presets">
         {PRESETS.map(({ id, label }) => (
           <button key={id} type="button" className="fm-overlay-control fm-overlay-control--row" data-preset={id}
@@ -284,7 +284,7 @@ export const REMOVE_COPY = {
   remove: 'Remove',
   keep: 'Keep',
   removing: 'Removing',
-  ask: (label: string, _kind: 'ears' | 'voice') => `Remove ${label} from this machine?`,
+  ask: (label: string, _kind: 'ears' | 'voice') => `Remove ${label}?`,
 } as const;
 
 /** An installed box's Remove (people may not know which folder it's in): its own button, then one
@@ -347,7 +347,7 @@ function InstallationSummary({ answer }: { answer: ChooserAnswer }) {
   const downloadBytes = installation?.bytes ?? downloadRows.reduce((sum, row) => sum + row.bytes, 0);
   const runtimes = installation?.runtimes ?? [];
   const downloadTotal = downloadBytes > 0 ? `${receiptSize(downloadBytes)}${runtimes.length ? ' + software' : ''}`
-    : runtimes.length ? 'Software only · size varies' : 'No new downloads';
+    : runtimes.length ? 'Software only' : 'No new downloads';
   return (
     <aside className="fr-install-summary" data-row="set" aria-label="Installation summary">
       <div className="fm-section-band fr-rail-head"><h3 className="fm-section-label fr-area-label">Setup receipt</h3></div>
@@ -393,7 +393,7 @@ export function SettleFrame({ voice, mac, answer, selected, advice, checking, er
   const excess = peakGb - shown;
   const requiresInstall = !!(answer.installation?.ids.length ?? choice.downloads.length);
   const requiresDownload = requiresInstall && (!answer.installation || answer.installation.bytes > 0 || answer.installation.runtimes.length > 0);
-  const nextLabel = requiresDownload ? 'Download and continue' : requiresInstall ? 'Install and continue' : COPY.next;
+  const nextLabel = requiresDownload ? 'Download' : requiresInstall ? 'Install' : COPY.next;
   // The button says what it does. What stops it is said beside it, in the foot,
   // so it stays in view on a short window while the page scrolls: the page's error and why the receipt is unavailable.
   const actionNote = [error, answer.installation?.error].filter(Boolean).join(' ') || undefined;
@@ -449,48 +449,22 @@ export type SetupAppearance = {
   modes: readonly ModeChoice[]; mode: string; onMode: (id: string) => void;
 };
 
-function AppearanceOptions({ themes, current, onTheme, modes, mode, onMode }: SetupAppearance) {
+/** The look, beside the apps: how the window will be, then Fire's one appearance choice. */
+function AppearanceOptions(look: SetupAppearance) {
   return (
     <section className="fr-appearance" aria-label="Appearance">
-      <AppearanceChoices themes={themes} current={current} onTheme={onTheme} modes={modes} mode={mode} onMode={onMode} />
-    </section>
-  );
-}
-
-export function ModeChoices({ modes, mode, onMode }: Pick<SetupAppearance, 'modes' | 'mode' | 'onMode'>) {
-  return <div className="fr-choices" role="radiogroup" aria-label={COPY.lightOrDark}>
-    {modes.map((choice) => (
-      <button key={choice.id} type="button" role="radio" aria-checked={choice.id === mode} className="fm-overlay-control fm-overlay-control--row" data-mode-choice={choice.id}
-        onClick={() => onMode(choice.id)}>{choice.label}</button>
-    ))}
-  </div>;
-}
-
-/** Shared by setup and Settings, using Fire's one appearance controller. */
-export function AppearanceChoices({ themes, current, onTheme, modes, mode, onMode, preview = true }: SetupAppearance & { preview?: boolean }) {
-  return <>
-      {preview && <><div className="fm-section-band"><h3 className="fm-section-label fr-area-label">Appearance</h3></div>
-      <div className="fr-appearance-preview" data-constellation-theme={current} data-constellation-mode={mode} aria-hidden="true">
+      <div className="fr-appearance-preview" data-constellation-theme={look.current} data-constellation-mode={look.mode} aria-hidden="true">
         <div className="fr-preview-rail"><Microphone /><i /><i /></div>
         <div className="fr-preview-chat">
           <span>Fire</span>
           <strong>Ready to talk</strong>
           <div className="fr-preview-input">Talk to your agent <Microphone /></div>
         </div>
-      </div></>}
-      <div className="fr-themes" role="radiogroup" aria-label="Theme">
-        {themes.map((theme) => (
-          <button key={theme.id} type="button" role="radio" aria-checked={theme.id === current} className="fr-theme" data-theme-choice={theme.id}
-            onClick={() => onTheme(theme.id)}>
-            <span className="fr-theme-swatch" data-constellation-theme={theme.id} data-constellation-mode={mode} aria-hidden="true">
-              <span className="fr-theme-card"><i /><i /></span>
-            </span>
-            <span className="fr-theme-name">{theme.name}</span>
-          </button>
-        ))}
       </div>
-      <ModeChoices modes={modes} mode={mode} onMode={onMode} />
-  </>;
+      <AppearanceChoice {...look}
+        head={(modes) => <div className="fr-quad-title"><h3 className="fm-section-label fr-area-label">Appearance</h3>{modes}</div>} />
+    </section>
+  );
 }
 
 /** An app as the apps pane shows it: one the user can tick (on this Mac, not connected), or where it stands. */
@@ -651,8 +625,8 @@ export function AppsFrame({ apps, agent = null, ticked, onToggle, onConnect, onA
         <div className="fr-app-groups">
           {!firstInstall && apps.length > 0 && <p className="fr-agent-state" role="status" data-agent-state={main.state}>
             {agent && <span className="fr-mark"><AgentIcon agent={agent.agent} size={24} /></span>}<span>{main.line}</span></p>}
-          {firstInstall && <p className="fr-line" role="status">{firstInstall.error || firstInstall.reason || 'Install Orca to connect your first agent.'}</p>}
-          {apps.length === 0 && <p className="fr-line" role="status">{loading ? 'Looking for apps…' : 'No apps are ready to connect yet.'}</p>}
+          {firstInstall && <p className="fr-line" role="status">{firstInstall.error || firstInstall.reason || 'Install Orca first'}</p>}
+          {apps.length === 0 && <p className="fr-line" role="status">{loading ? 'Looking for apps…' : 'No apps found'}</p>}
           <AppGroups groups={groups} downloads={downloads} picks={picks} onPick={onPick} ticked={ticked} onToggle={onToggle} onAction={onAction} />
         </div>
         <AppearanceOptions {...appearance} />

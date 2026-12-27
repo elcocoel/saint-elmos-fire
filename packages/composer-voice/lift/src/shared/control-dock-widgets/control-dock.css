@@ -370,6 +370,15 @@ button.se-status-bar-copy { color: inherit; }
 .se-status-bar-zone--announcement .se-status-bar-primary-action:focus-visible {
   outline: 0;
 }
+/* An action beside a sentence (Voice ID's Turn off) is calm: red stays with Stop audio, which stands alone. */
+.se-status-bar-zone--announcement > span + .se-status-bar-primary-action { color: var(--text-primary); }
+.se-status-bar-zone--announcement > span + .se-status-bar-primary-action::before { border-color: var(--border-subtle); background: transparent; }
+.se-status-bar-zone--announcement > span + .se-status-bar-primary-action:hover::before,
+.se-status-bar-zone--announcement > span + .se-status-bar-primary-action:focus-visible::before { border-color: var(--text-primary); background: var(--surface-card); }
+/* And on a phone or in a narrow pane it has the whole strip, so it is never cut: the zones beside it are empty then. */
+@container control-dock (max-width: 47.99rem) {
+  .se-status-bar-operating:has(> .se-status-bar-zone--announcement > span + .se-status-bar-primary-action) { grid-template-columns: 0 minmax(0, 1fr) 0; }
+}
 .se-status-bar-zone--instruction { justify-content: flex-end; text-align: right; }
 .se-status-bar-operating button { font: inherit; letter-spacing: inherit; text-transform: inherit; }
 .se-status-bar-operating .se-status-bar-permission .se-composer-permission-control {

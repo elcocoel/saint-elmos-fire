@@ -10,5 +10,5 @@
     {"id":"version","label":"Version","kind":"text","field":"version","mark":true}]},
   "actions":[],
   "states":{"empty":"No plugins or marketplaces.","noMatches":"No matching plugins or marketplaces.","loading":"Loading plugins…",
-    "unavailable":"The plugin inventory is unavailable.","previewEmpty":"No plugin details.","actionFailed":"Couldn’t load plugins."}
+    "unavailable":"Didn’t load","previewEmpty":"No plugin details.","actionFailed":"Couldn’t load plugins."}
 }

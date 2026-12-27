@@ -163,7 +163,7 @@ try {
 
   await b.page.getByRole('button', { name: 'Start conversation' }).click();
   await waitFor(() => b.sockets.find((u) => u.includes(`conversation_id=${CL}`)), 8000);
-  await b.page.getByRole('button', { name: 'Mute the spoken reply' }).click().catch(() => {});
+  await b.page.getByRole('button', { name: 'Mute replies' }).click().catch(() => {});
   await waitFor(async () => (await lease(B)).door === DOOR, 5000);
   [am, bm] = await counts(a, b);
   check(`voice: the lease moves to ${DOOR} with the focused window: ${DOOR} streams, Fire is silent`,

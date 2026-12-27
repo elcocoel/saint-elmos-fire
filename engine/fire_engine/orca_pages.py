@@ -113,16 +113,16 @@ def automation_values(form: dict) -> dict:
     """The form as Orca's own fields, checked."""
     name, prompt, agent = (str(form.get(key) or "").strip() for key in ("name", "prompt", "agentId"))
     if not name or not prompt or not agent:
-        raise refuse("Enter a name, a prompt and an agent.")
+        raise refuse("Add a name, prompt and agent")
     project, workspace = (str(form.get(key) or "").strip() for key in ("project", "workspace"))
     existing = form.get("workspaceMode") == "existing"
     if existing and not workspace:
-        raise refuse("Choose the workspace it runs in.")
+        raise refuse("Choose a workspace")
     if not existing and not project:
         raise refuse("Choose a project.")
     grace = str(form.get("graceMinutes") or "0")
     if not grace.isdigit():
-        raise refuse("Choose how late a missed run may start.")
+        raise refuse("Choose a limit for late runs")
     precheck = str(form.get("precheckCommand") or "").strip()
     return {
         "name": name, "prompt": prompt, "agentId": agent,
@@ -187,7 +187,7 @@ async def save_automation(rpc, entry: dict, form: dict, target: dict | None) -> 
     shown, _ = await orca_world.call(rpc, "automation.show", automation, timeout=15)
     current = shown.get("automation") if isinstance(shown, dict) else None
     if not isinstance(current, dict):
-        raise orca_world.CallFailed("This automation is no longer there.", code="action_unavailable", status=404)
+        raise orca_world.CallFailed("This automation is gone", code="action_unavailable", status=404)
     changed = updates(form, current, now)
     if not changed:
         return {"automation": current}
@@ -232,14 +232,14 @@ async def remove_skill(rpc, target: dict | None, workspace: str | None) -> objec
     found, _ = await orca_world.call(rpc, "skills.discover", {**scope, "refresh": True}, timeout=15)
     skill = next((row for row in (found or {}).get("skills") or [] if isinstance(row, dict) and row.get("id") == skill_id), None)
     if not skill_id or skill is None:
-        raise orca_world.CallFailed("This skill is no longer there.", code="action_unavailable", status=404)
+        raise orca_world.CallFailed("This skill is gone", code="action_unavailable", status=404)
     request = {"operationId": str(uuid.uuid4()), **({"target": scope} if scope else {}),
                "skills": [{key: skill.get(key) for key in ("id", "directoryPath", "skillFilePath", "name", "updatedAt")}]}
     value, _ = await orca_world.call(rpc, "skills.delete", request, timeout=30, writes=True)
     results = value.get("skills") if isinstance(value, dict) else None
     status = results[0].get("status") if isinstance(results, list) and results and isinstance(results[0], dict) else None
     if status != "deleted":
-        raise orca_world.CallFailed("Orca could not delete this skill.", code="refused", status=409, view=value)
+        raise orca_world.CallFailed("Skill not deleted", code="refused", status=409, view=value)
     return value
 
 
@@ -247,13 +247,13 @@ async def create_issue(rpc, form: dict) -> object:
     """A new issue in one project, on the provider the form names."""
     provider, project, title = (str(form.get(key) or "").strip() for key in ("provider", "project", "title"))
     if provider not in ("github", "gitlab") or not project or not title:
-        raise refuse("Choose a provider and a project, and enter a title.")
+        raise refuse("Add a provider, project and title")
     issue = {"repo": f"id:{project.removeprefix('id:')}", "title": title, "body": str(form.get("body") or "")}
     value, _ = await orca_world.call(rpc, f"{provider}.createIssue", issue, timeout=90, writes=True)
     if not isinstance(value, dict) or value.get("ok") is not True:
         error = value.get("error") if isinstance(value, dict) else None
         message = error.get("message") if isinstance(error, dict) else error
-        raise orca_world.CallFailed(message if isinstance(message, str) and message else "The issue could not be created.",
+        raise orca_world.CallFailed(message if isinstance(message, str) and message else "Issue not created",
                                     code="refused", status=409, view=value)
     return value
 
@@ -266,8 +266,8 @@ def artifact_answer(value: object) -> dict:
     if status == "reconnect-required":
         raise orca_world.CallFailed("Orca is signed out.", code="refused", status=401)
     if status == "unconfigured":
-        raise orca_world.CallFailed("Orca’s account service is not set up here.", code="not_supported", status=501)
-    raise orca_world.CallFailed("Orca’s artifacts did not answer.", code="not_supported", status=503)
+        raise orca_world.CallFailed("Orca has no account here", code="not_supported", status=501)
+    raise orca_world.CallFailed("Artifacts didn’t load", code="not_supported", status=503)
 
 
 async def artifacts(rpc) -> list[dict]:

@@ -10,5 +10,5 @@
     "blocks":[{"id":"name","label":"Server","kind":"text","field":"name","mark":true}]},
   "actions": [],
   "states": {"empty":"No MCP servers configured.","noMatches":"No matching servers.","loading":"Loading MCP servers…",
-    "unavailable":"Gemini CLI could not load configured servers.","previewEmpty":"No server details.","actionFailed":"Gemini CLI could not complete the action."}
+    "unavailable":"Didn’t load","previewEmpty":"No server details.","actionFailed":"Gemini CLI could not complete the action."}
 }

@@ -145,6 +145,17 @@ function run(scenario: string, root: string, more: Record<string, string> = {}) 
   return seen;
 }
 
+test('a window brought forward keeps its size: only a minimised one is restored, on every system', () => {
+  for (const system of ['win32', 'linux']) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fire-forward-'));
+    try {
+      const seen = run('forward', root, {WINDOWS_SYSTEM: system});
+      assert.equal(Object.keys(seen).length, 6);
+      for (const [name, state] of Object.entries(seen)) assert.deepEqual(state, [true, false, true], `${system}, ${name}`);
+    } finally { fs.rmSync(root, {recursive: true, force: true}); }
+  }
+});
+
 test('the shell opens, lists, focuses and closes windows; quitting keeps them and the next launch reopens them', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fire-windows-'));
   try {
@@ -254,11 +265,42 @@ test('an engine restart gives every window to one splash and brings them back wi
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fire-windows-'));
   try {
     const seen = run('restart', root);
-    assert.equal(seen.under, 1, 'the splash stays until the window stands over it');
-    assert.equal(seen.during.splash, true);
-    assert.deepEqual([seen.during.bounds, seen.during.maximized, seen.during.shown],
-      [seen.during.saved.main.bounds, true, false], 'the splash stands where the main window was, as large');
+    assert.equal(seen.under, 0, 'Linux: the splash was a cover on the main window, gone once the page is there');
+    assert.deepEqual([seen.during.same, seen.during.added, seen.still], [true, 0, true], 'no window takes over from another, so none moves');
+    assert.deepEqual([seen.during.bounds, seen.during.maximized], [{x: 300, y: 60, width: 900, height: 600}, true]);
+    assert.deepEqual([seen.during.cover, seen.during.follows], [{x: 0, y: 0, width: 900, height: 600}, 1000], 'the cover fills it, and follows');
+    assert.deepEqual([seen.during.page, seen.during.asks], ['about:blank', null], 'nothing of the page runs on under it');
+    // Drawn without a touch, also when the desktop's word that the last picture is out was lost.
+    assert.deepEqual(seen.steps.slice(seen.steps.lastIndexOf('uncovered')).slice(0, 4), ['uncovered', ...Array(3).fill('captured 1x1')]);
+    assert.deepEqual([seen.gone, seen.back], [true, true], 'the cover\'s page is closed, and there is nothing to go back to');
     assert.equal(seen.during.saved.windows.length, 1, 'the window stays in the list while the engine restarts');
+    assert.deepEqual([seen.voice, seen.during.voice, seen.during.tray], [true, false, 'Microphone idle'], 'its voice ends with the page');
+    assert.deepEqual(seen.after.map((w: {number: number}) => w.number), [1, 2]);
+    assert.equal(seen.sameKey, true);
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+});
+
+test('a maximized window on Wayland asks for its full size before its first picture; elsewhere nothing is hidden', () => {
+  for (const [system, desktop, steps] of [['linux', 'wayland', ['maximized', 'hidden', 'shown']], ['linux', 'x11', ['maximized', 'shown']], ['win32', '', ['maximized']]] as [string, string, string[]][]) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fire-windows-'));
+    try {
+      const place = {bounds: {x: 100, y: 60, width: 1000, height: 700}, maximized: true};
+      const seen = run('opening', root, {WINDOWS_SYSTEM: system, WINDOWS_DESKTOP: desktop, WINDOWS_SAVED: JSON.stringify({version: 1, main: place, windows: [{key: 'two', number: 2, title: 'Fire 2', ...place}]})});
+      assert.deepEqual(seen.steps, steps, system + desktop);
+      for (const w of [seen.splash, seen.main, seen.saved]) assert.equal(w.maximized, true, 'and it is maximized');
+    } finally { fs.rmSync(root, {recursive: true, force: true}); }
+  }
+});
+
+test('Windows: an engine restart gives every window to one splash, which stays until the window stands over it', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fire-windows-'));
+  try {
+    const seen = run('restart', root, {WINDOWS_SYSTEM: 'win32'});
+    assert.equal(seen.under, 1);
+    assert.deepEqual(seen.steps, ['opacity 0', 'maximized', 'shown', 'opacity 1'], 'the page opens unseen, and is there at once in its place');
+    assert.deepEqual([seen.during.splash, seen.during.same, seen.during.maximized, seen.during.shown], [true, false, true, false]);
+    assert.deepEqual(seen.during.bounds, seen.during.saved.main.bounds, 'the splash stands where the main window was, as large');
+    assert.deepEqual([seen.voice, seen.during.voice, seen.during.tray], [true, false, 'Microphone idle'], 'its voice ends with the page');
     assert.deepEqual(seen.after.map((w: {number: number}) => w.number), [1, 2]);
     assert.equal(seen.sameKey, true);
   } finally { fs.rmSync(root, {recursive: true, force: true}); }

@@ -19,7 +19,7 @@ export const SIDEBAR_STORAGE = 'fire.sidebar.preferences';
 
 export async function readWorkspaceDefaults(): Promise<WorkspaceDefaults> {
   const response = await fetch(WORKSPACE_DEFAULTS);
-  if (!response.ok) throw new Error('Could not read workspace settings.');
+  if (!response.ok) throw new Error('Settings didn’t load');
   return await response.json() as WorkspaceDefaults;
 }
 

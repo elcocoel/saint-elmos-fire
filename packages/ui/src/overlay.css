@@ -79,6 +79,33 @@
 .fm-overlay-item-name { min-width: 0; overflow: hidden; color: var(--type-item-tone); text-overflow: ellipsis; white-space: nowrap; }
 .fm-overlay-item-secondary { min-width: 0; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
 
+/* The list over the message box while the user types (ComposerMenu.tsx): names in one column, what they say in the next,
+   one line a row; the model picker's row and nine of them, then it scrolls. A name keeps its whole width before its
+   description gets any. In little room the description goes below the name, as in the model picker. */
+.fm-composer-menu { container-type: inline-size; overflow: hidden; }
+.fm-composer-menu-rows {
+  --fm-composer-menu-row: var(--space-8);
+  display: grid;
+  grid-template-columns: fit-content(60%) minmax(0, 1fr);
+  grid-auto-rows: var(--fm-composer-menu-row);
+  min-height: 0;
+  max-height: calc(var(--space-8) * 9);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.fm-composer-menu-row, .fm-composer-menu-row > .fm-overlay-item { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+.fm-composer-menu-row > .fm-overlay-item { grid-row: 1; gap: 0 var(--space-4); align-content: center; align-items: baseline; }
+.fm-composer-menu-row > .fm-overlay-item[aria-selected='true'] { background: var(--overlay-item-hover); }
+.fm-composer-menu-row > :not(.fm-overlay-item) { grid-area: 1 / 2; justify-self: end; align-self: center; }
+.fm-composer-menu-name { display: flex; min-width: 0; align-items: baseline; gap: var(--space-2); }
+.fm-composer-menu-name > svg { align-self: center; }
+.fm-composer-menu .fm-overlay-item-secondary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-composer-menu .fm-overlay-label { grid-column: 1 / -1; align-self: center; }
+@container (width < 30rem) {
+  .fm-composer-menu-rows { --fm-composer-menu-row: var(--size-touch); grid-template-columns: minmax(0, 1fr) auto; }
+  .fm-composer-menu-row > .fm-overlay-item { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* a section's label, and the hairline between sections */
 .fm-overlay-label {
   padding: var(--overlay-item-padding);
@@ -207,6 +234,7 @@
   inset: 0;
   z-index: var(--layer-window);
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* a window is never wider than the screen */
   place-items: center;
   padding: var(--fm-window-clear-top) var(--space-4) var(--fm-window-clear-bottom);
   background: var(--overlay-backdrop);

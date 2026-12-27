@@ -7,6 +7,7 @@
 //     change made on another device arrives on the page's socket (bridge.ts) and is put in place, with the same
 //     `storage` event the page's parts already answer when another tab changes a setting.
 // What differs by device (the panel's width, which panel is open, drafts) and the arrangement of panes are not here.
+import { sayLine } from '@elmo/ui/say-line';
 import { onSurfaceEvent } from './bridge';
 
 /** The keys every Fire device shares (engine/fire_engine/fire_settings.py KEYS: the same list). */
@@ -22,7 +23,7 @@ const SHARED = new Set(SHARED_KEYS);
 const ROUTE = '/api/settings/shared';
 const WRITE_MS = 120;
 
-type Answer = { ok?: boolean; revision?: number; values?: Record<string, string> };
+type Answer = { ok?: boolean; revision?: number; values?: Record<string, string>; error?: string };
 
 const writer = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
   ? crypto.randomUUID() : `page-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -89,19 +90,21 @@ async function read(timeoutMs?: number): Promise<Answer | null> {
 async function send(values: Record<string, string | null>, keepalive = false): Promise<Answer | null> {
   try {
     const response = await fetch(ROUTE, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values, writer }), keepalive });
-    return response.ok ? await response.json() as Answer : null;
+    const answer = await response.json().catch(() => null) as Answer | null;
+    return response.ok ? answer : { ok: false, error: answer?.error };
   } catch {
     return null;
   }
 }
 
 /** A change the engine didn't keep stays this page's, to be sent again (the next change, the socket or the window back).
- *  A full disk forgot a new theme at the next start. */
-function unsaved(values: Record<string, string | null>): void {
+ *  Refused, the person hears it isn't saved; an engine that is away is back in a moment. */
+function unsaved(values: Record<string, string | null>, answer: Answer | null): void {
   for (const [key, value] of Object.entries(values)) {
     known.delete(key);
     if (!pending.has(key)) pending.set(key, value);
   }
+  if (answer) sayLine('Setting not saved');
 }
 
 /** Everything the engine holds now, in place (a device back from away, a gap in the changes). */
@@ -160,7 +163,7 @@ function flush(leaving = false): void {
   learn(values, false);
   // Leaving (a reload, a closed tab): the change still goes, so the next page reads it from the engine.
   void send(values, leaving).then((answer) => {
-    if (!answer?.ok) unsaved(values);
+    if (!answer?.ok) unsaved(values, answer);
     if (!answer?.ok || typeof answer.revision !== 'number') return;
     // Only this change since what this page last had: it is all in place already. Anything else: read it all.
     if (answer.revision === revision + 1) revision = answer.revision;

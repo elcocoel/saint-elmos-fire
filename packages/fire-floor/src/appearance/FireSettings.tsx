@@ -41,7 +41,7 @@ import { createPortal } from 'react-dom';
 import { SlidersHorizontal } from '@phosphor-icons/react';
 import { desktopWindows, FirstRunOverlay, FirstRunPanel } from '@elmo/first-run/FirstRunPanel';
 import '@elmo/first-run/first-run.css';
-import { appleKeyboard, keysAtHand } from '@elmo/ui/client-platform';
+import { appleKeyboard, keysAtHand, touchLayout } from '@elmo/ui/client-platform';
 import { useDismiss } from '@elmo/ui/dismiss';
 import { DELETION_PREFERENCES, DELETION_PREFERENCES_KEY, readDeletionPreferences, saveDeletionPreference } from '@elmo/ui/deletion-preferences';
 import { loadShortcutState, shortcutsEnabled } from '@elmo/ui/shortcuts';
@@ -91,7 +91,7 @@ type Update = (changes: Partial<FireAppearance>) => void;
 
 /** A font named by the user. The stored value follows the text as it is typed (so closing Settings keeps it and the
  *  window shows it at once). */
-function fontRow(row: { name: string; help: string; value: string; empty: string }, save: (font: string) => void, preview?: (font: string) => void): SettingRow {
+function fontRow(row: { name: string; help?: string; value: string; empty: string }, save: (font: string) => void, preview?: (font: string) => void): SettingRow {
   const font = (text: string) => normalizeAppearance({ chatFont: text }).chatFont;
   return { ...row, kind: 'text', max: 100, set: save, parse: font, leave: () => preview?.(''),
     live: text => { preview?.(text); if (font(text) === text.trim() && font(text) !== row.value) save(font(text)); } };
@@ -124,22 +124,22 @@ function DeletionRows() {
         try { setPrefs(saveDeletionPreference(kind, on)); setFailed(false); }
         catch { setFailed(true); }
       } }))} />
-    {failed && <SettingsNote tone="error">Delete preferences couldn’t be saved.</SettingsNote>}
+    {failed && <SettingsNote tone="error">Not saved</SettingsNote>}
   </>;
 }
 
 const interfaceRows = (prefs: FireAppearance, update: Update, query?: string): (SettingRow | false)[] => [
   { kind: 'own', id: 'theme', piece: <AppThemeSettings /> },
-  fontRow({ name: 'App font', help: 'The font of Fire’s own text. Empty follows the theme.', value: prefs.ideFont, empty: 'Theme default' }, ideFont => update({ ideFont })),
-  { kind: 'switch', name: 'Reduce visual effects', help: 'No blur, window material or settle motion.', on: prefs.reduceEffects, set: reduceEffects => update({ reduceEffects }) },
-  { kind: 'choice', name: 'Sidebar appearance', help: 'Tinted gives the sidebar a colour of its own.', value: prefs.tinted ? 'tinted' : 'default',
+  fontRow({ name: 'App font', value: prefs.ideFont, empty: 'Theme default' }, ideFont => update({ ideFont })),
+  { kind: 'switch', name: 'Reduce visual effects', help: 'No blur or motion', on: prefs.reduceEffects, set: reduceEffects => update({ reduceEffects }) },
+  { kind: 'choice', name: 'Sidebar appearance', value: prefs.tinted ? 'tinted' : 'default',
     options: sidebarModes, set: mode => update({ tinted: mode === 'tinted' }) },
-  prefs.tinted && { kind: 'text', name: 'Sidebar tint', help: 'The colour, as a hex code.', value: prefs.tint, max: 7, set: tint => update({ tint }),
+  prefs.tinted && { kind: 'text', name: 'Sidebar tint', help: 'Hex code', value: prefs.tint, max: 7, set: tint => update({ tint }),
     parse: text => /^#[a-f0-9]{6}$/i.test(text.trim()) ? text.trim() : undefined },
   prefs.tinted && { kind: 'range', name: 'Tint strength', value: prefs.strength, min: 0, max: 35, text: prefs.strength + '%', set: strength => update({ strength }) },
-  { kind: 'switch', name: 'Show status bar', help: 'The bar along the bottom of the window.', on: prefs.statusBar, set: statusBar => update({ statusBar }) },
-  { kind: 'fold', name: 'File explorer', help: 'File icons and Git-ignored files.', rows: [
-    { kind: 'picker', name: 'File icons', help: 'Icons beside files in the file explorer.', value: prefs.iconTheme, options: iconThemes,
+  { kind: 'switch', name: 'Show status bar', on: prefs.statusBar, set: statusBar => update({ statusBar }) },
+  { kind: 'fold', name: 'File explorer', rows: [
+    { kind: 'picker', name: 'File icons', value: prefs.iconTheme, options: iconThemes,
       set: iconTheme => update({ iconTheme: iconTheme as FireAppearance['iconTheme'] }) },
     { kind: 'own', id: 'git-ignored', piece: <GitIgnoredFilesSetting query={query} /> },
   ] },
@@ -150,9 +150,9 @@ const sidebarOrganizers = [{ value: 'orca', label: 'Orca’s organization' }, { 
 
 const pinsLabel = 'Show pinned workspaces in their original lists';
 const workspaceRows = ({ organizer, setOrganizer, duplicatePins, setDuplicatePins }: NonNullable<RailSettings['workspacePreferences']>): SettingRow[] => [
-  ...(organizer && setOrganizer ? [{ kind: 'choice', name: 'Sidebar', help: 'How the panel orders and folds Orca’s workspaces.', value: organizer,
+  ...(organizer && setOrganizer ? [{ kind: 'choice', name: 'Sidebar', value: organizer,
     options: sidebarOrganizers, set: value => setOrganizer(value === 'fire' ? 'fire' : 'orca') } satisfies SettingRow] : []),
-  { kind: 'switch', name: pinsLabel, help: 'A pinned workspace also stays in its project’s list.', on: duplicatePins, set: setDuplicatePins },
+  { kind: 'switch', name: pinsLabel, on: duplicatePins, set: setDuplicatePins },
 ];
 
 const orcaHome = { id: 'orca' };
@@ -178,7 +178,7 @@ function ProjectSettings({ settings, leave, onPendingChange }: {
   if (!project?.repo) return <SettingsNote live>No projects.</SettingsNote>;
   return <>
     <SettingsGroups groups={[{ title: 'Project', rows: [
-      { kind: 'picker', name: 'Project', help: 'The project whose settings show below.', value: project.repo,
+      { kind: 'picker', name: 'Project', value: project.repo,
         options: projects.flatMap(item => item.repo ? [{ value: item.repo, label: item.name }] : []), set: repo => leave(() => choose(repo)) },
       settings && { kind: 'text', name: 'Display name', value: project.name, max: 200, parse: text => text.trim() || undefined,
         set: name => settings.renameProject(project.repo!, name) },
@@ -204,21 +204,21 @@ function ChatRows({ prefs, update, items }: { prefs: FireAppearance; update: Upd
   }, [items]);
   const previewFont = normalizeAppearance({ chatFont: preview }).chatFont || prefs.chatFont || prefs.ideFont;
   return <SettingsRows rows={[
-    { kind: 'switch', name: 'Use terminal colours in chat', help: 'Chat takes the terminal theme’s text and background.', userOnly: true,
+    { kind: 'switch', name: 'Use terminal colours in chat', userOnly: true,
       on: prefs.chatMatchTerminal, set: chatMatchTerminal => update({ chatMatchTerminal }) },
-    { kind: 'range', name: 'Contrast', help: 'Chat text against its background. 100 is the theme’s own.', value: prefs.contrast, min: 50, max: 150, set: contrast => update({ contrast }) },
-    fontRow({ name: 'Font family', help: 'The font of chat text.', value: prefs.chatFont, empty: prefs.ideFont ? SAME_AS_IDE : 'Theme default' },
+    { kind: 'range', name: 'Contrast', help: '100 is the theme’s own', value: prefs.contrast, min: 50, max: 150, set: contrast => update({ contrast }) },
+    fontRow({ name: 'Font family', value: prefs.chatFont, empty: prefs.ideFont ? SAME_AS_IDE : 'Theme default' },
       chatFont => update({ chatFont }), setPreview),
-    { kind: 'number', name: 'Text size', help: 'Chat text. Empty follows the theme.', value: prefs.textSize, min: 12, max: 20, unit: 'px', empty: 'Auto', set: textSize => update({ textSize }) },
-    { kind: 'number', name: 'Code text size', help: 'Code in chat. Empty follows the theme.', value: prefs.codeSize, min: 10, max: 18, unit: 'px', empty: 'Auto', set: codeSize => update({ codeSize }) },
-    { kind: 'switch', name: 'Show changed files below replies', help: 'The files a reply changed, listed under it.', on: prefs.turnDiffs, set: turnDiffs => update({ turnDiffs }) },
-    { kind: 'choice', name: 'Width', help: 'How wide the transcript runs.', value: width, options: getChatWidthOptions(), set: next => setWidth(next as NativeChatWidth) },
+    { kind: 'number', name: 'Text size', value: prefs.textSize, min: 12, max: 20, unit: 'px', empty: 'Auto', set: textSize => update({ textSize }) },
+    { kind: 'number', name: 'Code text size', value: prefs.codeSize, min: 10, max: 18, unit: 'px', empty: 'Auto', set: codeSize => update({ codeSize }) },
+    { kind: 'switch', name: 'Show changed files below replies', on: prefs.turnDiffs, set: turnDiffs => update({ turnDiffs }) },
+    { kind: 'choice', name: 'Width', value: width, options: getChatWidthOptions(), set: next => setWidth(next as NativeChatWidth) },
     excerpt && { kind: 'own', id: 'preview', piece: <aside className="fm-font-preview" aria-label="Current conversation preview"
       style={{ maxWidth: nativeChatContentMaxWidth(width), fontFamily: previewFont && previewFont !== SAME_AS_IDE ? `"${previewFont}", var(--font-sans)` : undefined }}>
       <span>{excerpt.slice(0, 280)}</span>{code && <code>{code.split('\n').slice(0, 3).join('\n')}</code>}
       {diff && prefs.turnDiffs && <OrcaTurnDiffCard diff={diff} />}
     </aside> },
-    { kind: 'action', name: 'Reset chat appearance', help: 'Every chat setting above back to its default.', verb: 'Reset', called: 'Reset chat appearance', run: () => {
+    { kind: 'action', name: 'Reset chat appearance', verb: 'Reset', called: 'Reset chat appearance', run: () => {
       update(CHAT_DEFAULTS); setWidth('comfortable'); setPreview('');
     } },
   ]} />;
@@ -237,7 +237,7 @@ function RailSwitch({ home, section, refresh }: { home: string; section: HomeSec
       await postCommand({ operation: 'invoke', action: 'settings.rail.setVisibility', arguments: { home, section: section.id, visible: !visible } });
       await refresh();
     } catch (refused) {
-      setError(refusal(refused, `Fire couldn’t update ${section.label}.`));
+      setError(refusal(refused, `${section.label} didn’t change`));
     } finally {
       setBusy(false);
     }
@@ -271,7 +271,7 @@ function SectionPage({ page, onPendingChange }: { page: SectionHostProps; onPend
 // One section per app: which of its views have a button in the rail, or a page here.
 function RailSections({ homes, refresh }: RailSettings) {
   return <SettingsGroups groups={homes.map(home => ({ id: home.id, title: homes.length > 1 ? `${home.name} in the rail` : 'Rail',
-    help: `Which of ${home.name}’s views have a button in the rail, or a page in Settings.`,
+    help: `Shown in the rail or in Settings`,
     rows: home.sections?.map(section => ({ kind: 'own' as const, id: section.id, piece: <RailSwitch home={home.id} section={section} refresh={refresh} /> })) ?? [] }))} />;
 }
 
@@ -361,14 +361,14 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
   // These are Fire preferences even when the corresponding app has no native page or isn't connected.
   const connected = connectedHomes(rail.homes).filter(home => !home.settingsOnly);
   const appPreferences = [
-    { id: 'orca', body: <SettingsFold key="orca" label="Orca" description="Workspaces, floating terminal and artifact links.">
+    { id: 'orca', body: <SettingsFold key="orca" label="Orca">
       <WorkspaceDefaultSettings area="nesting" />
       <WorkspaceDefaultSettings />
       {sidebar && <SettingsRows rows={workspaceRows(sidebar)} />}
       <FloatingWorkspaceSettings />
       <WorkspaceDefaultSettings area="artifacts" />
     </SettingsFold> },
-    { id: 'claude-code', body: <SettingsFold key="claude-code" label="Claude Code" description="Terminal theme sync." humanOnly><ClaudeCodeThemeSyncRow /></SettingsFold> },
+    { id: 'claude-code', body: <SettingsFold key="claude-code" label="Claude Code" humanOnly><ClaudeCodeThemeSyncRow /></SettingsFold> },
   ];
   const current = appPreferences.filter(item => connected.some(home => home.id === item.id));
   const others = appPreferences.filter(item => !current.includes(item));
@@ -420,7 +420,6 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
   const category = (appGroup ? '' : section) as SettingsCategory;
   const appPage = appGroup ? section.slice(appTab(appGroup.home.id, '').length) : '';
   const sectionPage = appPage.startsWith(SECTION_PAGE) ? appGroup?.sectionPages.find(page => SECTION_PAGE + page.section.id === appPage) : undefined;
-  const pageLine = appGroup ? undefined : settingsCategories.find(item => item.id === category)?.description;
   const choose = (next: string, trigger?: HTMLElement, query?: string) => {
     if (next === section && query === initialQuery) {
       if (query && active.rows) revealAgain(count => count + 1);
@@ -499,7 +498,7 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
       <div className="fm-settings-content">
         {sectionPage?.view.ownsHeader && !sectionPage.view.form ? <SettingsPage key={section} title={active.label} navigation={navigation} fill>
           <SectionPage page={sectionPage} onPendingChange={reporter(section)} />
-        </SettingsPage> : <SettingsPage key={section} title={active.label} navigation={navigation} description={pageLine}>
+        </SettingsPage> : <SettingsPage key={section} title={active.label} navigation={navigation}>
           <SettingsSections>
             {sectionPage ? <SectionPage page={sectionPage} onPendingChange={reporter(section)} /> : appGroup ? <>
               {appPage === PROJECTS ? <ProjectSettings settings={workspaceSettings} leave={leave} onPendingChange={reporter('project')} />
@@ -515,13 +514,13 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
                 <MessageBoxSetting />
                 <SettingsGroups groups={[
                   { title: 'Tabs', rows: [
-                    tabPrefs && setTabPreferences && { kind: 'picker', name: 'Tab switching order', help: 'Where Switch Recent Tab goes next.', value: tabPrefs.order,
+                    tabPrefs && setTabPreferences && { kind: 'picker', name: 'Tab switching order', value: tabPrefs.order,
                       options: tabOrders, set: order => setTabPreferences({ ...tabPrefs, order: order === 'strip' ? 'strip' : 'mru' }) },
-                    { kind: 'switch', name: 'Reuse a tab when opening files', help: 'Files open in one preview tab. Double-click the tab to keep it.',
+                    { kind: 'switch', name: 'Reuse a tab when opening files', help: touchLayout() ? 'Pin a tab to keep it.' : 'Double-click a tab to keep it.',
                       on: editor.reusePreview, set: reusePreview => saveEditorSettings({ reusePreview }) },
                   ] },
                   { title: 'Workspaces', rows: [{ kind: 'own', id: 'open-in', piece: <OpenInSettings /> }] },
-                  { title: 'Confirmations', help: 'Fire asks before each of these.', rows: [
+                  { title: 'Confirmations', rows: [
                     tabPrefs && setTabPreferences && { kind: 'switch', name: 'Closing a pinned tab', on: tabPrefs.confirmPinned,
                       set: confirmPinned => setTabPreferences({ ...tabPrefs, confirmPinned }) },
                     tabPrefs && setTabPreferences && { kind: 'switch', name: 'Closing an active chat or terminal', on: tabPrefs.confirmActive,

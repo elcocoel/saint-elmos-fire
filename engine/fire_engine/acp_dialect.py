@@ -8,17 +8,23 @@ there and names no app.
 """
 from __future__ import annotations
 
+import ipaddress
+import logging
 import os
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from urllib.parse import parse_qsl, urlsplit
 
 import yaml
 
 from fire_engine import acp_agents
+from saint_elmo_kit import approval_words
 from saint_elmo_kit.attached import own_words
-from saint_elmo_kit.tool_facts import ACP_KIND, changes_meta, output, patch_change, text_change
+from saint_elmo_kit.tool_facts import ACP_KIND, WORDS, changes_meta, output, patch_change, text_change
+
+logger = logging.getLogger("fire.acp")
 
 
 def dialect_of(agent: str, program: str | None = None) -> dict:
@@ -110,8 +116,24 @@ class Question:
     cancel: dict
     #: And when the user says no to it.
     decline: dict
-    #: The page the user's yes opens in their browser, for a question that is about one.
+    #: The page the user's yes opens on this computer, for one that can only finish here (``finishes_here``).
     link: str = ""
+    #: The app's own id of a page the user opens where they pressed, by which it says later that it is finished.
+    page: str = ""
+
+    async def reply(self, action: dict | None, open_link) -> dict:
+        """The app's reply for what came of it: AHP's ``chat/inputCompleted``, or None when the turn stopped. The page the
+        user's yes opens on this computer is opened first (``open_link``)."""
+        if action is None or action.get("response") == "cancel":
+            return self.cancel
+        reply = self.accept(action.get("answers") or {}) if action.get("response") == "accept" else self.decline
+        if self.link and reply != self.decline:
+            try:
+                await open_link(self.link)
+            except OSError as exc:  # no browser took it: the server hears that nobody saw its page
+                logger.warning("a link was not opened: %s", exc)
+                return self.cancel
+        return reply
 
 
 def _choices(field: dict) -> list[dict] | None:
@@ -190,10 +212,10 @@ def form_question(params: dict, dialect: dict) -> Question | None:
         if kind == "array" and choices is None:
             return None
         title, words = str(field.get("title") or "").strip(), str(field.get("description") or "").strip()
-        # its title is the card's heading; the form's own words open the first card, or stand in for a field with none
-        shared = message if not questions or not words else ""
+        # each card asks its own question; the form's words open the first, and are the question of a field on its own
+        own = words or ("" if message and len(fields) - len(others) == 1 else title or key)
         question = {"id": key, "required": key in required, **({"title": title} if title else {}),
-                    "message": "\n\n".join(dict.fromkeys(part for part in (shared, words) if part)) or title or "Question"}
+                    "message": "\n\n".join(dict.fromkeys(part for part in ("" if questions else message, own) if part))}
         default = field.get("default")
         if kind == "boolean":
             question["kind"] = "boolean"
@@ -216,7 +238,7 @@ def form_question(params: dict, dialect: dict) -> Question | None:
             key, field = question["id"], fields[question["id"]]
             picked, typed = given(answers.get(key))
             if question["kind"] not in ("single-select", "multi-select"):
-                if typed is not None:
+                if typed not in (None, ""):  # left empty is left out: as an email or an address, "" is a wrong one
                     content[key] = typed
                 continue
             if typed is not None and key in others:
@@ -236,35 +258,49 @@ def form_question(params: dict, dialect: dict) -> Question | None:
 
 
 def yes_or_no(params: dict) -> Question | None:
-    """A form with nothing to fill in: the server only wants a yes ("Delete all the notes?"), in MCP's own two words."""
+    """A form with nothing to fill in: the server only wants a yes ("Delete all the notes?")."""
     message = str(params.get("message") or "").strip()
     if not message:
         return None
     question = {"id": "answer", "kind": "single-select", "message": message, "required": True,
-                "options": [{"id": "accept", "label": "Accept"}, {"id": "decline", "label": "Decline"}]}
+                "options": [{"id": "accept", "label": approval_words.YES}, {"id": "decline", "label": approval_words.NO}]}
     no = {"action": "decline"}
     return Question({"questions": [question]},
                     lambda answers: {"action": "accept", "content": {}} if given(answers.get("answer"))[0] == ["accept"] else no,
                     {"action": "cancel"}, no)
 
 
+def _own_address(link: str) -> bool:
+    """Is this web address one only this computer answers (localhost, 127.0.0.1)?"""
+    try:
+        host = urlsplit(link).hostname or ""
+        return host == "localhost" or host.endswith(".localhost") or ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def finishes_here(link: str) -> bool:
+    """Can this page only finish on this computer: it is served here, or it comes back here (a sign-in whose
+    ``redirect_uri`` is this computer's)? On a phone it would never arrive."""
+    return _own_address(link) or any(_own_address(value) for _name, value in parse_qsl(urlsplit(link).query)
+                                     if value.startswith(("http://", "https://")))
+
+
 def link_question(params: dict) -> Question | None:
-    """A page the server wants the user to visit (a sign-in): its whole address to read, then theirs to open or not."""
+    """A page the server wants the user to visit (a sign-in): AHP's request with its ``url``, which the page shows and opens
+    as it does for an Orca chat. One that can only finish on this computer is a question, and the bridge opens it here."""
     link, message = str(params.get("url") or ""), str(params.get("message") or "").strip()
     if not link.startswith(("https://", "http://")):
         return None
-    question = {"id": "answer", "kind": "single-select", "message": message or "Open link", "required": True,
-                "options": [{"id": "accept", "label": "Open link", "description": link}, {"id": "decline", "label": "Decline"}]}
+    if not finishes_here(link):
+        return Question({"url": link, **({"message": message} if message else {})}, lambda _answers: {"action": "accept"},
+                        {"action": "cancel"}, {"action": "decline"}, page=str(params.get("elicitationId") or ""))
+    question = {"id": "answer", "kind": "single-select", "message": message or approval_words.PAGE_TITLE, "required": True,
+                "options": [{"id": "accept", "label": approval_words.OPEN, "description": link}, {"id": "decline", "label": approval_words.DENY}]}
     no = {"action": "decline"}
     return Question({"questions": [question]},
                     lambda answers: {"action": "accept"} if given(answers.get("answer"))[0] == ["accept"] else no,
                     {"action": "cancel"}, no, link)
-
-
-def words_question(message: str) -> Question:
-    """One line of the user's own; the reply is what they typed, empty when they left it."""
-    return Question({"questions": [{"id": "words", "kind": "text", "message": message, "required": True}]},
-                    lambda answers: str(given(answers.get("words"))[1] or "").strip(), "", "")
 
 
 def listed_question(params: dict, dialect: dict) -> Question | None:
@@ -328,13 +364,15 @@ def outcome_form(params: dict, dialect: dict) -> Question | None:
 
     def renamed(reply):
         return {"outcome": reply["action"], **{key: value for key, value in reply.items() if key != "action"}}
-    return Question(asked.request, lambda answers: renamed(asked.accept(answers)), renamed(asked.cancel), renamed(asked.decline),
-                    asked.link)
+    return replace(asked, accept=lambda answers: renamed(asked.accept(answers)), cancel=renamed(asked.cancel),
+                   decline=renamed(asked.decline))
 
 
 #: The requests an app asks the user with, by their method; those of its own are in its row (``questions``).
 QUESTIONS = {"elicitation/create": form_question, "cursor/ask_question": listed_question}
 OWN_QUESTIONS = {"words": worded_question, "form": outcome_form}
+#: MCP's word, which ACP carries, for a page the user has finished with; an app's own is in its row (``pageFinished``).
+PAGE_FINISHED = "elicitation/complete"
 
 
 def question_reader(method: str, dialect: dict) -> Callable[[dict, dict], Question | None] | None:
@@ -346,17 +384,17 @@ def question_reader(method: str, dialect: dict) -> Callable[[dict, dict], Questi
 
 #: The choices of an approval, in the order the card takes them: the first is the button it highlights, so that is "once".
 APPROVAL_KINDS = ("allow_once", "allow_always", "reject_once", "reject_always")
-#: What a choice is called whose app names it by ACP's word for it alone.
-APPROVAL_NAMES = {"allow_once": "Allow once", "allow_always": "Always allow", "reject_once": "Reject", "reject_always": "Always reject"}
 
 
 def approval_choices(options) -> list[dict]:
     """An app's choices for an approval (ACP's ``options``), whatever order it lists them in: once, wider, then no. Each
-    keeps the app's own kind, so a spoken yes is the one that allows once (voice_pipeline.voice_option)."""
-    asked = [choice for choice in options or [] if choice.get("kind") in APPROVAL_KINDS]
-    return [{"id": choice["optionId"], "label": APPROVAL_NAMES.get(choice["name"], choice["name"]), "kind": "approve" if choice["kind"].startswith("allow_") else "deny",
-             "_meta": {ACP_KIND: choice["kind"]}}
-            for choice in sorted(asked, key=lambda choice: APPROVAL_KINDS.index(choice["kind"]))]
+    keeps the app's own kind, so a spoken yes is the one that allows once (voice_pipeline.voice_option), and the mark that
+    the user's words can go with it (``WORDS``), which only a bridge of Fire's own sets. The names are the shared ones
+    (saint_elmo_kit/approval_words.py)."""
+    asked = sorted((choice for choice in options or [] if choice.get("kind") in APPROVAL_KINDS), key=lambda choice: APPROVAL_KINDS.index(choice["kind"]))
+    return [{"id": choice["optionId"], "label": label, "kind": "approve" if choice["kind"].startswith("allow_") else "deny",
+             "_meta": {ACP_KIND: choice["kind"], **({WORDS: words} if (words := (choice.get("_meta") or {}).get(WORDS)) else {})}}
+            for choice, label in zip(asked, approval_words.labels((choice["name"], choice["kind"]) for choice in asked))]
 
 
 #: The header an app's plan file opens with (YAML between two lines of dashes).
@@ -516,12 +554,13 @@ def call_of_approval(call: dict, running: dict, dialect: dict) -> str | None:
 # ── "/" commands ──
 
 def commands(rows, dialect: dict) -> list[dict]:
-    """The app's own "/" commands (ACP's ``availableCommands``) in the "/" list's form (pi-prompts.schema.json)."""
+    """The app's own "/" commands (ACP's ``availableCommands``) in the "/" list's form (pi-prompts.schema.json).
+    A name may be several words ("memory show"); one under a withheld command is withheld with it."""
     withheld = {*(dialect.get("withheldCommands") or []), (dialect.get("steerCommand") or {}).get("name")}
     out = {}
     for row in rows if isinstance(rows, list) else []:
-        name = row.get("name").strip().lstrip("/") if isinstance(row, dict) and isinstance(row.get("name"), str) else ""
-        if name and name not in withheld and not re.search(r"\s", name):
+        name = " ".join(row["name"].split()).lstrip("/") if isinstance(row, dict) and isinstance(row.get("name"), str) else ""
+        if name and withheld.isdisjoint((name, name.split(" ")[0])):
             out.setdefault(name, {"name": name, "kind": "command", "source": "extension",
                                   "description": str(row.get("description") or ""), "sourceInfo": {}})
     return list(out.values())

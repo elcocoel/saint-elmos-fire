@@ -11,9 +11,9 @@
 // every behaviour it had. Left out, the layout is Fire's own.
 'use client';
 
-import { ModeChoices } from '@elmo/first-run/frames';
+import { AppearanceChoice } from '@elmo/ui/AppearanceChoice';
 import { FINGER_HOLD } from '@elmo/ui/finger-hold';
-import { ThemePicker, pickerThemes } from '@elmo/ui/ThemePicker';
+import { pickerThemes } from '@elmo/ui/ThemePicker';
 import { createPortal } from 'react-dom';
 import { touchLayout } from '@elmo/ui/client-platform';
 import { usePopoverPlace } from '@elmo/ui/orca/components/native-chat/NativeChatPopover';
@@ -119,10 +119,9 @@ function AppearanceMenu({ trigger, onClose, onPairPhone, onSettings }: { trigger
   const menu = (
     <div className="fm-menu fm-appearance" role="menu" aria-label="Appearance" ref={ref}
       style={desktop && place && 'top' in place ? { position: 'fixed', left: place.left, top: place.top, bottom: 'auto', maxHeight: place.maxHeight } : undefined}>
-      <SurfaceHead icon={<CircleHalf aria-hidden="true" />} title="Appearance" onClose={onClose}>
-        <ModeChoices modes={manifest.appearanceProjection.modes} mode={appearance.mode} onMode={appearance.setMode} />
-      </SurfaceHead>
-      <ThemePicker themes={pickerThemes(manifest.themeCatalog)} current={appearance.themeId} mode={appearance.mode} onTheme={appearance.setTheme} />
+      <AppearanceChoice modes={manifest.appearanceProjection.modes} mode={appearance.mode} onMode={appearance.setMode}
+        themes={pickerThemes(manifest.themeCatalog)} current={appearance.themeId} onTheme={appearance.setTheme}
+        head={(modes) => <SurfaceHead icon={<CircleHalf aria-hidden="true" />} title="Appearance" onClose={onClose}>{modes}</SurfaceHead>} />
       <div className="fm-menu-head">Side panel</div>
       <div className="fm-option-row fm-menu-option" id="fm-appearance-model-line">
         <span>Model line</span>
@@ -255,7 +254,7 @@ export const CompanionShell = memo(function CompanionShell({
   const externalVisibility = useWorkspaceVisibility(!!renderSettings);
   const updateWorkspacePrefs = (patch: SidebarPreferences) => {
     const saved = { ...readSidebarPreferences(), [home]: { ...preferences, ...patch } };
-    if (!saveSidebarPreferences(saved)) lifecycle?.notify?.('Could not save workspace view.');
+    if (!saveSidebarPreferences(saved)) lifecycle?.notify?.('Not saved');
   };
   const [duplicatePins, setPins] = useState(() => {
     try { return window.localStorage.getItem('fire.sidebar.duplicate-pins') === 'true'; } catch { return false; }
@@ -671,7 +670,7 @@ export const CompanionShell = memo(function CompanionShell({
     files: (at) => {
       const view = sectionProps(rightSections.find((section) => section.id === 'explorer'), at);
       return view ? <HomeSectionBody {...view} projectName={at.bot.folder ?? at.bot.name} />
-        : <p className="fm-world-note">Files aren't available here.</p>;
+        : <p className="fm-world-note">No files here</p>;
     },
   } : null;
   const leftUsesCenter = !phone && !panelOverride && panelVisible && leftView?.view.centerDetail
@@ -961,7 +960,7 @@ export const CompanionShell = memo(function CompanionShell({
                     onClose={botFrame.close} current={selectedId}
                     onOpenChat={(id) => { setTerminal(undefined); onSelect(id); }}
                     listed={(id) => allChats(tree).some((chat) => chat.sessionId === id)}
-                    files={filesView ? <HomeSectionBody {...filesView} /> : <p className="fm-world-note">Files aren't available here.</p>} />
+                    files={filesView ? <HomeSectionBody {...filesView} /> : <p className="fm-world-note">No files here</p>} />
                 </BotFolderContext.Provider>
               </SidePanel> : null}
               <nav className="fm-context-rail" aria-label="Workspace sidebar">

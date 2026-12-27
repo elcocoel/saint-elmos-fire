@@ -20,7 +20,7 @@ function marks(of: TreeChat, voiceOn: boolean) {
   const root = renderer.root;
   return {
     dot: root.findAll((n) => n.props?.className === 'fm-dot').map((n) => n.props['data-s']),
-    unheard: root.findAll((n) => n.props?.title === 'Audio queued — select to play').length,
+    unheard: root.findAll((n) => n.props?.title === 'Reply waiting').length,
   };
 }
 

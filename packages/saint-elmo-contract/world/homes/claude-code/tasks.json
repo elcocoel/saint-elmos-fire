@@ -80,7 +80,7 @@
   },
   "states": {
     "noTarget": {
-      "title": "Select a Claude Code session."
+      "title": "Choose a session"
     },
     "empty": {
       "title": "No background tasks."
@@ -89,10 +89,10 @@
       "title": "Loading background tasks…"
     },
     "failed": {
-      "title": "Background tasks could not be refreshed."
+      "title": "Didn’t refresh"
     },
     "stale": {
-      "title": "This information may be out of date."
+      "title": "May be out of date"
     },
     "unavailable": {
       "title": "Background tasks are unavailable."

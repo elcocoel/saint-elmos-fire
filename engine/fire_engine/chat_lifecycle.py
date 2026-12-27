@@ -49,17 +49,17 @@ START_LAUNCH_SOURCE = "fire_engine_start"
 
 #: What "Open in Orca" can land on, and the one line Fire says when it does.
 OPEN_IN_ORCA_HINTS = {
-    "settings": "Opening Orca: Settings is in its menu (⌘,).",
-    "add-project": "Opening Orca: add the project with the + at the top of its sidebar.",
-    "sign-in": "Opening Orca: sign in under Settings › Accounts.",
-    "archive": "Opening Orca on this workspace: archive it from the workspace's menu.",
-    "delete": "Opening Orca on this workspace: delete it from the workspace's menu.",
-    "show": "Opening Orca on this chat.",
+    "settings": "Opening Orca. Settings: ⌘,",
+    "add-project": "Opening Orca. Add it with the +",
+    "sign-in": "Opening Orca. Sign in under Settings › Accounts",
+    "archive": "Opening Orca. Archive it from its menu",
+    "delete": "Opening Orca. Delete it from its menu",
+    "show": "Opening Orca…",
     # Orca Bots: creating and setting up a bot stay in Orca; Fire opens it on the bot's Home.
-    "bot": "Opening Orca on this bot: set it up there.",
+    "bot": "Opening Orca. Set the bot up there",
     # The usage meter (fire_engine/usage_routes.py): accounts and history stay in Orca's settings.
-    "accounts": "Opening Orca: switch or add accounts under Settings › Accounts.",
-    "usage": "Opening Orca: usage details and history are in its Settings (⌘,).",
+    "accounts": "Opening Orca. See Settings › Accounts",
+    "usage": "Opening Orca. Usage is in Settings (⌘,)",
 }
 
 
@@ -274,7 +274,7 @@ class ChatLifecycle:
         page = await history(session_id, 1)
         working = bool(page.get("working"))
         if working and not stop:
-            raise CloseNeedsConfirm("The chat is working: closing it stops the agent.")
+            raise CloseNeedsConfirm("Closing it stops the agent")
         results = await asyncio.gather(
             rpc.call("agentSession.close", {"sessionId": session_id}, timeout_s=WRITE_TIMEOUT_S),
             rpc.call("session.tabs.close", close_tab, timeout_s=WRITE_TIMEOUT_S),
@@ -301,7 +301,7 @@ class ChatLifecycle:
     async def models(self, rpc, agent: str, worktree: str, *, handoff: bool = False) -> dict:
         """agentSession.modelCatalog for one agent in one workspace (read; Orca may list models)."""
         if agent not in await launchable_agents(rpc, worktree):
-            raise LifecycleRefused(f"{agent!r} cannot start a chat in this workspace.")
+            raise LifecycleRefused(f"{agent} can’t start a chat here")
         catalog = await _call(rpc, "agentSession.modelCatalog", {"agent": agent, "worktree": worktree, "waitForListing": True},
                               timeout_s=60.0)
         models = []
@@ -357,9 +357,9 @@ class ChatLifecycle:
         if not worktree:
             raise LifecycleRefused("Choose a workspace.")
         if agent not in await launchable_agents(rpc, worktree):
-            raise LifecycleRefused(f"{agent!r} cannot start a chat in this workspace.")
+            raise LifecycleRefused(f"{agent} can’t start a chat here")
         if prompt is not None and len(prompt) > MAX_FIRST_MESSAGE:
-            raise LifecycleRefused("The first message is too long.")
+            raise LifecycleRefused("This message is too long")
         options = await self.launch_options(rpc, worktree, agent, model=model, effort=effort)
         params: dict[str, Any] = {
             "agent": agent,

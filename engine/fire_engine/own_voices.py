@@ -39,10 +39,10 @@ FORMATS = frozenset({"WAV", "WAVEX", "MP3", "FLAC", "OGG", "AIFF"})
 #: The WAV samples every platform's reader takes as they are; a rarer kind is written again as 16-bit.
 PLAIN_WAV = frozenset({"PCM_U8", "PCM_16", "PCM_24", "PCM_32", "FLOAT"})
 
-UNUSABLE = "Fire can't use this file. Choose a WAV, MP3, FLAC, OGG or AIFF recording."
-TOO_SHORT = f"This recording is too short. Choose one of at least {MIN_SECONDS} seconds."
-TOO_LONG = "This recording is too long. Choose one of at most 5 minutes."
-TAKEN = "There is already a voice called “{}”. Choose another name."
+UNUSABLE = "Choose a WAV, MP3, FLAC, OGG or AIFF"
+TOO_SHORT = f"Too short: at least {MIN_SECONDS} seconds"
+TOO_LONG = "Too long: at most 5 minutes"
+TAKEN = "“{}” already exists"
 
 #: What no file name may hold on one of the platforms, and Windows' device names.
 _NOT_IN_A_NAME = re.compile(r'[<>:"/\\|?*%#\x00-\x1f\x7f]')
@@ -101,7 +101,7 @@ def _write_roster(folder: Path, stem: str, entry: dict) -> None:
         voices = roster.setdefault("voices", {})
         voices[stem] = entry
     except (OSError, ValueError, AttributeError, TypeError) as exc:
-        raise Refused(f"{path.name} in your voices folder can't be read, so the voice was not added.", 409) from exc
+        raise Refused(f"Not added. {path.name} can’t be read", 409) from exc
     descriptor, temporary = tempfile.mkstemp(dir=folder, prefix=".roster-", suffix=".tmp")
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
@@ -121,12 +121,12 @@ def add(data: bytes, name: str, language: str) -> dict:
     """Copy a recording into the user's voices folder. Raises ``Refused`` with the line to show."""
     folder = chatterbox.own_folder()
     if folder is None:
-        raise Refused("This Fire has no folder for voices.", 503)
+        raise Refused("No voices folder", 503)
     name = unicodedata.normalize("NFC", re.sub(r"\s+", " ", name)).strip()
     if not name or len(name) > MAX_NAME:
-        raise Refused(f"Give the voice a name of at most {MAX_NAME} characters.")
+        raise Refused(f"Name it, up to {MAX_NAME} characters")
     if language not in chatterbox.LANGUAGES:
-        raise Refused("Choose the voice's language.")
+        raise Refused("Choose a language")
     sound, stem = _as_wav(data), _file_name(name)
     with _adding:
         if _taken(name, stem, folder):
@@ -177,7 +177,7 @@ def mount(app: FastAPI, *, door: str) -> None:
             return refused(str(exc), exc.status)
         except OSError as exc:
             logger.warning("own voices: could not write the recording: %s", exc)
-            return refused("The voice could not be saved.", 500)
+            return refused("Voice not saved", 500)
 
     @app.post("/api/own-voices/show")
     async def show_folder(request: Request):
@@ -190,7 +190,7 @@ def mount(app: FastAPI, *, door: str) -> None:
             desktop_platform.refuse_opening("folders")
             await run_open(str(_ensure(folder)))  # its exit status says nothing: Windows' Explorer ends with 1 when it opened
         except OSError:
-            return refused("The file manager could not open the folder.", 422)
+            return refused("The folder didn’t open", 422)
         return {"ok": True}
 
 

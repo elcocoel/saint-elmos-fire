@@ -63,9 +63,9 @@ test('a choice that wasn’t saved says so and changes nothing', async () => {
 });
 
 test('its download failed: its languages stay, and why stands under the row with Copy', () => {
-  const failed = { id: 'whisper', state: 'failed', bytesDone: 0, bytesTotal: 2, error: 'Fire can’t reach the internet. Check your connection, then press Retry.', errorDetails: 'gaierror' } as Download;
+  const failed = { id: 'whisper', state: 'failed', bytesDone: 0, bytesTotal: 2, error: 'No internet', errorDetails: 'gaierror' } as Download;
   const view = render(data(true, false), [failed]);
-  assert.match(view.text(), /Danish, Hindi.*Download · 868 MB.*Fire can’t reach the internet\. Check your connection, then press Download\..*Copy error/);
+  assert.match(view.text(), /Danish, Hindi.*Download · 868 MB.*No internet.*Copy error/);
   assert.doesNotMatch(view.text(), /gaierror/);
   assert.equal(view.button('pick')!.findAll((n) => n.type === 'button').length, 1, 'Copy is no button in a button');
 });

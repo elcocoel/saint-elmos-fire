@@ -18,6 +18,6 @@ export async function workspaceCommand(command: SidebarCommand, fetcher: Fetch =
     body: JSON.stringify(command.action === 'preferences' ? command.preferences : fields),
   });
   const body = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(body?.error || 'Orca could not apply the workspace change.');
+  if (!response.ok) throw new Error(body?.error || 'Not saved');
   return body ?? {};
 }

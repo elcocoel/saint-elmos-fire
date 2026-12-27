@@ -61,12 +61,12 @@ export function deliveries(settings: NotificationSettings, notice: Notice, prese
 }
 
 export const lines: Record<Kind, string> = {
-  finished: 'An agent finished its task.',
-  needsInput: 'An agent needs your input.',
-  error: 'An agent ran into an error.',
-  terminalBell: 'A background terminal rang its bell.',
-  alert: 'An app needs your attention.',
-  test: 'This is a test notification from Fire.',
+  finished: 'Finished',
+  needsInput: 'Needs you',
+  error: 'Ran into an error',
+  terminalBell: 'Terminal bell',
+  alert: 'Needs you',
+  test: 'A test from Fire',
 };
 
 /** A system notification's body: for an Orca chat waiting on a question, Orca's own body naming it

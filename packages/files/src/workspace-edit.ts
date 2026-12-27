@@ -94,14 +94,14 @@ export async function workspaceEditCall<T>(workspace: string, command: string, f
     body: JSON.stringify({ ...fields, worktree: workspace }),
   });
   const data = await reply.json().catch(() => null);
-  if (!reply.ok) throw new Error(data?.message || 'Orca could not complete the file action.');
+  if (!reply.ok) throw new Error(data?.message || 'That didn’t work');
   return data as T;
 }
 
 export async function readEditableFile(workspace: string, relativePath: string, signal?: AbortSignal) {
   const reply = await workspaceEditCall<{ content?: string; truncated?: boolean }>(workspace, 'files.workspaceRead', { relativePath }, signal);
-  if (typeof reply?.content !== 'string' || reply.truncated) throw new Error('The complete file is unavailable.');
-  if (reply.content.includes('\uFFFD')) throw new Error('The file could not be read as lossless UTF-8.');
+  if (typeof reply?.content !== 'string' || reply.truncated) throw new Error('The file didn’t load');
+  if (reply.content.includes('\uFFFD')) throw new Error('This text can’t be edited here');
   return reply.content;
 }
 
@@ -109,5 +109,5 @@ export async function saveEditableFile(workspace: string, relativePath: string, 
   const reply = await workspaceEditCall<{ ok?: boolean }>(workspace, 'files.writeIfUnchanged', {
     relativePath, content, diskPrecondition: { expectedSignature: diskSignature(previous), requireLosslessUtf8: true },
   });
-  if (reply?.ok !== true) throw new Error('Orca could not confirm the save.');
+  if (reply?.ok !== true) throw new Error('Maybe not saved. Look again');
 }

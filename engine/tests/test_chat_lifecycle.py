@@ -318,7 +318,7 @@ def test_windows_open_in_orca_without_orca_is_the_routes_refusal(make, windows_o
     on_windows(monkeypatch)
     with TestClient(guard, base_url=BASE) as client:
         refused = client.post("/api/orca/open", json={"action": "settings"}, headers=ORIGIN)
-    assert refused.status_code == 400 and refused.json() == {"ok": False, "error": "Orca isn't installed on this computer."}
+    assert refused.status_code == 400 and refused.json() == {"ok": False, "error": "Orca isn’t installed"}
     assert launched == []
 
 
@@ -333,7 +333,7 @@ def test_windows_open_in_orca_launch_failure_is_not_absence(make, windows_orca, 
     monkeypatch.setattr(connection_setup.desktop, "launch_outside", refuse)
     with TestClient(guard, base_url=BASE) as client:
         refused = client.post("/api/orca/open", json={"action": "settings"}, headers=ORIGIN)
-    assert refused.status_code == 400 and refused.json() == {"ok": False, "error": "Orca couldn't be opened."}
+    assert refused.status_code == 400 and refused.json() == {"ok": False, "error": "Orca didn’t open"}
 
 
 def test_writes_need_the_pages_origin(make):

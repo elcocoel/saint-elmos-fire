@@ -151,7 +151,7 @@ def test_backup_failure_aborts_batch_and_restores_server(profile, monkeypatch):
     stop.assert_awaited_once_with(123)
     start.assert_awaited_once_with()
     wake.assert_awaited_once_with()
-    assert str(error.value) == "Orca could not back up your profile. Your settings were left unchanged."
+    assert str(error.value) == "No backup made. Nothing changed"
 
 
 def test_backup_export_returning_without_a_file_cannot_write(profile, tmp_path):
@@ -168,7 +168,7 @@ def test_backup_export_returning_without_a_file_cannot_write(profile, tmp_path):
     (app / bundle / "persistence").symlink_to(orca / bundle / "persistence")
     writer = Path("Contents/Resources/orcad-template")
     (app / writer).symlink_to(orca / writer)
-    with pytest.raises(OrcaUnavailable, match="could not back up your profile"):
+    with pytest.raises(OrcaUnavailable, match="No backup made"):
         asyncio.run(write_batch(profile, app))
     assert saved_state(db) == before
 

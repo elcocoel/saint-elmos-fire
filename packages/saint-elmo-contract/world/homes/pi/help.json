@@ -9,6 +9,6 @@
       {"field":"description","format":"text","label":"Description","when":{"field":"group","in":["Slash commands"]}},
       {"field":"argumentHint","format":"mark","label":"Arguments"}]}}],
   "detail":{"blocks":[]},"actions":[],
-  "states":{"empty":"No keyboard shortcuts or commands were reported.","noMatches":"No shortcuts or commands match.","loading":"Loading keyboard shortcuts…",
-    "unavailable":"Pi could not read keyboard shortcuts.","previewEmpty":"No details.","actionFailed":"Pi could not complete the action."}
+  "states":{"empty":"No shortcuts or commands","noMatches":"No shortcuts or commands match.","loading":"Loading keyboard shortcuts…",
+    "unavailable":"Didn’t load","previewEmpty":"No details.","actionFailed":"Pi could not complete the action."}
 }

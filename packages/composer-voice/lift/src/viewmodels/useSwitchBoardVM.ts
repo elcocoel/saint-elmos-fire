@@ -160,6 +160,10 @@
 //  33. A chat whose app hasn't answered yet (27 Dec). `selectOrcaChat` answers true for it, so whoever asked can ask again
 //      (Fire: lane-follows-pane.ts). An app's refusal is still shown and never retried.
 //  34. A chat is labelled with its app's name (26 Dec): an app's id can differ from its name ("cursor" is Grok Build).
+//  35. No program words over the composer (27 Dec). The read of what a chat has said (src/missed-speech.ts) is asked again
+//      while the chat's app is still starting, says one plain line only after that, and takes it back once a read gets
+//      through; any other failure that is only the browser's name for it shows its plain line (src/failure-details.ts).
+//  36. Its lines are two to five words (27 Dec).
 'use client';
 
 import type { DraftCompositionTarget } from '../../../src/draft-composition-target';
@@ -207,7 +211,9 @@ import { subscribeAskedToHear } from '@/shared/voice-web/playback-authority';
 import { useMessageSpeechPlayback } from '@/lib/voice/use-message-speech-playback';
 import { voiceCloseNotice } from '@/lib/voice/voice-close-notice';
 import { describeError } from '@/lib/errors';
+import { failureLine } from '../../../src/failure-details';
 import { microphoneFailure } from '../../../src/microphone-failure';
+import { createMissedSpeechReader, MISSED_SPEECH } from '../../../src/missed-speech';
 import { voiceSubprotocols } from '@/lib/voice/edge-ws';
 import {
   fireConversationRuntime,
@@ -354,7 +360,7 @@ function orcaChatProfile(chat: OrcaChat): AgentProfile {
 const EMPTY_DRAFT: FireComposerDraft = Object.freeze({ value: '', attachments: [] }) as FireComposerDraft;
 /** Modification 13: how long a send waits for its chat's uploads to finish. */
 const SEND_UPLOAD_WAIT_MS = 120_000;
-const UPLOAD_STILL_RUNNING = 'An attachment is still uploading. Send again once it has finished.';
+const UPLOAD_STILL_RUNNING = 'Still uploading';
 type DraftAttachment = FireComposerDraft['attachments'][number];
 const EMPTY_TURNS: Turn[] = [];
 const EMPTY_SESSION_SUMMARIES: SessionSummary[] = [];
@@ -528,6 +534,26 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
     },
     [],
   );
+  /** Modification 35: a chat's speech read, again while its app starts; its line leaves when a read gets through. */
+  const missedSpeechRef = useRef<ReturnType<typeof createMissedSpeechReader> | null>(null);
+  missedSpeechRef.current ??= createMissedSpeechReader((error) => describeError(error, 'no reason given'));
+  useEffect(() => () => missedSpeechRef.current?.stop(), []);
+  const readMissedSpeech = useCallback((endpoint: AgentEndpoint, sessionKey: string) => {
+    const conversationKey = voiceSessionKey(endpoint, sessionKey);
+    const scope = sessionScopeKey(endpoint, sessionKey);
+    missedSpeechRef.current?.read(
+      conversationKey,
+      () => recoverConversationSpeech(createSpeechTransport(endpoint), conversationKey, sessionKey),
+      (line) => {
+        if (line !== null) { setSessionError(endpoint, sessionKey, line); return; }
+        setErrorBySession((prev) => {
+          if (prev[scope] !== MISSED_SPEECH) return prev;
+          const { [scope]: _, ...rest } = prev;
+          return rest;
+        });
+      },
+    );
+  }, [setSessionError]);
   /** Modification 32: what a session said of its microphone; the error its start ends on is the same one, raw. */
   const microphoneSaidRef = useRef(new WeakMap<object, string>());
   /** Modification 27: why a chat's message box holds words nobody typed, until they are sent or the row is dismissed. */
@@ -684,7 +710,7 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
       ]);
       setCompanionError((current) => (current?.startsWith(ORCA_CHATS_UNAVAILABLE) ? null : current));
     } catch (error) {
-      setCompanionError(`${ORCA_CHATS_UNAVAILABLE} ${describeError(error, '')}`.trim());
+      setCompanionError(`${ORCA_CHATS_UNAVAILABLE} ${failureLine(error, '')}`.trim());
     }
   }, []);
   useEffect(() => { void refreshOrcaChats(); }, [refreshOrcaChats]);
@@ -1169,36 +1195,9 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
     const sessionKey = activeSessionByEndpoint[selectedEndpoint];
     if (!selectedEndpoint || !sessionKey || sessionKey.startsWith('new:')) return;
     const conversationKey = voiceSessionKey(selectedEndpoint, sessionKey);
-    let cancelled = false;
-    void recoverConversationSpeech(
-      createSpeechTransport(selectedEndpoint),
-      conversationKey,
-      sessionKey,
-    ).then(
-      (admitted) => {
-        if (!cancelled && admitted > 0) {
-          console.info('[voice] recovered speech segments', { conversationKey, admitted });
-        }
-      },
-      (error: unknown) => {
-        // A recovery that could not RUN is not a conversation with no speech.
-        // Reported to the operator, because the whole durable half being dead
-        // once looked exactly like "there was nothing to recover".
-        if (cancelled) return;
-        setSessionError(
-          selectedEndpoint,
-          sessionKey,
-          `Voice: could not read this conversation's speech — ${describeError(
-            error,
-            'the speech authority did not answer.',
-          )}`,
-        );
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [activeSessionByEndpoint, selectedEndpoint, setSessionError]);
+    readMissedSpeech(selectedEndpoint, sessionKey);
+    return () => missedSpeechRef.current?.stop(conversationKey);
+  }, [activeSessionByEndpoint, selectedEndpoint, readMissedSpeech]);
 
   // ── control facets and their acknowledgement ──────────────
   const stopConversationOutput = useCallback(
@@ -1247,13 +1246,13 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
       const text =
         ack.outcome === 'no_live_turn'
           ? droppedAudio
-            ? 'Nothing was running. Queued audio dropped.'
-            : 'Nothing was running here.'
+            ? 'Speech stopped'
+            : 'Nothing was running'
           : ack.outcome === 'accepted'
-            ? 'Stop accepted. Waiting for the runtime to confirm.'
+            ? 'Stopping…'
             : endedReasoning
-              ? 'Stopped. The turn was cancelled.'
-              : 'Stopped speaking. The turn is still running.';
+              ? 'Stopped'
+              : 'Speech stopped. Still working';
       noteSessionEvent(endpoint, sessionKey, {
         level: ack.outcome === 'no_live_turn' ? 'warn' : 'info',
         code: ack.outcome === 'no_live_turn' ? 'no_live_turn' : ack.facet,
@@ -1657,36 +1656,13 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
         // What the engine logged and didn't send (muted, or commentary at the settle) comes back as history, with Play.
         onOutputEnd: () => {
           if (sessionRef.current.startsWith('new:')) return;
-          void recoverConversationSpeech(
-            createSpeechTransport(endpoint),
-            voiceSessionKey(endpoint, sessionRef.current),
-            sessionRef.current,
-          ).catch((error: unknown) => {
-            setSessionError(
-              endpoint,
-              sessionRef.current,
-              `Voice: could not read this reply's speech — ${describeError(error, 'the speech authority did not answer.')}`,
-            );
-          });
+          readMissedSpeech(endpoint, sessionRef.current);
         },
         onTransportRestored: () => {
           if (voiceRecoveryRef.current?.session === session) voiceRecoveryRef.current = null; // modification 19
           setVoiceTransportNotice(endpoint, sessionRef.current, null);
           if (sessionRef.current.startsWith('new:')) return;
-          void recoverConversationSpeech(
-            createSpeechTransport(endpoint),
-            voiceSessionKey(endpoint, sessionRef.current),
-            sessionRef.current,
-          ).catch((error: unknown) => {
-            setSessionError(
-              endpoint,
-              sessionRef.current,
-              `Voice: could not recover speech after reconnect — ${describeError(
-                error,
-                'the speech authority did not answer.',
-              )}`,
-            );
-          });
+          readMissedSpeech(endpoint, sessionRef.current);
         },
         onClose: (observation) => {
           socketOpen = false;
@@ -1835,38 +1811,11 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
       // this safe on first bind and every replacement: durable sequence dedupe
       // admits each segment once.
       if (!sessionRef.current.startsWith('new:')) {
-        const conversationKey = voiceSessionKey(endpoint, sessionRef.current);
-        void recoverConversationSpeech(
-          createSpeechTransport(endpoint),
-          conversationKey,
-          sessionRef.current,
-        ).then(
-          (admitted) => {
-            if (admitted > 0) {
-              console.info('[voice] recovered speech after transport bind', {
-                conversationKey,
-                admitted,
-              });
-            }
-          },
-          (error: unknown) => {
-            // Modification 19: a phone's session that never reached the door is gone already; the next one that
-            // opens reads the speech again.
-            if (phoneShell && sessionsRef.current.get(conversationKey) !== session) return;
-            setSessionError(
-              endpoint,
-              sessionRef.current,
-              `Voice: could not recover speech after reconnect — ${describeError(
-                error,
-                'the speech authority did not answer.',
-              )}`,
-            );
-          },
-        );
+        readMissedSpeech(endpoint, sessionRef.current);
       }
       return session;
     },
-    [activeSessionByEndpoint, cancelVoiceRecovery, conversationOf, createSession, draftId, endHeardFor, finishCapture, getBabelToken, holdForRoute, joinHeld, noteCompanionNotice, noteSpeechFor, ownsSharedVoiceSlots, phoneShell, profiles, resolveUtterance, runtime, setSessionError, setSpeakTargetBoth, setVoiceTransportNotice, speechPipeline, voiceControls, workspaceRealm]
+    [activeSessionByEndpoint, cancelVoiceRecovery, conversationOf, createSession, draftId, endHeardFor, finishCapture, getBabelToken, holdForRoute, joinHeld, noteCompanionNotice, noteSpeechFor, ownsSharedVoiceSlots, phoneShell, profiles, readMissedSpeech, resolveUtterance, runtime, setSessionError, setSpeakTargetBoth, setVoiceTransportNotice, speechPipeline, voiceControls, workspaceRealm]
   );
 
   // ── capture attempt, startListening, stopListening ────────
@@ -1904,7 +1853,7 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
     const sessionKey = activeSessionByEndpoint[endpoint];
     const session = buildSession(endpoint);
     if (!session) {
-      setSessionError(endpoint, sessionKey, 'This agent does not declare audio capability.');
+      setSessionError(endpoint, sessionKey, 'This agent has no voice');
       return false;
     }
     setSessionError(endpoint, sessionKey, null);
@@ -1955,7 +1904,7 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
       setSessionError(
         endpoint,
         sessionKey,
-        microphoneSaidRef.current.get(session) ?? `Voice: ${describeError(err, 'Failed to start the voice session.')}`,
+        microphoneSaidRef.current.get(session) ?? failureLine(err, 'Voice didn’t start'),
       );
       if (sessionsRef.current.size === 0) {
         setIsListening(false);
@@ -2022,7 +1971,7 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
       setSessionError(
         selectedEndpoint,
         activeSessionKey,
-        `Voice ID: ${describeError(error, 'Failed to update Voice ID.')}`,
+        failureLine(error, 'Voice ID didn’t change'),
       );
     }
   }, [activeSessionKey, selectedEndpoint, setSessionError, voiceIdStatus]);
@@ -2368,7 +2317,7 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
     } catch (error) {
       putBack();
       giveBack();
-      setSessionError(endpoint, sessionKey, describeError(error, 'The message was not sent.'));
+      setSessionError(endpoint, sessionKey, failureLine(error, 'Not sent'));
       return false;
     } finally {
       setSendInFlight(false);
@@ -2427,7 +2376,7 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
         return true;
       } catch (error) {
         giveBack();
-        setSessionError(endpoint, sessionKey, describeError(error, 'The message was not sent.'));
+        setSessionError(endpoint, sessionKey, failureLine(error, 'Not sent'));
         return false;
       } finally {
         setSendInFlight(false);
@@ -2471,7 +2420,7 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
         }
         return true;
       } catch (error) {
-        setSessionError(endpoint, sessionKey, describeError(error, 'The message was not sent.'));
+        setSessionError(endpoint, sessionKey, failureLine(error, 'Not sent'));
         return false;
       } finally {
         setSendInFlight(false);
@@ -2497,7 +2446,7 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
         }
         return true;
       } catch (error) {
-        setSessionError(endpoint, chat.sessionId, describeError(error, QUEUE_WRITE_FAILED[action]));
+        setSessionError(endpoint, chat.sessionId, failureLine(error, QUEUE_WRITE_FAILED[action]));
         return false;
       }
     },
@@ -2698,7 +2647,7 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
     try {
       result = await resendSpoken(sessionId, text, key ? { held: key } : {});
     } catch (error) {
-      result = { ok: false, error: describeError(error, 'The message was not sent.') };
+      result = { ok: false, error: failureLine(error, 'Not sent') };
     }
     if (!result.ok) {
       update({ state: 'unsent', reason: result.error, ...(key ? { key } : {}) });
@@ -2994,10 +2943,10 @@ export function useSwitchBoardVM(props: Props = {}) {
   return useWithSelectedDraft(useSwitchBoardWindow(props));
 }
 
-const ORCA_CHATS_UNAVAILABLE = 'The Orca chat list is unavailable.';
+const ORCA_CHATS_UNAVAILABLE = 'Orca’s chats didn’t load.';
 /** Modification 10: what the attention row says when the engine could not be reached for a queue action. */
 const QUEUE_WRITE_FAILED = {
-  send: 'The message was not sent.',
-  delete: 'The message was not deleted.',
-  resume: 'The queue did not resume.',
+  send: 'Not sent',
+  delete: 'Not deleted',
+  resume: 'Still paused',
 } as const;

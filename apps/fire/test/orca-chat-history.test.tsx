@@ -111,7 +111,7 @@ test("Settings › Agents' row: Orca's title, badges and switch", async (t) => {
 test("the row on a host without the switch says Orca's update line, and an empty history shows no size", async (t) => {
   const renderer = await row(t, { usage: { bytes: 0 }, settings: {}, supported: false, writable: false });
   const text = texts(renderer.root);
-  assert.ok(text.includes(`Update Orca on ${localHostLabel()} to use this setting there.`));
+  assert.ok(text.includes(`Update Orca on ${localHostLabel()} first`));
   assert.ok(!text.includes('Chat history:'));
   assert.equal(renderer.root.findByProps({ role: 'switch' }).props.disabled, true);
 });

@@ -469,8 +469,8 @@ test("the only app can't be reached: the panel says its reason, not that no app 
 test('Orca closed: the panel says that it is not open, beside its own button', async () => {
   store.clear();
   pickHome('orca');
-  const error = "Orca isn't open. Open it and its chats come back here.";
-  answer = { homes: [{ ...ORCA, state: 'not connected', reason: 'Open Orca to bring your chats here.', action: 'open-orca' }], setup: { message: MESSAGE } };
+  const error = "Orca is closed. Open it";
+  answer = { homes: [{ ...ORCA, state: 'not connected', reason: 'Orca is closed', action: 'open-orca' }], setup: { message: MESSAGE } };
   let r!: R;
   act(() => {
     r = TestRenderer.create(
@@ -490,11 +490,11 @@ test('an app that waits for its sign-in is named, so its line is not read with t
   store.clear();
   answer = { homes: [
     { id: 'one', name: 'One', agent: 'one', state: 'available', reason: 'Use this agent in Fire.', action: 'connect', builtIn: true },
-    { id: 'two', name: 'Two', agent: 'two', state: 'available', reason: 'Finish signing in to connect this account.', action: 'signing-in', builtIn: true },
+    { id: 'two', name: 'Two', agent: 'two', state: 'available', reason: 'Finish signing in', action: 'signing-in', builtIn: true },
   ] };
   const r = await mount();
   try {
-    assert.match(textOf(r.root.findByProps({ className: 'fm-empty' })), /Connect One.*TwoFinish signing in to connect this account\.Try again/);
+    assert.match(textOf(r.root.findByProps({ className: 'fm-empty' })), /Connect One.*TwoFinish signing inTry again/);
   } finally {
     act(() => r.unmount());
   }
@@ -508,7 +508,7 @@ test('no app connected at all: the panel says so, and the + opens the card when 
   try {
     const empty = r.root.findAll((n) => n.props.className === 'fm-empty');
     assert.equal(empty.length, 1);
-    assert.equal(textOf(empty[0]), 'No app is connectedConnect one with Setup on the rail.');
+    assert.equal(textOf(empty[0]), 'No app is connectedConnect one in Setup');
     assert.equal(r.root.findAll((n) => n.type === 'button' && n.props['data-home']).length, 0, 'no app icons');
     assert.equal(addButton(r), undefined, 'homes off and nothing to connect: no +');
     assert.equal(pickedHome(), 'orca', 'nothing to fall back to: the pick stays (per-app stores never meet an empty app)');

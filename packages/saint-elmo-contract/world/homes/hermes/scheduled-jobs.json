@@ -26,7 +26,7 @@
     "entity": "automationBlueprint", "family": "automations", "label": "Blueprints",
     "title": "name", "excerpt": "description", "caption": "profile", "scope": "workspace",
     "action": "blueprint", "startAction": "create", "chooseLabel": "Start from",
-    "defaultLabel": "Custom cron", "unavailable": "Hermes could not load blueprints."
+    "defaultLabel": "Custom cron", "unavailable": "Didn’t load"
   },
   "detail": {
     "initial": "first",
@@ -59,7 +59,7 @@
           {"label": "Started", "field": "at", "format": "time"}
         ],
         "empty": "No runs yet.",
-        "unavailable": "Hermes could not load recent runs.",
+        "unavailable": "Didn’t load",
         "loading": "Loading recent runs…"
       }
     ]
@@ -116,7 +116,7 @@
     "loading": "Loading scheduled jobs…",
     "empty": "No jobs are scheduled.",
     "noMatches": "No jobs match this search.",
-    "unavailable": "Hermes scheduled jobs are unavailable.",
+    "unavailable": "Didn’t load",
     "previewEmpty": "No runs yet.",
     "actionFailed": "Hermes could not confirm the scheduled job change."
   }

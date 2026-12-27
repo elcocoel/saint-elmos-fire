@@ -24,10 +24,11 @@ and the press goes on to the control). So:
 
 * the card routes act on **any chat this door may show**, the selected one or one in another pane (403 outside
   FIRE_ALLOWED_CHATS, 404 for a card that isn't queued now); before A11 only the selected chat's (409);
-* ``POST /api/chats/{chat}/approvals/{itemId}`` ``{optionId}``: Orca's approval card's answer for that chat
+* ``POST /api/chats/{chat}/approvals/{itemId}`` ``{optionId, words?}``: Orca's approval card's answer for that chat
   (``agentSession.respondToApproval`` with the item's current revision), the watched pane's twin of ``/api/consent``
   (which answers the selected chat's, and Fire's spoken yes and no). 409 once it no longer waits, 400 for a choice it
-  doesn't offer.
+  doesn't offer. ``words``: what the user wants instead, with the choice that refuses (``ChatLane._answer``); when the
+  answer went and they didn't, ``{ok: true, unsent: <why>}``. Every card's words come here, the selected chat's too.
 
 Fire's origin guard applies.
 """
@@ -37,13 +38,15 @@ from __future__ import annotations
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from fire_engine.lane import ChatLane, ChatNotAllowed
+from fire_engine.lane import ChatLane, ChatNotAllowed, WordsNotSent
 from fire_engine.orca_chat import OrcaCallError, payload_fingerprint
 from fire_engine.orca_rpc import OrcaUnavailable
 
 NOT_WAITING = "That request is no longer waiting."
-NOT_QUEUED = "That message is no longer queued."
+NOT_QUEUED = "No longer queued"
 BAD_REQUEST = "That queue request is not one Orca takes."
+#: What Orca's host takes of the words beside an answer (APPROVAL_DECLINE_WORDS_MAX_LENGTH).
+WORDS_MAX = 16 * 1024
 EDIT_ACTIONS = ("acquire", "renew", "release")
 
 
@@ -154,11 +157,14 @@ def mount(app: FastAPI, lane: ChatLane) -> None:
 
     @app.post("/api/chats/{chat}/approvals/{item_id}")
     async def approval_answer(chat: str, item_id: str, request: Request):
-        option_id = (await body_of(request) or {}).get("optionId")
-        if not isinstance(option_id, str) or not option_id.strip():
+        body = await body_of(request) or {}
+        option_id, words = body.get("optionId"), body.get("words", "")
+        if not isinstance(option_id, str) or not option_id.strip() or not isinstance(words, str) or len(words) > WORDS_MAX:
             return JSONResponse({"ok": False, "error": BAD_REQUEST}, status_code=400)
         try:
-            answered = await lane.answer_approval_in(chat, item_id, option_id)
+            answered = await lane.answer_approval_in(chat, item_id, option_id, words.strip())
+        except WordsNotSent as exc:
+            return {"ok": True, "unsent": str(exc)}
         except ValueError as exc:
             return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
         except (ChatNotAllowed, OrcaUnavailable, OrcaCallError) as exc:

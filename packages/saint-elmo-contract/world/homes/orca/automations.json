@@ -67,7 +67,7 @@
         "items": "runs", "key": "id", "title": "title", "titleFallback": "status",
         "leading": {"label": "Status", "field": "status", "format": "text", "values": {"pending": "Queued", "dispatching": "Starting", "dispatched": "Launched", "completed": "Done", "skipped_precheck": "Precheck skipped", "skipped_missed": "Skipped", "skipped_unavailable": "Unavailable", "skipped_needs_interactive_auth": "Needs credentials", "dispatch_failed": "Failed"}},
         "fields": [{"label": "Scheduled", "field": "scheduledFor", "format": "time"}],
-        "loading": "Loading runs…", "empty": "No runs yet.", "unavailable": "Run history is unavailable."},
+        "loading": "Loading runs…", "empty": "No runs yet.", "unavailable": "Didn’t load"},
       {"id": "prompt", "kind": "text", "label": "Prompt", "field": "prompt"}
     ],
     "variants": {"runs": {
@@ -94,7 +94,7 @@
         {"id": "prompt", "kind": "textarea", "label": "Prompt", "required": true},
         {"id": "agentId", "kind": "select", "label": "Agent", "required": true,
           "source": {"command": "automations.agentChoices", "items": "agents", "label": "label", "value": "id", "preferred": "preferred"}},
-        {"id": "model", "kind": "select", "label": "Model", "options": [{"label": "Agent default", "value": ""}],
+        {"id": "model", "presentation": "model", "effortField": "effort", "kind": "select", "label": "Model", "options": [{"label": "Agent default", "value": ""}],
           "source": {"command": "automations.agentChoices", "items": "models", "send": {"agent": "agentId"}, "label": "label", "value": "id", "match": {"agent": "agentId"}}},
         {"id": "effort", "kind": "select", "label": "Reasoning effort", "options": [{"label": "Default", "value": ""}],
           "source": {"command": "automations.agentChoices", "items": "efforts", "send": {"agent": "agentId"}, "label": "label", "value": "id",
@@ -137,7 +137,7 @@
         {"id": "prompt", "kind": "textarea", "label": "Prompt", "required": true, "defaultField": "prompt"},
         {"id": "agentId", "kind": "select", "label": "Agent", "required": true, "defaultField": "agent",
           "source": {"command": "automations.agentChoices", "items": "agents", "label": "label", "value": "id", "preferred": "preferred"}},
-        {"id": "model", "kind": "select", "label": "Model", "defaultField": "model", "options": [{"label": "Agent default", "value": ""}],
+        {"id": "model", "presentation": "model", "effortField": "effort", "kind": "select", "label": "Model", "defaultField": "model", "options": [{"label": "Agent default", "value": ""}],
           "source": {"command": "automations.agentChoices", "items": "models", "send": {"agent": "agentId"}, "label": "label", "value": "id", "match": {"agent": "agentId"}}},
         {"id": "effort", "kind": "select", "label": "Reasoning effort", "defaultField": "effort", "options": [{"label": "Default", "value": ""}],
           "source": {"command": "automations.agentChoices", "items": "efforts", "send": {"agent": "agentId"}, "label": "label", "value": "id",

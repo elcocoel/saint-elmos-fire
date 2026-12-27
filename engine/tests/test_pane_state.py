@@ -107,7 +107,7 @@ def test_a_card_no_longer_queued_in_an_unselected_chat_is_gone(two):
     chat.pages[0] = _page(cards=[CARD])
     gone = client.post(f"/api/chats/{SECOND}/queue/nope/send", headers=ORIGIN)
     moved = client.post(f"/api/chats/{SECOND}/queue/nope/move", json={"beforeMessageId": None}, headers=ORIGIN)
-    assert gone.status_code == 404 and gone.json()["error"] == "That message is no longer queued."
+    assert gone.status_code == 404 and gone.json()["error"] == "No longer queued"
     assert moved.status_code == 404 and chat.queued_actions == []
 
 
@@ -163,6 +163,42 @@ def test_an_approval_answer_is_refused_when_it_is_not_waiting_or_not_one_of_its_
     assert outside.status_code == 403
     assert client.post(f"/api/chats/{SECOND}/approvals/ap1", json={"optionId": "accept"}).status_code == 403
     assert chat.approvals == []
+
+
+def _plan(**body):
+    return {**APPROVAL, "body": {"kind": "approval", "title": "Finish planning?", "detail": "1. Dig.", "resolution": {"state": "pending"},
+                                 "subject": {"kind": "plan", "text": "1. Dig."}, "options": [
+                                     {"id": "allow", "label": "Approve"}, {"id": "deny", "label": "Keep planning", "intent": "reject_once"}], **body}}
+
+
+@pytest.mark.parametrize("which", [SECOND, THROWAWAY])
+def test_a_plans_words_go_inside_the_answer_of_an_app_that_takes_them(two, which):
+    client, chat, _lane = two
+    chat.pages[0] = _page(items=[_plan(declineFeedback=True)], actionable=["ap1"])
+    _select(client)
+    told = client.post(f"/api/chats/{which}/approvals/ap1", json={"optionId": "deny", "words": " Dig less\n"}, headers=ORIGIN)
+    assert (told.status_code, told.json()) == (200, {"ok": True})
+    assert chat.approvals == [(which, "ap1", 3, "deny", "Dig less")] and chat.sent == []
+
+
+def test_a_plans_words_follow_the_answer_of_an_app_that_takes_none(two):
+    client, chat, _lane = two
+    _select(client)
+    chat.pages[0] = _page(items=[_plan()], actionable=["ap1"])
+    told = client.post(f"/api/chats/{SECOND}/approvals/ap1", json={"optionId": "deny", "words": "Dig less"}, headers=ORIGIN)
+    assert told.json() == {"ok": True} and chat.approvals == [(SECOND, "ap1", 3, "deny")] and chat.sent == [(SECOND, "Dig less")]
+    chat.send_error = "Orca is busy."
+    unsent = client.post(f"/api/chats/{SECOND}/approvals/ap1", json={"optionId": "deny", "words": "Dig less"}, headers=ORIGIN)
+    assert (unsent.status_code, unsent.json()) == (200, {"ok": True, "unsent": "Orca is busy."}), "answered all the same"
+
+
+def test_words_go_only_with_the_choice_that_says_no(two):
+    client, chat, _lane = two
+    _select(client)
+    chat.pages[0] = _page(items=[_plan(declineFeedback=True)], actionable=["ap1"])
+    for body in ({"optionId": "allow", "words": "Dig less"}, {"optionId": "deny", "words": ["Dig"]}, {"optionId": "deny", "words": "x" * (16 * 1024 + 1)}):
+        assert client.post(f"/api/chats/{SECOND}/approvals/ap1", json=body, headers=ORIGIN).status_code == 400
+    assert chat.approvals == [] and chat.sent == []
 
 
 def test_the_selected_chat_s_approval_answers_through_the_same_route(two):

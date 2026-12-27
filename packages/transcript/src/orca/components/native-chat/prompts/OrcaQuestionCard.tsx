@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Question, X } from '@phosphor-icons/react';
 import { fieldAnswer, questionFields, questionResponse, type LiveRequest, type QuestionAnswer } from '@elmo/orca-client/chat-requests';
-import { TranscriptBox } from '../TranscriptBox';
+import { RequestActions, RequestButton, RequestField, RequestNote, RequestOption, RequestSteps, TranscriptRequestCard } from './RequestCard';
 
 /** The user picked or typed something here; a step that may stay empty, or that the app filled in, isn't answered yet. */
 const answered = (choice: { optionIds: readonly string[]; other: string; typed: boolean }) =>
@@ -48,7 +48,7 @@ export function OrcaQuestionCard({ request, app = 'Orca', onAnswer, onCancel }: 
     } catch (error) {
       gate.current = false;
       setBusy(false);
-      setError(error instanceof Error ? error.message : `${app} did not receive the answer.`);
+      setError(error instanceof Error ? error.message : `${app} didn’t get the answer`);
     }
   }
 
@@ -82,52 +82,36 @@ export function OrcaQuestionCard({ request, app = 'Orca', onAnswer, onCancel }: 
   }
 
   return (
-    <TranscriptBox>
-      <div ref={container} className="fm-agent-card fm-approval-card fm-question-card" role="group" data-surface-human-only=""
-        aria-label={field.label} aria-busy={busy} tabIndex={0}
-        onKeyDown={(event) => {
-          if (event.target !== container.current || event.nativeEvent.isComposing || busy) return;
-          const option = /^[1-9]$/.test(event.key) ? field.options[Number(event.key) - 1] : undefined;
-          if (option) {
-            event.preventDefault();
-            select(option.id);
-          }
-        }}>
-        {fields.length > 1 && <div className="fm-question-steps">
-          {fields.map((entry, index) => <button type="button" className="fm-approval-button" key={entry.id}
-            aria-current={step === index ? 'step' : undefined} data-primary={step === index ? 'true' : undefined}
-            disabled={busy} onClick={() => go(index)}>
-            {entry.header || `Step ${index + 1}`}{answered(choices[index]!) ? <Check aria-hidden /> : null}
-          </button>)}
-        </div>}
-        <div className="fm-agent-card-head fm-approval-head">
-          <span className="fm-agent-card-avatar" aria-hidden><Question /></span>
-          <p className="fm-approval-title">{field.label}</p>
-          <button className="fm-transcript-action" type="button" title="Cancel request" aria-label="Cancel request"
-            disabled={busy} onClick={() => void submit(onCancel)}><X aria-hidden /></button>
-        </div>
-        <div className="fm-agent-card-body fm-approval-body fm-question-body">
-          {field.options.map((option) => <button type="button" key={option.id} className="fm-question-option"
-            disabled={busy} aria-pressed={choice.optionIds.includes(option.id)} onClick={() => select(option.id)}>
-            <span>{option.label}</span>
-            {option.description && <small>{option.description}</small>}
-          </button>)}
-          {field.freeText && (field.freeText.multiline
-            ? <textarea aria-label="Type your answer" placeholder={field.freeText.placeholder ?? 'Type your answer'}
-                value={choice.other} disabled={busy} onChange={(event) => changeText(event.target.value)} />
-            : <input aria-label="Type your answer" placeholder={field.freeText.placeholder ?? 'Type your answer'}
-                value={choice.other} disabled={busy} onChange={(event) => changeText(event.target.value)} />)}
-          {error && <p role="alert" className="fm-approval-note">{error}</p>}
-          <div className="fm-approval-actions">
-            {!isLast ? <button type="button" className="fm-approval-button" data-primary="true" disabled={busy}
-              onClick={() => go(step + 1)}>{fieldAnswer(field, choice) ? 'Next' : 'Skip'}</button>
-              : <button type="button" className="fm-approval-button" data-primary="true"
-                  disabled={busy || (hasAny && !answer)} onClick={() => void (answer ? submit(() => onAnswer(answer)) : submit(onCancel))}>
-                  {busy ? 'Answering…' : hasAny ? 'Submit' : 'Skip'}
-                </button>}
-          </div>
-        </div>
-      </div>
-    </TranscriptBox>
+    <TranscriptRequestCard box={container} className="fm-question-card" data-surface-human-only="" title={field.label} intro={field.introduction}
+      aria-busy={busy} tabIndex={0} mark={<Question />}
+      onKeyDown={(event) => {
+        if (event.target !== container.current || event.nativeEvent.isComposing || busy) return;
+        const option = /^[1-9]$/.test(event.key) ? field.options[Number(event.key) - 1] : undefined;
+        if (option) {
+          event.preventDefault();
+          select(option.id);
+        }
+      }}
+      steps={fields.length > 1 && <RequestSteps at={field.id} count={fields.length}>{fields.map((entry, index) => <RequestButton key={entry.id} primary={step === index}
+        data-tab-id={entry.id} aria-current={step === index ? 'step' : undefined} disabled={busy} onClick={() => go(index)}>
+        {entry.header || `Step ${index + 1}`}{answered(choices[index]!) ? <Check aria-hidden /> : null}
+      </RequestButton>)}</RequestSteps>}
+      end={<button className="fm-transcript-action" type="button" title="Cancel request" aria-label="Cancel request"
+        disabled={busy} onClick={() => void submit(onCancel)}><X aria-hidden /></button>}
+      answers={<>
+        {error && <RequestNote alert>{error}</RequestNote>}
+        <RequestActions>
+          {!isLast ? <RequestButton primary disabled={busy} onClick={() => go(step + 1)}>{fieldAnswer(field, choice) ? 'Next' : 'Skip'}</RequestButton>
+            : <RequestButton primary disabled={busy || (hasAny && !answer)}
+                onClick={() => void (answer ? submit(() => onAnswer(answer)) : submit(onCancel))}>
+                {busy ? 'Answering…' : hasAny ? 'Submit' : 'Skip'}
+              </RequestButton>}
+        </RequestActions>
+      </>}>
+      {field.options.map((option) => <RequestOption key={option.id} label={option.label} description={option.description}
+        picked={choice.optionIds.includes(option.id)} disabled={busy} onClick={() => select(option.id)} />)}
+      {field.freeText && <RequestField multiline={field.freeText.multiline} placeholder={field.freeText.placeholder}
+        value={choice.other} disabled={busy} onText={changeText} />}
+    </TranscriptRequestCard>
   );
 }

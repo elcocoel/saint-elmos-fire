@@ -17,12 +17,12 @@ type Trees = Readonly<Record<string, OrcaTree>>;
 const holdsChats = (trees: Trees | null | undefined) =>
   Object.values(trees ?? {}).some((tree) => allChats(tree).length > 0 || allHiddenChats(tree).length > 0);
 
-/** "Select a chat." while the folder holds chats; else the door's line and New chat. */
+/** "Choose a chat" while the folder holds chats; else the door's line and New chat. */
 export function ScopeEmpty({ line }: { line: string }) {
   const scope = useTreeScope();
   const lifecycle = useChatLifecycle();
   const trees = useCompanionValue((snapshot) => snapshot?.trees ?? null);
-  if (holdsChats(trees)) return <>Select a chat.</>;
+  if (holdsChats(trees)) return <>Choose a chat</>;
   const app = scope?.app && trees?.[scope.app] ? scope.app : pickedHome();
   const start = trees?.[app]?.start;
   return <>

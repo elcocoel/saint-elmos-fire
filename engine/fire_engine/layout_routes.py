@@ -32,6 +32,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from fire_engine.boxes.said import why
 from fire_engine.homes.supervisor import fire_dir
 
 logger = logging.getLogger(__name__)
@@ -191,7 +192,7 @@ def mount(app: FastAPI, folder: Callable[[], Path]) -> None:
             path, version = write_layout(folder(), name, data)
         except OSError as exc:
             logger.warning("layouts: could not write %s: %s", name, exc)
-            return JSONResponse({"ok": False, "error": f"The layout could not be written: {exc}"}, status_code=500)
+            return JSONResponse({"ok": False, "error": why(exc, "Layout not saved")}, status_code=500)
         return JSONResponse({"ok": True, "name": name, "file": str(path), "version": version})
 
     @app.delete("/api/layouts/{name}")
@@ -229,7 +230,7 @@ def mount(app: FastAPI, folder: Callable[[], Path]) -> None:
         try:
             _write(error_file, reason[:MAX_REASON].rstrip() + "\n")
         except OSError as exc:
-            return JSONResponse({"ok": False, "error": f"The reason could not be written: {exc}"}, status_code=500)
+            return JSONResponse({"ok": False, "error": why(exc, "Reason not saved")}, status_code=500)
         return JSONResponse({"ok": True, "written": True, "file": str(error_file)})
 
 

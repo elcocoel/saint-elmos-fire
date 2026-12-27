@@ -243,7 +243,7 @@ def test_a_recipe_another_account_could_change_is_not_run(root):
         await homes.start()
         try:
             _entry(root, {"recipe": _recipe(_bridge(root))}, mode=0o666)
-            await _until(lambda: homes.homes.get("echo") and "Other accounts" in homes.homes["echo"].reason, 10, "why")
+            await _until(lambda: homes.homes.get("echo") and "isn’t private" in homes.homes["echo"].reason, 10, "why")
             assert _row(homes)["state"] == "waiting" and homes.homes["echo"].proc is None
             os.chmod(root / "homes" / "echo.json", 0o644)
             await _until(lambda: homes.connected("echo"), 60, "connected once it's the user's alone")
@@ -288,7 +288,7 @@ def test_an_app_whose_bridge_cant_be_reached_says_why(root, caplog):
             _entry(root, {"name": "Later"}, home_id="later")
             await _until(lambda: homes.homes.get("later") and homes.homes["later"].state == "waiting", 10, "waiting")
             assert _row(homes, "later")["reason"] == \
-                "Later’s connection isn’t finished. Ask the agent that made it to finish it."
+                "Later’s connection isn’t finished. Ask its agent"
             crash = root / "crash.py"
             crash.write_text("import sys\nprint('starting')\nprint('Traceback (most recent call last):', file=sys.stderr)\n"
                              "print('ImportError: no module named app_sdk ' + 'ab' * 32, file=sys.stderr)\nsys.exit(1)\n")
@@ -296,7 +296,7 @@ def test_an_app_whose_bridge_cant_be_reached_says_why(root, caplog):
                    home_id="crash")
             await _until(lambda: homes.homes.get("crash") and homes.homes["crash"].state == "unreachable", 30, "unreachable")
             reason = _row(homes, "crash")["reason"]
-            assert reason.endswith(" didn’t start. Click its icon on the rail to try again."), reason
+            assert reason.endswith(" didn’t start. Press its icon"), reason
             assert "exited with code 1: ImportError: no module named app_sdk …" in caplog.text  # not the later stdout
             assert "ab" * 32 not in caplog.text
         finally:
@@ -559,7 +559,7 @@ def test_every_chat_is_written_to_but_one_its_bridge_marks_read_only(root):
             chat = HomesChat(object(), homes)
             assert (await chat.send("app~t1", "hello")).ok
             refused = await chat.send("app~ro", "hello")
-            assert not refused.ok and "read-only" in refused.error
+            assert not refused.ok and "Read-only" in refused.error
             assert [c for c, _ in sent] == ["ahp-chat:/t1"]
 
     asyncio.run(run())

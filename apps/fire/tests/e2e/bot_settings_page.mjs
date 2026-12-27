@@ -100,7 +100,7 @@ const ops = {
       if (route.request().method() !== 'GET') return route.fallback();
       if (ms) await new Promise((resolve) => { setTimeout(resolve, ms); });
       // A page that moved on cut its request off.
-      await (status ? route.fulfill({ status, json: { error: 'Orca did not answer.' } }) : route.continue()).catch(() => {});
+      await (status ? route.fulfill({ status, json: { error: 'Orca didn’t answer' } }) : route.continue()).catch(() => {});
     });
   },
 };

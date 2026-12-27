@@ -108,7 +108,7 @@ export async function startChat(
     arguments: arguments_,
   }, fetcher) : await post('/api/workspaces/start', request, fetcher);
   const session = command ? (parsed.result as { view?: { sessionId?: unknown } } | undefined)?.view : parsed;
-  if (typeof session?.sessionId !== 'string') throw new Error('Orca did not open a chat.');
+  if (typeof session?.sessionId !== 'string') throw new Error('The chat didn’t open');
   return session.sessionId;
 }
 
@@ -127,7 +127,7 @@ export async function openInOrca(
   fetcher: Fetch = fetch,
 ): Promise<string> {
   const parsed = await post('/api/orca/open', { action, ...target }, fetcher);
-  return typeof parsed.hint === 'string' ? parsed.hint : 'Opening Orca.';
+  return typeof parsed.hint === 'string' ? parsed.hint : 'Opening Orca';
 }
 
 /** What Orca's + menu starts with a bot: a side chat on `agent` (the bot's own when absent), or a fresh Home Chat. */
@@ -136,7 +136,7 @@ export type BotChatStart = Readonly<{ agent?: string; home?: boolean }>;
 /** New chat with one of Orca's bots (bots.session.start, or bots.chat.reset for a fresh Home Chat, as Orca's + menu). */
 export async function startBotChat(botId: string, start: BotChatStart = {}, fetcher: Fetch = fetch): Promise<string> {
   const parsed = await post(`/api/bots/${encodeURIComponent(botId)}/chats`, start, fetcher);
-  if (typeof parsed.sessionId !== 'string') throw new Error('Orca did not open a chat with the bot.');
+  if (typeof parsed.sessionId !== 'string') throw new Error('The chat didn’t open');
   return parsed.sessionId;
 }
 
@@ -144,7 +144,7 @@ export async function startBotChat(botId: string, start: BotChatStart = {}, fetc
  *  chat's workspace (engine POST /api/history/continue-in-terminal). The terminal agent's chat id (agent:orca:<handle>). */
 export async function continueInTerminal(chat: string, workspace: string, fetcher: Fetch = fetch): Promise<string> {
   const parsed = await post('/api/history/continue-in-terminal', { chat, workspace }, fetcher);
-  if (typeof parsed.terminal !== 'string') throw new Error('Orca did not open a terminal for this chat.');
+  if (typeof parsed.terminal !== 'string') throw new Error('The terminal didn’t open');
   return `agent:orca:${parsed.terminal}`;
 }
 

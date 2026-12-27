@@ -21,7 +21,7 @@
   ]},
   "actions": [],
   "states": {"loading": "Checking channels…", "empty": "No channels are available.", "noMatches": "No channels found.",
-    "unavailable": "Could not load channels.", "previewEmpty": "Select a channel.", "actionFailed": "Nod could not complete the action."},
+    "unavailable": "Didn’t load", "previewEmpty": "Select a channel.", "actionFailed": "Nod could not complete the action."},
   "gallery": {"sideIndex": true, "introduction": "Nod must be running to receive messages. If Nod runs on this computer, keep the computer awake.",
     "card": {"image": "icon", "badges": [
       {"id": "needs-setup", "label": "Needs setup", "when": {"field": "status", "in": ["Needs setup"]}, "tone": "warning"},

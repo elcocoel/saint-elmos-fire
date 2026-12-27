@@ -184,7 +184,7 @@ class Layers:
             raise OrcaCallError(text) from None
         except asyncio.TimeoutError:
             self._noted(home_id, f"{method}: no answer in time")
-            raise OrcaCallError(f"{self._name(home_id, home)} didn't answer in time.") from None
+            raise OrcaCallError(f"{self._name(home_id, home)} didn’t answer") from None
 
     def _noted(self, home_id: str, text: str) -> None:
         """What the bridge sent back when a layer call failed: the card shows it as the app's last error (zero rules:
@@ -260,7 +260,7 @@ class Layers:
         self._need(home_id, home, "start")
         info = next((a for a in self._agents(home) if a["provider"] == agent), None)
         if info is None:
-            raise OrcaCallError(f"{agent!r} cannot start a chat in this workspace.")
+            raise OrcaCallError(f"{agent} can’t start a chat here")
         # The model choice is core with Talk (``models``); the efforts are the agent's own chat setting ``effort``.
         efforts, default_effort = await self._efforts(home, agent)
         # A workspace that is one of the app's own agents (a Hermes profile) has its own models and default; the agent's
@@ -367,7 +367,7 @@ class Layers:
                       effort: str | None = None, workspace: str | None = None,
                       writable: list[str] | None = None, permissions: str | None = None) -> str:
         if agent not in {str(a["provider"]) for a in self._agents(home)}:
-            raise OrcaCallError(f"{agent!r} cannot start a chat in this workspace.")
+            raise OrcaCallError(f"{agent} can’t start a chat here")
         channel = f"ahp-session:/me-{uuid.uuid4().hex[:16]}"
         config = {k: v for k, v in (("model", model), ("effort", effort), ("permissions", permissions)) if v}
         await self._ask(home_id, home, "createSession",
@@ -613,7 +613,7 @@ class Layers:
         self._need(home_id, home, "handoff")
         summary = self._summary(home, session_id)
         if summary is None or not _folder(summary):
-            raise OrcaCallError("That chat isn't listed by its app any more.")
+            raise OrcaCallError("This chat is gone in its app")
         if not self.homes.allows(home_id, "models"):
             model = effort = None
         new_id = await self._create(home_id, home, _folder(summary), agent, model=model, effort=effort)
@@ -751,7 +751,7 @@ class Layers:
         self._need(home_id, home, "search")
         folder = _folder(self._summary(home, session_id) or {})
         if not os.path.isabs(folder):
-            raise OrcaCallError("This chat has no folder to search.")
+            raise OrcaCallError("This chat has no folder")
         answer = await self._ask(home_id, home, method, {"channel": await self._channel(home, session_id), **params})
         roots = list(dict.fromkeys([folder, os.path.realpath(folder)]))
 

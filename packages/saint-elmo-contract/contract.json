@@ -59,7 +59,7 @@
     "steer":            {"checkedBy": "A queued card changed to steering reaches the running turn without stopping it (dialect restart: the turn restarts with the words).", "uses": ["chat/pendingMessageSet kind steering"]},
     "queueEdit":        {"checkedBy": "Reorder and edit a queued card.", "uses": ["chat/queuedMessagesReordered", "chat/pendingMessageSet (same id)"]},
     "queuePause":       {"checkedBy": "A Stop with a card waiting pauses the queue; Resume lifts it.", "uses": ["_meta saint-elmo/queue", "x-saint-elmo/queue", "x-saint-elmo/queueResume"]},
-    "questions":        {"checkedBy": "An input request is answered.", "uses": ["chat/inputRequested", "chat/inputAnswerChanged", "chat/inputCompleted"]},
+    "questions":        {"checkedBy": "An input request is answered.", "uses": ["chat/inputRequested", "chat/inputAnswerChanged", "chat/inputCompleted", "_meta saint-elmo/completedAt", "x-saint-elmo/pageFinished"]},
     "start":            {"checkedBy": "A chat started in the test folder appears in the tree, and is closed afterwards.", "uses": ["createSession (provider, workingDirectories, config: model, effort)"]},
     "models":           {"checkedBy": "RootState.agents lists each agent's models; the test chat's config has a chatMutable model among them, written to another model and back (no turn).", "uses": ["RootState.agents[].models", "ChatState.config (chatMutable model, effort)", "chat/configChanged", "createSession config"]},
     "closeReopen":      {"checkedBy": "Close and reopen a chat the self-test started.", "uses": ["x-saint-elmo/close", "x-saint-elmo/reopen", "x-saint-elmo/closed", "chat/isArchivedChanged"]},
@@ -195,7 +195,8 @@
     },
     "actions": {
       "x-saint-elmo/item": {"channel": "chat", "def": "ItemAction", "direction": "server", "capability": "items", "today": "the chat_item frame's item"},
-      "x-saint-elmo/queue": {"channel": "chat", "def": "QueueAction", "direction": "server", "capability": "queuePause", "today": "the chat_queue frame's queuePause and nextQueuedMessageId", "note": "AHP has no chat action that changes ChatState._meta, so the queue's extra state changes through this one"}
+      "x-saint-elmo/queue": {"channel": "chat", "def": "QueueAction", "direction": "server", "capability": "queuePause", "today": "the chat_queue frame's queuePause and nextQueuedMessageId", "note": "AHP has no chat action that changes ChatState._meta, so the queue's extra state changes through this one"},
+      "x-saint-elmo/pageFinished": {"channel": "chat", "def": "PageFinishedAction", "direction": "server", "capability": "questions", "today": "the item's subject.completedAt, which draws the row \"Sign-in finished\"", "note": "AHP has no word for a page (ChatInputRequest.url) the user is through with, often after the turn that asked; an app that doesn't tell sends none"}
     },
     "notifications": {
       "x-saint-elmo/homeState": {"channel": "root", "def": "HomeStateNotification", "capability": "homeState", "today": "the lane's 'Orca is not reachable' notice"},
@@ -207,6 +208,7 @@
       "saint-elmo/status":    {"on": ["SessionSummary", "ChatState"], "def": "StatusWord", "capability": "statusWords"},
       "saint-elmo/lastTurn": {"on": ["SessionSummary"], "def": "LastTurnMeta", "note": "put there by the kit: how the newest turn ended, so a stopped one isn't told as finished"},
       "saint-elmo/queue":     {"on": ["ChatState"], "def": "QueueMeta", "capability": "queuePause", "note": "in snapshots; changed live by the x-saint-elmo/queue action"},
+      "saint-elmo/completedAt": {"on": ["ChatInputRequest"], "def": "CompletedAtMeta", "capability": "questions", "note": "on a request for a page; set by the x-saint-elmo/pageFinished action"},
       "saint-elmo/origin":    {"on": ["Message"], "def": "OriginMeta"},
       "saint-elmo/turn":      {"on": ["chat/turnStarted"], "def": "TurnMeta"},
       "saint-elmo/pace":      {"on": ["SubscribeParams"], "def": "PaceMeta", "capability": "pace"},

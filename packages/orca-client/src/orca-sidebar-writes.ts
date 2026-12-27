@@ -27,7 +27,7 @@ async function post(path: string, body: unknown, fetcher: Fetch): Promise<void> 
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
   });
   const answer = await response.json().catch(() => null) as { error?: string } | null;
-  if (!response.ok) throw new Error(answer?.error ?? "Orca didn't take that change.");
+  if (!response.ok) throw new Error(answer?.error ?? "Not saved");
 }
 
 const browserFetch: Fetch = (input, init) => fetch(input, init);

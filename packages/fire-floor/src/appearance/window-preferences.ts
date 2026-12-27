@@ -77,7 +77,7 @@ export async function confirmWindowAction<T>(action: 'terminal' | 'stop-session'
   const response = await fetch('/api/window/' + action, { method: 'POST',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...fields, confirmed: true }) });
   const result = await response.json();
-  if (!response.ok) throw new Error(typeof result.detail === 'string' ? result.detail : 'Window action unavailable.');
+  if (!response.ok) throw new Error(typeof result.detail === 'string' ? result.detail : 'Not available here');
   return result;
 }
 

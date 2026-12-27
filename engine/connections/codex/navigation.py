@@ -8,29 +8,35 @@ class Navigation:
   self.b=b;self.host=b.host
   for name,fn in [('crew',self.crew),('outline',self.outline),('workspaces',self.workspaces),('where',self.where)]:self.host.requests['x-saint-elmo/'+name]=fn
   self.host.requests['fetchTurns']=self.fetch
-  self.host.snapshot_view=self.view
+  self.host.snapshot_view=self.view;self.host.reader=self.reader
  def live(self,p):
   l=self.b.live.get(p.get('channel'))
   if not l:raise RpcError(NOT_FOUND,'No such chat.')
-  if l.chat.read_only:self.b.read_events(l)
   return l
+ async def read(self,p):
+  """The chat with all its messages, for what needs them; whoever only looks for the chat takes ``live``."""
+  l=self.live(p)
+  if l.chat.read_only:await self.b.read_events(l)
+  return l
+ def reader(self,channel):
+  """What has to be read before the chat is shown."""
+  l=self.b.live.get(channel)
+  return (lambda:self.b.read_events(l)) if l and l.chat.read_only else None
  def view(self,conn,channel,state,params):
-  if channel in self.b.live and self.b.live[channel].chat.read_only:
-   self.b.read_events(self.b.live[channel]);state=self.host.states[channel]
   count=(params.get('view') or {}).get('turns')
   if isinstance(count,int) and count>=0 and len(state.get('turns') or [])>count:
    turns=state['turns'];end=len(turns)-count
    return {**state,'turns':turns[end:],'turnsNextCursor':f'before:{end}'}
   return state
  async def fetch(self,conn,params):
-  l=self.live(params);cursor=params.get('cursor','')
+  l=await self.read(params);cursor=params.get('cursor','')
   if not cursor.startswith('before:'):raise RpcError(INVALID_PARAMS,'Unknown history cursor.')
   end=int(cursor[7:]);turns=self.host.states[l.channel]['turns'];start=max(0,end-50)
   a={'type':'chat/turnsLoaded','turns':turns[start:end]}
   if start:a['turnsNextCursor']=f'before:{start}'
   self.host.emit(l.channel,a);return {}
  async def outline(self,conn,params):
-  l=self.live(params);s=self.host.states[l.channel];turns=list(s['turns'])
+  l=await self.read(params);s=self.host.states[l.channel];turns=list(s['turns'])
   if s.get('activeTurn'):turns.append(s['activeTurn'])
   entries=[]
   for i,t in enumerate(turns):

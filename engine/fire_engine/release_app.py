@@ -19,6 +19,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+from fire_engine.boxes.said import Dropped, InTheWay, WrongFile
 from fire_engine.desktop_platform import download_tls_context
 
 #: The makers' scripts put a program here for this user, on every system.
@@ -43,8 +44,9 @@ def latest(repo: str, pattern: str) -> dict:
 
 @contextlib.contextmanager
 def fetched(asset: dict, folder: Path):
-    """The file, downloaded into ``folder`` and checked; what the caller leaves of it is removed."""
-    kind, _, checksum = asset["digest"].partition(":")
+    """The file, downloaded into ``folder`` and checked; what the caller leaves of it is removed. ``signed``, for a file its
+    maker gives no checksum for: the check of its signature."""
+    kind, _, checksum = asset.get("digest", "sha256:").partition(":")
     digest = hashlib.new(kind)
     deadline = time.monotonic() + INSTALL_S
     with tempfile.NamedTemporaryFile(dir=folder, delete=False) as output:
@@ -54,11 +56,11 @@ def fetched(asset: dict, folder: Path):
               partial.open("wb") as output):
             while chunk := response.read(1024 * 1024):
                 if output.tell() + len(chunk) > asset["size"] or time.monotonic() > deadline:
-                    raise RuntimeError("The installer download stopped.")
+                    raise Dropped("The installer download stopped.")
                 digest.update(chunk)
                 output.write(chunk)
-        if digest.hexdigest() != checksum:
-            raise RuntimeError(UNVERIFIED)
+        if not (asset["signed"](partial) if "signed" in asset else digest.hexdigest() == checksum):
+            raise WrongFile(UNVERIFIED)
         yield partial
     finally:
         partial.unlink(missing_ok=True)
@@ -80,16 +82,22 @@ def _program(archive: Path, name: str, program: str):
             with read(found[0]) as source:
                 yield source
     except (tarfile.TarError, zipfile.BadZipFile, EOFError) as exc:
-        raise RuntimeError("The download can’t be opened.") from exc
+        raise WrongFile("The download can’t be opened.") from exc
+
+
+def free(cell: dict, home: Path | None = None) -> Path:
+    """Where the program ``cell`` names goes, with nothing there yet."""
+    target = (home or Path.home()) / FOLDER / cell["program"]
+    if os.path.lexists(target):  # another program of that name (pressly's goose): the app itself is only fetched when it isn't here
+        raise InTheWay(f"Another program is already at {target}.")
+    return target
 
 
 def install(cell: dict, home: Path | None = None) -> Path:
     """Fetch, check and place the program ``cell`` names (``repo``, ``asset``, ``program``)."""
-    folder = (home or Path.home()) / FOLDER
+    target = free(cell, home)
+    folder = target.parent
     folder.mkdir(parents=True, exist_ok=True)
-    target = folder / cell["program"]
-    if os.path.lexists(target):  # another program of that name (pressly's goose): the app itself is only fetched when it isn't here
-        raise RuntimeError(f"Another program is already at {target}.")
     asset = latest(cell["repo"], cell["asset"])
     with tempfile.TemporaryDirectory() as scratch, fetched(asset, Path(scratch)) as archive, \
             _program(archive, asset["name"], cell["program"]) as source:

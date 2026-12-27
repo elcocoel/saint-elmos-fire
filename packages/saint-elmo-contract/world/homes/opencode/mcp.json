@@ -9,5 +9,5 @@
     "blocks":[{"id":"error","label":"Error","kind":"text","field":"error","mark":true}]},
   "actions":[],
   "states":{"empty":"No MCP servers configured.","noMatches":"No matching MCP servers.","loading":"Loading MCP servers…",
-    "unavailable":"OpenCode could not load MCP servers.","previewEmpty":"No server details.","actionFailed":"OpenCode could not complete this action."}
+    "unavailable":"Didn’t load","previewEmpty":"No server details.","actionFailed":"OpenCode could not complete this action."}
 }

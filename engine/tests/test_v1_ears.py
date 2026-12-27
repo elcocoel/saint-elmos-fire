@@ -471,8 +471,8 @@ def test_unified_and_whisper_are_boxes_with_true_copy(every_box):
     assert rows["unified"]["tags"] == ["Ears", "offline", "recommended"] and rows["whisper"]["tags"] == ["Ears", "offline"]
     assert (rows["unified"]["label"], rows["unified"]["size"]) == ("Nemotron Unified", "744 MB")
     assert (rows["whisper"]["label"], rows["whisper"]["size"]) == ("Whisper (turbo)", "868 MB")  # 8-bit
-    assert "Swedish, Danish, Norwegian and Malay" in rows["unified"]["line"] and "1.3 GB of memory" in rows["unified"]["line"]
-    assert "Swedish, Danish, Norwegian, Malay" in rows["whisper"]["line"] and "2.2 GB of memory" in rows["whisper"]["line"]
+    assert "25 European languages" in rows["unified"]["line"] and "1.3 GB of memory" in rows["unified"]["line"]
+    assert "99 languages" in rows["whisper"]["line"] and "2.2 GB of memory" in rows["whisper"]["line"]
     assert not any("all 23" in row["line"] for row in listed["boxes"])
     assert rows["whisper"]["select"] == "kitten_whisper_pvad" and rows["chatterbox"]["select"] == "chatterbox_unified_pvad"
     assert vb.rows("chatterbox_whisper_pvad", memory_gb=16)["ears"] == "whisper"

@@ -63,7 +63,7 @@ def entries(facts: dict) -> dict:
         if field.get("type") == "string":
             entry["allowEmpty"] = True
         if secret_setting(key, field):
-            entry["lockReason"] = "Hermes keeps this secret. Set it with hermes config set."
+            entry["lockReason"] = "Set it with hermes config set"
         if field.get("type") == "list":
             entry["items"] = {"type": "string" if writable(key, field, defaults.get(key)) else "object"}
         out[key] = entry

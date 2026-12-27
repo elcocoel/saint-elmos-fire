@@ -88,30 +88,28 @@ _INSTALL = "python -I engine/fire_engine/boxes/__main__.py install {}"
 
 BOX_LIST: tuple[Box, ...] = (
     Box("unified", "ears", "Nemotron Unified", True, _download_gb("unified"),
-        "25 European languages, told each chat's language. Swedish, Danish, Norwegian and Malay go to Whisper. "
-        "About 1.3 GB of memory while loaded.", (1.3, 1.3), _INSTALL.format("unified"),
+        "25 European languages, not Danish, Swedish or Norwegian. About 1.3 GB of memory", (1.3, 1.3), _INSTALL.format("unified"),
         lambda: _stack_ready("unified_pvad")),
     Box("whisper", "ears", "Whisper (turbo)", False, _download_gb("whisper"),
-        "About 99 languages, and the ears for Swedish, Danish, Norwegian, Malay and any language Nemotron Unified "
-        "doesn't hear. Slower per turn than Unified. About 2.2 GB of memory while loaded.", (2.2, 2.2),
+        "About 99 languages, slower. About 2.2 GB of memory", (2.2, 2.2),
         _INSTALL.format("whisper"), lambda: _stack_ready("whisper_pvad")),
     Box("parakeet", "ears", "Parakeet (newest)", False, _download_gb("parakeet"),
-        "English only; every other language is heard as on Nemotron Unified. About 1.5 GB of memory while loaded.",
+        "English only. About 1.5 GB of memory",
         (1.5, 1.5), _INSTALL.format("parakeet"),
         lambda: _stack_ready("parakeet_unified_pvad")),
     Box("kokoro", "voice", "Kokoro", False, 0.345,
-        "Fast: speaks within 0.1-0.2 s. 41 voices in 6 languages.", None, "./setup.sh", lambda: _kokoro_ready()),
+        "Fastest. 41 voices, 6 languages", None, "./setup.sh", lambda: _kokoro_ready()),
     Box("chatterbox", "voice", "Chatterbox", False, 3.1,
-        "Warmer and slower: speaks within 0.9-1.4 s. 77 voices in 11 languages. 5-6 GB of memory while loaded.",
+        "Warmer, slower. 77 voices, 11 languages. 5-6 GB of memory",
         (5.0, 6.0), _INSTALL.format("chatterbox"), lambda: _chatterbox_ready()),
     # Every voice engine in the app (the recogniser matrix's measurements).
     Box("voxcpm2", "voice", "VoxCPM2", False, _download_gb("voxcpm2"),
-        "Cloned voices in 30 languages: speaks within about 0.8 s. About 5 GB of memory while loaded.", (4.6, 5.1), _INSTALL.format("voxcpm2"), lambda: _engine_installed("voxcpm2")),
+        "Cloned voices, 30 languages. About 5 GB of memory", (4.6, 5.1), _INSTALL.format("voxcpm2"), lambda: _engine_installed("voxcpm2")),
     Box("kitten", "voice", "KittenTTS 2 mini", True, _download_gb("kitten"),
-        "Small, for any Mac: 95 voices in 14 languages; speaks within about 0.5 s. Under 1 GB of memory.", (0.9, 0.9),
+        "Small. 95 voices, 14 languages. Under 1 GB of memory", (0.9, 0.9),
         _INSTALL.format("kitten"), lambda: _engine_installed("kitten")),
     Box("fish", "voice", "Fish Audio Drama 3", False, _download_gb("fish"),
-        "Large, for big Macs: 83 languages, in your own recorded voice. About 28 GB of memory while loaded.",
+        "Your own voice, 83 languages. About 28 GB of memory",
         (25.0, 28.0), _INSTALL.format("fish"), lambda: _engine_installed("fish"),
         licence="Fish Audio Community License: free under USD 500,000 a year in revenue."),
 )
@@ -146,8 +144,7 @@ def memory_reason(box: Box, memory_gb: float) -> str | None:
         return None
     low, high = box.memory_gb
     needs = _gb(high) if low == high else f"{_gb(low).removesuffix(' GB')}-{_gb(high)}"
-    doing = "hears" if box.kind == "ears" else "speaks"
-    return f"{box.label} uses {needs} of memory while it {doing}. This computer has {_gb(round(memory_gb))} in all."
+    return f"Uses {needs} of this computer’s {_gb(round(memory_gb))} memory"
 
 
 def lock_reason(box: Box, memory_gb: float) -> str | None:
@@ -228,7 +225,7 @@ def library_hold(box_id: str) -> str | None:
         return _refusal(box_id, reason)
     native_launch.ask_later(library)
     box = BY_ID.get(box_id)
-    return f"{box.label if box else box_id} is being checked on this machine."
+    return f"{box.label if box else box_id} is being checked"
 
 
 def start_reason(box: Box) -> str | None:

@@ -45,7 +45,7 @@ export function Dot({ state, background = false, detail }: { state: RowState; ba
  */
 export function AudioQueuedDot() {
   return (
-    <span className="fm-unheard" title="Audio queued — select to play" aria-label="Audio queued">
+    <span className="fm-unheard" title="Reply waiting" aria-label="Audio queued">
       <SpeakerSimpleHigh aria-hidden="true" focusable="false" weight="fill" />
     </span>
   );

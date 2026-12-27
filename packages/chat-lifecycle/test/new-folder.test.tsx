@@ -166,7 +166,7 @@ test('a cancelled picker changes nothing; Orca\'s refusal is said in its words',
     assert.equal(d.problem(), '');
     act(() => d.find((n) => n.type === 'input' && n.props['data-add-path'] === '')[0].props.onChange({ target: { value: '/nope' } }));
     await d.press(d.action('path'));
-    assert.equal(d.problem(), 'Failed to add project. Path does not exist: /nope');
+    assert.equal(d.problem(), 'Not added. Path does not exist: /nope');
     act(() => d.r.unmount());
   } finally {
     net.restore();

@@ -16,14 +16,14 @@ async function fileRequest(method = 'GET', body?: object): Promise<FileDescripti
   const response = await fetch(fileRoute, body
     ? { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { method });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.detail || 'Keybindings are unavailable.');
+  if (!response.ok) throw new Error(result.detail || 'Shortcuts didn’t load');
   return result;
 }
 
 async function nativeLegacy() {
   const response = await fetch('/api/world?home=orca&kind=shortcutSource');
   const body = await response.json();
-  if (!response.ok) throw new Error('Could not read legacy shortcuts.');
+  if (!response.ok) throw new Error('Old shortcuts didn’t load');
   const legacy = body.entities?.find((row: { ref: { id: string } }) => row.ref.id === 'shortcut-settings')?.entity?.bindings?.legacy;
   return legacy && !Array.isArray(legacy) && typeof legacy === 'object' ? legacy as Record<string, unknown> : {};
 }
@@ -45,7 +45,7 @@ export default function ShortcutFileActions({ onPendingChange }: { onPendingChan
     setBusy(true);
     setNotice('');
     try { await action(); }
-    catch (error) { setNotice(error instanceof Error ? error.message : 'The file action failed.'); }
+    catch (error) { setNotice(error instanceof Error ? error.message : 'That didn’t work'); }
     finally { setBusy(false); }
   }
 
@@ -67,7 +67,7 @@ export default function ShortcutFileActions({ onPendingChange }: { onPendingChan
     }
     await loadShortcutState(true);
     setDraft(undefined);
-    setNotice('Reloaded keybindings.');
+    setNotice('Reloaded');
   }
 
   function prepareImport(trigger: HTMLButtonElement) {
@@ -88,7 +88,7 @@ export default function ShortcutFileActions({ onPendingChange }: { onPendingChan
         imported[row.id] = [...new Set(keys as string[])];
         labels.push(row.label);
       }
-      if (!labels.length) { setNotice('No legacy shortcuts to import.'); return; }
+      if (!labels.length) { setNotice('Nothing to import'); return; }
       const expectedRevision = getShortcutState().revision;
       const count = labels.length;
       setPending({ label: 'Import Legacy Shortcuts', trigger, title: `${count} shortcuts`,
@@ -107,15 +107,15 @@ export default function ShortcutFileActions({ onPendingChange }: { onPendingChan
       { kind: 'actions', name: 'Keybindings file', help: file?.name ?? 'Reading…', actions: [
         { verb: 'Edit in Fire', off: busy || typeof file?.contents !== 'string' || draft !== undefined, run: () => void run(async () => {
           const latest = await fileRequest();
-          if (typeof latest.contents !== 'string') throw new Error(latest.error || 'Could not read the keybindings file.');
+          if (typeof latest.contents !== 'string') throw new Error(latest.error || 'The file didn’t load');
           setFile(latest);
           setDraft(latest.contents);
           if (latest.error) setNotice(latest.error);
         }) },
         { verb: <>Open <CaretDown aria-hidden /></>, menu: true, expanded: !!menu, off: busy, run: event => setMenu(menu ? undefined : event.currentTarget) },
       ] },
-      { kind: 'fold', name: 'Import shortcuts', help: 'Review older bindings before copying them into this file.', rows: [
-        { kind: 'action', name: 'Legacy shortcuts', help: 'Copy shortcuts kept in Orca’s earlier format into this file.', verb: 'Import',
+      { kind: 'fold', name: 'Import shortcuts', rows: [
+        { kind: 'action', name: 'Legacy shortcuts', help: 'From Orca’s earlier format', verb: 'Import',
           off: busy || draft !== undefined, run: event => prepareImport(event.currentTarget) },
       ] },
     ]} />

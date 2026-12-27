@@ -196,7 +196,7 @@ class GeminiHome(AcpHome):
                     or model not in [entry["id"] for entry in lane.models]):
                 return self.host.reject(conn, channel, action, seq, "Choose a model available in this chat.")
             if chat.task is not None:
-                return self.host.reject(conn, channel, action, seq, "Change this when the turn has finished.")
+                return self.host.reject(conn, channel, action, seq, "Change this after the reply")
             async with self.config_lock:
                 try:
                     await self.load(chat)
@@ -211,7 +211,7 @@ class GeminiHome(AcpHome):
                     await asyncio.to_thread(save_model, self.catalogue.config, model)
                 except (RpcError, ValueError, OSError):
                     return self.host.reject(conn, channel, action, seq,
-                                            "The chat model changed, but Gemini CLI could not save it for future sessions.")
+                                            "Changed for this chat only")
                 self.model_cache_expires = time.monotonic() + 10
                 self.refresh_model_preference()
                 return self.host.accept(conn, channel, action, seq)
@@ -448,7 +448,7 @@ class GeminiHome(AcpHome):
         try:
             await open_vendor_terminal([os.environ[program_env(self.agent)]], profile)
         except (OSError, RuntimeError):
-            raise RpcError(-32000, "Gemini CLI could not open in the terminal.") from None
+            raise RpcError(-32000, "The terminal didn’t open") from None
         return {"opened": True}
 
     async def read_memory(self, _conn, params):
@@ -554,7 +554,7 @@ class GeminiHome(AcpHome):
             try:
                 rows.extend(row("usageReport", key, **fields) for key, fields in await self.usage_days.reports())
             except TimeoutError:
-                unavailable.append({"source": "Usage", "reason": "Gemini CLI's chats are still being counted."})
+                unavailable.append({"source": "Usage", "reason": "Still counting…"})
         if "vaultRecord" in kinds:
             for record in self.records.values():
                 chat = self.by_vendor.get((self.primary.key, record.id))

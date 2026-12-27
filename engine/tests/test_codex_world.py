@@ -243,7 +243,7 @@ def test_only_native_approval_choices_are_offered():
     import runpy
     from pathlib import Path
 
-    path = Path(__file__).resolve().parents[1] / "connections" / "codex" / "world.py"
+    path = Path(__file__).resolve().parents[1] / "connections" / "codex" / "asks.py"
     choose = runpy.run_path(str(path))["approval_choices"]
     defaults = [{"id": "accept"}, {"id": "acceptForSession"}, {"id": "decline"}, {"id": "cancel"}]
     offered = ["cancel", {"acceptWithExecpolicyAmendment": {"execpolicy_amendment": ["printf"]}}, "accept"]
@@ -382,10 +382,10 @@ def test_a_folder_is_one_project_and_what_goes_wrong_is_said_plainly(tmp_path, m
         other = tmp_path / "other"
         other.mkdir()
         for error, status, words in (
-                (TimeoutError("Codex didn’t answer."), 504, "Codex didn’t answer in time. The project may still appear."),
+                (TimeoutError("Codex didn’t answer."), 504, "Codex didn’t answer. It may still appear"),
                 (RuntimeError("Invalid request: unknown variant `project/create`, expected one of …"), 501,
-                 "This Codex keeps no projects. Update Codex to add one."),
-                (RuntimeError("sqlite: disk I/O error at 0x7f"), None, "Codex couldn’t add this folder.")):
+                 "Update Codex to add projects"),
+                (RuntimeError("sqlite: disk I/O error at 0x7f"), None, "Codex couldn’t add it")):
             fail[:] = [error]
             with pytest.raises(RpcError) as refused:
                 await add(other)

@@ -48,9 +48,9 @@ logger = logging.getLogger(__name__)
 #: The shipped bridges: engine/connections/<id>/bridge.py.
 LIBRARY_DIR = Path(__file__).resolve().parents[1] / "connections"
 ENABLED_ENV = "FIRE_LIBRARY"
-AVAILABLE = desktop.for_system(mac="On this Mac. Connect it with one click: its connection comes with Fire.",
-                               windows="Installed on this computer. Connect it with Fire.",
-                               linux="Installed on this computer. Connect it with Fire.")
+AVAILABLE = desktop.for_system(mac="On this computer",
+                               windows="On this computer",
+                               linux="On this computer")
 STOP_WAIT_S = 10.0
 
 #: Where people install the CLIs (the engine's own PATH can be short when the app starts it).
@@ -323,7 +323,10 @@ def _resources(app):
     if path is None:
         return None
     folder = path if path.is_dir() else path.parent
-    return desktop.for_system(mac=path / "Contents/Resources", windows=folder / "resources", linux=folder / "resources")
+    beside = folder / "resources"
+    # A Store package has the app in a folder of its own.
+    packaged = beside if beside.is_dir() else folder / "app/resources"
+    return desktop.for_system(mac=path / "Contents/Resources", windows=packaged, linux=beside)
 
 
 def _expand(text):
@@ -507,13 +510,13 @@ class Shipped:
 
 SHIPPED: dict[str, Shipped] = {
     "pi": Shipped("pi", "Pi", "pi", "FIRE_PI_CLI", lambda: _which("pi"), lambda: bool(desktop.registered_app("pi")),
-                  "Install the Pi command-line tool, then connect again.",
+                  "Install the Pi command-line tool",
                   ("~/.pi", "%PI_CODING_AGENT_DIR%", "%PI_CODING_AGENT_SESSION_DIR%")),
     "codex": Shipped("codex", "Codex", "codex", "CODEX_CLI", find_codex, lambda: bool(desktop.registered_app("codex") or desktop.registered_app("chatgpt")),
                      desktop.for_system(
-                         mac="Codex isn't on this Mac: its connection needs the ChatGPT app with Codex, or the codex CLI.",
-                         windows="Install the Codex CLI, then connect again.",
-                         linux="Install the Codex CLI, then connect again."),
+                         mac="Install ChatGPT with Codex, or the Codex CLI",
+                         windows="Install the Codex CLI",
+                         linux="Install the Codex CLI"),
                      ({"path": "~/.codex", "open": ["worktrees", "attachments"]},
                       {"path": "%CODEX_HOME%", "open": ["worktrees", "attachments"]})),
     "claude-code": Shipped("claude-code", "Claude Code", "claude", "CLAUDE_CODE_CLI", find_claude,
@@ -521,8 +524,8 @@ SHIPPED: dict[str, Shipped] = {
                            desktop.for_system(
                                mac="Claude Code's connection needs its command-line tool, claude, and it isn't on "
                                    "this Mac. Install Claude Code's CLI, then connect again.",
-                               windows="Install the Claude Code CLI, then connect again.",
-                               linux="Install the Claude Code CLI, then connect again."),
+                               windows="Install the Claude Code CLI",
+                               linux="Install the Claude Code CLI"),
                            ("~/.claude", "%CLAUDE_CONFIG_DIR%")),
 }
 for key, spec in acp_agents.rows().items():
@@ -622,7 +625,7 @@ class Library:
         """The "+" card's one click: write the entry; the watcher starts the shipped bridge."""
         app = self.shipped[home_id]
         if acp_agents.hidden(home_id):
-            return 404, {"error": f"{app.name} can't be connected here yet."}
+            return 404, {"error": f"{app.name} can’t be connected here yet"}
         program = program or app.find()
         if not program:
             return 409, {"error": app.missing}

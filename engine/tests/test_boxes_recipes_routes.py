@@ -67,7 +67,7 @@ def test_each_pipeline_needs_its_own_ears_and_voice(monkeypatch, tmp_path):
     lay = make_layout(tmp_path)
     monkeypatch.setattr(Layout, "for_engine", classmethod(lambda cls, env=None, **kw: lay))
     assert receipts.stack_ready("whisper", "kokoro") == (
-        False, "The voice models every box needs aren't on this computer yet: Download · 104 MB.")
+        False, "The voice models aren’t here yet: Download · 104 MB")
     asked: list[list[str]] = []
     monkeypatch.setattr(receipts, "boxes_ready", lambda ids, layout=None: asked.append(list(ids)) or (True, None))
     receipts.stack_ready("parakeet", "chatterbox")

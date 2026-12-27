@@ -26,7 +26,7 @@ test('config imports use supported presentation fields without following include
   assert.deepEqual(kitty, { label: 'kitty', colors: { red: '#aabbcc' }, settings: { fontFamily: 'JetBrains Mono', fontSize: 16, cursorShape: 'bar' } });
   const ghostty = parseTerminalImport('palette = 12=#cdac10\nbackground = 112233\nfont-size = 15\nwindow-padding-x = 12', 'config', 'ghostty');
   assert.deepEqual(ghostty, { label: 'config', colors: { brightBlue: '#cdac10', background: '#112233' }, settings: { fontSize: 15, paddingX: 12 } });
-  assert.throws(() => parseTerminalImport('include /existing/config', 'kitty.conf', 'kitty'), /No supported settings/);
+  assert.throws(() => parseTerminalImport('include /existing/config', 'kitty.conf', 'kitty'), /Nothing to import/);
 });
 
 test('YAML and Warp themes keep both ANSI palettes and reject invalid documents', () => {
@@ -50,7 +50,7 @@ terminal_colors:
 `, 'demo.yml', 'yaml');
   assert.deepEqual(yaml.colors, { background: '#112233', foreground: '#ffeedd', cursor: '#c0ffee', cursorAccent: '#ededed' });
   assert.throws(() => parseTerminalImport('a: !unexpected value', 'unknown.yml', 'yaml'));
-  assert.throws(() => parseTerminalImport('x'.repeat(131_073), 'over.yml', 'yaml'), /exceeds/);
+  assert.throws(() => parseTerminalImport('x'.repeat(131_073), 'over.yml', 'yaml'), /up to 128 KB/);
 });
 
 test('older Fire appearance profiles keep their current app and icon themes', () => {

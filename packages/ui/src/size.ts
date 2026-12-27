@@ -13,11 +13,19 @@ export function receiptSize(bytes: number): string {
 }
 
 /** What comes with an app where it is missing, and the space of it all ("With Node.js and Git Bash · 671 MB"); the size
- *  alone where nothing is missing. The names come from the engine (platform_data.json, needs). No name or size breaks in two. */
+ *  alone where nothing is missing. The names come from the engine (platform_data.json, needs). A size and a
+ *  name's last two words stay together. */
 export function takesLine({ with: along = [], bytes }: { with?: readonly string[]; bytes?: number }): string | undefined {
-  const whole = (words: string) => words.replaceAll(' ', '\u00a0');
+  const whole = (words: string) => words.replace(/ (?=\S+$)/, '\u00a0');
   const names = along.map(whole);
   const last = names.pop();
   const comes = last && `With ${names.length ? `${names.join(', ')} and ` : ''}${last}`;
   return [comes, bytes && whole(receiptSize(bytes))].filter(Boolean).join('\u00a0· ') || undefined;
+}
+
+/** What an app says beside its Get: the reason, and what Get adds. "Needs its command-line tool · 2.1 GB" is one line;
+ *  a whole sentence keeps its own. */
+export function getLines(app: { reason?: string; with?: readonly string[]; bytes?: number }): string[] {
+  const parts = [app.reason, takesLine(app)].filter((part): part is string => Boolean(part));
+  return app.reason?.startsWith('Needs ') && !app.reason.endsWith('.') ? [parts.join('\u00a0· ')] : parts;
 }

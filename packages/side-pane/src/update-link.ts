@@ -163,6 +163,6 @@ export async function applyUpdate(host: Host, kind: Ready, post: Post = postJson
   } catch (problem) {
     updating(false);
     signal('fire:wake');
-    return problem instanceof Error && problem.message ? problem.message : 'The update didn’t go through. It’s used the next time the app opens.';
+    return problem instanceof Error && problem.message ? problem.message : 'Update waits for the next start';
   }
 }

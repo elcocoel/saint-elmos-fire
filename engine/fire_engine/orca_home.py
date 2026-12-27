@@ -48,20 +48,22 @@ PROBE_S = 30.0
 PROBE_BACKOFF_MAX_S = 300.0
 PROBE_TIMEOUT_S = 5.0
 
-OFF = "Orca is disconnected from Fire. Connect it again from the + on the rail."
-NOT_OPEN = "Orca isn't open. Open it and its chats come back here."
+OFF = "Orca is disconnected. Connect it from the +"
+NOT_OPEN = "Orca is closed. Open it"
 RECONNECTING = "Reconnecting to Orca…"
-ABSENT = "Orca isn't on this computer. Install it and its chats come back here."
+ABSENT = "Orca isn’t installed"
 #: While Fire keeps Orca's headless server (fire_engine/orca_keeper.py), its row says what Fire is doing instead.
 STARTING = "Starting Orca…"
 OPENING = "Opening Orca…"
 #: The panel's line while there are no chats to show yet (companion_projection.py says the same of every other app).
-STARTING_PANEL = "Starting Orca. Your chats come after that."
-NOT_STARTED = "Orca didn’t start. Press Try again, or open Orca."
-SILENT = "Orca didn’t answer. Open Orca and its chats come back here."
-NEVER = "Orca isn’t connected to Fire yet. Connect it from the + on the rail."
-FOUND = "Bring your chats here."
-AVAILABLE = "Disconnected. Connect it again from the + on the rail."
+STARTING_PANEL = "Starting Orca…"
+NOT_STARTED = "Orca didn’t start. Try opening it"
+SILENT = "Orca didn’t answer. Open it"
+NEVER = "Connect Orca from the +"
+#: No Orca here and none ever connected: the panel is only waiting for any app.
+NO_APP = "Connect an app to see its chats"
+FOUND = "Bring your chats here"
+AVAILABLE = "Disconnected"
 #: The states in which Orca's reads answer empty and its writes are refused.
 QUIET = ("off", "absent", "closed", "reconnecting")
 
@@ -113,6 +115,7 @@ class OrcaHome:
             return True if self.stand_in else self._settle()
         except Exception:
             logger.warning("orca: %s is unreadable; Orca stays connected", self.path)
+            self.chosen = self._present
             return True
         data = data if isinstance(data, dict) else {}
         self.chosen = data.get("chosen") is not False
@@ -232,7 +235,8 @@ class OrcaHome:
     def refusal(self) -> str:
         if self.status() == "closed" and (kept := _kept()):
             return {"starting": STARTING, "opening": OPENING}.get(kept, NOT_STARTED)
-        return {"off": OFF if self.chosen else NEVER, "absent": ABSENT, "closed": NOT_OPEN, "reconnecting": RECONNECTING}.get(self.status(), "")
+        return {"off": OFF if self.chosen else NEVER,
+                "absent": ABSENT if self.chosen else NO_APP, "closed": NOT_OPEN, "reconnecting": RECONNECTING}.get(self.status(), "")
 
     def entry(self) -> dict | None:
         """Orca's row in ``/api/homes``: connected; reconnecting (its chats stay while the paired stream comes back);

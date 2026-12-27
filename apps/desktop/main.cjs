@@ -1,4 +1,4 @@
-const {app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, net, Notification, powerMonitor, powerSaveBlocker, screen, session, shell, Tray} = require('electron');
+const {app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, net, Notification, powerMonitor, powerSaveBlocker, screen, session, shell, Tray, WebContentsView} = require('electron');
 const {spawn, execFile} = require('node:child_process');
 const {promisify} = require('node:util');
 const {setTimeout: wait} = require('node:timers/promises');
@@ -51,10 +51,10 @@ const extras = new Map();
 let list = null, restored = false, listTimer, micWindow = null;
 const shutdown = new AbortController();
 // The splash's words: one plain line, and none of them name the app.
-const LINE = {starting: 'Starting…', setup: 'Setting up on this machine. This happens once.',
-  updating: 'Downloading the newest version',
-  offline: 'Setting up needs the internet. It goes on by itself when the connection is back.',
-  setupRetry: 'Setting up didn\'t finish. It tries again in a moment.',
+const LINE = {starting: 'Starting…', setup: 'First-time setup…',
+  updating: 'Updating…',
+  offline: 'Waiting for the internet…',
+  setupRetry: 'Setup stopped. Trying again…',
   setupFailed: said.SETUP, failed: said.FAILED,
   retry: 'It didn\'t start. Trying again.'};
 // One automatic return to an earlier version per bad streak (until a version works through probation): when the one
@@ -68,8 +68,10 @@ let quitting = false, muted = false, listening = false, trayVisible = true, last
 function show() {
   if (!page && !splash && origin && extras.size) return reopenMain();
   const w = page || splash;
-  if (w) { w.restore(); w.show(); w.focus(); }
+  if (w) forward(w);
 }
+/** Only a minimised window is restored: a maximised one would get small. */
+function forward(w) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); }
 /** Fire's page windows: the main one, then the others. */
 function pageWindows() { return [page, ...extras.values()].filter(w => w && !w.isDestroyed()); }
 function windowOf(contents) { return pageWindows().find(w => w.webContents === contents) || null; }
@@ -94,8 +96,8 @@ function status(line, share = null) {
   showLine();
 }
 function showLine() {
-  if (splash && !splash.webContents.isLoading())
-    splash.webContents.executeJavaScript('window.FireSplash && FireSplash.progress(' + JSON.stringify(lastLine) + ','
+  if (splash && !splashPage().isLoading())
+    splashPage().executeJavaScript('window.FireSplash && FireSplash.progress(' + JSON.stringify(lastLine) + ','
       + JSON.stringify(lastShare) + ')').catch(() => {});
 }
 function firstPlace(previous) {
@@ -137,27 +139,103 @@ function mainPlace(previous) {
   return {bounds, maximized: !!list.main.maximized || maximized};
 }
 // The engine stops or restarts: every Fire window gives way to one splash, and the windows come back where they were
-// once the engine is ready again (they stay in the list). The splash stands where the main window will.
+// once the engine is ready again (they stay in the list). The splash stands where the main window will; on Linux it is
+// that window (coverMain).
 function showSplash() {
   const previous = page;
   if (previous && !previous.isDestroyed()) savePlace(windows.MAIN, previous);
   page = null;
+  if (!win) {coverMain(previous); closeExtras(); return;}
   if (splash) {previous?.destroy(); closeExtras(); return;}
   const look = launchLook();
-  const {bounds, maximized} = mainPlace(previous), own = win && look.colours, edge = own ? splashEdge(bounds) : 0;
-  splash = new BrowserWindow({...bounds, show: !maximized, icon: windowIcon, backgroundColor: look.colours?.background,
+  const {bounds, maximized} = mainPlace(previous), own = look.colours, edge = own ? splashEdge(bounds) : 0;
+  // After an app update the updating window stands there: it stays until this one has something drawn.
+  const over = !opened && fs.existsSync(appUpdate.standing);
+  splash = new BrowserWindow({...bounds, show: !maximized && !over, icon: windowIcon, backgroundColor: look.colours?.background,
     ...(own && {x: bounds.x + edge, width: bounds.width - 2 * edge, height: bounds.height - edge,
       titleBarStyle: 'hidden', titleBarOverlay: splashBar(look.colours)}),
     webPreferences: {sandbox: true, contextIsolation: true, nodeIntegration: false}});
-  if (maximized) splash.maximize();
+  if (maximized && !over) splash.maximize();
   previous?.destroy();
   closeExtras();
   splash.on('closed', () => { splash = null; nativeTheme.off('updated', recolour); });
   nativeTheme.on('updated', recolour);
   splash.webContents.on('did-finish-load', showLine);
-  splash.webContents.once('did-finish-load', shown);
+  if (over) {
+    const w = splash;
+    Promise.all([new Promise(done => w.once('ready-to-show', done)), new Promise(done => w.webContents.once('did-finish-load', done))])
+      .then(() => { if (!w.isDestroyed()) takeOver(w, maximized, shown); });
+  } else splash.webContents.once('did-finish-load', shown);
   splash.loadFile(path.join(resources, 'fire-splash/index.html'), {hash: encodeURIComponent(JSON.stringify(own ? {...look, strip: SPLASH_BAR} : look))});
 }
+/** Windows: a window that comes over another of Fire's in the same place. The system opens a window with an animation, whose
+ *  first picture can be in the corner of the screen (walk 5), so it opens unseen and is there at once, in its place. */
+function takeOver(w, maximized, done) {
+  w.setOpacity(0);
+  if (maximized) w.maximize();
+  checked(w).show();
+  setTimeout(() => { if (!w.isDestroyed()) w.setOpacity(1); done(); }, TAKEOVER);
+}
+/** One rule for every window of Fire that takes over from another, on every system: the one before goes this long after the
+ *  next one stands (the system fades a window in), so the desktop never shows in between. */
+const TAKEOVER = 300;
+/** What the splash shows its page in: a cover over the main window's page on Linux, its own window otherwise. */
+const splashPage = () => (splash.fireCover ?? splash).webContents;
+// Linux: the splash is a cover on the main window itself, which goes once Fire's page stands under it. A second window
+// would open some fifty pixels away from the first: on Wayland the desktop alone chooses where one goes (Electron's
+// BrowserWindow, setPosition: "Not supported on Wayland"), and GNOME never puts it over another (Mutter, place.c).
+function coverMain(previous) {
+  let w = splash ?? previous;
+  if (w?.fireCover) {
+    if (w === previous) empty(w);
+    return;
+  }
+  const look = launchLook(), before = w;
+  if (w) empty(w);
+  else {
+    const {bounds, maximized} = mainPlace(null);
+    w = createMain(bounds);
+    page = null;
+    if (maximized) maximize(w);
+  }
+  splash = w;
+  const cover = w.fireCover = new WebContentsView({webPreferences: {sandbox: true, contextIsolation: true, nodeIntegration: false}});
+  const whole = () => {const {width, height} = w.contentView.getBounds(); cover.setBounds({x: 0, y: 0, width, height});};
+  if (look.colours) cover.setBackgroundColor(look.colours.background);
+  w.contentView.addChildView(cover);
+  whole();
+  w.contentView.on('bounds-changed', whole);
+  nativeTheme.on('updated', recolour);
+  w.fireUncover = () => {
+    w.fireCover = w.fireUncover = null;
+    if (splash === w) splash = null;
+    nativeTheme.off('updated', recolour);
+    if (!w.isDestroyed()) {
+      w.contentView.off('bounds-changed', whole);
+      w.contentView.removeChildView(cover);
+    }
+    cover.webContents?.close();
+    for (const later of [0, 500, 2000]) setTimeout(draw, later, w);
+  };
+  cover.webContents.on('did-finish-load', showLine);
+  // Up is what is on the screen, not what is loaded: only then does an updating window that stands there go.
+  cover.webContents.once('did-finish-load', () => { draw(w); drawn(cover.webContents).then(shown); });
+  cover.webContents.loadFile(path.join(resources, 'fire-splash/index.html'), {hash: encodeURIComponent(JSON.stringify(look))});
+  if (before?.isMinimized()) before.restore();
+  if (before) before.show(); else checked(w).show();
+}
+/** Linux: what the window shows now gets onto the screen. On Wayland Chromium draws a picture only once the desktop has
+ *  said the one before is out; when that word is lost, the last picture stays until the user touches the window. Only
+ *  while the page is being captured does it go on without it (wayland_frame_manager.cc, EvaluateShouldSkipFrameCallbacks). */
+function draw(w) { if (!w.isDestroyed() && w.isVisible()) w.webContents.capturePage({x: 0, y: 0, width: 1, height: 1}).catch(() => {}); }
+/** A hidden window that is to show maximized. Electron shows it here. On Wayland it asks for a window first and for
+ *  maximized after that, so the first picture can be the small one; hidden again before it is drawn, it keeps maximized
+ *  and asks for it at once when it shows. X11 and Windows show it at its full size as it is. */
+function maximize(w) { w.maximize(); if (app.commandLine.getSwitchValue('ozone-platform') === 'wayland') w.hide(); }
+/** Fire's page leaves a window that stays: nothing of it runs on while the engine restarts. */
+function empty(w) { silent(w); updateTray(); w.webContents.loadURL('about:blank').catch(() => {}); }
+/** A window's page is gone, and its voice with it. */
+function silent(w) { if (micWindow === w) { micWindow = null; listening = false; keepAwake(false); } }
 // While the new app takes the old one's place: the updating screen the page showed when it closed, in a window like the page's and
 // where that stood. The old app closes once this one is drawn, however long that takes, so nothing comes in between.
 async function showUpdating() {
@@ -166,8 +244,8 @@ async function showUpdating() {
   app.setAppUserModelId(desktop.APP_ID);
   const {bounds, maximized} = mainPlace();
   const w = splash = new BrowserWindow({...bounds, minWidth: windows.MINIMUM.width, minHeight: windows.MINIMUM.height, icon: windowIcon, title: NAME,
-    show: false, backgroundColor: launchLook().colours?.background, webPreferences: {sandbox: true, contextIsolation: true, nodeIntegration: false}});
-  const drawn = new Promise(done => w.once('ready-to-show', done));
+    show: false, backgroundColor: launchLook().colours?.background, webPreferences: {sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false}});
+  const filled = new Promise(done => w.once('ready-to-show', done));
   w.on('closed', () => { splash = null; nativeTheme.off('updated', recolour); });
   nativeTheme.on('updated', recolour);
   // Without the page's screen, the window in Fire's own colour stands all the same.
@@ -175,9 +253,12 @@ async function showUpdating() {
     engineLog('App update: ' + error.message);
     done();
   }));
-  await Promise.race([drawn, missing]);
-  if (maximized) w.maximize();
-  w.show();
+  await Promise.race([filled, missing]);
+  // The first picture can come before its font, which the page holds, and then has no words.
+  await drawn(w.webContents, 'document.fonts.ready');
+  if (w.isDestroyed()) return;
+  if (win) await new Promise(done => takeOver(w, maximized, done));
+  else { if (maximized) maximize(w); w.show(); }
   fs.writeFileSync(appUpdate.standing, '');
 }
 // The system changed between light and dark while the splash, or the updating screen, is up.
@@ -191,7 +272,7 @@ function recolour() {
     return;
   }
   if (win) splash.setTitleBarOverlay(splashBar(colours));
-  splash.webContents.executeJavaScript('window.FireSplash && FireSplash.colours(' + JSON.stringify(colours) + ')').catch(() => {});
+  splashPage().executeJavaScript('window.FireSplash && FireSplash.colours(' + JSON.stringify(colours) + ')').catch(() => {});
 }
 function state(w = page) {
   return {focused: w.isFocused(), visible: w.isVisible() && !w.isMinimized(),
@@ -256,8 +337,12 @@ async function painted(w) {
     await new Promise(done => setTimeout(done, 60));
   }
   // Its words are there; a hidden window still has to draw them.
-  if (!w.isDestroyed()) await Promise.race([new Promise(done => setTimeout(done, 1500)), w.webContents.executeJavaScript(
-    'new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))').catch(() => {})]);
+  if (!w.isDestroyed()) await drawn(w.webContents);
+}
+/** The page has drawn what it holds now, or once `first` is there; a second and a half at most. */
+function drawn(contents, first = 'Promise.resolve()') {
+  return Promise.race([new Promise(done => setTimeout(done, 1500)), contents.executeJavaScript(
+    first + '.then(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))').catch(() => {})]);
 }
 async function ready(generation) {
   if (generation !== epoch || quitting) return;
@@ -273,15 +358,25 @@ async function ready(generation) {
   clearTimeout(timer);
   await web.cookies.set({url:origin,name:'fire_session',value:secret,httpOnly:true,sameSite:'strict',path:'/'});
   if (generation !== epoch) return;
-  const {bounds, maximized} = mainPlace(splash), w = createMain(bounds);
+  const {bounds, maximized} = mainPlace(splash), covered = splash?.fireCover ? splash : null;
+  const w = covered ? page = covered : createMain(bounds);
   await w.loadURL(origin);
   await painted(w);
   if (generation !== epoch || w.isDestroyed()) return;
-  if (maximized) w.maximize();
-  checked(w).show();
-  // The splash goes once the window stands over it (the system fades a window in): never the desktop in between.
+  if (covered) {
+    w.webContents.navigationHistory.clear();  // nothing to go back to: a restart leaves an empty page behind
+    w.fireUncover();
+    if (w.isFocused()) w.webContents.focus();
+    onProbation(generation);
+    reopenWindows();
+    return;
+  }
+  // The splash goes once the window stands over it: never the desktop in between.
   const under = splash;
-  setTimeout(() => {if (page === w && splash === under) under?.destroy();}, 300);
+  takeOver(w, maximized, () => {
+    shown();
+    setTimeout(() => {if (page === w && splash === under) under?.destroy();}, TAKEOVER);
+  });
   onProbation(generation);
   reopenWindows();
 }
@@ -291,7 +386,8 @@ function pageWindow(key, number, bounds) {
   const least = windows.minimum(displays(), !win);
   const w = new BrowserWindow({...bounds, minWidth:least.width, minHeight:least.height, icon:windowIcon,
     show:false, backgroundColor:launchLook().colours?.background, ...(key !== windows.MAIN && {title:windows.title(number)}), webPreferences:{session:web,
-    preload:path.join(__dirname,'preload.cjs'),additionalArguments:['--fire-origin=' + origin,
+    // Linux: the main window is there before the engine's address, and stays when that changes; its page asks (fire:window).
+    preload:path.join(__dirname,'preload.cjs'),additionalArguments:!win && key === windows.MAIN ? [] : ['--fire-origin=' + origin,
       '--fire-caps=' + JSON.stringify(capabilitiesOf(key)),'--fire-window=' + JSON.stringify({key, number})],
     contextIsolation:true,sandbox:true,nodeIntegration:false,autoplayPolicy:'no-user-gesture-required',backgroundThrottling:false}});
   for (const event of ['focus','blur','show','hide','minimize','restore']) w.on(event, () => {if (!w.isDestroyed()) emit('window.state',state(w),[w]);});
@@ -313,16 +409,20 @@ function createMain(bounds) {
   const w = page;
   w.on('close', () => { if (!quitting) savePlace(windows.MAIN, w); });
   w.on('closed', () => {
-    if (micWindow === w) { micWindow = null; listening = false; keepAwake(false); }
+    silent(w);
     if (page === w) { page = null; updateTray(); }
+    w.fireUncover?.();
   });
-  w.webContents.on('render-process-gone', () => {if (!quitting && page === w) failed('Fire closed unexpectedly.');});
+  // Under the splash the window's name stays Fire's, and an open file's unsaved text holds nothing up.
+  w.on('page-title-updated', e => {if (w.fireCover) e.preventDefault();});
+  w.webContents.on('will-prevent-unload', e => {if (w.fireCover || splash === w) e.preventDefault();});
+  w.webContents.on('render-process-gone', () => {if (!quitting && page === w) failed('Fire closed');});
   return w;
 }
 /** The main window again, from the tray or a second launch, while other Fire windows are still open. */
 function reopenMain() {
   const {bounds, maximized} = mainPlace(null), w = createMain(bounds);
-  w.loadURL(origin).then(() => { if (w.isDestroyed()) return; if (maximized) w.maximize(); checked(w).show(); w.focus(); }).catch(() => {});
+  w.loadURL(origin).then(() => { if (w.isDestroyed()) return; if (maximized) maximize(w); checked(w).show(); w.focus(); }).catch(() => {});
   updateTray();
 }
 // Every display; the primary one alone if the system won't list them (Orca: screen queries can throw).
@@ -375,7 +475,7 @@ function openWindow(saved = null, focus = true) {
   w.webContents.on('render-process-gone', () => { if (!quitting && !w.isDestroyed()) w.webContents.reload(); });
   w.loadURL(origin).then(() => {
     if (w.isDestroyed()) return;
-    if (maximized) w.maximize();
+    if (maximized) maximize(w);
     if (fullScreen) w.setFullScreen(true);
     if (focus) checked(w).show(); else checked(w).showInactive();
     emit('windows', {windows: openEntries()}, [w]);
@@ -396,7 +496,7 @@ function closeExtras() {
 function focusWindow(key) {
   const w = key === windows.MAIN ? page : extras.get(key);
   if (!w || w.isDestroyed()) return false;
-  w.restore(); w.show(); w.focus();
+  forward(w);
   return true;
 }
 function openEntries() {
@@ -542,6 +642,7 @@ const NOT_INSTALLED = /^error: No interpreter found for Python 3\.12\.13 in /m;
 const UNREACHABLE = /^\s*Caused by: (dns error|operation timed out)\b|\b(network|host) is unreachable\b|\bunreachable (network|host)\b|\(os error (51|60|65|101|110|113|10051|10060|10065)\)/im;
 function engineLog(line) {
   console.error(line);
+  if (line.startsWith(said.UPDATE)) line = line.replace(/\n/g, '\n  ');  // what belongs to it, for said.updateLines
   try { fs.appendFileSync(path.join(logs,'engine.log'),new Date().toISOString() + ' ' + line + '\n',{mode:0o600}); } catch {}
 }
 // Windows and Linux: the pinned Python, from the app's own uv store (--system: a virtual environment the machine has
@@ -596,11 +697,11 @@ async function shown() {
 }
 let updateReady = null;
 // An app update that didn't go through, for the main window's failure notice (packages/side-pane/src/UpdateLink.tsx),
-// until the user closes it: the sentence, and behind Copy what Copy details gives.
+// until the user closes it: the sentence, and behind Copy the update's own lines of the log.
 let updateFailed = null;
 const about = () => 'Fire ' + app.getVersion() + ' with ' + store.name() + ', ' + process.platform + ' ' + os.release() + ', ' + process.arch;
 function failure(error) {
-  return {error, errorDetails: said.details('', lastOfLog(), about(), os.homedir()).trim()};
+  return {error, errorDetails: said.details('', said.updateLines(lastOfLog(1000000)), about(), os.homedir()).trim()};
 }
 // What the page reads. An app update restarts the app, which switches a staged payload too. One this copy can't
 // install itself is a download, which never stands in the way of a payload that is ready.
@@ -611,7 +712,7 @@ function updateStatus() {
 }
 async function lookForApp() { await updateReady; if (await appUpdate.look()) emit('update.status', updateStatus()); }
 async function applyApp() {
-  if (appUpdate.busy) throw Error('The update is already being applied.');
+  if (appUpdate.busy) throw Error('Already updating');
   updateFailed = null;
   try {
     saveList();  // the updating window stands where this one does
@@ -623,16 +724,17 @@ async function applyApp() {
     // Refused, or not possible after all: the app stays as it is, and the press opens this system's download. A password
     // window the user closed is a change of mind: nothing opens, and the link stays. It stays too when the update didn't
     // go through (`stopped`), which Fire's own notice says: the next press tries again, and after two the download opens.
-    engineLog('App update: ' + (error.closed ? error.message : error.stack || error.message));
+    engineLog('App update: ' + said.ending(error.closed ? error.message : error.stack || error.message));
     if (error.stopped) updateFailed = failure(error.message);
     if (!error.closed && !error.stopped) await external(appUpdate.url(appUpdate.offer?.file)).catch(problem => engineLog('App update: ' + problem.message));
     emit('update.status', updateStatus());
     return {stays:true};
   }
-  // The new app opens once this one is closed; the updating window stands over this one by now.
-  // The engine lets go of its port first.
+  // The new app opens once this one is closed; the updating window stands by now, and this one's go: one window in one
+  // place, not two while the engine closes. The engine lets go of its port first.
   saveList();
   quitting = true;
+  if (fs.existsSync(appUpdate.standing)) setTimeout(() => {for (const w of pageWindows()) w.hide();}, TAKEOVER);
   const closed = broker && new Promise(done => broker.once('close', done));
   broker?.stdin.end();
   Promise.race([closed, wait(15000)]).then(() => app.quit());
@@ -703,8 +805,8 @@ async function checkUpdates() {
   emit('update.status', updateStatus());
 }
 /** The log's end, where the machine's own words of a launch that stopped are. */
-function lastOfLog() {
-  try { return fs.readFileSync(path.join(logs,'engine.log'),'utf8').slice(-16000); } catch { return ''; }
+function lastOfLog(size = 16000) {
+  try { return fs.readFileSync(path.join(logs,'engine.log'),'utf8').slice(-size); } catch { return ''; }
 }
 async function recover(message, retry = launch) {
   showSplash(); status(message);
@@ -728,7 +830,7 @@ ipcMain.handle('fire:command',async (event,m) => {
     case 'window.state': return state(sender);
     case 'window.open': {
       const record = openWindow(null, m.focus !== false);
-      if (!record) throw Error(list?.canOpen === false ? 'That\'s as many windows as Fire opens.' : 'Fire isn\'t ready for another window yet.');
+      if (!record) throw Error(list?.canOpen === false ? 'No more windows' : 'Try again in a moment');
       return {key:record.key,number:record.number};
     }
     case 'window.focus': if (!focusWindow(String(m.key))) throw Error('No such window.'); break;
@@ -755,6 +857,10 @@ ipcMain.handle('fire:command',async (event,m) => {
   }
   return true;
 });
+ipcMain.on('fire:window',event => {
+  const main = page && event.sender === page.webContents && trusted(event.senderFrame);
+  event.returnValue = main ? {origin,capabilities:capabilitiesOf(windows.MAIN),window:{key:windows.MAIN,number:1}} : null;
+});
 ipcMain.on('fire:mode',(event,mode) => {if (windowOf(event.sender) && trusted(event.senderFrame)) followMode(mode);});
 app.setPath('userData',path.join(data,'shell'));
 if (finishing) {
@@ -763,11 +869,13 @@ if (finishing) {
   app.setPath('userData',path.join(appUpdate.dir,'guard'));
   if (win) app.on('window-all-closed',() => {});  // elsewhere closing it closes only the updating screen
   app.whenReady().then(async () => {
-    if (!win) { await showUpdating(); return appUpdate.uncovered(); }
+    if (!win) { await showUpdating(); await appUpdate.uncovered(); return wait(TAKEOVER); }
     const door = new Door(data, show);
-    await door.hold().catch(error => engineLog('App update: ' + error.message));
+    const held = await door.hold().then(() => true, error => { engineLog('App update: ' + error.message); return error.code !== 'EADDRINUSE'; });
+    if (signedIn && !held) return;  // another copy is at it: one Fire started, and this one Windows did
     if (!signedIn) await showUpdating();  // without it nothing is installed: Fire is still open, and says so
     await finish({data,signedIn,door,log:line => engineLog('App update: ' + line)});
+    if (splash) await wait(TAKEOVER);
   }).catch(error => engineLog('App update: ' + error.message)).finally(() => app.exit());
 }
 else if (!app.requestSingleInstanceLock()) app.quit();
@@ -778,7 +886,8 @@ else {
   app.on('window-all-closed',() => {if (!quitting && !page && !splash) app.quit();});
   app.whenReady().then(async () => {
     // Started while an update is being installed: its window comes forward, and this Fire closes again.
-    if (win && await knock(data)) return app.exit();
+    // After a power cut in one, the copy that puts it right opens Fire once it is whole.
+    if (win && (await knock(data) || await appUpdate.recovers())) return app.exit();
     // Windows and Linux otherwise put Electron's stock File / Edit / View bar on every window; Fire's menu is the tray's.
     Menu.setApplicationMenu(null);
     desktop.startFolder(app);

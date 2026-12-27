@@ -12,7 +12,7 @@ export const fieldsFromApp = (description: SettingsDescription) => description.f
 
 export async function readAppSettingsForm(home: string, signal?: AbortSignal): Promise<AppSettingsForm | undefined> {
   const response = await fetch('/api/world?' + new URLSearchParams({ home, kind: 'settingsForm' }), { signal });
-  if (!response.ok) throw new Error('Settings are unavailable.');
+  if (!response.ok) throw new Error('Settings didn’t load');
   const snapshot: { entities?: { ref: { home: string; kind: string }; entity: AppSettingsForm }[] } = await response.json();
   return snapshot.entities?.find(row => row.ref.home === home && row.ref.kind === 'settingsForm')?.entity;
 }

@@ -975,9 +975,9 @@ export function BotItemView({ bot, uid: ref, asked = 0, revision, walk, onBack, 
       </div>
       {!item ? (
         <div className="fm-bot-scroll fm-bot-item-scroll">
-          {missing ? <p className="fm-bot-note" role="alert" data-bot-item-missing={ref}>That item isn't on this computer.</p>
+          {missing ? <p className="fm-bot-note" role="alert" data-bot-item-missing={ref}>Not on this computer</p>
             : failed
-              ? <p className="fm-bot-note" role="alert">Couldn't read this item. <button type="button" className="fm-bot-link" data-item-retry="" onClick={retry}>Try again</button></p>
+              ? <p className="fm-bot-note" role="alert">This didn’t load <button type="button" className="fm-bot-link" data-item-retry="" onClick={retry}>Try again</button></p>
               : <p className="fm-bot-note" role="status" data-item-loading="">{label('bots.items.view.loading')}</p>}
         </div>
       ) : (

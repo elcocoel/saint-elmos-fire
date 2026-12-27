@@ -315,9 +315,9 @@ class SettingsFiles:
             with self._locked(path.with_name(path.name + ".lock")):
                 self._save(scope, path, args)
         except BlockingIOError as exc:
-            raise _fail("Settings are being edited. Try again.", 409) from exc
+            raise _fail("Settings are in use. Try again", 409) from exc
         except (OSError, ValueError, RecursionError) as exc:
-            raise _fail("Settings could not be saved.", 503) from exc
+            raise _fail("Settings not saved", 503) from exc
         return {"saved": True}
 
     @contextmanager
@@ -341,10 +341,10 @@ class SettingsFiles:
     def _save(self, scope, path, args):
         documents = self._documents(scope)
         if self._revision(documents) != args["revision"] or scope.path.resolve() != path:
-            raise _fail("Settings changed. Review the current values and try again.", 409)
+            raise _fail("Settings changed. Try again", 409)
         document = documents[0][1]
         if document is None:
-            raise _fail("Settings could not be read.", 503)
+            raise _fail("Settings didn’t load", 503)
         text = document.text
         for key, value in args["changes"].items():
             field = self.fields.get(key)
@@ -355,14 +355,14 @@ class SettingsFiles:
             text = self.document(text).edit(self._path(field), value)
         self.document(text)
         if self._revision(self._documents(scope)) != args["revision"] or scope.path.resolve() != path:
-            raise _fail("Settings changed. Review the current values and try again.", 409)
+            raise _fail("Settings changed. Try again", 409)
         if text != document.text:
             self._replace(path, text)
             # "Saved" is said of what the file says now, not of what was sent to it.
             written = _read(path, document=self.document)
             if written is None or any(written.lookup(self._path(self.fields[key]))[1] != (MISSING if value is None else value)
                                       for key, value in args["changes"].items()):
-                raise _fail("The setting didn’t stay. Another program changed the file.", 409)
+                raise _fail("Another program changed it back", 409)
 
     @staticmethod
     def _replace(path, text):

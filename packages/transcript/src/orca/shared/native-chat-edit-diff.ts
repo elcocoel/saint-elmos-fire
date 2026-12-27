@@ -99,6 +99,23 @@ export function pendingPlan(items: readonly ItemView[], requestId: string | unde
   return subject?.kind === 'plan' && typeof subject.text === 'string' && subject.text.trim() ? subject.text : null;
 }
 
+/** Where the user's own words about a waiting request go: Orca's choice that says no to this one request
+ *  (agent-session-approval-decline.ts), which Fire's engine marks for its other apps too. `wanted`: the choice says
+ *  little without words. Null for a request that takes none: a plan always does (its words are the chat's next message
+ *  where the agent takes none with a no), any other only where the agent does (`declineFeedback`). */
+export type DeclineWords = Readonly<{ optionId: string; wanted: boolean }>;
+
+export function declineWords(items: readonly ItemView[], requestId: string | undefined): DeclineWords | null {
+  const body = requestId === undefined ? undefined : items.findLast((entry) => entry.itemId === requestId)?.orca?.body;
+  const subject = (body?.subject as { kind?: unknown } | undefined)?.kind;
+  if (subject !== undefined && subject !== 'plan' && subject !== 'url') return null; // a kind this page doesn't know (Orca's rule)
+  if (!body || (body.declineFeedback !== true && pendingPlan(items, requestId) === null)) return null;
+  const options = body.options;
+  const no = Array.isArray(options)
+    ? (options as { id?: unknown; intent?: unknown; words?: unknown }[]).find((option) => option.intent === 'reject_once') : undefined;
+  return typeof no?.id === 'string' ? { optionId: no.id, wanted: no.words === 'wanted' } : null;
+}
+
 /** The diff a finished edit call shows, or null for any other call. */
 export function editDiffOfCall(call: OrcaToolCall): OrcaEditDiff | null {
   if (call.state === 'running' || call.state === 'failed') return null;

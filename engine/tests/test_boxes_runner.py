@@ -194,7 +194,7 @@ def test_too_little_disk_is_said_before_anything_downloads(lay, monkeypatch):
     server = FakeServer()
     recipe = tiny_recipe(server)
     monkeypatch.setattr(runner, "_free_bytes", lambda path: 1000)
-    with pytest.raises(runner.BoxError, match=r"^Not enough room: Tiny needs 0 MB and this computer has 0 MB free\."):
+    with pytest.raises(runner.BoxError, match=r"^Needs 0 MB, only 0 MB free$"):
         runner.install(recipe, lay, opener=server, check=ok_check)
     assert server.requests == []
 
@@ -269,10 +269,10 @@ def test_a_voice_is_never_ready_before_its_own_check_passed(lay, monkeypatch):
 
     mgr = manager(lay, server, recipe, monkeypatch, check=check)
     mgr.start("kokoro")
-    assert receipts.status(lay, recipe) == receipts.Status("missing", "The voice is still downloading.")
+    assert receipts.status(lay, recipe) == receipts.Status("missing", "Still downloading")
     hold.set()
     assert mgr.wait_idle(5)
-    assert during == [receipts.Status("missing", "The voice is still being set up.")]
+    assert during == [receipts.Status("missing", "Still setting up")]
     assert receipts.status(lay, recipe).state == "ready" and not receipts.is_coming(lay, "kokoro")
 
 
@@ -283,16 +283,16 @@ def test_a_cancelled_or_failed_download_offers_itself_again(lay, monkeypatch):
     mgr = manager(lay, server, recipe, monkeypatch)
     mgr.start("kokoro")
     assert mgr.wait_idle(5)
-    assert receipts.status(lay, recipe).reason == "Tiny isn't on this computer yet: Download · 0 MB."
+    assert receipts.status(lay, recipe).reason == "Tiny isn’t here yet: Download · 0 MB"
 
 
 def test_alpha_calls_a_voice_what_the_person_picked_and_a_failure_names_the_model(lay, monkeypatch):
     server = FakeServer()
     recipe = tiny_recipe(server, box_id="kitten", venv="kitten")
     monkeypatch.setattr(editions, "current", lambda: "alpha")
-    assert receipts.status(lay, recipe).reason == "Light isn't on this computer yet: Download · 0 MB."
+    assert receipts.status(lay, recipe).reason == "Light isn’t here yet: Download · 0 MB"
     monkeypatch.setattr(runner, "_free_bytes", lambda path: 0)
-    with pytest.raises(runner.BoxError, match="^Not enough room: Tiny needs"):
+    with pytest.raises(runner.BoxError, match="^Needs 2 GB, only"):
         runner.install(recipe, lay, opener=server, check=ok_check)
 
 
@@ -408,7 +408,7 @@ def test_adopting_never_downloads_or_builds(lay):
 def test_a_missing_file_or_venv_is_never_available(lay):
     server = FakeServer()
     recipe = tiny_recipe(server)
-    assert receipts.status(lay, recipe) == receipts.Status("missing", "Tiny isn't on this computer yet: Download · 0 MB.")
+    assert receipts.status(lay, recipe) == receipts.Status("missing", "Tiny isn’t here yet: Download · 0 MB")
     runner.install(recipe, lay, opener=server, check=ok_check)
     rc.target(lay, recipe.files[1]).unlink()
     assert receipts.status(lay, recipe).state == "missing"  # a receipt alone proves nothing

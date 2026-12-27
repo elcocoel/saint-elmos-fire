@@ -121,12 +121,12 @@ def test_conversation_socket_for_unselected_chat_faults(served):
     with client.websocket_connect(_ws_url(THROWAWAY), headers=WS) as ws:  # nothing selected yet
         frames, code = _read_until_close(ws)
     assert frames == [{"event": "pipeline_fault", "stage": "speech_provider",
-                       "detail": "That chat is not the selected Orca chat.", "recoverable": False}]
+                       "detail": "This chat isn’t open any more", "recoverable": False}]
     assert code == 1000
     assert _select(client).status_code == 200
     with client.websocket_connect(_ws_url(OTHER), headers=WS) as ws:
         frames, code = _read_until_close(ws)
-    assert frames[0]["detail"] == "That chat is not the selected Orca chat." and code == 1000
+    assert frames[0]["detail"] == "This chat isn’t open any more" and code == 1000
 
 
 def test_unserved_or_unavailable_pipeline_faults_never_falls_back(served):
@@ -134,7 +134,7 @@ def test_unserved_or_unavailable_pipeline_faults_never_falls_back(served):
     _select(client)
     with client.websocket_connect(_ws_url(THROWAWAY, "parakeet_kokoro"), headers=WS) as ws:
         frames, code = _read_until_close(ws)
-    assert frames[0]["event"] == "pipeline_fault" and "parakeet_kokoro" in frames[0]["detail"] and code == 1000
+    assert frames[0]["event"] == "pipeline_fault" and "Pick another voice" in frames[0]["detail"] and code == 1000
     with client.websocket_connect(_ws_url(THROWAWAY, "unavailable_box"), headers=WS) as ws:
         frames, code = _read_until_close(ws)
     assert frames == [{"event": "pipeline_fault", "stage": "speech_provider",

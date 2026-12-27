@@ -510,7 +510,11 @@ class Hermes(App):
 
     def __init__(self, env: dict) -> None:
         super().__init__(env)
-        self.file = _folder(env, "HERMES_HOME", _home(env) / ".hermes") / "config.yaml"
+        home = _home(env)
+        # On Windows it keeps its settings where its desktop app does.
+        folder = desktop_platform.for_system(mac=home / ".hermes", linux=home / ".hermes",
+                                             windows=Path(env.get("LOCALAPPDATA") or home / "AppData/Local") / "hermes")
+        self.file = _folder(env, "HERMES_HOME", folder) / "config.yaml"
 
     def places(self) -> list[Path]:
         return [self.file]
@@ -986,7 +990,7 @@ class WindowTools:
             return None
         return {"state": "failed", "said": f"Fire couldn’t add {NAME} to {APPS[app_id].name}’s settings, so only chats "
                                            "started in Fire can use Fire’s window.",
-                "short": "Only chats started in Fire can control it.", "why": self.errors.get(app_id, "")}
+                "short": "Window control is off", "why": self.errors.get(app_id, "")}
 
     def _reconcile(self) -> dict[str, str]:
         why_not = enabled(self.root, self._environ())

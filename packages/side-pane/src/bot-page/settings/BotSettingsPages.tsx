@@ -23,6 +23,7 @@ import {
   SettingsButton, SettingsChoiceRows, SettingsCode, SettingsControls, SettingsField, SettingsForm, SettingsFormField, SettingsNote, SettingsRow,
   SettingsTextArea,
 } from '@elmo/ui/settings/parts';
+import { ModelPicker } from '@elmo/transcript/orca/components/native-chat/ModelPicker';
 import { agentLabel, switchRow, useSend, type Settings } from './BotSettingsView';
 
 type PageProps = { tree: TreeBot; read: BotSettingsRead; settings: Settings; place: BotSettingsPlace };
@@ -64,11 +65,11 @@ function AgentPage({ read, settings }: PageProps) {
         options: agents.map((agent) => ({ value: agent, label: unavailable[agent] ? `${agentLabel(agent)} · Not installed` : agentLabel(agent), off: !!unavailable[agent] })),
         set: (agent) => { if (agent !== bot.agent) send(writes.agent(bot, agent)); } },
       models === null && { kind: 'status', id: 'model', name: 'Model', value: 'Loading…' },
-      !!models?.length && { kind: 'picker', id: 'model', name: 'Model', help: model && model.label && model.label !== model.id ? model.id : undefined,
-        value: model?.id, shown: 'Default', search: models.length > 10 ? 'Search models' : undefined,
-        options: models.map((entry) => ({ value: entry.id, label: entry.label || entry.id })), set: (id) => { if (id !== model?.id) send(launch({ model: id })); } },
-      !!model && model.efforts.length > 1 && { kind: 'choice', id: 'effort', name: 'Effort', value: effort, options: model.efforts,
-        set: (value) => { if (value !== effort) send(launch({ effort: value })); } },
+      !!models?.length && { kind: 'control', id: 'model', name: 'Model', help: model && model.label && model.label !== model.id ? model.id : undefined,
+        control: ({ helpId }) => <ModelPicker models={models} current={model?.id} shown="Default" describedBy={helpId}
+          onChoose={(id) => { if (id !== model?.id) send(launch({ model: id })); }}
+          effort={model && model.efforts.length > 1 ? { levels: model.efforts, value: effort,
+            onChoose: (value) => { if (value !== effort) send(launch({ effort: value })); } } : null} /> },
       !!models?.length && !!bot.launch && { kind: 'action', id: 'launch-reset', name: label('settings.bots.permissionReset'), verb: 'Reset',
         data: { 'data-launch-reset': '' }, run: () => send(writes.launch(bot, null)) },
     ] }]} />

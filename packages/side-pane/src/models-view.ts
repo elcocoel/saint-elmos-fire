@@ -70,7 +70,7 @@ export class ModelsUnavailable extends Error {}
 async function answer(response: Response): Promise<ModelsView> {
   const body = await response.json().catch(() => null);
   if (!response.ok || !body || body.ok === false) {
-    throw new ModelsUnavailable((body && typeof body.error === 'string' && body.error) || "Fire's engine isn't answering.");
+    throw new ModelsUnavailable((body && typeof body.error === 'string' && body.error) || "Fire isn’t answering");
   }
   return body as ModelsView;
 }

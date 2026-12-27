@@ -2,7 +2,7 @@
 //   (the English copy, the level names and their short forms)
 // MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
 // Changes: only the pieces Fire's pickers use; plain functions over a level's raw value instead of
-//   Orca's option descriptors.
+//   Orca's option descriptors. The words for a model whose name is typed are Fire's.
 
 export const NATIVE_CHAT_SESSION_OPTION_COPY = {
   model: 'Model',
@@ -24,6 +24,8 @@ export const NATIVE_CHAT_SESSION_OPTION_COPY = {
   fast: 'Fast',
   searchModels: 'Search models…',
   noModelsMatch: 'No matches',
+  searchOrType: 'Search or type…',
+  useTyped: (name: string) => `Use ${name}`,
 } as const;
 
 const LEVELS: Readonly<Record<string, string>> = {

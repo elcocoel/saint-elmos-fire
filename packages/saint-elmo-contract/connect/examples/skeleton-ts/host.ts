@@ -61,9 +61,19 @@ export function negotiate(offered: unknown[]): string | null {
   return best;
 }
 
+/** A page a server asked for that the user is through with: its request says when, in whichever turn it stands. */
+function pageFinished(state: Json, action: Json): Json {
+  const marked = (turn: Json) => ({ ...turn, responseParts: (turn.responseParts ?? []).map((part: Json) =>
+    (part.kind === 'inputRequest' && part.request.id === action.requestId
+      ? { ...part, request: { ...part.request, _meta: { ...(part.request._meta ?? {}), 'saint-elmo/completedAt': action.completedAt } } }
+      : part)) });
+  return { ...state, turns: (state.turns ?? []).map(marked), ...(state.activeTurn ? { activeTurn: marked(state.activeTurn) } : {}) };
+}
+
 function reduce(channel: string, state: Json, action: Json): Json {
   const type = String(action?.type ?? '');
   if (type === 'x-saint-elmo/queue') return { ...state, _meta: { ...(state._meta ?? {}), 'saint-elmo/queue': action.queue } };
+  if (type === 'x-saint-elmo/pageFinished') return pageFinished(state, action);
   if (type.startsWith('x-')) return state;
   const noLog = () => {};
   if (channel === ROOT) return rootReducer(state, action, noLog);

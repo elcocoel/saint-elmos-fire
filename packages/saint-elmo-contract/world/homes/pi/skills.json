@@ -11,7 +11,7 @@
       {"field":"argumentHint","format":"mark","label":"Arguments"}],
     "blocks":[{"id":"template","label":"Prompt template","kind":"text","field":"content"}]},
   "actions":[],
-  "states":{"empty":"No skills or prompt templates found.","noMatches":"No resources match.","loading":"Loading skills and prompt templates…",
-    "unavailable":"Pi could not read skills or prompt templates.","previewEmpty":"Choose a skill or prompt template.",
+  "states":{"empty":"No skills or templates","noMatches":"No resources match.","loading":"Loading skills and prompt templates…",
+    "unavailable":"Didn’t load","previewEmpty":"Choose a skill or prompt template.",
     "actionFailed":"Pi could not complete the action."}
 }

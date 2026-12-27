@@ -18,6 +18,8 @@ export type Download = Readonly<{
   error?: string; errorDetails?: string; errorShort?: string;
   /** The box's name, its kind (core, ears, voice) and its group in the list (ears, small, medium, others, large). */
   label?: string; kind?: string; group?: string;
+  /** An app that is installed, whose tile now asks the person for a step (its sign-in) or says what went wrong. */
+  asks?: boolean;
 }>;
 
 /** A failure as every list draws it: always the sentence and the machine's text together. `errorShort`: the sentence for a
@@ -25,17 +27,12 @@ export type Download = Readonly<{
 export type Failure = Readonly<{ error: string; errorDetails: string; errorShort?: string }>;
 
 export const FAILURE_COPY = {
-  unknown: 'Something went wrong that Fire doesn’t recognise. Copy the details and ask your AI.',
-  notStarted: 'Fire didn’t answer, so the download didn’t start. Press Retry.',
-  notStopped: 'Fire didn’t answer, so the download goes on. Press Cancel again.',
+  unknown: 'That didn’t work. Ask your AI why',
+  notStarted: 'Download didn’t start',
+  notStopped: 'Still downloading. Cancel again',
 } as const;
-const SHORT: Readonly<Record<string, string>> = {
-  [FAILURE_COPY.unknown]: 'Something went wrong. Ask your AI why.',
-  [FAILURE_COPY.notStarted]: 'Fire didn’t answer.',
-  [FAILURE_COPY.notStopped]: 'Still downloading. Press Cancel again.',
-};
 /** A failure's sentence for a card: what happened, and what to check. */
-export const shortOf = (failure: Failure): string => failure.errorShort ?? SHORT[failure.error] ?? failure.error;
+export const shortOf = (failure: Failure): string => failure.errorShort ?? failure.error;
 
 /** A download that failed, from its row. Text without a sentence of its own is the machine's: it goes behind Copy. */
 export function failureOf(row: Download | null | undefined): Failure | null {
@@ -46,7 +43,7 @@ export function failureOf(row: Download | null | undefined): Failure | null {
 
 /** A press the engine refused or never answered: the engine's own sentence when it gave one, else what is known. */
 export function pressFailure(failed: unknown, unanswered: string = FAILURE_COPY.notStarted, unknown: string = FAILURE_COPY.unknown): Failure {
-  const errorDetails = failed instanceof Error ? failed.message : String(failed);
+  const errorDetails = failed instanceof RequestError ? failed.details : failed instanceof Error ? failed.message : String(failed);
   if (!(failed instanceof RequestError)) return { error: unknown, errorDetails };
   if (failed.status === 0) return { error: unanswered, errorDetails };
   const own = failed.status < 500 ? reasonForPeople(failed.reason) : null;
@@ -54,7 +51,7 @@ export function pressFailure(failed: unknown, unanswered: string = FAILURE_COPY.
 }
 
 /** An engine without the runner yet answers 404 or 405, with no words of its own. */
-export const NOT_HERE = "This Fire can't download voice engines yet.";
+export const NOT_HERE = "Update Fire first";
 
 /** The failure in words: the engine's own (a 404 included), NOT_HERE for an engine without the runner, else the request
  *  named with the plain reason (a 5xx without one points at the engine's log). */

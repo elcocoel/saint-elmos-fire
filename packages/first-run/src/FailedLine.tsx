@@ -18,16 +18,17 @@ export function FailedLine({ failure, press, card, quiet, className, id }: {
   className?: string; id?: string;
 }) {
   const notify = useChatLifecycle()?.notify;
-  const sentence = press ? failure.error.replace(/\b([Pp]ress) Retry\b/g, `$1 ${press}`) : failure.error;
+  const named = (words: string) => (press ? words.replace(/\b([Pp]ress) Retry\b/g, `$1 ${press}`) : words);
+  const sentence = named(failure.error);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(copyText(sentence, failure.errorDetails));
       notify?.('Error copied');
     } catch {
-      notify?.('Could not copy the error.');
+      notify?.('Couldn’t copy');
     }
   };
   return <div id={id} className={['fr-failed-line', quiet && 'fr-failed-line--quiet', className].filter(Boolean).join(' ')} role="status">
-    <OrcaNoticeRow notice={{ look: 'line', tone: null, text: card ? shortOf(failure) : sentence }} onCopy={() => void copy()} />
+    <OrcaNoticeRow notice={{ look: 'line', tone: null, text: card ? named(shortOf(failure)) : sentence }} onCopy={() => void copy()} />
   </div>;
 }

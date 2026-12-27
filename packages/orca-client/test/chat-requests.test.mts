@@ -32,6 +32,6 @@ test('the slash picker routes only supported exact interaction commands', () => 
 
 test('a press an app gave no reason for not taking names that app, never another', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 502 }));
-  await assert.rejects(chatAction('claude-code~1', 'requests/q/cancel', {}), { message: 'Claude Code did not complete the action.' });
-  await assert.rejects(chatAction('1', 'requests/q/cancel', {}), { message: 'Orca did not complete the action.' });
+  await assert.rejects(chatAction('claude-code~1', 'requests/q/cancel', {}), { message: 'Claude Code didn’t do that' });
+  await assert.rejects(chatAction('1', 'requests/q/cancel', {}), { message: 'Orca didn’t do that' });
 });

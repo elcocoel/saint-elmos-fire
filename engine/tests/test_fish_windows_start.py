@@ -296,7 +296,7 @@ def test_blocked_windows_locks_fish_with_one_line(windows):
     assert windows.asked and set(windows.asked) == {("speech", "--version")}
     # Memory says it first, as before: a 16 GB PC is told about memory and Windows is never asked.
     windows.asked.clear()
-    assert vb.lock_reason(vb.BY_ID["fish"], 16).startswith("Fish Audio Drama 3 uses 25-28 GB of memory")
+    assert vb.lock_reason(vb.BY_ID["fish"], 16).startswith("Uses 25-28 GB")
     assert windows.asked == []
 
 

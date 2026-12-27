@@ -61,6 +61,7 @@ from fire_engine.desktop_platform import app_data, opening_allowed
 from fire_engine.orca_keeper import APP_WATCH_S, KEEP_ENV, AppLaunch, OrcaKeeper
 from fire_engine.platform_data import orca_host_switch
 from fire_engine.orca_rpc import OrcaRpc, OrcaUnavailable, runtime_json_path
+from saint_elmo_kit import approval_words
 
 logger = logging.getLogger(__name__)
 
@@ -383,7 +384,7 @@ class LiveState:
         elif kind == "approval" and isinstance(result.get("entry"), dict):
             pending = self._approvals_pending.get(session_id)
             if pending is not None:
-                pending.append(result["entry"])
+                pending.append(approval_words.worker_words(result["entry"]))
         elif kind == "complete" and session_id in self._approvals_pending:
             received = self._approvals_pending.pop(session_id)
             if self.worker_approvals.get(session_id) != received:
@@ -903,14 +904,14 @@ class OrcaLive:
 
     async def set_vault_search(self, params: dict) -> dict:
         if not self.connected or self.proc is None:
-            raise OrcaUnavailable("Orca's paired client is not connected.")
+            raise OrcaUnavailable("Orca isn’t connected")
         request_id = str(uuid.uuid4())
         pending = self._vault_writes[request_id] = asyncio.get_running_loop().create_future()
         self._send({"op": "vaultSearch", "id": request_id, "params": params})
         try:
             return await asyncio.wait_for(pending, 16)
         except TimeoutError as exc:
-            raise OrcaUnavailable("Orca did not answer the Vault search change.") from exc
+            raise OrcaUnavailable("Orca didn’t answer") from exc
         finally:
             self._vault_writes.pop(request_id, None)
 
@@ -918,7 +919,7 @@ class OrcaLive:
         """One of the owner's own changes (fire_engine/orca_bot_settings.py), sent over the pairing as the person.
         Answers Orca's frame: ``{"ok": true, "result": …}`` or ``{"ok": false, "error": {…}}``."""
         if not self.connected or self.proc is None:
-            raise OrcaUnavailable("Orca's paired client is not connected.")
+            raise OrcaUnavailable("Orca isn’t connected")
         request_id = str(uuid.uuid4())
         pending = self._owner_calls[request_id] = asyncio.get_running_loop().create_future()
         self._send({"op": "ownerCall", "id": request_id, "method": method, "params": params})
@@ -934,14 +935,14 @@ class OrcaLive:
         and the permission mode, as the person on Fire's paired window (the sidecar's ``personWrite``: Orca takes these
         only from a person). Callers pass only the user's own press. ``NotPaired``: nothing was sent."""
         if not self.connected or self.proc is None:
-            raise NotPaired("Orca's paired client is not connected.")
+            raise NotPaired("Orca isn’t connected")
         request_id = str(uuid.uuid4())
         pending = self._person_writes[request_id] = asyncio.get_running_loop().create_future()
         self._send({"op": "personWrite", "id": request_id, "method": method, "params": params})
         try:
             return await asyncio.wait_for(pending, 20)
         except TimeoutError as exc:
-            raise OrcaUnavailable("Orca did not answer.") from exc
+            raise OrcaUnavailable("Orca didn’t answer") from exc
         finally:
             self._person_writes.pop(request_id, None)
 
@@ -1384,7 +1385,7 @@ class OrcaLive:
                 if isinstance(frame, dict):
                     pending.set_result(frame)
                 else:
-                    pending.set_exception(OrcaUnavailable("Orca did not answer the change."))
+                    pending.set_exception(OrcaUnavailable("Orca didn’t answer"))
             return
         if event.get("t") == "personWrite" and isinstance(event.get("id"), str):
             pending = self._person_writes.get(event["id"])
@@ -1393,7 +1394,7 @@ class OrcaLive:
                 if isinstance(frame, dict):
                     pending.set_result(frame)
                 else:
-                    pending.set_exception(OrcaUnavailable("Orca did not answer."))
+                    pending.set_exception(OrcaUnavailable("Orca didn’t answer"))
             return
         if event.get("t") == "vaultSearch" and isinstance(event.get("id"), str):
             pending = self._vault_writes.get(event["id"])
@@ -1402,7 +1403,7 @@ class OrcaLive:
                 if isinstance(frame, dict):
                     pending.set_result(frame)
                 else:
-                    pending.set_exception(OrcaUnavailable("Orca did not answer the Vault search change."))
+                    pending.set_exception(OrcaUnavailable("Orca didn’t answer"))
             return
         key = event.get("key")
         if isinstance(key, str) and key.startswith("terminal-events:"):

@@ -38,6 +38,8 @@ from typing import Awaitable, Callable
 
 import numpy as np
 
+from fire_engine.boxes.said import why
+from fire_engine.stacks.base import NOT_HEARD, SOUND_LOST
 from fire_engine import talk_over
 from fire_engine.lane import ChatLane
 from fire_engine.orca_chat import SendReceipt
@@ -81,16 +83,16 @@ PROCESS_INCARNATION = uuid.uuid4().hex
 VOICE_WS_PAYLOAD_LIMIT_BYTES = 1 * 1024 * 1024
 MAX_TRANSCRIPTION_QUEUE_SIZE = 32
 #: What the page says when a stretch of an utterance couldn't be heard.
-PART_UNHEARD = "Part of that wasn't heard, so it was not sent. The rest is in the message box."
-PART_UNHEARD_DICTATED = "Part of that wasn't heard."
-NOTHING_HEARD = "That wasn't heard."
+PART_UNHEARD = "Not sent: part wasn’t heard. See the message box"
+PART_UNHEARD_DICTATED = "Part wasn’t heard"
+NOTHING_HEARD = "Didn’t catch that"
 #: What the page says when a file that failed to upload holds spoken words.
-FILE_FAILED = "A file didn't upload, so your message was not sent. Retry it or remove it to send."
+FILE_FAILED = "Not sent: a file didn’t upload"
 #: And when a file is still uploading once the wait for it is over.
-FILE_UPLOADING = "A file is still uploading, so your message was not sent. Send it when the file is ready."
+FILE_UPLOADING = "Not sent: a file is still uploading"
 #: Prefix of the conversation id Fire's VoiceEnrollmentDialog dials.
 ENROLMENT_CONVERSATION_PREFIX = "new:voice-id-setup:"
-NOT_SELECTED = "That chat is not the selected Orca chat."
+NOT_SELECTED = "This chat isn’t open any more"
 #: Live words (``_live_tick``): the first pass this far into a segment; then a pass waits for both LIVE_FLOOR_S since
 #: the last one started and LIVE_BACKOFF times its length since it ended (the recogniser busy at most a third of the
 #: time); a pass longer than LIVE_GIVE_UP_S ends live passes for its segment, whose words then come at the pause.
@@ -163,7 +165,7 @@ async def consume_pending_control_interaction(lane: ChatLane, text: str, *, sess
                 "code": "consent",
                 "delivered": False,
                 "reason": "Approval open",
-                "text": "Please answer yes or no.",
+                "text": "Say yes or no",
             }
         option = voice_option(pending_consent.options, choice)
         if option is None:
@@ -173,7 +175,7 @@ async def consume_pending_control_interaction(lane: ChatLane, text: str, *, sess
                 "code": "consent",
                 "delivered": False,
                 "reason": "Answer on the card",
-                "text": "This request has no answer by voice. Answer it on the card.",
+                "text": "Answer on the card",
             }
         try:
             answered = await answer(pending_consent.item_id, option)
@@ -183,7 +185,7 @@ async def consume_pending_control_interaction(lane: ChatLane, text: str, *, sess
                 "level": "error",
                 "code": "consent",
                 "delivered": False,
-                "text": str(exc),
+                "text": why(exc, "Answer not sent"),
             }
         if answered:
             return {
@@ -500,6 +502,7 @@ class MiniVoicePipeline:
             if not self._enrolment_only:
                 await self._flush_pending_speech()
             self._detector_quiet()
+            await self._voice_id.hold_ended(sent=self._dispatch_on_flush)
             if self._dispatch_on_flush:
                 self._heard_at = None  # the hold ended: a reply held for it may go (``voice_floor.py``)
             await self._send_state()
@@ -511,6 +514,7 @@ class MiniVoicePipeline:
         elif event == "discard":
             await self._discard_pending_speech()
             self._detector_quiet()
+            await self._voice_id.hold_ended(sent=False)
             if self._dispatch_on_flush:
                 self._heard_at = None
             await self._send_state()
@@ -584,7 +588,7 @@ class MiniVoicePipeline:
         )
         if emit:
             detail = f"audio frame sequence discontinuity: expected {prev + 1}, got {seq}"
-            await self._send_json({"event": "pipeline_fault", "stage": "decode", "detail": detail, "recoverable": True})
+            await self._send_json({"event": "pipeline_fault", "stage": "decode", "detail": SOUND_LOST, "recoverable": True})
             logger.warning("voice pipeline_fault stage=decode detail=%s", detail)
 
     async def _handle_audio(self, audio_data: str | None) -> None:
@@ -593,18 +597,21 @@ class MiniVoicePipeline:
         audio = _decode_float32_audio(audio_data)
         if audio is None:
             detail = "audio frame failed base64/float32 decode; segment dropped"
-            await self._send_json({"event": "pipeline_fault", "stage": "decode", "detail": detail, "recoverable": True})
+            await self._send_json({"event": "pipeline_fault", "stage": "decode", "detail": SOUND_LOST, "recoverable": True})
             logger.warning("voice pipeline_fault stage=decode detail=%s", detail)
             return
         if len(audio) == 0:
             return
         if self._voice_id.consumes_audio(audio):
+            await self._voice_id.enrolment_heard()
             return  # enrolment capture bypasses the VAD/turn pipeline
         self._heard_at = time.monotonic()  # the floor: the detector's state is fresh
         for chunk in split_audio_into_chunks(audio, CHUNK_SIZE):
             events = self.detector.process_chunk(chunk)
+            self._voice_id.watch(held=self._dispatch_on_flush)
             if events:
                 await self._handle_events(events)
+        await self._voice_id.tell()
         self._live_tick()
         await self._send_state()
 
@@ -707,7 +714,7 @@ class MiniVoicePipeline:
                     await self._send_partial(input_key)
                 detail = "transcription failed for one segment; utterance may be incomplete"
                 try:
-                    await self._send_json({"event": "pipeline_fault", "stage": "stt", "detail": detail, "recoverable": True})
+                    await self._send_json({"event": "pipeline_fault", "stage": "stt", "detail": NOT_HEARD, "recoverable": True})
                 except Exception:
                     pass
                 logger.warning("voice pipeline_fault stage=%s detail=%s", "stt", detail)
@@ -1154,7 +1161,7 @@ class MiniVoicePipeline:
         if control_notice is not None:
             if control_notice.get("delivered") is False:
                 # Typed words that answer nothing while an approval waits are not taken: the page says why and
-                # gives them back to the composer (they used to vanish behind "Please answer yes or no.").
+                # gives them back to the composer (they used to vanish behind "Say yes or no").
                 error = {"type": "error", "message": str(control_notice.get("text") or "")}
                 if correlation_key:
                     error["correlationKey"] = correlation_key
@@ -1259,6 +1266,7 @@ class MiniVoicePipeline:
             return
         held = await self._hold_pending_speech("mic muted mid-utterance")
         self._detector_quiet()
+        await self._voice_id.hold_ended(sent=False)
         await self._send_state()
         if self._part_unheard:
             await self._leave_in_message_box(*(held[:2] if held else (self._voice_input_key or "", "")))

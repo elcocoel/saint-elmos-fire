@@ -121,6 +121,8 @@ function followApp(): () => void {
     if (!words) return 0;
     const own = parseFloat(getComputedStyle(words).marginBottom) || 0;
     words.style.marginBottom = `${own + full}px`;
+    // Laid out now: the chat is a size container, and would take its new height before its words take their room, and scroll.
+    void view.scrollHeight;
     lay(0, full, null);
     const shift = was.top - keptPlace(was, Math.max(0, view.scrollHeight - full - view.clientHeight));
     words.style.marginBottom = shift > 0 ? `${own + shift}px` : '';

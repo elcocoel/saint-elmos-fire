@@ -59,7 +59,7 @@ def test_legacy_import_is_atomic_and_requires_the_preview_revision(tmp_path):
     assert prefs.read() == start
     saved = prefs.update(request)
     assert saved["platformBindings"] == {"darwin": request["imported"]}
-    with pytest.raises(ValueError, match="Review the import again"):
+    with pytest.raises(ValueError, match="Import again"):
         prefs.update(request)
     assert prefs.read() == saved
 

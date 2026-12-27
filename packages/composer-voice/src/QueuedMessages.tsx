@@ -39,7 +39,7 @@ import { fail, ok } from '@elmo/surface/command-kit';
 
 /** The lifecycle's one-line notice (Orca's toast form), where the door has one. */
 type Notify = (text: string) => void;
-const QUEUE_WRITE_FAILED = 'The queue did not take that.';
+const QUEUE_WRITE_FAILED = 'Not queued';
 
 /** Fire's composer field. */
 const COMPOSER_FIELD = 'textarea.se-composer-textarea';

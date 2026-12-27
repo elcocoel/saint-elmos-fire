@@ -49,6 +49,7 @@ class Suite:
 
 
 SUITES: dict[str, Suite] = {
+    "composer-menu": Suite("apps/fire/tests/e2e/test_composer_menu.py", "the list over the message box while the user types (\"/\" commands, \"@\" files): the box's edges, one row height, descriptions at one place, the chosen row in view, every key, an Orca chat's modes; wide, a narrow pane, a phone, light and dark, in Chromium and WebKit"),
     "composer-block": Suite("apps/fire/tests/e2e/test_composer_block.py", "the composer block: no overlaps, collapses in order, the folded meter clears Send, STOP never covers text; input mode while working"),
     "fire-e2e": Suite("apps/fire/tests/e2e/test_e2e.py", "Fire's page and engine, scenario by scenario (browser_e2e.mjs)"),
     "two-door": Suite("apps/fire/tests/e2e/test_two_doors.py", "two Fire doors: the mic lease, panes, the split drag"),
@@ -70,6 +71,8 @@ SUITES: dict[str, Suite] = {
     "spacing": Suite("apps/fire/tests/e2e/test_spacing_rhythm.py", "every repeated layout keeps its rhythm: Settings, menus, windows, side panel, first run, bot page, file list, in Chromium and WebKit, light and dark"),
     "squeeze": Suite("apps/fire/tests/e2e/test_squeeze.py", "no text squeezed beside a control, cut off or run over its neighbour: every notice, menu, window, settings screen, setup, Voice settings and Orca's places, on a desktop, a small window and a phone, as they are and with the longest text they may carry (no tokens)"),
     "settings-ownership": Suite("apps/fire/tests/e2e/test_settings_ownership.py", "Settings uses setup's surface and controls, keeps its frame, and names the owner; every settings screen (Fire's, each app's, a bot's) is drawn alike, wide and on a phone"),
+    "model-places": Suite("apps/fire/tests/e2e/test_model_places.py", "every place that chooses a model draws the message box's picker: the same fonts, sizes, gaps and colours, light and dark, wide and on a phone, and what is chosen there lands"),
+    "choice-cards": Suite("apps/fire/tests/e2e/test_choice_cards.py", "one of a few with a comment each (Quality, the English listener, the voice engines, what a hand-off carries) is setup's card in every place: the same fonts, sizes and gaps, words and button centred, light and dark, wide and on a phone, and a press lands"),
     "updating-line": Suite("apps/fire/tests/e2e/test_updating_line.py", "applying an update: one line, \"Updating, back in a moment\", in the window's centre until the new page; a failed apply gives way to its error; in Chromium and WebKit, light and dark (toy app, no tokens)"),
     "release-row": Suite("apps/fire/tests/e2e/test_release_row.py", "which Fire this is and what waits: Settings' version row and the rail's update link for the Mac, Windows and Linux app and one too old to replace itself, Check, Release notes, the internet off; in Chromium, light and dark, wide and 390 (toy app, no tokens)"),
     "opening": Suite("apps/fire/tests/e2e/test_opening.py", "Fire opens on its splash until the chat on screen works: nothing connected, an app and Orca that take 15 s, two apps, one that can't, one that never answers, one that drops and returns (a stand-in shell, toy apps, no tokens)"),
@@ -115,6 +118,7 @@ SUITES: dict[str, Suite] = {
     "command-dot": Suite("apps/fire/tests/e2e/test_command_dot.py", "a scratch Orca's Codex chat with two background commands running: each command row holds Orca's still dot in the working colour, never a spinner"),
     "context-usage": Suite("apps/fire/tests/e2e/test_context_usage.py", "a scratch Orca's Codex chat after a reply: the composer's wheel and its card say what Orca's own selector and words say on the facts Orca sent"),
     "message-box-row": Suite("apps/fire/tests/e2e/test_message_box_row_page.py", "the message box's control row for every app Fire connects (recordings of the real apps, found by themselves): a new chat, after a turn, during one, an old chat, at every step of the ladder; each setting an app sends in its place, equal spaces, the context ring with model and effort as one piece; the rows of all apps in one picture (no Orca, no tokens)"),
+    "request-card": Suite("apps/fire/tests/e2e/test_request_card_page.py", "the card an agent asks with, with very long contents (a stand-in Claude Code): its question and its answers in view together in a low window, a split pane and on a phone"),
     "app-behaviours": Suite("apps/fire/tests/e2e/test_app_behaviours_page.py", "Fire's own behaviours in a chat of every app Fire connects (recordings of the real apps, found by themselves), as a user sees and presses them: find in the chat, older messages too; a picture the agent can't see, offered as one it can; the app's own / list; Go to File and @file; copying and folding messages; the dot for a reply not heard yet (no Orca, no tokens, no sound)"),
     "same-as-orca": Suite("apps/fire/tests/e2e/test_same_as_orca.py", "the same script (a question, a file change, approvals, a command's output, the context, the order, words into a running turn, the / list, effort, a stop, the chat opened again) in a scratch Orca's Codex chat and in one of Codex, OpenCode, Hermes, Copilot and Gemini CLI connected directly (recordings of the real apps): every behaviour an app's features.json calls yes looks as it does through Orca, also in its old chat after a restart"),
     "orca-screens": Suite("apps/fire/tests/e2e/test_orca_screens.py", "Orca's Tasks, Artifacts, Skills, Automations and Agent dashboard: each opened from its place, everything it does, left each way, reloaded; wide, narrow and as a phone (made-up Orca data, no Orca, no tokens)"),
@@ -187,8 +191,10 @@ RULES: list[tuple[tuple[str, ...], object]] = [
     # its edges' contract with the page: the corner it hands the page and the tokens its band reads
     (("apps/ios/Sources/PadEdges.swift",), {"ipad-edges": ()}),
     (("apps/ios/*",), {}),
+    (("apps/fire/tests/e2e/*composer_menu*", "packages/ui/src/ComposerMenu.tsx", "packages/files/src/FileMentions.tsx",
+      "packages/composer-voice/src/LiveChatControls.tsx", "packages/ui/src/orca/components/native-chat/NativeChatPopover.tsx"), {"composer-menu": ()}),
     (("apps/fire/tests/e2e/*composer_block*", "apps/fire/tests/e2e/composer_row.mjs"), {"composer-block": ()}),
-    (("apps/fire/tests/e2e/*message_box_row*", "apps/fire/tests/e2e/*app_behaviours*", "apps/fire/tests/e2e/app_chats.mjs"), {}),
+    (("apps/fire/tests/e2e/*message_box_row*", "apps/fire/tests/e2e/*app_behaviours*", "apps/fire/tests/e2e/*request_card*", "apps/fire/tests/e2e/app_chats.mjs"), {}),
     (("apps/fire/tests/e2e/test_walk.py", "apps/fire/tests/e2e/walk_world.py", "tools/ui-gate/walk.mjs", "tools/ui-gate/still.mjs", "tools/ui-gate/walk-baselines/*"),
      {"walk": ()}),
     (("apps/fire/tests/e2e/test_perf.py", "apps/fire/tests/e2e/perf_world.py", "tools/ui-gate/perf.mjs", "tools/ui-gate/perf_seed.py"),
@@ -215,6 +221,13 @@ RULES: list[tuple[tuple[str, ...], object]] = [
       "packages/fire-floor/src/appearance/settings-organization.ts", "packages/ui/src/settings/*", "apps/fire/tests/e2e/*settings_standard*",
       "packages/first-run/src/FirstRunPanel.tsx", "packages/side-pane/src/SettingsFormView.tsx", "packages/side-pane/src/SettingsFieldRow.tsx",
       "packages/side-pane/src/settings-form.css", "packages/side-pane/src/bot-page/settings/*"), {"settings-ownership": ()}),
+    (("apps/fire/tests/e2e/*choice_cards*", "packages/first-run/src/ChoiceCard.tsx", "packages/composer-voice/src/AlphaVoice.tsx",
+      "packages/composer-voice/src/VoiceBoxes.tsx", "packages/composer-voice/src/voice-boxes.css",
+      "packages/chat-lifecycle/src/orca/components/agent-session-continuation/*"), {"choice-cards": ()}),
+    (("apps/fire/tests/e2e/*model_places*", "packages/transcript/src/orca/components/native-chat/ModelPicker.tsx",
+      "packages/transcript/src/orca/components/native-chat/ChatSettingsPicker.tsx", "packages/ui/src/orca/components/native-chat/ModelChoiceList.tsx",
+      "packages/side-pane/src/SettingsAgentPicker.tsx", "packages/side-pane/src/ListCommandPageForm.tsx", "packages/side-pane/src/bot-page/NewBotDialog.tsx",
+      "packages/chat-lifecycle/src/NewChatDialog.tsx", "packages/chat-lifecycle/src/orca/components/agent-session-continuation/*"), {"model-places": ()}),
     (("apps/fire/tests/e2e/*no_orca*", "apps/fire/tests/e2e/layers_e2e.mjs"), {"no-orca": (), "phone-wobble": ()}),
     (("apps/fire/tests/e2e/*phone_wobble*",), {"phone-wobble": ()}),
     # Old chats, however many: what reads them in batches, and what asks for more.
@@ -248,6 +261,9 @@ RULES: list[tuple[tuple[str, ...], object]] = [
     (("apps/fire/first-run.html", "apps/fire/vite.first-run.config.ts", "apps/fire/src/first-run.tsx",
       "packages/first-run/src/FirstRunPreview.tsx", "packages/first-run/src/fixtures.ts"), {}),
     (("packages/first-run/*", "engine/fire_engine/first_run*", "engine/fire_engine/box_catalog*"), {"first-run": (), "plain-setup": (), "fire-e2e": ("load",)}),
+    # The downloads label, and where it stands.
+    (("packages/first-run/src/DownloadsList.tsx", "packages/first-run/src/label-place.ts", "packages/first-run/src/FirstRunPanel.tsx",
+      "apps/fire/tests/e2e/voice_download_e2e.mjs"), {"voice-download": ()}),
     # The surface relay, its page bridge and the CLI.
     (("engine/fire_engine/surface.py", "engine/fire_engine/close_ask.py", "engine/fire_engine/chat_roles.py",
       "packages/surface/*", "packages/fire-floor/src/FireSurface.tsx", "tools/surface.mjs"), {"agency": (), "approvals": (), "two-door": (), "themes": (), "selection": (), "theme-choice": (), "opening": ()}),
@@ -664,6 +680,18 @@ def _message_box_rows(path: str) -> bool:
     return any(fnmatch.fnmatchcase(path, glob) for glob in MESSAGE_BOX_ROW_CODE)
 
 
+#: The request card's check runs for a change to the card, or to the room it stands in.
+REQUEST_CARD_CODE = ("apps/fire/tests/e2e/*request_card*", "packages/transcript/src/orca/components/native-chat/prompts/*",
+                     "packages/transcript/src/orca/native-chat-notices.css", "packages/transcript/src/orca/native-chat-worker-dock.css",
+                     "packages/transcript/src/orca/native-chat.css", "packages/transcript/src/orca/components/tab-bar/tab-strip-reveal.ts",
+                     "packages/composer-voice/src/composer-fit.css", "packages/composer-voice/src/WorkerApprovals.tsx",
+                     "packages/composer-voice/src/LiveChatControls.tsx")
+
+
+def _request_cards(path: str) -> bool:
+    return any(fnmatch.fnmatchcase(path, glob) for glob in REQUEST_CARD_CODE)
+
+
 #: Every app's check of Fire's own behaviours runs for a change to one of them, or to what an app's chat gives them.
 APP_BEHAVIOURS_CODE = ("apps/fire/tests/e2e/*app_behaviours*", "apps/fire/tests/e2e/app_chats.mjs", "engine/tests/every_connection.py",
                        "engine/tests/app_behaviours.json", "engine/tests/real_acp_apps.py", "engine/tests/recordings/*", "engine/connections/*",
@@ -879,6 +907,9 @@ def plan(files: list[str], *, everything: bool = False) -> Plan:
         if _message_box_rows(path) and "message-box-row" not in picked.suites:
             take({"message-box-row": ()})
             picked.reasons.append(f"{path}: the message box's control row, for every app")
+        if _request_cards(path) and "request-card" not in picked.suites:
+            take({"request-card": ()})
+            picked.reasons.append(f"{path}: the card an agent asks with (its question and answers in view together)")
         if _app_behaviours(path) and "app-behaviours" not in picked.suites:
             take({"app-behaviours": ()})
             picked.reasons.append(f"{path}: Fire's own behaviours, for every app")

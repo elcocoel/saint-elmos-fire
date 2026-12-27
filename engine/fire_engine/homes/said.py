@@ -6,6 +6,9 @@ every app. ``BUTTON``: a connection that comes with Fire has its own button besi
 
 from __future__ import annotations
 
+import re
+
+from fire_engine.boxes import said as download
 from saint_elmo_kit.plain_error import app_reason
 from saint_elmo_kit.start_reason import start_reason
 
@@ -13,62 +16,76 @@ from saint_elmo_kit.start_reason import start_reason
 SILENT_END = "it ended without a word"
 
 ICON = {
-    "missing": "Fire can’t find {name} on this computer. Install it, then click its icon on the rail.",
-    "sign-in": "{name} is signed out. Sign in to it, then click its icon on the rail.",
-    "access": "Your {name} account doesn’t have access. Check the account, then click its icon on the rail.",
-    "quota": "{name} has reached its usage limit. When it resets, click its icon on the rail.",
-    "update": "{name} needs an update. Update it, then click its icon on the rail.",
-    "start": "{name} didn’t start. Click its icon on the rail to try again.",
-    "silent": "{name} didn’t answer. Click its icon on the rail to try again.",
-    "error": "{name} answered with an error. Click its icon on the rail to try again.",
-    "old": "{name}’s connection was made for an older Fire. Ask the agent that made it to make it again.",
-    "unfinished": "{name}’s connection isn’t finished. Ask the agent that made it to finish it.",
-    "unsafe": "Other accounts on this computer can change {name}’s connection, so Fire didn’t start it. "
-              "Ask the agent that made it to fix that.",
-    "again": "{name} stopped. Fire is starting it again.",
-    "agent": "{name}’s agent is starting it.",
+    "missing": "Install {name}, then press its icon",
+    "sign-in": "Sign in to {name}, then press its icon",
+    "access": "Your {name} account has no access",
+    "quota": "{name}’s usage limit is reached",
+    "update": "Update {name}, then press its icon",
+    "start": "{name} didn’t start. Press its icon",
+    "silent": "{name} didn’t answer. Press its icon",
+    "error": "{name} gave an error. Press its icon",
+    "old": "{name}’s connection is too old. Ask its agent",
+    "unfinished": "{name}’s connection isn’t finished. Ask its agent",
+    "unsafe": "{name}’s connection isn’t private. Ask its agent",
+    "again": "{name} stopped. Starting again…",
+    "agent": "{name}’s agent is starting it",
 }
 BUTTON = {
-    "missing": "{name} isn’t on this computer. Install it to bring its chats back.",
-    "sign-in": "{name} is signed out. Sign in to bring its chats back.",
-    "access": "Your {name} account doesn’t have access. View its access to see why.",
-    "quota": "{name} has reached its usage limit. View its access to see when it resets.",
-    "update": "{name} needs an update. Update it to bring its chats back.",
-    "start": "{name} didn’t start. Check that it opens by itself, then press Try again.",
-    "silent": "{name} didn’t answer. Check that it opens by itself, then press Try again.",
-    "error": "{name} answered with an error. Check that it works by itself, then press Try again.",
-    "unsafe": "Other accounts on this computer can change {name}’s connection, so Fire didn’t start it. "
-              "Make Fire’s folder yours alone, then press Try again.",
-    "odd": "{name} didn’t answer in a way Fire understands. Check that it opens by itself, then press Try again.",
+    "missing": "{name} isn’t installed",
+    "sign-in": "{name} is signed out",
+    "access": "Your {name} account has no access",
+    "quota": "{name}’s usage limit is reached",
+    "update": "{name} needs an update",
+    "start": "{name} didn’t start. Check it opens",
+    "silent": "{name} didn’t answer. Check it opens",
+    "error": "{name} gave an error. Check it works",
+    "unsafe": "{name} can’t start. Fire’s folder isn’t private",
+    "odd": "Fire can’t read {name}’s reply. Check it opens",
 }
 #: A program with no window of its own that didn't start or didn't answer: nothing to open and look at, so the way out is to
 #: get it again when it said nothing, or what it said itself (``own_reason``). Words no person can read stay behind Copy:
 #: getting it again wouldn't change what they say.
-TOOL = "{name} didn’t start. Get it again."
-TOOL_UNREAD = "{name} didn’t start."
-TOOL_WHY = "{name} didn’t start: {own}."
+TOOL = "{name} didn’t start. Get it again"
+TOOL_UNREAD = "{name} didn’t start"
+TOOL_WHY = "{name} didn’t start: {own}"
 OWN_MAX = 80
+#: Windows asked before it added a part the app needs, and didn't get a yes.
+REFUSED = "{name} needs {what}. Choose Yes when Windows asks"
+#: An app's installer that stopped: what happened and what to do. Why is asked as for any download (boxes/said.py), and
+#: these are for what only an installer meets. Its own words stay behind Copy.
+STOPPED = "{name}’s installer stopped"
+STOPPED_SLOW = "{name}’s installer took too long"
+STOPPED_WRITE = "{name}’s installer can’t save its files"
+STOPPED_TOOL = "{name} needs {tool}. Install it first"
+STOPPED_RULES = "This computer blocks {name}’s installer"
+STOPPED_SHORT = {
+    STOPPED: "Installer stopped",
+    STOPPED_SLOW: "Took too long",
+    STOPPED_WRITE: "Can’t save its files",
+    STOPPED_TOOL: "Needs {tool}",
+    STOPPED_RULES: "Blocked on this computer",
+}
 #: The same for setup's tile, which has the app's name above it and its button beside it: what happened, and what to check,
 #: on two lines at most, so no tile grows (packages/first-run/src/first-run.css). Copy there takes the whole sentence.
 SHORT = {
-    "missing": "Isn’t on this computer. Install it.",
-    "sign-in": "Is signed out. Sign in to it.",
-    "access": "This account has no access.",
-    "quota": "Its usage limit is reached.",
-    "update": "Needs an update.",
-    "start": "Didn’t start. Check it opens by itself.",
-    "silent": "Didn’t answer. Check it opens by itself.",
-    "error": "Gave an error. Check it works by itself.",
-    "old": "Made for an older Fire. Ask its agent.",
-    "unfinished": "Isn’t finished. Ask its agent.",
-    "unsafe": "Can’t start: Fire’s folder isn’t private.",
-    "again": "Stopped. Fire is starting it again.",
-    "agent": "Its agent is starting it.",
-    "odd": "Fire can’t read its reply. Check it opens.",
+    "missing": "Not installed",
+    "sign-in": "Signed out",
+    "access": "No access",
+    "quota": "Usage limit reached",
+    "update": "Needs an update",
+    "start": "Didn’t start. Check it opens",
+    "silent": "Didn’t answer. Check it opens",
+    "error": "Gave an error. Check it works",
+    "old": "Too old. Ask its agent",
+    "unfinished": "Not finished. Ask its agent",
+    "unsafe": "Fire’s folder isn’t private",
+    "again": "Stopped. Starting again…",
+    "agent": "Its agent is starting it",
+    "odd": "Can’t read its reply. Check it opens",
 }
-AGAIN = ". Fire is trying again."
+AGAIN = ". Trying again…"
 #: What a refused read or write says of an app that isn't connected.
-AWAY = "{name} is not connected to Fire right now. Click its icon on the rail to see why."
+AWAY = "{name} isn’t connected. Press its icon"
 
 
 def because(sentence: str, own: str) -> str:
@@ -92,14 +109,37 @@ def own_reason(words) -> str:
 def short(sentence: str, name: str) -> str | None:
     """``SHORT`` for one of the sentences above, by how it begins; None for any other words."""
     said_why = sentence.startswith(TOOL_WHY.partition("{own}")[0].format(name=name)) and not sentence.endswith(
-        (AGAIN, "Try again.", "to try again."))
+        (AGAIN, *(words["start"].partition(". ")[2] for words in (ICON, BUTTON))))
     if said_why or sentence in (TOOL.format(name=name), TOOL_UNREAD.format(name=name)):
         return f"D{sentence.removeprefix(name).strip()[1:]}"  # the tile has the name above it
+    if sentence.startswith(f"{name} needs ") and sentence.endswith(REFUSED.partition("}. ")[2]):
+        return "Choose Yes when Windows asks"  # what it needs, the tile said before the press
+    for whole, brief in STOPPED_SHORT.items():
+        if found := re.fullmatch(re.escape(whole).replace(r"\{name\}", re.escape(name)).replace(r"\{tool\}", "(.+?)", 1)
+                                 .replace(r"\{tool\}", r"\1"), sentence):
+            return brief.format(tool=found[1] if found.groups() else "")
+    if brief := download.short(sentence):
+        return brief
     begins = {words[why].partition(". ")[0].format(name=name): why for words in (ICON, BUTTON) for why in words}
     why = next((begins[first] for first in sorted(begins, key=len, reverse=True) if sentence.startswith(first)), None)
     if why and sentence.endswith(AGAIN):
         return SHORT[why].partition(". ")[0] + AGAIN
     return SHORT[why] if why else None
+
+
+def stopped(err: BaseException, name: str) -> str:
+    """Why an app's installer stopped, and what to do: the sentence for ``err``, never a guess."""
+    words = str(getattr(err, "output", "") or "")
+    if getattr(err, "slow", False):
+        return STOPPED_SLOW.format(name=name)
+    if "running scripts is disabled" in words:
+        return STOPPED_RULES.format(name=name)
+    if getattr(err, "code", None) == 127 and (tool := re.search(r"\b([\w.-]+): (?:command )?not found", words)):
+        return STOPPED_TOOL.format(name=name, tool=tool[1])
+    why = download.sort(err, STOPPED)
+    if why == download.CANT_WRITE:
+        return STOPPED_WRITE.format(name=name)
+    return STOPPED.format(name=name) if why == STOPPED else download.said(err, name=name)
 
 
 def trying(why: str) -> str:
@@ -130,7 +170,7 @@ def blocker(error) -> str:
 
 def cause(words, otherwise: str) -> str:
     """What is wrong, from the app's own last words; ``otherwise`` when they don't say."""
-    if any(key in str(words) for key in ("isn't on this computer", "isn’t on this computer")):
+    if any(key in str(words) for key in ("isn't on this computer", "isn’t on this computer", "isn’t installed")):
         return "missing"
     found = blocker(words)
     return otherwise if found == "retry" else found

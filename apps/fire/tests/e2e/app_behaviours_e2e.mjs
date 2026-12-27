@@ -102,15 +102,15 @@ const LOOK = {
   },
 
   async commands(t) {
-    const list = t.page.locator('.fm-chat-commands'), rows = list.locator('button');
+    const list = t.page.getByRole('listbox', { name: 'Slash commands' }), rows = list.locator('.fm-overlay-item-name');
     try {
       await t.box.click();
       await t.box.pressSequentially('/');
       if (!(await t.there(list, 8000))) { await t.shot('commands'); return '"/" opens no list'; }
       await t.shot('commands');
-      const name = (await rows.first().locator('code').textContent()).trim();
+      const name = (await rows.first().textContent()).trim();
       await t.box.pressSequentially(name.slice(1));
-      if (!(await waitFor(async () => (await rows.first().locator('code').textContent()).trim() === name, 3000))) return `typing ${name} doesn't find it`;
+      if (!(await waitFor(async () => (await rows.first().textContent()).trim() === name, 3000))) return `typing ${name} doesn't find it`;
       await t.box.press('Tab');
       if (!(await waitFor(async () => (await t.box.inputValue()) === `${name} `, 3000))) return `picking ${name} writes ${JSON.stringify(await t.box.inputValue())}`;
       return (await list.count()) ? 'the list stays open' : true;
@@ -137,7 +137,7 @@ const LOOK = {
     try {
       await t.box.click();
       await t.box.pressSequentially('@thi');
-      const files = t.page.locator('.fm-file-mentions');
+      const files = t.page.getByRole('listbox', { name: 'Files' });
       const listed = await t.there(files, 4000);
       if (!listed) { await t.shot('search'); return `${went ? 'Go to File works, and' : 'the key for Go to File opens nothing, and'} "@" lists nothing`; }
       if (!(await t.there(files.getByRole('option').filter({ hasText: 'third.md' })))) return `"@" lists ${await files.textContent()}`;

@@ -175,7 +175,7 @@ try {
   // This fixture may find files cached locally even though its simulated models aren't installed yet.
   const needsDownload = !answer.installation || answer.installation.bytes > 0 || answer.installation.runtimes.length > 0;
   check('page 1: the button names what will happen before you press it',
-    (await primary.textContent()) === (needsDownload ? 'Download and continue' : 'Install and continue'));
+    (await primary.textContent()) === (needsDownload ? 'Download' : 'Install'));
   await primary.click();
   check('agreement starts the selected downloads', await waitFor(() => follows(answer), 8000));
   check('installation continues in the background', await titled('Your agent'));
@@ -308,28 +308,26 @@ try {
   check('Voice settings: a set of ears the first run left out is there to download', !!notHere, notHere?.id ?? 'none');
   if (notHere) {
     // Voice settings is still open behind the setup it opened; open it only if it closed.
-    if (!(await page.locator('.fm-voice-boxes-host .fm-voice-box').first().isVisible().catch(() => false))) {
+    if (!(await page.locator('.fm-voice-boxes-host [data-voice-box]').first().isVisible().catch(() => false))) {
       await page.locator('.se-voice-settings-trigger').first().click({ timeout: 5000 }).catch(() => {});
     }
-    // by its name (a line may name another box)
-    const named = new RegExp(`^${notHere.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
-    const row = page.locator('.fm-voice-boxes-host .fm-voice-box').filter({ has: page.locator('.fm-voice-box-name', { hasText: named }) });
-    const button = row.locator('.fm-voice-box-download');
+    const row = page.locator(`.fm-voice-boxes-host [data-voice-box="${notHere.id}"]`);
+    const button = row.locator('.fm-overlay-control');
     check(`Voice settings: ${notHere.label}, not downloaded, offers "Download · ${notHere.size}"`,
       await waitFor(async () => (await button.count()) > 0 && (await button.textContent()) === `Download · ${notHere.size}`, 8000),
       (await button.textContent().catch(() => '')) ?? '');
     await button.click();
     check('Voice settings: the row shows the download in place, and its button cancels', await waitFor(async () => {
-      const line = (await row.locator('.fm-voice-box-line').textContent()) ?? '';
+      const line = (await row.locator('.fr-option-name + span').textContent()) ?? '';
       return /Waiting|Downloading, \d+ of \d+ MB \(\d+%\)|Checking|Setting up/.test(line) && (await button.textContent()) === 'Cancel';
-    }, 5000), (await row.locator('.fm-voice-box-line').textContent().catch(() => '')) ?? '');
+    }, 5000), (await row.locator('.fr-option-name + span').textContent().catch(() => '')) ?? '');
     check('Voice settings: the engine has the download', await waitFor(async () => (await downloading()).has(notHere.id), 5000));
     check('Voice settings: once it lands the row is installed, with nothing to download', await waitFor(async () =>
       (await row.getAttribute('data-installed')) === 'true' && (await button.count()) === 0, 20000));
     // what the row makes with the box the page has now: its ears, the voice kept
     const before = await pipeline();
     const wanted = (await api(`/api/voice-boxes?pipeline=${encodeURIComponent(before ?? '')}`)).boxes.find((b) => b.id === notHere.id)?.select;
-    await row.locator('.fm-voice-box-pick').click();
+    await row.locator('.fr-tile-pick').click();
     check('Voice settings: picked, its ears are the box\'s, the voice kept', !!wanted && await waitFor(async () => (await pipeline()) === wanted, 5000),
       `${before} -> ${(await pipeline()) ?? ''} (wanted ${wanted})`);
     await page.keyboard.press('Escape');

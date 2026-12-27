@@ -216,7 +216,7 @@ export async function saveMadeTheme(input: unknown, fetcher: Fetch = fetch): Pro
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(compiled.theme),
   });
   const answer = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-  if (!response.ok || answer.ok === false) throw new Error(answer.error || `The engine answered ${response.status}.`);
+  if (!response.ok || answer.ok === false) throw new Error(answer.error || 'That didn’t work');
   changed([...current.filter((k) => k.entry.id !== id), compiledToKept(compiled)], whole, fetcher);
   return { ...compiled, previous };
 }
@@ -225,7 +225,7 @@ export async function saveMadeTheme(input: unknown, fetcher: Fetch = fetch): Pro
 export async function removeMadeTheme(id: string, fetcher: Fetch = fetch): Promise<void> {
   const response = await fetcher(`/api/themes/${encodeURIComponent(id)}`, { method: 'DELETE' });
   const answer = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-  if (!response.ok || answer.ok === false) throw new Error(answer.error || `The engine answered ${response.status}.`);
+  if (!response.ok || answer.ok === false) throw new Error(answer.error || 'That didn’t work');
   const shown = document.documentElement.getAttribute('data-constellation-theme') === id;
   changed(current.filter((k) => k.entry.id !== id), whole || shown, fetcher);
 }

@@ -9,12 +9,12 @@
 // The layout approved 20 Dec (voice-boxes.css): Voice ID leads the dialog, and under it, in their own slot
 // (VoiceBoxesInSettings), the English listener and the user's own voices; then How you speak; then this card: Quality,
 // the language add-on, the language (the voice picker's own selector, VoiceLanguagePicker) and the voices in a bounded
-// two-column list (the voice picker's rows, VoiceRow); then the microphone and playback, and Run setup again. A choice
-// and its two options share one line; a row's own line (a download's progress, Parakeet's note) stays the engine's
-// words.
+// two-column list (the voice picker's rows, VoiceRow); then the microphone and playback, and Run setup again. Quality
+// and the English listener are setup's cards (ChoiceCard); a card's own line (a download's progress, Parakeet's note)
+// stays the engine's words.
 'use client';
 
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Check } from '@phosphor-icons/react';
 import { failureOf, type Download, type Failure } from '@elmo/first-run/downloads';
@@ -37,17 +37,17 @@ export const ALPHA_VOICE_COPY = {
   voice: 'Voice',
   installed: 'Installed',
   download: (size: string) => `Download · ${size}`,
-  noVoices: 'Its voices arrive with the download.',
+  noVoices: 'After the download',
   noVoice: 'No voice yet',
   play: (name: string) => `Play ${name}`,
   stop: (name: string) => `Stop ${name}`,
-  noChat: 'Open a chat to choose its language and voice.',
+  noChat: 'Open a chat first',
   listener: 'English listener',
   standard: 'Standard',
   parakeet: 'Parakeet',
   addOn: 'Language add-on',
   fetch: 'Download',
-  parakeetLine: 'English only. Other languages keep Standard.',
+  parakeetLine: 'English only',
   own: 'Your voices',
 } as const;
 
@@ -55,16 +55,15 @@ export const ALPHA_VOICE_COPY = {
 export const speaksOwn = (data: VoiceBoxes): boolean =>
   data.voice === 'chatterbox' && data.boxes.some((row) => row.id === 'chatterbox' && row.installed);
 
-function Row({ chosen, disabled, name, line, onPick, action, describedBy, under }: {
+/** The language add-on's row: on or off, never one of a few, so it isn't a card. */
+function Row({ chosen, disabled, name, line, onPick, action, under }: {
   chosen: boolean; disabled?: boolean; name: string; line?: string | null; onPick: () => void; action?: ReactNode;
-  /** Its line drawn under the whole choice instead (the English listener's). */ describedBy?: string;
   /** Drawn under the row, across it. */ under?: ReactNode;
 }) {
   return (
     <div className="fm-voice-box" data-installed="true">
       <div className="fm-voice-box-row">
-        <button type="button" className="fm-voice-box-pick" aria-pressed={chosen} disabled={disabled} onClick={onPick}
-          aria-describedby={describedBy}>
+        <button type="button" className="fm-voice-box-pick" aria-pressed={chosen} disabled={disabled} onClick={onPick}>
           <span className="fm-voice-box-mark" aria-hidden="true">{chosen ? <Check /> : null}</span>
           <span className="fm-voice-box-body">
             <span className="fm-voice-box-head"><span className="fm-voice-box-name">{name}</span></span>
@@ -85,38 +84,35 @@ export function EnglishListener({ data, pending, onPick, onFetch, onCancel, down
   data: VoiceBoxes; pending: boolean; onPick: (pipeline: string) => void; onFetch: (id: string) => void;
   onCancel: (id: string) => void; downloads: readonly Download[]; errors?: Readonly<Record<string, Failure>>; downloadLine: (download: Download) => string;
 }) {
-  const lineId = useId();
   const standard = data.boxes.find((row) => row.id === 'unified');
   const parakeet = data.boxes.find((row) => row.id === 'parakeet');
   if (!standard || !parakeet || parakeet.locked) return null;
   const onParakeet = data.ears === 'parakeet';
   const running = (row: VoiceBoxRow) => (row.installed ? null
     : downloads.find((d) => d.id === row.id && d.state !== 'ready' && d.state !== 'failed') ?? null);
-  const download = running(parakeet) ?? running(standard);
   const failed = (row: VoiceBoxRow) => (row.installed ? null : errors[row.id] ?? failureOf(downloads.find((d) => d.id === row.id)));
-  const failure = download ? null : failed(parakeet) ?? failed(standard);
-  // A listener that isn't here is never shown as chosen: its row offers its download, as Light's and Better's do.
-  const fetchOf = (row: VoiceBoxRow) => (row.installed ? null : (
-    <button type="button" className="fm-overlay-control fm-voice-box-download" onClick={() => (running(row) ? onCancel(row.id) : onFetch(row.id))}>
-      {running(row) ? 'Cancel' : ALPHA_VOICE_COPY.download(row.size)}
-    </button>
-  ));
-  const line = download ? downloadLine(download) : parakeet.installed ? ALPHA_VOICE_COPY.parakeetLine
-    : parakeet.memoryNote ?? ALPHA_VOICE_COPY.parakeetLine;
-  // The choice and its two options on one line, wrapping where they don't fit; Parakeet's line (its note, its
-  // download, or why that failed) under them.
+  // A listener that isn't here is never shown as chosen: its card offers its download, as Light's and Better's do.
+  const card = (row: VoiceBoxRow, label: string, chosen: boolean, detail?: string) => {
+    const download = running(row);
+    const failure = download ? null : failed(row);
+    return <ChoiceCard data={{ 'data-voice-box': row.id, 'data-installed': String(row.installed) }} label={label}
+      chosen={chosen && row.installed} disabled={pending} detail={detail}
+      comment={download ? <span aria-live="polite">{downloadLine(download)}</span>
+        : failure ? <FailedLine card failure={failure} press={ALPHA_VOICE_COPY.fetch} /> : null}
+      onPick={() => (row.installed ? onPick(row.select) : onFetch(row.id))}
+      action={row.installed ? null : (
+        <button type="button" className="fm-overlay-control" onClick={() => (download ? onCancel(row.id) : onFetch(row.id))}>
+          {download ? 'Cancel' : ALPHA_VOICE_COPY.download(row.size)}
+        </button>
+      )} />;
+  };
   return (
-    <div className="fm-alpha-voice-pair fm-alpha-voice-listener">
+    <div className="fm-alpha-voice-cards">
       <h4 className="fm-alpha-voice-label">{ALPHA_VOICE_COPY.listener}</h4>
-      <div className="fm-alpha-voice-options">
-        <Row chosen={standard.installed && (!onParakeet || !parakeet.installed)} disabled={pending} name={ALPHA_VOICE_COPY.standard}
-          onPick={() => (standard.installed ? onPick(standard.select) : onFetch(standard.id))} action={fetchOf(standard)} />
-        <Row chosen={onParakeet && parakeet.installed} disabled={pending} name={ALPHA_VOICE_COPY.parakeet} describedBy={lineId}
-          onPick={() => (parakeet.installed ? onPick(parakeet.select) : onFetch(parakeet.id))}
-          action={fetchOf(parakeet)} />
+      <div className="fr-tiles" role="radiogroup" aria-label={ALPHA_VOICE_COPY.listener}>
+        {card(standard, ALPHA_VOICE_COPY.standard, !onParakeet || !parakeet.installed)}
+        {card(parakeet, ALPHA_VOICE_COPY.parakeet, onParakeet, parakeet.installed ? ALPHA_VOICE_COPY.parakeetLine : parakeet.memoryNote ?? ALPHA_VOICE_COPY.parakeetLine)}
       </div>
-      {failure ? <FailedLine card id={lineId} className="fm-alpha-voice-line" failure={failure} press={ALPHA_VOICE_COPY.fetch} />
-        : <p id={lineId} className="fm-voice-box-line fm-alpha-voice-line" aria-live={download ? 'polite' : undefined}>{line}</p>}
     </div>
   );
 }
@@ -259,7 +255,7 @@ export function AlphaVoice({ data, choices, sessionId, pending, onPick, download
           {speech ? (
             <VoiceLanguagePicker speech={speech} language={language ?? ''} pending={speechPending}
               onChoose={(code) => void choose({ scope: 'all', language: code })} />
-          ) : <p className="fm-voice-box-line">{ALPHA_VOICE_COPY.noChat}</p>}
+          ) : <p className="fm-voice-box-line fm-alpha-voice-line">{ALPHA_VOICE_COPY.noChat}</p>}
           <div className="fm-alpha-voice-catalogue">
             <h4 className="fm-alpha-voice-label">{ALPHA_VOICE_COPY.voice}</h4>
             {voices.length ? (
@@ -270,7 +266,7 @@ export function AlphaVoice({ data, choices, sessionId, pending, onPick, download
                     onChoose={() => void pickVoice(voice.id)} onPlay={() => preview.toggle(voice.id)} />
                 ))}
               </div>
-            ) : <p className="fm-voice-box-line">{!speech ? null : unspoken ? ALPHA_VOICE_COPY.noVoice : ALPHA_VOICE_COPY.noVoices}</p>}
+            ) : <p className="fm-voice-box-line fm-alpha-voice-line">{!speech ? null : unspoken ? ALPHA_VOICE_COPY.noVoice : ALPHA_VOICE_COPY.noVoices}</p>}
           </div>
         </div>
       </div>

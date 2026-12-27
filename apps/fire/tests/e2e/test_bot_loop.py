@@ -261,7 +261,7 @@ def main(shots: Path) -> int:
                 until(lambda: (page("text", sel="[data-new-bot-agent]") or "").strip() == LABELS["bots.new.chatDefault"],
                       "Orca's agents are read")
                 page("click", sel="[data-new-bot-agent]")
-                page("click", sel="[data-new-bot-agent-choice=codex]")
+                page("click", sel="[data-new-bot-agent-menu] .fm-agent-rail-tab[aria-label=Codex]")
                 page("click", sel="[data-new-bot-agent]")
                 page("gone", sel="[data-new-bot-agent-menu]")
                 page("click", sel="[data-new-bot-create]")
@@ -1114,8 +1114,8 @@ def main(shots: Path) -> int:
             page("shot", name="11b-left-group-emptied.png")
             until(lambda: len(groups_now()) == 2, f"the emptied leftmost group closed ({groups_now()})")
             assert left[0] not in [name for name, _ in groups_now()], f"{left[0]} is gone: {groups_now()}"
-            assert not page("eval", js="/Select a chat\\.|Want to start a chat/.test(document.querySelector('.fm-window-groups')?.textContent ?? '')"), \
-                "no empty group left saying Select a chat. or showing the welcome"
+            assert not page("eval", js="/Choose a chat|Want to start a chat/.test(document.querySelector('.fm-window-groups')?.textContent ?? '')"), \
+                "no empty group left saying Choose a chat or showing the welcome"
             # A group beside: the same.
             close_all(groups_now()[1][0])
             until(lambda: len(groups_now()) == 1, f"the emptied group beside closed ({groups_now()})")

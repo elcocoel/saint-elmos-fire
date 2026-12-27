@@ -59,6 +59,6 @@
   },
   "states": {
     "empty": "No workspaces", "emptyLane": "No workspaces", "noMatches": "No workspaces match",
-    "unavailable": "The workspace board is unavailable.", "failed": "Orca could not apply that workspace action."
+    "unavailable": "Didn’t load", "failed": "Orca could not apply that workspace action."
   }
 }

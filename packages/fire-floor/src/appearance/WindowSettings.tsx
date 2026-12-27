@@ -16,11 +16,11 @@ import {
 type Pending = { label: string; detail?: string; trigger: HTMLElement; apply: () => Promise<void> };
 const actions = { restart: 'Restart Fire', quit: 'Quit Fire, keep sessions', forceReload: 'Force reload', developerTools: 'Enable developer tools' };
 // Each window action as a row: its name, what it does, its button.
-const actionRows: Record<keyof typeof actions, { name: string; line: string; verb: string }> = {
-  forceReload: { name: 'Reload Fire', line: 'Load Fire’s page again.', verb: 'Reload' },
-  restart: { name: 'Restart Fire', line: 'Quit and open Fire again.', verb: 'Restart' },
-  quit: { name: 'Quit, keep sessions', line: 'Agents keep running while Fire is closed.', verb: 'Quit' },
-  developerTools: { name: 'Developer tools', line: 'Inspect this window.', verb: 'Enable' },
+const actionRows: Record<keyof typeof actions, { name: string; line?: string; verb: string }> = {
+  forceReload: { name: 'Reload Fire', verb: 'Reload' },
+  restart: { name: 'Restart Fire', verb: 'Restart' },
+  quit: { name: 'Quit, keep sessions', line: 'Agents keep running', verb: 'Quit' },
+  developerTools: { name: 'Developer tools', verb: 'Enable' },
 };
 
 const inWords = <T extends string>(options: Record<T, string>) => (Object.entries(options) as [T, string][]).map(([value, label]) => ({ value, label }));
@@ -40,19 +40,19 @@ export function FloatingWorkspaceSettings() {
     try {
       const path = await pickFolder(prefs.floatingDirectory || undefined);
       if (path) saveWindowPreferences({ floatingDirectory: path });
-    } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not choose a folder.'); }
+    } catch (error) { setNotice(error instanceof Error ? error.message : 'The folder window didn’t open'); }
     finally { setBusy(false); }
   }
 
   return <SettingsRows rows={[
-    { kind: 'switch', name: 'Floating workspace', help: 'A terminal over the window, opened from its own button.', userOnly: true, on: prefs.floatingEnabled,
+    { kind: 'switch', name: 'Floating workspace', help: 'A terminal over the window', userOnly: true, on: prefs.floatingEnabled,
       set: (floatingEnabled, event) => { if (event.nativeEvent.isTrusted) saveWindowPreferences({ floatingEnabled }); } },
-    prefs.floatingEnabled && { kind: 'control', name: 'Terminal directory', help: 'Where the floating terminal starts.', userOnly: true, control: <SettingsControls>
+    prefs.floatingEnabled && { kind: 'control', name: 'Terminal directory', userOnly: true, control: <SettingsControls>
       <SettingsField label="Terminal directory" readOnly title={prefs.floatingDirectory || '~'} value={prefs.floatingDirectory} placeholder="~" />
       <SettingsButton icon={<FolderOpen aria-hidden />} label="Choose floating workspace directory" trusted disabled={busy} onClick={() => void chooseDirectory()} />
       {prefs.floatingDirectory && <SettingsButton label="Clear terminal directory" onClick={() => saveWindowPreferences({ floatingDirectory: '' })}>Clear</SettingsButton>}
     </SettingsControls> },
-    prefs.floatingEnabled && { kind: 'choice', name: 'Floating workspace button', help: 'Where the button that opens it sits.', userOnly: true, value: prefs.buttonLocation,
+    prefs.floatingEnabled && { kind: 'choice', name: 'Floating workspace button', userOnly: true, value: prefs.buttonLocation,
       options: inWords({ floating: 'Floating', status: 'Status bar' }), set: value => saveWindowPreferences({ buttonLocation: value === 'status' ? 'status' : 'floating' }) },
     !!notice && { kind: 'own', id: 'notice', piece: <SettingsNote live>{notice}</SettingsNote> },
   ]} />;
@@ -80,7 +80,7 @@ export default function WindowSettings({ area }: { navigation?: ReactNode; area:
       if (mounted && typeof (result as { minimize?: unknown })?.minimize === 'boolean') {
         setMinimizeToTray((result as { minimize: boolean }).minimize);
       }
-    }).catch(() => { if (mounted) setNotice('Could not read the tray preference.'); });
+    }).catch(() => { if (mounted) setNotice('Tray setting didn’t load'); });
     return () => { mounted = false; };
   }, [tray]);
   async function runWindowAction(apply: () => Promise<void>) {
@@ -88,7 +88,7 @@ export default function WindowSettings({ area }: { navigation?: ReactNode; area:
     setBusy(true);
     setNotice('');
     try { await apply(); }
-    catch (error) { setNotice(error instanceof Error ? error.message : 'Window action unavailable.'); }
+    catch (error) { setNotice(error instanceof Error ? error.message : 'Not available here'); }
     finally { setBusy(false); }
   }
   function setTray() {
@@ -96,14 +96,14 @@ export default function WindowSettings({ area }: { navigation?: ReactNode; area:
     void runWindowAction(async () => {
       await windowCall('window.tray', { minimize, confirmed: true });
       const saved = await windowCall('window.tray') as { minimize?: boolean } | undefined;
-      if (saved?.minimize !== minimize) throw new Error('Tray preference couldn’t be saved.');
+      if (saved?.minimize !== minimize) throw new Error('Not saved');
       setMinimizeToTray(saved.minimize);
     });
   }
   function setAwake(mode: AwakeMode) {
     if (native?.mode === mode) return;
     void runWindowAction(async () => {
-      if ((await writeNative({ setting: 'keepAwake', mode }))?.mode !== mode) throw new Error('Keep Awake couldn’t be saved.');
+      if ((await writeNative({ setting: 'keepAwake', mode }))?.mode !== mode) throw new Error('Not saved');
     });
   }
   function quitAndStop(trigger: HTMLButtonElement) {
@@ -111,7 +111,7 @@ export default function WindowSettings({ area }: { navigation?: ReactNode; area:
     const title = 'Quit Fire and stop sessions';
     setPending({ label: title, detail: open.length
       ? open.slice(0, 6).map(chat => chat.title).join(', ') + (open.length > 6 ? ` +${open.length - 6}` : '')
-      : 'No active sessions listed in Fire', trigger, apply: async () => {
+      : 'No active sessions', trigger, apply: async () => {
       const reviewed = new Set(open.map(chat => chat.sessionId));
       let stopped = 0;
       for (const chat of open) {
@@ -123,9 +123,9 @@ export default function WindowSettings({ area }: { navigation?: ReactNode; area:
       }
       if (stopped !== open.length) throw new Error(`Confirmed ${stopped} of ${open.length} stops. Fire is still open.`);
       if (activeSessions(latestTrees.current).some(chat => !reviewed.has(chat.sessionId)))
-        throw new Error('Another session started. Review the active sessions.');
+        throw new Error('Another session started. Look again');
       if (await windowCall('window.action', { action: 'quitStopped', confirmed: true }) !== true)
-        throw new Error('Could not quit Fire.');
+        throw new Error('Fire didn’t quit');
     } });
   }
   const footer = <>
@@ -141,32 +141,31 @@ export default function WindowSettings({ area }: { navigation?: ReactNode; area:
   const inWindow = prefs.dashboard === 'in-window';
   // Daily use: the window's behaviour in one card.
   if (area === 'daily') return <SettingsGroups groups={[{ title: 'Window', userOnly: true, after: footer, rows: [
-    tray && { kind: 'switch', name: 'Minimize to tray on close', help: 'Closing the window keeps Fire running in the tray.',
+    tray && { kind: 'switch', name: 'Minimize to tray on close',
       on: minimizeToTray === true, off: busy || minimizeToTray === undefined, set: (_, event) => { if (event.nativeEvent.isTrusted) setTray(); } },
-    desktop && { kind: 'control', name: 'Keep awake', help: 'Stop this machine from sleeping.', control: <SettingsControls>
+    desktop && { kind: 'control', name: 'Keep awake', control: <SettingsControls>
       {native && <output>{native.active ? 'Active' : 'Inactive'}</output>}
       <SettingsPicker label="Keep awake" display={native ? awakeModes[native.mode] : 'Reading…'} editable={!!native && !busy}
         options={Object.entries(awakeModes).map(([id, label]) => ({ label, checked: native?.mode === id, action: () => setAwake(id as AwakeMode) }))} />
     </SettingsControls> },
-    { kind: 'action', name: 'Agent dashboard', help: 'Experimental. Every working agent on one board.', verb: dashboardOpen && inWindow ? 'Close' : 'Open', run: event => {
+    { kind: 'action', name: 'Agent dashboard', help: 'Experimental', verb: dashboardOpen && inWindow ? 'Close' : 'Open', run: event => {
       if (inWindow) { showDashboard(value => !value); return; }
       setPending({ label: 'Open agent dashboard', trigger: event.currentTarget, apply: popOutAgentDashboard });
     } },
     dashboardOpen && inWindow && { kind: 'own', id: 'dashboard', piece: <AgentDashboard /> },
   ] }]} />;
   // Appearance: the window's own look in one card, the status bar's indicators in another.
-  const menuBar = (on: boolean, off: boolean, save: (visible: boolean) => Promise<boolean>): SettingRow => ({ kind: 'switch', name: 'Show menu bar icon',
-    help: 'Fire’s icon in the menu bar.', on, off, set: (visible, event) => {
-      if (event.nativeEvent.isTrusted) void runWindowAction(async () => { if (!await save(visible)) throw new Error('Menu bar preference couldn’t be saved.'); });
+  const menuBar = (on: boolean, off: boolean, save: (visible: boolean) => Promise<boolean>): SettingRow => ({ kind: 'switch', name: 'Show menu bar icon', on, off, set: (visible, event) => {
+      if (event.nativeEvent.isTrusted) void runWindowAction(async () => { if (!await save(visible)) throw new Error('Not saved'); });
     } });
   if (area === 'appearance') return <SettingsGroups groups={[
     { title: 'Window', userOnly: true, after: footer, rows: [
       desktop && menuBar(native?.menuBar === true, !native || busy, async visible => (await writeNative({ setting: 'menuBar', visible }))?.menuBar === visible),
       shellMenuBar && menuBar(prefs.menuBar, busy, async visible => !!await setMenuBarIcon(visible)),
-      { kind: 'choice', name: 'Agent dashboard', help: 'Where the agent dashboard opens.', value: prefs.dashboard,
+      { kind: 'choice', name: 'Agent dashboard', value: prefs.dashboard,
         options: inWords({ 'in-window': 'In window', 'pop-out': 'Pop out' }), set: value => saveWindowPreferences({ dashboard: value === 'pop-out' ? value : 'in-window' }) },
     ] },
-    { title: 'Status bar', userOnly: true, help: 'What the bar along the bottom of the window shows.', rows: inWords(statusIndicators).map(({ value: key, label }): SettingRow => ({
+    { title: 'Status bar', userOnly: true, rows: inWords(statusIndicators).map(({ value: key, label }): SettingRow => ({
       kind: 'switch', name: label, on: prefs.indicators[key], set: (on, event) => {
         if (event.nativeEvent.isTrusted) saveWindowPreferences({ indicators: { ...prefs.indicators, [key]: on } });
       } })) },
@@ -177,13 +176,13 @@ export default function WindowSettings({ area }: { navigation?: ReactNode; area:
     ...(Object.keys(actionRows) as (keyof typeof actions)[]).filter(action => action === 'forceReload' || canAct).map((action): SettingRow => {
       const label = actions[action], row = actionRows[action];
       return { kind: 'action', name: row.name, help: row.line, verb: row.verb, called: label, off: busy, run: event => setPending({ label, trigger: event.currentTarget,
-        detail: action === 'quit' ? 'Idle Fire bridges can close after 15 minutes.' : undefined, apply: async () => {
+        apply: async () => {
           if (action === 'forceReload' && !canAct) { location.reload(); return; }
-          if (await windowCall('window.action', { action, confirmed: true }) !== true) throw new Error('Window action unavailable.');
-          if (action === 'developerTools') setNotice('Developer tools enabled for this window.');
+          if (await windowCall('window.action', { action, confirmed: true }) !== true) throw new Error('Not available here');
+          if (action === 'developerTools') setNotice('Developer tools are on');
         } }) };
     }),
-    canAct && { kind: 'action', name: 'Quit and stop sessions', help: 'Stops every active session, then quits.', verb: 'Quit',
+    canAct && { kind: 'action', name: 'Quit and stop sessions', verb: 'Quit',
       called: 'Quit Fire and stop sessions', off: busy || !trees, run: event => quitAndStop(event.currentTarget) },
   ] }]} />;
 }

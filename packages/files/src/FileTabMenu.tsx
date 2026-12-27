@@ -48,9 +48,9 @@ export function FileTabMenu({
   const copyPath = async () => {
     try {
       await navigator.clipboard.writeText(request.path);
-      onNotice?.('File path copied');
+      onNotice?.('Copied');
     } catch {
-      onNotice?.('Failed to copy file path');
+      onNotice?.('Couldn’t copy');
     }
   };
   const [relativePath, setRelativePath] = useState<string | null>(null);
@@ -66,8 +66,8 @@ export function FileTabMenu({
   const relative = async (action: 'copy' | 'add') => {
     if (!relativePath) return;
     if (action === 'add') tools?.addPath?.(relativePath);
-    else try { await navigator.clipboard.writeText(relativePath); onNotice?.('File path copied'); }
-    catch { onNotice?.('Failed to copy file path'); }
+    else try { await navigator.clipboard.writeText(relativePath); onNotice?.('Copied'); }
+    catch { onNotice?.('Couldn’t copy'); }
   };
   const item = (label: string, action: () => void | Promise<void>, disabled = false) => <button disabled={disabled} type="button" role="menuitem" className="fm-overlay-item" onClick={() => run(action)}>
     <span className="fm-file-tab-menu-gap" aria-hidden/><span className="fm-overlay-item-name">{label}</span>

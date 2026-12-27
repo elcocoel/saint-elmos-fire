@@ -17,5 +17,6 @@ const card = (more: Partial<Home>) => {
 
 test('Install says what comes along, and nothing more where nothing does', () => {
   assert.equal(card({ with: ['Node.js', 'Git Bash'], bytes: 671e6 }), 'Install it. With Node.js and Git Bash · 671 MB Install Made Up');
+  assert.equal(card({ reason: 'Needs its command-line tool', bytes: 2.107e9 }), 'Needs its command-line tool · 2.1 GB Install Made Up');
   assert.equal(card({}), 'Install it. Install Made Up');
 });

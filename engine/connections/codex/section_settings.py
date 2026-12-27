@@ -104,7 +104,7 @@ class SectionSettings:
             native.call("configRequirements/read", {}),
             native.call("account/read", {"refreshToken": False}), return_exceptions=True)
         if isinstance(config, Exception):
-            raise RuntimeError("Unable to read Codex configuration.") from config
+            raise RuntimeError("Settings didn’t load") from config
         return settings_scope(
             config, (requirements.get("requirements") or {}) if isinstance(requirements, dict) else {},
             account if isinstance(account, dict) else {}, getattr(self.bridge.app, "models", []),
@@ -119,7 +119,7 @@ class SectionSettings:
             try:
                 scope, version = await self.read()
                 if args.get("revision") != scope["revision"]:
-                    raise RpcError(CONFLICT, "Codex configuration changed. Review the current values before saving.",
+                    raise RpcError(CONFLICT, "Settings changed. Try again",
                                    {"status": 409})
                 edits = []
                 for name, value in changes.items():
@@ -133,9 +133,9 @@ class SectionSettings:
                 # "Saved" is said of what Codex reads back, not of what was sent to it.
                 after = (await self.read())[0]["values"]
                 if any(after[name].get("value") != value for name, value in changes.items() if value is not None):
-                    raise RpcError(CONFLICT, "Codex did not take this value. Another configuration sets it.", {"status": 409})
+                    raise RpcError(CONFLICT, "Another Codex setting overrides it", {"status": 409})
             except RuntimeError as exc:
-                raise RpcError(INVALID_PARAMS, app_reason(exc, "Couldn’t update this setting. Check config.toml and try again.")) from exc
+                raise RpcError(INVALID_PARAMS, app_reason(exc, "Not saved. Check config.toml")) from exc
         return {"saved": True}
 
 

@@ -125,13 +125,13 @@ test('foot: the queued cards show with Steer and Delete; each acts on this pane\
 });
 
 test('foot: a card action the engine refuses is said in this pane\'s own words', async () => {
-  const net = stubFetch(() => ({ status: 502, body: { ok: false, error: 'Orca did not answer.' } }));
+  const net = stubFetch(() => ({ status: 502, body: { ok: false, error: 'Orca didn’t answer' } }));
   try {
     const { root, errors } = renderFoot({ queue: queue(card('m1', 'then the tests', 0)) });
     await act(async () => { buttonNamed(root, 'Delete').props.onClick(); });
     await settle();
-    assert.deepEqual(errors.filter(Boolean), ['Orca did not answer.']);
-    assert.equal(WATCHED_QUEUE_FAILED.delete, 'The message was not deleted.', "the live pane's words for a failed write");
+    assert.deepEqual(errors.filter(Boolean), ['Orca didn’t answer']);
+    assert.equal(WATCHED_QUEUE_FAILED.delete, 'Not deleted', "the live pane's words for a failed write");
   } finally {
     net.restore();
   }
@@ -155,13 +155,13 @@ test('foot: the approval card comes first, before the queue, and its choice answ
 });
 
 test('foot: a refused approval answer is said in this pane, and the card stays to answer again', async () => {
-  const net = stubFetch(() => ({ status: 502, body: { ok: false, error: 'Orca did not answer.' } }));
+  const net = stubFetch(() => ({ status: 502, body: { ok: false, error: 'Orca didn’t answer' } }));
   try {
     const { root, errors } = renderFoot({ items: [approvalItem('ap1', 4)], actionable: ['ap1'] });
     const cardNode = root.findByProps({ 'data-widget-body': 'consent-approval' });
     await act(async () => { buttonNamed(cardNode, 'Deny').props.onClick(); });
     await settle();
-    assert.deepEqual(errors.filter(Boolean), ['Orca did not answer.']);
+    assert.deepEqual(errors.filter(Boolean), ['Orca didn’t answer']);
     assert.ok(root.findByProps({ 'data-widget-body': 'consent-approval' }), 'still there');
   } finally {
     net.restore();
@@ -173,10 +173,10 @@ test('foot: a refused approval answer is said in this pane, and the card stays t
 test('attention: a line with the error; its × clears it; nothing to say draws nothing', () => {
   let dismissed = 0;
   let renderer!: TestRenderer.ReactTestRenderer;
-  act(() => { renderer = TestRenderer.create(<PaneAttentionRow error="Orca did not answer." onDismiss={() => dismissed++} />); });
+  act(() => { renderer = TestRenderer.create(<PaneAttentionRow error="Orca didn’t answer" onDismiss={() => dismissed++} />); });
   const row = renderer.root.findByProps({ role: 'alert' });
   assert.equal(row.props.className, 'fm-line fm-attention-line');
-  assert.equal(textOf(row.findByProps({ className: 'fm-line-text' })), 'Orca did not answer.');
+  assert.equal(textOf(row.findByProps({ className: 'fm-line-text' })), 'Orca didn’t answer');
   act(() => buttonNamed(renderer.root, 'Close').props.onClick());
   assert.equal(dismissed, 1);
   act(() => { renderer.update(<PaneAttentionRow error={null} onDismiss={() => {}} />); });

@@ -34,11 +34,11 @@ export default function WorkspaceDefaultSettings({ area = 'sources' }: { area?: 
       });
       const next = await response.json() as WorkspaceDefaults & { error?: string };
       if (response.status === 409) workspaceDefaultsSaved(await readWorkspaceDefaults());
-      if (!response.ok) throw new Error(next.error ?? 'Could not save workspace settings.');
+      if (!response.ok) throw new Error(next.error ?? 'Not saved');
       workspaceDefaultsSaved(next);
       return true;
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Could not save workspace settings.');
+      setError(error instanceof Error ? error.message : 'Not saved');
       return false;
     } finally { setBusy(false); }
   }
@@ -46,10 +46,10 @@ export default function WorkspaceDefaultSettings({ area = 'sources' }: { area?: 
   if (!settings) return null;
   const failure = !!error && { kind: 'own' as const, id: 'error', piece: <SettingsNote tone="error">{error}</SettingsNote> };
   if (area === 'artifacts') return <SettingsRows rows={[{ kind: 'switch', name: 'Allow publishing public artifact links', userOnly: true,
-    help: 'Fire may share or publish an artifact at a public link.', on: settings.allowArtifactPublishing, off: busy,
+    help: 'Anyone with the link can open them', on: settings.allowArtifactPublishing, off: busy,
     set: allowArtifactPublishing => void save({ allowArtifactPublishing }) }, failure]} />;
   if (area === 'nesting') return <SettingsRows rows={[{ kind: 'switch', name: 'Nest workspaces', userOnly: true,
-    help: 'Orca workspaces made from Fire go in a folder named after their repo.', on: settings.nestWorkspaces, off: busy,
+    help: 'In a folder named after the repo', on: settings.nestWorkspaces, off: busy,
     set: nestWorkspaces => void save({ nestWorkspaces }) }, failure]} />;
 
   const visibility = settings.worktreeVisibilityDefaults;
@@ -67,7 +67,7 @@ export default function WorkspaceDefaultSettings({ area = 'sources' }: { area?: 
         onClick={event => setRemove({ source: custom, trigger: event.currentTarget })} />}
       <SettingsChoice labelledBy={labelId} options={sourceVisibility} value={value} disabled={busy} onChange={next => { if (next !== value) set(next as Visibility); }} />
     </SettingsControls> });
-  return <SettingsFold label="Worktrees from other tools" description="Show or hide worktrees made by Claude Code, GSD and others." value={summary} humanOnly>
+  return <SettingsFold label="Worktrees from other tools" value={summary} humanOnly>
     <SettingsRows rows={[
       ...sources.map(({ id, label, path }) => source(id, label, path, sourcePreferences.builtIn[id] ?? external, next =>
         void saveVisibility({ sourcePreferences: { ...sourcePreferences, builtIn: { ...sourcePreferences.builtIn, [id]: next } } }))),
@@ -76,7 +76,7 @@ export default function WorkspaceDefaultSettings({ area = 'sources' }: { area?: 
           void saveVisibility({ sourcePreferences: { ...sourcePreferences, custom: { ...sourcePreferences.custom, [custom.id]: next } } }), custom)),
       source('other', 'Other locations', 'Outside listed sources', external, next => void saveVisibility({ external: next })),
     ]} />
-    <SettingsRow label="Worktree root" description="Another folder of worktrees to list here." htmlFor="fm-worktree-root-input" onSubmit={async event => {
+    <SettingsRow label="Worktree root" htmlFor="fm-worktree-root-input" onSubmit={async event => {
       event.preventDefault();
       if (busy || !sourcePath.trim() || customSources.length >= 32) return;
       const id = crypto.randomUUID();

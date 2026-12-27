@@ -195,7 +195,7 @@ def test_windows_open_in_orca_without_orca_is_the_routes_error(windows_orca, ser
     installed.clear()
     client, _, _, _ = served
     result = open_(client, path="docs/STATUS.md", how="orca")
-    assert result.status_code == 422 and result.json() == {"ok": False, "error": "Orca isn't installed on this computer."}
+    assert result.status_code == 422 and result.json() == {"ok": False, "error": "Orca isn’t installed"}
     assert launched == []
 
 
@@ -208,7 +208,7 @@ def test_windows_a_failed_launch_is_not_reported_as_absence(windows_orca, served
         raise OSError("The system could not open it (5).")
     monkeypatch.setattr(connection_setup.desktop, "launch_outside", refuse)
     result = open_(client, path="docs/STATUS.md", how="orca")
-    assert result.status_code == 422 and result.json() == {"ok": False, "error": "Orca couldn't be opened."}
+    assert result.status_code == 422 and result.json() == {"ok": False, "error": "Orca didn’t open"}
     assert chat.rpc_calls and launched == []
 
 

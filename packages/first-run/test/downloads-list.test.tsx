@@ -78,18 +78,28 @@ test('the pill is nothing while the engine downloads nothing', () => {
   assert.equal(view.toJSON(), null);
 });
 
-test('an app install (setup’s other apps) says Installing, never a percent, and a failed one says so', () => {
+test('an app install (setup’s other apps) says Installing, never a percent, and one that stopped has its tile’s Try again', () => {
   const app = (state: Row['state']) => row('app:codex', 'app', 'apps', state, 450e6, 0, 'Codex');
   assert.equal(stateWords(app('installing')), 'Installing');
   assert.equal(pillWords([app('installing')], null), DOWNLOADS_COPY.installing);
-  assert.equal(pillWords([app('failed')], null), DOWNLOADS_COPY.downloadFailed);
+  assert.equal(pillWords([app('failed')], null), 'Codex · Try again', 'never a failed download: its installer stopped, or the person said no');
+  assert.equal(pillWords([app('ready')], null), DOWNLOADS_COPY.installed);
+  assert.equal(pillWords([{ ...app('ready'), asks: true }], null), null, 'its tile asks for a sign-in: nothing is ready');
   assert.equal(pillWords([...EARS_DOWNLOADING, app('installing')], voice('downloading', { percent: 47 })), DOWNLOADS_COPY.downloading(47), 'the voice’s way stays the count');
   assert.equal(pillWords([...FILES_HERE, app('installing')], voice('ready')), DOWNLOADS_COPY.installing);
   assert.equal(pillWords([...FILES_HERE, app('ready')], voice('ready')), DOWNLOADS_COPY.voiceReady);
 });
 
+test('an app whose installer is through is Installed, in the pill and its row; voices keep Ready', () => {
+  const app = row('app:claude-code', 'app', 'apps', 'ready', 0, 0, 'Claude Code'); // its tile may still say Sign in
+  assert.equal(stateWords(app), 'Installed');
+  assert.equal(pillWords([app], null), 'Installed');
+  assert.equal(stateWords(row('kitten', 'voice', 'small', 'ready', 1)), 'Ready');
+  assert.equal(pillWords([...FILES_HERE, app], voice('ready')), 'Voice ready');
+});
+
 test('a failed row says its sentence, and Copy takes the machine text with it', async () => {
-  const error = 'Fire can’t reach the internet. Check your connection, then press Retry.';
+  const error = 'No internet';
   const errorDetails = 'DownloadError: interrupted at 0%\ngaierror: [Errno 8] nodename nor servname provided\nFire 0.2.108, Darwin 25.0.0, arm64';
   const copied: string[] = [];
   const was = Object.getOwnPropertyDescriptor(globalThis, 'navigator');

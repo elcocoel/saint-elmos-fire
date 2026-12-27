@@ -721,7 +721,7 @@ def test_a_stop_between_two_chunks_ends_the_transfer():
 
 # ── 17. Faults, limits, closing ─────────────────────────────────────────────────────────────────────────────────────
 
-DECODE = "audio frame failed base64/float32 decode; segment dropped"
+DECODE = "Some sound was lost"
 
 
 @pytest.mark.parametrize("audio", ["not base64!", base64.b64encode(b"12345").decode()])
@@ -766,7 +766,7 @@ def test_a_failed_transcription_is_a_fault_and_the_rest_goes_to_the_message_box(
     s = run(scenario())
     assert s.named("pipeline_fault") == [{
         "event": "pipeline_fault", "stage": "stt", "recoverable": True,
-        "detail": "transcription failed for one segment; utterance may be incomplete"}]
+        "detail": "Didn’t catch that"}]
     assert s.sent == []
     assert [(f["outcome"], f["text"]) for f in s.named("utterance")] == [("draft", WORDS)]
 

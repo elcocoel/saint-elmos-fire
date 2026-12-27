@@ -93,10 +93,10 @@ export function UpdateLink() {
   const applyNow = useRef<() => string | null>(() => null);
   applyNow.current = () => {
     if (!host || !kind) return 'No update is ready.';
-    if (busy) return 'The update is already being applied.';
+    if (busy) return 'Already updating';
     if (kind === 'download') {
       setError('');
-      void host.send({ type: 'openExternal', url: state.download ?? download }).catch(() => {});
+      void host.send({ type: 'openExternal', url: state.download ?? download }).catch(() => setError('The download didn’t open'));
       return null;
     }
     setBusy(true);

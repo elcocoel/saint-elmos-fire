@@ -17,6 +17,7 @@ from fire_engine import acp_agents, acp_dialect, acp_home
 from fire_engine.connections import Library
 from fire_engine.homes.chat import HomesChat
 from fire_engine.homes.supervisor import Homes
+from fire_engine.orca_chat import OrcaCallError
 from test_acp_bridge import END, _done, _listed, _new_chat, _program, _put_away, _talk, answers, bodies, shape, words
 from test_agent_cards import _asked, _item, _said
 from test_connections import FAKES, _chats, _shipped, _until, _with_env, root  # noqa: F401 - root is a fixture
@@ -185,7 +186,7 @@ def test_a_servers_form_with_nothing_to_fill_in_is_a_yes_or_a_no(root):  # noqa:
             assert (await chats.send(chat, "ASK")).ok
             item = await _item(chats, chat, _asked("pending"), "the question")
             [question] = item["body"]["questions"]
-            assert question["question"] == "Delete all the notes?" and [o["label"] for o in question["options"]] == ["Accept", "Decline"]
+            assert question["question"] == "Delete all the notes?" and [o["label"] for o in question["options"]] == ["Yes", "No"]
             await chats.respond_question(chat, item["itemId"], item["revision"], picked and [{"questionId": question["id"], "optionIds": [picked]}])
             await _done(chats, chat, turn)
 
@@ -195,33 +196,111 @@ def test_a_servers_form_with_nothing_to_fill_in_is_a_yes_or_a_no(root):  # noqa:
 
 
 LINK = {"mode": "url", "message": "Sign in to Notes", "url": "https://notes.example/sign-in", "elicitationId": "e1"}
+ASKS_PAGE = {"ask": "_x.ai/mcp/elicit", "params": {"sessionId": "{session}", "serverName": "notes", **LINK}}
+FINISHED = {"tell": DIALECT["pageFinished"], "params": {"elicitationId": "e1", "serverName": "notes"}}
+#: Pages only this computer can finish: served here, or a sign-in that comes back here.
+HERE = ("http://localhost:4100/sign-in", "http://127.0.0.1:4100/", "http://[::1]:4100/",
+        "https://notes.example/authorize?client_id=a&redirect_uri=http%3A%2F%2Flocalhost%3A4100%2Fcallback",
+        "https://notes.example/authorize?redirect_uri=http://127.0.0.1:4100/callback")
 
 
-def test_a_servers_link_is_the_users_to_open_or_not(root, monkeypatch):  # noqa: F811
-    monkeypatch.setenv("FIRE_NO_OPEN", "1")  # nothing opens here: a yes no browser took is told as nobody's answer
+def _page(state):
+    return lambda body: body["kind"] == "approval" and (body.get("subject") or {}).get("kind") == "url" and body["resolution"]["state"] == state
+
+
+@pytest.fixture
+def opened(monkeypatch):
+    """What the engine would open on this computer; nothing is."""
+    links = []
+
+    async def opens(link):
+        links.append(link)
+    monkeypatch.setattr(acp_home, "open_link", opens)
+    return links
+
+
+def test_a_servers_page_is_the_card_orca_has_for_one(root, opened):  # noqa: F811
+    """The page opens it where the user presses; the engine opens nothing on this computer."""
+    async def scenario(chats, chat, _homes):
+        for turn, picked in enumerate(("decline", "open", None), 1):
+            assert (await chats.send(chat, "ASK")).ok
+            item = await _item(chats, chat, _page("pending"), "the card")
+            body = item["body"]
+            assert (body["title"], body["description"], body["subject"]) == ("Open this page?", LINK["message"], {"kind": "url", "url": LINK["url"]})
+            assert [(o["id"], o["label"], o["kind"]) for o in body["options"]] == [("open", "Open", "approve"), ("decline", "Deny", "deny")]
+            with pytest.raises(OrcaCallError):
+                await chats.respond_approval(chat, item["itemId"], item["revision"], "always")
+            if picked:
+                await chats.respond_approval(chat, item["itemId"], item["revision"], picked)
+            else:
+                assert await chats.respond_question(chat, item["itemId"], item["revision"], None) == {"cancelled": True}
+            rows = await _done(chats, chat, turn)
+            assert not [b for b in bodies(rows) if b.get("name") == "AskUserQuestion"], "Orca leaves no such row for a page"
+
+    log = play(root, {"prompts": {"ASK": [ASKS_PAGE, END]}}, scenario)
+    assert [a for a in answers(log) if "outcome" in a] == [{"outcome": "decline"}, {"outcome": "accept"}, {"outcome": "cancel"}]
+    assert not opened
+
+
+@pytest.mark.parametrize("tells", [DIALECT["pageFinished"], acp_dialect.PAGE_FINISHED])
+def test_a_page_the_user_is_through_with_says_so(root, opened, tells):  # noqa: F811
+    async def scenario(chats, chat, _homes):
+        assert (await chats.send(chat, "ASK")).ok
+        item = await _item(chats, chat, _page("pending"), "the card")
+        await chats.respond_approval(chat, item["itemId"], item["revision"], "open")
+        done = await _item(chats, chat, lambda body: _page("resolved")(body) and "completedAt" in body["subject"], "the app's word that it is finished")
+        assert done["itemId"] == item["itemId"] and done["body"]["resolution"]["selectedOptionId"] == "open"
+        await _done(chats, chat)
+
+    play(root, {"prompts": {"ASK": [ASKS_PAGE, {"pause": 0.2}, {**FINISHED, "tell": tells}, END]}}, scenario)
+
+
+def test_a_page_finished_after_its_turn_still_says_so_and_fire_keeps_it(root, opened):  # noqa: F811
+    done, kept = lambda body: _page("resolved")(body) and "completedAt" in body["subject"], {}
 
     async def scenario(chats, chat, _homes):
-        for turn, picked in enumerate(("decline", "accept"), 1):
-            assert (await chats.send(chat, "ASK")).ok
-            item = await _item(chats, chat, _asked("pending"), "the question")
-            [question] = item["body"]["questions"]
-            assert question["question"] == "Sign in to Notes"
-            assert [(o["label"], o.get("description")) for o in question["options"]] == [("Open link", LINK["url"]), ("Decline", None)]
-            await chats.respond_question(chat, item["itemId"], item["revision"], [{"questionId": question["id"], "optionIds": [picked]}])
-            await _done(chats, chat, turn)
+        assert (await chats.send(chat, "ASK")).ok
+        item = await _item(chats, chat, _page("pending"), "the card")
+        await chats.respond_approval(chat, item["itemId"], item["revision"], "open")
+        await _done(chats, chat)
+        kept.update(chat=chat, body=(await _item(chats, chat, done, "the app's word, late"))["body"])
 
-    log = play(root, {"prompts": {"ASK": [{"ask": "_x.ai/mcp/elicit", "params": {"sessionId": "{session}", "serverName": "notes", **LINK}}, END]}}, scenario)
-    assert [a for a in answers(log) if "outcome" in a] == [{"outcome": "decline"}, {"outcome": "cancel"}]
+    play(root, {"prompts": {"ASK": [ASKS_PAGE, END]}, "after": {"ASK": [{"pause": 0.3}, FINISHED]}}, scenario)
+
+    async def again():
+        homes = Homes(root, root / "engine-state", tick_s=0.05, library=Library(root))
+        await homes.start()
+        try:
+            await _until(lambda: homes.connected(APP), 30, "connected again")
+            assert (await _item(HomesChat(object(), homes), kept["chat"], done, "the finished page"))["body"] == kept["body"]
+        finally:
+            await homes.close()
+
+    asyncio.run(asyncio.wait_for(again(), 60))
 
 
-def test_a_yes_to_a_servers_link_opens_it(monkeypatch):
-    opened, asked = [], acp_dialect.question_reader("_x.ai/mcp/elicit", DIALECT)(LINK, DIALECT)
+def test_a_page_the_app_never_tells_of_says_nothing(root, opened):  # noqa: F811
+    async def scenario(chats, chat, _homes):
+        assert (await chats.send(chat, "ASK")).ok
+        item = await _item(chats, chat, _page("pending"), "the card")
+        await chats.respond_approval(chat, item["itemId"], item["revision"], "open")
+        rows = await _done(chats, chat)
+        [body] = [b for b in bodies(rows) if b["kind"] == "approval"]
+        assert "completedAt" not in body["subject"]
+
+    another = {**FINISHED, "params": {"elicitationId": "e2"}}
+    play(root, {"prompts": {"ASK": [ASKS_PAGE, another, {"tell": FINISHED["tell"], "params": {}}, END]}}, scenario)
+
+
+@pytest.mark.parametrize("url", HERE)
+def test_a_page_only_this_computer_can_finish_stays_a_question_and_opens_here(opened, url):
+    read = acp_dialect.question_reader("_x.ai/mcp/elicit", DIALECT)
+    asked = read({**LINK, "url": url}, DIALECT)
+    [question] = asked.request["questions"]
+    assert asked.link == url and [(o["label"], o.get("description")) for o in question["options"]] == [("Open", url), ("Deny", None)]
 
     async def run():
-        async def opens(link):
-            opened.append(link)
-        monkeypatch.setattr(acp_home, "open_link", opens)
-        chat, told = SimpleNamespace(questions={}), []
+        chat, told = SimpleNamespace(questions={}, pages={}), []
         home = SimpleNamespace(emit=lambda *_args, **more: told.append(more["request"]), close_question=lambda chat, ident: chat.questions.pop(ident), agent=APP)
         waiting = asyncio.ensure_future(acp_home.AcpHome.ask(home, chat, "t1", asked))
         await asyncio.sleep(0)
@@ -229,8 +308,14 @@ def test_a_yes_to_a_servers_link_opens_it(monkeypatch):
         chat.questions[told[0]["id"]].set_result({"response": "accept", "answers": {"answer": {"value": {"kind": "selected", "value": "accept"}}}})
         return await waiting
 
-    assert asyncio.run(run()) == {"outcome": "accept"} and opened == [LINK["url"]]
-    assert acp_dialect.question_reader("_x.ai/mcp/elicit", DIALECT)({**LINK, "url": "file:///etc/passwd"}, DIALECT) is None
+    assert asyncio.run(run()) == {"outcome": "accept"} and opened == [url]
+
+
+def test_only_a_web_page_is_asked_for():
+    read = acp_dialect.question_reader("_x.ai/mcp/elicit", DIALECT)
+    assert read({**LINK, "url": "file:///etc/passwd"}, DIALECT) is None
+    for elsewhere in (LINK["url"], "https://notes.example/authorize?redirect_uri=https%3A%2F%2Fnotes.example%2Fback", "https://localhost.example/"):
+        assert read({**LINK, "url": elsewhere}, DIALECT).request == {"url": elsewhere, "message": LINK["message"]}
 
 
 def test_questions_with_several_choices_and_the_users_own_words(root):  # noqa: F811
@@ -282,7 +367,7 @@ def test_a_plan_is_read_and_approved_on_the_approval_form(root):  # noqa: F811
     async def answer(chats, chat, card):
         assert card["body"]["title"] == PLANS["title"] and card["body"]["detail"] == "# Beds\n\n1. Dig.\n\n- [ ] Dig: deep"
         assert card["body"]["subject"] == {"kind": "plan", "text": card["body"]["detail"]}, "drawn as an answer is, as Orca's journal names a plan"
-        assert [o["label"] for o in card["body"]["options"]] == [PLANS[way]["name"] for way in ("approve", "change", "quit")]
+        assert [o["label"] for o in card["body"]["options"]] == ["Allow", PLANS["change"]["name"], PLANS["quit"]["name"]]
         await chats.respond_approval(chat, card["itemId"], card["revision"], "approve")
 
     assert _plan_told(root, answer) == PLANS["approve"]["answer"]
@@ -290,30 +375,26 @@ def test_a_plan_is_read_and_approved_on_the_approval_form(root):  # noqa: F811
 
 def test_a_no_to_a_plan_carries_the_users_own_words(root):  # noqa: F811
     async def answer(chats, chat, card):
-        await chats.respond_approval(chat, card["itemId"], card["revision"], "change")
-        asked = await _item(chats, chat, _asked("pending"), "what should change")
-        [question] = asked["body"]["questions"]
-        assert question["question"] == PLANS["ask"] and not question.get("options")
-        await chats.respond_question(chat, asked["itemId"], asked["revision"], [{"questionId": question["id"], "optionIds": [], "other": " Dig less "}])
+        assert card["body"]["declineFeedback"] is True, "the card has the line for them, as Orca's journal says it"
+        assert [(o["id"], o.get("intent"), o.get("words")) for o in card["body"]["options"]] == [
+            ("approve", None, None), ("change", "reject_once", "wanted"), ("quit", None, None)]
+        await chats.respond_approval(chat, card["itemId"], card["revision"], "change", words=" Dig less ")
 
     assert _plan_told(root, answer) == {**PLANS["change"]["answer"], PLANS["words"]: "Dig less"}
 
 
-@pytest.mark.parametrize("then", ["dismiss", "stop"])
-def test_a_no_whose_words_never_come_is_still_a_no(root, then):  # noqa: F811
-    async def answer(chats, chat, card):
+def test_a_no_without_words_is_still_a_no(root):  # noqa: F811
+    async def answer(chats, chat, card):  # a spoken one
         await chats.respond_approval(chat, card["itemId"], card["revision"], "change")
-        asked = await _item(chats, chat, _asked("pending"), "what should change")
-        await (chats.cancel(chat) if then == "stop" else chats.respond_question(chat, asked["itemId"], asked["revision"], None))
 
-    assert _plan_told(root, answer) == PLANS["change"]["answer"]
+    assert _plan_told(root, answer) == PLANS["change"]["answer"], "and no second card asks for them"
 
 
 def test_a_plan_is_given_up(root):  # noqa: F811
     async def answer(chats, chat, card):
-        await chats.respond_approval(chat, card["itemId"], card["revision"], "quit")
+        await chats.respond_approval(chat, card["itemId"], card["revision"], "quit", words="Dig less")
 
-    assert _plan_told(root, answer) == PLANS["quit"]["answer"]
+    assert _plan_told(root, answer) == PLANS["quit"]["answer"], "words go with the one choice marked for them"
 
 
 def test_a_stop_while_a_plan_waits_approves_nothing(root):  # noqa: F811
@@ -326,8 +407,8 @@ def test_a_stop_while_a_plan_waits_approves_nothing(root):  # noqa: F811
 @pytest.mark.parametrize("way", ["approve", "change"])
 def test_leaving_plan_mode_without_a_plan_is_a_yes_or_a_no(root, way):  # noqa: F811
     async def answer(chats, chat, card):
-        assert card["body"]["title"] == "CreatePlan" and not card["body"].get("detail"), "the call's own words"
-        assert [o["label"] for o in card["body"]["options"]] == ["Approve", "Reject"]
+        assert card["body"]["title"] == "Stop planning?" and not card["body"].get("detail")
+        assert [o["label"] for o in card["body"]["options"]] == ["Allow", "Deny"] and "declineFeedback" not in card["body"]
         await chats.respond_approval(chat, card["itemId"], card["revision"], way)
 
     assert _plan_told(root, answer, text=(None,)) == PLANS[way]["answer"]

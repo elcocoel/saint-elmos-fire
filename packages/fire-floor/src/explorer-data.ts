@@ -132,7 +132,7 @@ export function topLevelEntries(entries: Entry[]) {
 }
 
 export async function copyEntry(workspace: string, entry: Entry, destination: string, command = 'files.copy') {
-  if (entry.isSymlink) throw new Error('Cannot copy a symlink');
+  if (entry.isSymlink) throw new Error('A link can’t be copied');
   const copyFile = (sourceRelativePath: string, destinationRelativePath: string) =>
     fileCommand(workspace, command, { sourceRelativePath, destinationRelativePath });
   if (!entry.isDirectory) return copyFile(entry.path, destination);
@@ -143,7 +143,7 @@ export async function copyEntry(workspace: string, entry: Entry, destination: st
   await fileCommand(workspace, 'files.createDirNoClobber', { relativePath: temp });
   const copyChildren = async (from: string, to: string) => {
     for (const child of await readDirectory(workspace, from)) {
-      if (child.isSymlink) throw new Error('Cannot copy a symlink');
+      if (child.isSymlink) throw new Error('A link can’t be copied');
       const childDestination = join(to, child.name);
       if (child.isDirectory) {
         await fileCommand(workspace, 'files.createDirNoClobber', { relativePath: childDestination });
@@ -163,7 +163,7 @@ export async function copyEntry(workspace: string, entry: Entry, destination: st
 export async function pathsExist(workspace: string, relativePaths: string[]) {
   const results = await fileCommand<{ exists?: boolean }[]>(workspace, 'files.pathsExist', { relativePaths });
   if (results.length !== relativePaths.length || results.some((result) => typeof result.exists !== 'boolean')) {
-    throw new Error('Could not check the destination');
+    throw new Error('That folder didn’t load');
   }
   return results.map(({ exists }) => exists);
 }

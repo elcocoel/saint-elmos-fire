@@ -18,8 +18,7 @@ def test_every_sentence_names_the_app_and_nothing_only_fire_knows(words):
     for why, sentence in words.items():
         assert "{name}" in sentence, why
         assert not INSIDE.search(sentence.format(name="Mango")), sentence
-        if why not in ("again", "agent"):  # Fire or the app is at it already
-            assert sentence.count(".") == 2 or why == "unsafe", f"{why}: what is wrong, then what to do"
+        assert len(sentence.format(name="Mango").split()) <= 8 and not sentence.endswith("."), f"{why}: a few words"
 
 
 @pytest.mark.parametrize("words,why", [
@@ -43,7 +42,7 @@ def test_the_raw_reason_is_logged_each_time_it_changes_and_never_shown(tmp_path,
     caplog.set_level(logging.INFO)
     homes, home = Homes(tmp_path, tmp_path / "state"), Home("mango-2", {"name": "Mango"})
     homes._show(home, "unreachable", "silent", "Its bridge wrote no live file within 30 s (see /x/mango.log)")
-    assert home.reason == "Mango didn’t answer. Click its icon on the rail to try again."
+    assert home.reason == "Mango didn’t answer. Press its icon"
     homes._show(home, "unreachable", "silent", "Fire can't reach its bridge (refused)")
     homes._show(home, "unreachable", "silent", "Fire can't reach its bridge (refused)")
     assert caplog.text.count("no live file within 30 s") == 1 and caplog.text.count("(refused)") == 1
@@ -58,10 +57,10 @@ def test_what_is_wrong_stays_in_view_while_fire_tries_again(tmp_path):
     homes._show(home, "unreachable", "silent", "x")
     homes._show(home, "starting")
     homes._show(home, "starting")
-    assert home.reason == "Mango didn’t answer. Fire is trying again." and home.as_json()["cause"] == "silent"
+    assert home.reason == "Mango didn’t answer. Trying again…" and home.as_json()["cause"] == "silent"
     homes._show(home, "unreachable", "sign-in", "x")
     homes._show(home, "starting")
-    assert home.reason == "Mango is signed out. Sign in to it, then click its icon on the rail."
+    assert home.reason == "Sign in to Mango, then press its icon"
     homes._show(home, "connected")
     homes._show(home, "starting")
     assert home.reason == "" and "cause" not in home.as_json()
@@ -70,17 +69,16 @@ def test_what_is_wrong_stays_in_view_while_fire_tries_again(tmp_path):
 def test_a_refused_read_says_the_apps_name_not_its_id(tmp_path):
     homes = Homes(tmp_path, tmp_path / "state")
     homes.homes["mango-2"] = Home("mango-2", {"name": "Mango"})
-    assert homes.away("mango-2") == "Mango is not connected to Fire right now. Click its icon on the rail to see why."
-    assert homes.away("my-app").startswith("My App is not connected to Fire right now.")  # a connected app looks for these words
+    assert homes.away("mango-2") == "Mango isn’t connected. Press its icon"
+    assert homes.away("my-app").endswith(said.AWAY.partition("}")[2])  # a connected app looks for these words
 
 
 @pytest.mark.parametrize("why,action,reason", [
-    ("silent", "retry", "Codex didn’t answer. Check that it opens by itself, then press Try again."),
-    ("start", "retry", "Codex didn’t start. Check that it opens by itself, then press Try again."),
-    ("unsafe", "retry", "Other accounts on this computer can change Codex’s connection, so Fire didn’t start it. "
-     "Make Fire’s folder yours alone, then press Try again."),
-    ("sign-in", "sign-in", "Codex is signed out. Sign in to bring its chats back."),
-    ("missing", "install", "Codex isn’t on this computer. Install it to bring its chats back.")])
+    ("silent", "retry", "Codex didn’t answer. Check it opens"),
+    ("start", "retry", "Codex didn’t start. Check it opens"),
+    ("unsafe", "retry", "Codex can’t start. Fire’s folder isn’t private"),
+    ("sign-in", "sign-in", "Codex is signed out"),
+    ("missing", "install", "Codex isn’t installed")])
 def test_a_connection_that_comes_with_fire_has_its_button_beside_the_sentence(tmp_path, monkeypatch, why, action, reason):
     homes = Homes(tmp_path, tmp_path / "state")
     setup = ConnectionSetup(homes)
@@ -93,13 +91,13 @@ def test_a_connection_that_comes_with_fire_has_its_button_beside_the_sentence(tm
 
 
 @pytest.mark.parametrize("exc,sentence", [
-    (TimeoutError("30 s"), "OpenCode didn’t answer."), (FileNotFoundError(2, "gone"), "OpenCode didn’t start."),
-    (RuntimeError("bad json"), "OpenCode answered with an error.")])
+    (TimeoutError("30 s"), "OpenCode didn’t answer. Check it opens"), (FileNotFoundError(2, "gone"), "OpenCode didn’t start. Check it opens"),
+    (RuntimeError("bad json"), "OpenCode gave an error. Check it works")])
 def test_a_check_that_fails_says_which_way_and_keeps_the_programs_words_for_copy(tmp_path, exc, sentence):
     setup = ConnectionSetup(Homes(tmp_path, tmp_path / "state"))
     setup.pending["opencode"] = ("retry", setup._trouble("opencode", exc))
     (row,) = [row for row in setup.rows([]) if row["id"] == "opencode"]
-    assert row["reason"].startswith(sentence) and row["reason"].endswith("by itself, then press Try again.")
+    assert row["reason"] == sentence
     assert str(exc) in row["details"] and row["details"].splitlines()[-1].startswith("Fire ")
 
 
@@ -121,8 +119,8 @@ def test_every_sentence_has_a_short_one_for_setups_tile():
     for why, short in said.SHORT.items():
         assert len(short) <= 42 and not INSIDE.search(short), f"{why}: two lines of a tile"
     assert said.short(said.because(said.BUTTON["start"].format(name="Mango"), "No config."), "Mango") == said.SHORT["start"]
-    assert said.short(said.trying("silent").format(name="Mango"), "Mango") == "Didn’t answer. Fire is trying again."
-    assert said.short("Bring your chats here.", "Mango") is None
+    assert said.short(said.trying("silent").format(name="Mango"), "Mango") == "Didn’t answer. Trying again…"
+    assert said.short("Bring your chats here", "Mango") is None
 
 
 #: What a Node program says on a Windows where a part it needs is missing.
@@ -147,7 +145,7 @@ Node.js v24.5.0
 def test_a_program_without_a_window_says_its_own_reason(words, own):
     assert said.own_reason(words) == own
     if own:
-        assert said.short(said.TOOL_WHY.format(name="Mango", own=own), "Mango") == f"Didn’t start: {own}."
+        assert said.short(said.TOOL_WHY.format(name="Mango", own=own), "Mango") == f"Didn’t start: {own}"
 
 
 def test_windows_own_code_is_a_reason_and_no_word_is_none():
@@ -156,11 +154,11 @@ def test_windows_own_code_is_a_reason_and_no_word_is_none():
 
 
 @pytest.mark.parametrize("window,words,action,reason", [
-    (False, "", "retry-install", "Pi didn’t start. Get it again."), (False, "Node 20 is needed.", "retry", "Pi didn’t start: Node 20 is needed."),
-    (False, NODE_CANT_LOAD, "retry", "Pi didn’t start: The specified module could not be found."),
-    (False, "Traceback (most recent call last):\n  File x\nKeyError: 1", "retry", "Pi didn’t start."),
-    (False, said.ended_with(0xC0000135), "retry", "Pi didn’t start."),
-    (True, "", "retry", "Pi didn’t start. Check that it opens by itself, then press Try again.")])
+    (False, "", "retry-install", "Pi didn’t start. Get it again"), (False, "Node 20 is needed.", "retry", "Pi didn’t start: Node 20 is needed"),
+    (False, NODE_CANT_LOAD, "retry", "Pi didn’t start: The specified module could not be found"),
+    (False, "Traceback (most recent call last):\n  File x\nKeyError: 1", "retry", "Pi didn’t start"),
+    (False, said.ended_with(0xC0000135), "retry", "Pi didn’t start"),
+    (True, "", "retry", "Pi didn’t start. Check it opens")])
 def test_setup_says_what_to_do_with_a_program_that_doesnt_start(tmp_path, monkeypatch, window, words, action, reason):
     from fire_engine import connection_setup
 

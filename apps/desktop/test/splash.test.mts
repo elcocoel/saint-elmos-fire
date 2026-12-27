@@ -151,8 +151,8 @@ function splash(platform: string, saved: string | null, resourcesThere = true) {
       XDG_DATA_HOME: path.join(root, 'share'), XDG_STATE_HOME: path.join(root, 'state'), XDG_CACHE_HOME: path.join(root, 'cache') };
     const out = execFileSync(process.execPath, [path.join(here, 'shell-fixture.cjs')], { encoding: 'utf8', env, timeout: 30000 });
     const seen = JSON.parse(out.trim().split('\n').at(-1)!);
-    assert.equal(seen.windows.length, 2, 'the splash, then the page');
-    return { window: seen.windows[0], page: seen.windows[1], given: JSON.parse(decodeURIComponent(seen.windows[0].hash)) };
+    assert.equal(seen.windows.length, platform === 'linux' ? 1 : 2, 'the splash, then the page; on Linux a cover on the page\'s own window');
+    return { window: seen.windows[0], page: seen.windows.at(-1), given: JSON.parse(decodeURIComponent(seen.windows[0].hash)) };
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 }
 

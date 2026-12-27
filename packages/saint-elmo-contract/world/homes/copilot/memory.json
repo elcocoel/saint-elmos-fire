@@ -10,10 +10,10 @@
   "source": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference",
   "inventory": "memoryScope",
   "configuredOnly": true,
-  "note": "Change it in Settings, under Behavior.",
+  "note": "Change it in Settings › Behavior",
   "groups": [
     {"id": "behavior", "label": "Behavior", "fields": [
-      {"id":"memory","kind":"toggle","label":"Memory","help":"Use Copilot Memory in eligible repositories."}
+      {"id":"memory","kind":"toggle","label":"Memory","help":"Only in eligible repositories"}
     ]}
   ]
 }

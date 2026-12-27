@@ -95,10 +95,10 @@ function runShell(platform: string, {documents = true, settings = null as object
   } finally { fs.rmSync(root, {recursive: true, force: true}); }
 }
 
-test('Linux shell: both windows carry the icon, GTK\'s windows take the app id, overlay scroll bars, no menu entry even as an AppImage', () => {
+test('Linux shell: the window carries the icon, GTK\'s windows take the app id, overlay scroll bars, no menu entry even as an AppImage', () => {
   const {resources, seen, wroteEntry} = runShell('linux');
   assert.equal(seen.dialog, null);
-  assert.equal(seen.windows.length, 2, 'the splash, then the page');
+  assert.equal(seen.windows.length, 1, 'the splash covers the page\'s own window');
   for (const w of seen.windows) assert.equal(w.icon, path.join(resources, 'icon.png'));
   assert.deepEqual(seen.switches, [['name', APP_ID], ['class', APP_ID], ['enable-features', 'OverlayScrollbar']]);
   assert.equal(seen.appUserModelId, APP_ID);
@@ -126,7 +126,7 @@ for (const platform of ['win32', 'linux']) {
   test(`${platform}: the frame of every window is dark when Fire is, from the splash on, and follows the page`, () => {
     const kept = (mode: string) => ({settings: {values: {'constellation.appearance.mode': mode}}});
     const {seen} = runShell(platform, kept('dark'));
-    assert.deepEqual(seen.windows.map((w: any) => w.themeSource), ['dark', 'dark'], 'the splash and the page');
+    assert.deepEqual(seen.windows.map((w: any) => w.themeSource), platform === 'linux' ? ['dark'] : ['dark', 'dark'], 'the splash and the page');
     assert.deepEqual(seen.modes, ['light', 'system', 'dark', 'system'], 'each mode the page paints');
     assert.equal(seen.themeSource, 'system', 'another page is not heard');
     assert.equal(runShell(platform, kept('light')).seen.windows[0].themeSource, 'light');
@@ -155,4 +155,18 @@ test('The page\'s mode reaches the shell when it loads and at every change, from
   assert.equal(watched.target, root);
   assert.deepEqual(watched.how.attributeFilter, ['data-constellation-mode']);
   assert.deepEqual(run('https://example.com').sent, []);
+});
+
+test('Linux\'s main window asks the shell which window it is, and any other page there gets no bridge', () => {
+  const run = (at: string, answer: object | null) => {
+    let given: any = null;
+    new Function('require', 'process', 'location', 'window', 'document', 'MutationObserver', fs.readFileSync(path.join(shell, 'preload.cjs'), 'utf8'))(
+      () => ({contextBridge: {exposeInMainWorld: (_name: string, bridge: unknown) => { given = bridge; }}, ipcRenderer: {on() {}, sendSync: (channel: string) => channel === 'fire:window' ? answer : null}}),
+      {isMainFrame: true, argv: []}, {origin: at}, {addEventListener() {}}, {}, class {});
+    return given && {capabilities: given.capabilities, window: given.window};
+  };
+  const answer = {origin: 'http://127.0.0.1:1', capabilities: ['versions'], window: {key: 'main', number: 1}};
+  assert.deepEqual(run('http://127.0.0.1:1', answer), {capabilities: ['versions'], window: {key: 'main', number: 1}});
+  assert.equal(run('https://example.com', answer), null);
+  assert.equal(run('null', null), null, 'the empty page under the splash');
 });

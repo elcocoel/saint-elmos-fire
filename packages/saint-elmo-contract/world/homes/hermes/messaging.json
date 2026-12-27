@@ -24,6 +24,6 @@
   ]},
   "actions": [],
   "states": {"loading": "Loading messaging platforms...", "empty": "No messaging platforms.", "noMatches": "No matching platforms.",
-    "unavailable": "Messaging platforms failed to load", "previewEmpty": "Select a messaging platform.",
+    "unavailable": "Didn’t load", "previewEmpty": "Select a messaging platform.",
     "actionFailed": "Could not open the platform."}
 }

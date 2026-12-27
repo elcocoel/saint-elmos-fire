@@ -248,7 +248,8 @@ html[data-chat-width='full'] .fm-main [data-widget='control-dock'] .se-status-ba
   flex: none; width: var(--fm-trim-width); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .fm-main [data-fm-squeeze='1'] :is(.fm-composer-pickers-centre,.fm-model-trigger) { flex: none; }
-.fm-main [data-fm-squeeze='1'] :is(.fm-voice-chip,.fm-permission-trigger) { max-width: none; }
+/* Full and Trimmed: the ladder measures the room, so no name is cut at a width of its own. */
+.fm-main :is([data-fm-squeeze='0'],[data-fm-squeeze='1']) :is(.fm-voice-chip,.fm-permission-trigger) { max-width: none; }
 .fm-main [data-widget='control-dock'] .se-control-dock { align-content: end; }
 .fm-main [data-widget='control-dock'] .se-text-composer-widget { transform-origin: center bottom; }
 @property --fm-text-height {
@@ -342,8 +343,7 @@ html[data-chat-width='full'] .fm-main [data-widget='control-dock'] .se-status-ba
 .fm-plan-chip:is(:hover,:focus-visible) > svg:first-child { display: none; }
 .fm-plan-chip:is(:hover,:focus-visible) > svg:nth-child(2) { display: block; }
 
-.fm-live-chat-dialog,
-.fm-chat-commands {
+.fm-live-chat-dialog {
   color: var(--text-primary);
   background: var(--surface-card);
   border: var(--stroke) solid var(--edge);
@@ -356,7 +356,7 @@ html[data-chat-width='full'] .fm-main [data-widget='control-dock'] .se-status-ba
   padding: var(--space-4);
 }
 .fm-live-chat-dialog::backdrop { background: var(--overlay-backdrop); }
-.fm-live-chat-dialog h2 { margin: 0 0 var(--space-2); font: var(--type-item); font-weight: var(--font-weight-semibold); }
+.fm-live-chat-dialog h2 { margin: 0 0 var(--space-2); font: var(--type-section); }
 .fm-live-chat-dialog > .fm-approval-actions { justify-content: flex-end; margin-top: var(--space-4); }
 .fm-live-restart-rows { display: grid; gap: var(--space-2); max-height: 45vh; /* ui-gate-ok: keep dialog actions in view */ overflow: auto; }
 .fm-live-restart-rows label { display: flex; align-items: baseline; gap: var(--space-2); }
@@ -366,30 +366,13 @@ html[data-chat-width='full'] .fm-main [data-widget='control-dock'] .se-status-ba
   --fm-question-column: var(--size-chat-comfortable);
   width: min(calc(100% - var(--space-8)), var(--fm-question-column));
   margin: 0 auto var(--space-2);
+  padding-block-start: var(--space-2);
 }
+/* It gives way to the message box: the card scrolls inside (native-chat-notices.css). */
+.fm-composer-question,
+.fm-composer-question > .fm-transcript-box { display: flex; min-height: 0; flex-direction: column; }
 html[data-chat-width='wide'] .fm-composer-question { --fm-question-column: var(--size-chat-wide); }
 html[data-chat-width='full'] .fm-composer-question { --fm-question-column: 100%; }
-
-
-.fm-chat-commands {
-  display: grid;
-  overflow: auto;
-}
-.fm-chat-commands button {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  text-align: start;
-  background: transparent;
-  color: inherit;
-  border: 0;
-  border-radius: var(--radius-row);
-  font: inherit;
-}
-.fm-chat-commands button:hover,
-.fm-chat-commands button[aria-current='true'] { background: var(--tint); }
-.fm-chat-commands span { color: var(--type-item-secondary-tone); }
 
 /* The dock's top line (the transcript's foot): a finger grabs Apple's 44 pt across it; the line stays as it is. */
 @media (pointer: coarse) {

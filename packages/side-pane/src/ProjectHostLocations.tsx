@@ -49,7 +49,7 @@ export function ProjectHostLocations({ current, locations, paths, enabled, setup
       const folder = await pickProjectFolder(path || undefined);
       if (folder) { setPath(folder); setStep('existing'); }
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : 'Could not choose a folder.');
+      setProblem(error instanceof Error ? error.message : 'The folder window didn’t open');
     } finally {
       setPicking(false);
     }

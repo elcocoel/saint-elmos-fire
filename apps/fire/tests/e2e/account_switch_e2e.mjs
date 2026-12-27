@@ -125,7 +125,7 @@ try {
   check('the held turn draws no Failed bar', (await failedBar.count()) === 0);
   check('nor its limit row', (await limitRow.count()) === 0);
   // Orca's usage-limit card steps aside while held; Fire's continue row is that card's line.
-  const recovery = viewport.getByText(/^Orca will continue at /);
+  const recovery = viewport.getByText(/^Continues at /);
   check("nor the limit's continue row", (await recovery.count()) === 0);
   if (shots) {
     mkdirSync(shots, { recursive: true });

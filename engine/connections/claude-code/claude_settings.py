@@ -98,7 +98,7 @@ class ClaudeSettings:
             raise RpcError(INVALID_PARAMS, "Choose settings to change.")
         row, revision = found
         if args.get("revision") != row["fields"]["revision"]:
-            raise RpcError(CONFLICT, "Settings changed. Review the current values and try again.", {"status": 409})
+            raise RpcError(CONFLICT, "Settings changed. Try again", {"status": 409})
         for key, value in changes.items():
             state = row["fields"]["values"].get(key, {}).get("state")
             if state not in ("set", "unset") or key in self.asked and not valid(self.asked[key], value):
@@ -113,5 +113,5 @@ class ClaudeSettings:
             await cli_run(program, folder, "--bare", "--no-session-persistence", "-p", f"/config {words}")
             own = read_object(self.config / ".claude.json", self.config)
             if any(own.get(key) != value for key, value in asked.items()):
-                raise RpcError(CONFLICT, "Claude Code did not confirm the change.", {"status": 409})
+                raise RpcError(CONFLICT, "Claude Code didn’t confirm it", {"status": 409})
         return {"saved": True}

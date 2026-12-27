@@ -103,7 +103,7 @@ def test_sips_converts_heic_to_jpeg_and_tiff_and_bmp_to_png(tmp_path):
 def test_a_failed_or_slow_conversion_says_so(tmp_path):
     source = tmp_path / "x.heic"
     source.write_bytes(b"not an image")
-    with pytest.raises(ConvertFailed, match="x.heic couldn't be converted."):
+    with pytest.raises(ConvertFailed, match="x.heic can’t be converted"):
         run(convert_file(source, "x.heic"))
     slow = tmp_path / "slow-sips"
     slow.write_text("#!/bin/sh\nsleep 5\n")
@@ -141,7 +141,7 @@ def test_the_route_refuses_what_it_should(served, store):
     broken = store / UID / "broken.heic"
     broken.write_bytes(b"nope")
     failed = client.post(url, json={"path": str(broken)}, headers=ORIGIN)
-    assert failed.status_code == 422 and failed.json()["error"] == "broken.heic couldn't be converted."
+    assert failed.status_code == 422 and failed.json()["error"] == "broken.heic can’t be converted"
     assert client.post(url, json={"path": str(broken)}).status_code == 403                               # no Origin
     assert client.post(f"/api/chats/{OTHER}/attachments/convert", json={"path": str(broken)}, headers=ORIGIN).status_code == 403
     assert chat.uploaded == []

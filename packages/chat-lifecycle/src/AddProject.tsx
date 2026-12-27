@@ -79,7 +79,7 @@ export function AddProject({
       onAdded(await addProject({ folder, kind, app }));
     } catch (error) {
       if (error instanceof NotGitFolder) setStep({ kind: 'not-git', folder: error.folder || folder, typed: folder });
-      else setProblem(`Failed to add project. ${words(error)}`);
+      else setProblem(`Not added. ${words(error)}`);
     } finally {
       setBusy(false);
     }
@@ -147,7 +147,7 @@ export function AddProject({
           </div>
           <div className="fm-handoff-source fm-addproject-where">
             <span className="fm-addproject-where-text">
-              <span className="fm-handoff-source-name">{orca ? 'Git repository' : 'Folder'} in {parent || 'location not selected'}</span>
+              <span className="fm-handoff-source-name">{orca ? 'Git repository' : 'Folder'} in {parent || 'choose a place'}</span>
               {target ? <span className="fm-handoff-path fm-addproject-preview">{target}</span> : null}
             </span>
             <button type="button" className="fm-handoff-button" disabled={busy} onClick={() => void browseParent()}>Browse</button>

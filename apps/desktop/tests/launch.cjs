@@ -16,9 +16,9 @@ const MAIN = path.join(__dirname, '..', 'main.cjs');
 const MARK = '// stand-in uv\n';
 const words = require('../said.cjs');
 const FULL = words.NO_ROOM;
-const TAKEN = 'Another program on this computer is using the connection Fire needs. Restart this computer, then open Fire again.';
-const LINE = {starting: 'Starting…', setup: 'Setting up on this machine. This happens once.',
-  offline: 'Setting up needs the internet. It goes on by itself when the connection is back.',
+const TAKEN = 'Another program blocks Fire. Restart this computer';
+const LINE = {starting: 'Starting…', setup: 'First-time setup…',
+  offline: 'Waiting for the internet…',
   setupFailed: words.SETUP};
 
 if (process.env.LAUNCH_FIXTURE) fixture(process.env.LAUNCH_FIXTURE).catch(error => {
@@ -455,7 +455,7 @@ if (!process.env.LAUNCH_FIXTURE) {
     assert.equal(r.dialogs.length, 2, 'Copy details leaves the question open');
     assert.equal(r.dialogs[0].message, FULL);
     assert(r.copied.startsWith(FULL + '\n\n') && /\nFire 0\.1\.80 with v1, /.test(r.copied), r.copied);
-    assert(said(r).includes('This computer ran out of room for Fire. Trying again in a moment.') && !said(r).includes(LINE.setupFailed), said(r).join(' / '));
+    assert(said(r).includes('Disk full. Trying again…') && !said(r).includes(LINE.setupFailed), said(r).join(' / '));
     assert.equal(r.counted, 0, 'not counted against the release');
   });
 

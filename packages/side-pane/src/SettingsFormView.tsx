@@ -15,7 +15,7 @@ import { SettingsObjectDetail } from './SettingsObject';
 import { SettingsSshHosts } from './SettingsSshHosts';
 import { ProjectHostLocations } from './ProjectHostLocations';
 import { at } from './settings-values';
-import { batchCommandFor, canChange, commandFor, handoffCommandFor, matchingSettings, settingsFieldLinks, visibleSettings, type JsonValue, type SettingChanges,
+import { batchCommandFor, canChange, commandFor, handoffCommandFor, matchingSettings, modelRows, settingsFieldLinks, visibleSettings, type JsonValue, type SettingChanges,
   type SettingField, type SettingReading, type SettingsDescription, type SettingsGroup as Group, type SettingsRow, type SettingValue } from './settings-form';
 import { commandCatalogue } from './command-catalogue';
 import { CommandRefused, postCommand, refusal } from './view-command';
@@ -27,7 +27,7 @@ type BatchDraft = { revision: string; edits: Record<string, BatchEdit> };
 
 async function readJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
-  if (!response.ok) throw new Error('Settings are unavailable.');
+  if (!response.ok) throw new Error('Settings didn’t load');
   return response.json();
 }
 
@@ -88,7 +88,7 @@ export function SettingsFormView({ home, workspace, centerDetail, description: s
     return fields.length ? [{ ...group, fields }] : [];
   });
   const matching = matchingSettings(configured, category, query);
-  const links = settingsFieldLinks(configured, selected?.entity.values ?? {}, !!spec.fieldNavigation);
+  const links = settingsFieldLinks(modelRows(configured, spec.groups), selected?.entity.values ?? {}, !!spec.fieldNavigation);
   const activeField = !query && links.some(field => field.id === fieldPick) ? fieldPick : '';
   const groups = activeField ? matching.flatMap(group => {
     const fields = group.fields.filter(field => field.id === activeField);
@@ -131,7 +131,7 @@ export function SettingsFormView({ home, workspace, centerDetail, description: s
 
   async function refresh(signal: AbortSignal) {
     const snapshot = await readJson<{ entities: SettingsRow[]; unavailable: unknown[] }>(url, { signal });
-    if (snapshot.unavailable.length) throw new Error('Settings are unavailable.');
+    if (snapshot.unavailable.length) throw new Error('Settings didn’t load');
     if (!signal.aborted) setRows(snapshot.entities.filter(row => row.ref.home === home.id && row.ref.kind === kind));
   }
 
@@ -177,16 +177,16 @@ export function SettingsFormView({ home, workspace, centerDetail, description: s
       if (batchRevision) setBatch(undefined);
       else setChanges(drafts => ({ ...drafts, [selected.ref.id]: {} }));
       const needsRestart = field?.restart || spec.groups.some(group => group.fields.some(item => item.restart && item.id in values));
-      setFeedback({ text: needsRestart ? 'Saved. Restart the app to apply the change.' : 'Saved.' });
+      setFeedback({ text: needsRestart ? 'Saved. Restart the app to use it' : 'Saved.' });
     } catch (error) {
       const refreshed = await refresh(signal).then(() => true, () => false);
       if (!signal.aborted) {
         if (batchRevision && saved) {
           setBatch(undefined);
           if (!refreshed) setRows([]);
-          setFeedback({ text: refreshed ? 'Saved.' : 'Settings saved. Refresh to see Orca’s current values.', error: !refreshed });
+          setFeedback({ text: refreshed ? 'Saved.' : 'Saved. Refresh to see it', error: !refreshed });
         } else {
-          setFeedback({ text: refusal(error, 'Settings could not be saved.'), error: true });
+          setFeedback({ text: refusal(error, 'Not saved'), error: true });
         }
       }
     } finally {
@@ -206,7 +206,7 @@ export function SettingsFormView({ home, workspace, centerDetail, description: s
       if (!view?.opened) throw new Error();
       if (!signal.aborted) setFeedback({ text: 'Opened in the terminal.' });
     } catch (error) {
-      if (!signal.aborted) setFeedback({ text: refusal(error, 'The terminal could not open.'), error: true });
+      if (!signal.aborted) setFeedback({ text: refusal(error, 'The terminal didn’t open'), error: true });
     } finally {
       saving.current = false;
       if (!signal.aborted) setBusy(false);
@@ -233,7 +233,7 @@ export function SettingsFormView({ home, workspace, centerDetail, description: s
       }
       return true;
     } catch (error) {
-      if (!signal.aborted) setFeedback({ text: refusal(error, 'Orca could not change the host location.'), error: true });
+      if (!signal.aborted) setFeedback({ text: refusal(error, 'Not changed'), error: true });
       return false;
     } finally {
       saving.current = false;
@@ -301,6 +301,8 @@ export function SettingsFormView({ home, workspace, centerDetail, description: s
         reading = { ...reading, options: [{ label: field.unsetLabel ?? 'Default', value: '' },
           ...(reading.choicesByValue[String(parent)] ?? [])] };
       }
+      const effortId = field.kind === 'choice' ? field.effortField : undefined;
+      const effort = effortId && spec.groups.flatMap(group => group.fields).find(item => item.id === effortId);
       return <SettingsFieldRow key={selected.ref.id + ':' + field.id + ':' + resets} field={field} spec={spec}
         reading={reading} draft={isBatch ? pendingValues[field.id] : draft[field.id]} busy={busy}
         writable={isBatch ? canBatch : !!command && selected.entity.access === 'editable'}
@@ -312,12 +314,15 @@ export function SettingsFormView({ home, workspace, centerDetail, description: s
         reset={trigger => edit(field, null, trigger)}
         openDetail={() => setDetail({ field, path: [] })}
         headLocked={headLocked}
+        effort={effort ? { field: effort, reading: selected.entity.values[effort.id] ?? unavailable, draft: draft[effort.id],
+          edit: (value, trigger) => edit(effort, value, trigger) } : undefined}
         pageNote={embedded ? currentPage?.description : spec.note} />;
     });
   }
 
   /** The app's groups, each a titled card. Its rarer rows (`collapsed`) fold, as the last rows of the card above them. */
-  function drawGroups(groups: Group[]) {
+  function drawGroups(shownGroups: Group[]) {
+    const groups = modelRows(shownGroups, spec.groups);
     const icon = (group: Group) => group.agent && <AgentIcon agent={group.agent} />;
     const fold = (group: Group) => <SettingsFold key={group.id} label={group.label} icon={icon(group)}>{drawFields(group.fields)}</SettingsFold>;
     const cards: { group: Group; folds: Group[] }[] = [];
@@ -366,7 +371,7 @@ export function SettingsFormView({ home, workspace, centerDetail, description: s
   const said = note && <SettingsNote tone={note.error ? 'error' : undefined} live>{note.text}</SettingsNote>;
   const refreshButton = <SettingsRefresh busy={busy} onRefresh={() => {
     const signal = life.current?.signal;
-    if (signal) void refresh(signal).then(() => setFeedback(undefined), () => setFeedback({ text: 'Settings could not be refreshed.', error: true }));
+    if (signal) void refresh(signal).then(() => setFeedback(undefined), () => setFeedback({ text: 'Didn’t refresh', error: true }));
   }} />;
   const confirmation = confirming && selected && <WorldCommandConfirm pending={{
     action: { label: confirming.label }, trigger: confirming.trigger,
@@ -378,7 +383,7 @@ export function SettingsFormView({ home, workspace, centerDetail, description: s
     confirming.trigger.focus();
     void save(confirming.changes, confirming.field, confirming.batchRevision);
   }} />;
-  const loading = rows ? embedded ? 'Fire couldn’t load settings from the connected host.' : 'Settings are unavailable.' : 'Loading settings…';
+  const loading = rows ? embedded ? 'Settings didn’t load' : 'Settings didn’t load' : 'Loading settings…';
 
   // A map or list has a page of its own: the way back, then what it holds.
   const objectPage = () => {
@@ -439,7 +444,7 @@ export function SettingsFormView({ home, workspace, centerDetail, description: s
       {/* Where the app writes (Gemini's "Apply To", a settings source): the app's own choice, as a row. */}
       {choosing && <SettingsCard><Row label={scopeLabel}>{choosing}</Row></SettingsCard>}
       {!selected ? <SettingsNote live>{loading}</SettingsNote>
-        : pageGroups.length ? drawGroups(pageGroups) : <SettingsNote live>{spec.emptyLabel ?? 'No settings to show.'}</SettingsNote>}
+        : pageGroups.length ? drawGroups(pageGroups) : <SettingsNote live>{spec.emptyLabel ?? 'No settings'}</SettingsNote>}
       {afterCards}
     </SettingsPage>;
   }
@@ -452,7 +457,7 @@ export function SettingsFormView({ home, workspace, centerDetail, description: s
     {!selected ? <SettingsNote live>{loading}</SettingsNote> : opened ? <SettingsSections>{objectPage()}</SettingsSections> : <>
       <SettingsNote>{selected.entity.label}{selected.entity.detail && <> · <code>{selected.entity.detail}</code></>}</SettingsNote>
       {spec.note && <SettingsNote>{spec.note}</SettingsNote>}
-      {groups.length ? drawGroups(groups) : <SettingsNote>{query ? 'No settings match your search.' : spec.emptyLabel ?? 'No settings match your search.'}</SettingsNote>}
+      {groups.length ? drawGroups(groups) : <SettingsNote>{query ? 'No matches' : spec.emptyLabel ?? 'No matches'}</SettingsNote>}
     </>}
   </SettingsPanel>;
 

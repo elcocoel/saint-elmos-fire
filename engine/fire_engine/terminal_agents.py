@@ -19,6 +19,7 @@ import re
 import time
 from typing import Any, AsyncIterator
 
+from fire_engine.boxes.said import why
 from fire_engine import platform_data
 
 PREFIX = "agent:orca:"
@@ -363,7 +364,7 @@ async def watch_frames(chat: str, snapshots, rpc_call, *, poll_s: float = POLL_S
             items, now_working = await read(rpc_call, tab)
             error = None
         except Exception as exc:  # noqa: BLE001 - Orca's refusal is shown in the pane, the stream stays open
-            items, now_working, error = list(seen.values()), working, str(exc)[:200] or "Orca did not answer."
+            items, now_working, error = list(seen.values()), working, why(exc, "Orca didn’t answer")
         if first:
             yield {"event": "watch_snapshot", "sessionId": chat, "items": items, "working": bool(now_working),
                    "actionablePromptIds": [], "queue": {"queuedMessages": [], "queuePause": None,

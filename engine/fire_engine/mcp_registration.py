@@ -142,7 +142,7 @@ class Registrations:
         if issues or (state and (state.get("version") != 1 or any(
                 not isinstance(state.get(key), dict) for key in ("mcpServers", "copies")) or
                 not isinstance(state.get("approved"), list))):
-            raise ValueError("Fire couldn’t read its MCP registrations.")
+            raise ValueError("Servers didn’t load")
         return state or {"version": 1, "mcpServers": {}, "copies": {}, "approved": []}
 
     def fire_servers(self):
@@ -183,7 +183,7 @@ class Registrations:
                 if app == "fire" and servers.get(name) != config or app in NATIVE_APPS and copies.get(key) != digest(config):
                     raise ValueError("The app’s registration changed. Only the original copy can be removed here.")
             elif app == "fire" and name in servers:
-                raise ValueError("Fire already has a server with this name.")
+                raise ValueError("This name is taken")
             if app in NATIVE_APPS and native is None:
                 raise ValueError(f"{NATIVE_APPS[app]}’s native configuration is unavailable.")
 
@@ -196,13 +196,13 @@ class Registrations:
                     return {"confirmation": ticket, **({"preview": preview} if preview else {})}
                 previous = self.pending.pop(app, None)
                 if previous is None or previous[:2] != (ticket, intent) or previous[2] < time.monotonic():
-                    raise ValueError("The server or confirmation changed. Review the action again.")
+                    raise ValueError("Server changed. Try again")
 
             if app in NATIVE_APPS:
                 result = await native({"name": name, "config": native_config if app == "orca" else config, "remove": remove,
                                        **({"registrationScope": scope} if scope is not None else {})})
                 if result.get("registered") is not (not remove):
-                    raise ValueError(f"{NATIVE_APPS[app]} couldn’t verify the saved registration.")
+                    raise ValueError(f"{NATIVE_APPS[app]} didn’t confirm it")
                 if remove:
                     copies.pop(key)
                 else:
@@ -216,5 +216,5 @@ class Registrations:
                 state["approved"].append(app)
             await asyncio.to_thread(self.save, state)
             if app == "fire" and (await asyncio.to_thread(self.fire_servers)).get(name) != (None if remove else config):
-                raise ValueError("Fire couldn’t verify the saved registration.")
+                raise ValueError("Couldn’t confirm it was saved")
             return {"registered": not remove}

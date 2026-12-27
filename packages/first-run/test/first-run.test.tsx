@@ -53,7 +53,8 @@ Object.defineProperty(globalThis, 'navigator', { value: { clipboard: { writeText
 
 const { setProgress, inFlight, NOT_HERE, startDownload } = await import('../src/downloads.ts');
 const { RequestError } = await import('@elmo/orca-client/request-error');
-const { appFailure, appRows, agentApp, FirstRun, keyMove } = await import('../src/FirstRun.tsx');
+const { appFailure, appInstalls, appRows, agentApp, FirstRun, keyMove } = await import('../src/FirstRun.tsx');
+const { pillWords } = await import('../src/DownloadsList.tsx');
 const { AppsFrame, SettleFrame, COPY, setName, gb, agentState } = await import('../src/frames.tsx');
 const { SETUP_LINE } = await import('../src/setup-line.ts');
 const { PlainSetup, PLAIN_COPY, plainRow } = await import('../src/PlainSetup.tsx');
@@ -188,11 +189,11 @@ test('the plan is asked with the box chosen now and, for the preview, another Ma
 const home = (id: string, state: string, extra: Partial<Home> = {}): Home => ({ id, name: id === 'claude-code' ? 'Claude Code' : id[0]!.toUpperCase() + id.slice(1), agent: id, state, ...extra });
 
 test('the apps: on this Mac and not connected are offered; connected say so; others say where they stand', () => {
-  const homes = [home('orca', 'not connected', { reason: "Orca isn't open. Open it and its chats come back here." }), home('codex', 'available'),
+  const homes = [home('orca', 'not connected', { reason: "Orca is closed. Open it" }), home('codex', 'available'),
     home('claude-code', 'connected'), home('hermes', 'starting')];
   const rows = appRows(homes, new Set(), {});
   assert.deepEqual(rows.map((r) => [r.id, r.offered, r.connected, r.words ?? null]), [
-    ['orca', false, false, "Orca isn't open. Open it and its chats come back here."],
+    ['orca', false, false, "Orca is closed. Open it"],
     ['codex', true, false, null],
     ['claude-code', false, true, null],
     ['hermes', false, false, 'connecting'],
@@ -474,9 +475,9 @@ test('page 2: the agent’s connection is the main line, in the engine’s words
 
 test('a connected app says on its tile what its settings didn’t take, and nothing otherwise', () => {
   const note = 'Fire couldn’t add fire_window to OpenCode’s settings, so only chats started in Fire can use Fire’s window.';
-  const [told, fine] = appRows([home('opencode', 'connected', { note, noteShort: 'Only chats started in Fire can control it.', details: 'opencode: said no' }), home('codex', 'connected')], new Set(), {});
+  const [told, fine] = appRows([home('opencode', 'connected', { note, noteShort: 'Window control is off', details: 'opencode: said no' }), home('codex', 'connected')], new Set(), {});
   assert.deepEqual(plainRow(told!, false), { state: 'connected', line: note });
-  assert.deepEqual([told!.short![note], told!.details], ['Only chats started in Fire can control it.', 'opencode: said no']);
+  assert.deepEqual([told!.short![note], told!.details], ['Window control is off', 'opencode: said no']);
   assert.deepEqual(plainRow(fine!, false), { state: 'connected' });
 });
 
@@ -575,7 +576,7 @@ test('a fresh Fire: page 1 settles and downloads at once; the keys and edges mov
   await act(async () => { root.find((n) => n.props['data-language'] === 'EN').props.onClick(); });
   await settle();
   // → page 2 with the right arrow; moving on connects what is ticked (nothing waits on a button).
-  await act(async () => { root.find((n) => n.type === 'button' && texts(n) === 'Download and continue').props.onClick(); });
+  await act(async () => { root.find((n) => n.type === 'button' && texts(n) === 'Download').props.onClick(); });
   await settle();
   assert.ok(asked.includes('POST /api/voice-boxes/whisper/download'));
   assert.equal(title(), COPY.appsTitle);
@@ -676,17 +677,35 @@ test('other apps: listed under the found ones, selected, installed only by Conti
   // The installer fails: one line says so, with Try again; the others carry on.
   state.homes = state.homes.map((h) => h.id === 'codex' ? { ...h, action: 'retry-install', reason: 'The installer didn’t finish.' } : h);
   await act(async () => { viewFeed.emit('homes'); });
-  assert.match(pill(), /Download failed/);
+  assert.match(pill(), /^Codex · Try again/);
+  // Setup is closed, and it goes on following: the list says what the tile says now.
+  const stopped = state.homes;
+  state.homes = stopped.map((h) => h.id === 'codex' ? { ...h, reason: 'Codex didn’t start. Get it again.' } : h);
+  await act(async () => { viewFeed.emit('homes'); });
+  assert.match(pill(), /Codex didn’t start\. Get it again\./);
+  state.homes = stopped;
+  await act(async () => { viewFeed.emit('homes'); });
   const retry = root.find((n) => n.type === 'button' && n.props.className === 'fr-download-retry');
   assert.equal(retry.props.title, 'The installer didn’t finish.');
   await act(async () => { retry.props.onClick(); });
   await settle();
   assert.equal(asked.filter((a) => a === 'POST /api/homes/codex/download').length, 2);
   // Installed: it connects like a found app (here it asks for its sign-in, behind its own button).
-  state.homes = state.homes.map((h) => h.id === 'codex' ? { ...h, action: 'sign-in', reason: 'Sign in to connect this account.' } : h);
+  state.homes = state.homes.map((h) => h.id === 'codex' ? { ...h, action: 'sign-in', reason: 'Signed out' } : h);
   await act(async () => { viewFeed.emit('homes'); });
   assert.equal(root.findAll((n) => n.props['aria-label'] === 'Downloads').length, 0, 'nothing on its way: the pill goes');
   act(() => renderer.unmount());
+});
+
+test('the pill follows the tile of an app that was asked for, whatever stopped it', async () => {
+  const codex = new Map([['codex', { id: 'codex', name: 'Codex', agent: 'codex', what: 'Command line' }]]);
+  const pill = (more: object, errors = {}) => pillWords(appInstalls(codex, [home('codex', 'available', more)], errors), null);
+  assert.equal(pill({ action: 'installing' }), 'Installing');
+  for (const reason of ['Codex needs a part. Press Try again, then choose Yes when Windows asks.', 'The installer didn’t finish.', 'Codex didn’t start. Get it again.'])
+    assert.equal(pill({ action: 'retry-install', reason }), 'Codex · Try again', reason);
+  assert.equal(pill({}, { codex: 'Fire didn’t answer' }), 'Codex · Try again');
+  for (const action of ['sign-in', 'retry', 'quota', 'update']) assert.equal(pill({ action }), null, action);
+  assert.equal(pillWords(appInstalls(codex, [home('codex', 'connected')], {}), null), 'Installed');
 });
 
 test('Escape and a click outside close it, as "Set up later" does, and it opens again where it was', async () => {
@@ -854,7 +873,7 @@ test('each first-use row offers only its applicable action', async () => {
 
 test('with no agent, the primary button installs Orca and the page edge only navigates', () => {
   const calls: string[] = [];
-  const apps = appRows([home('orca', 'available', {action:'install', reason:'Install Orca to connect your first agent.'})], new Set(), {});
+  const apps = appRows([home('orca', 'available', {action:'install', reason:'Install Orca first'})], new Set(), {});
   let tree!: TestRenderer.ReactTestRenderer;
   act(() => {
     tree = TestRenderer.create(<AppsFrame apps={apps} ticked={new Set()} onToggle={() => {}}
@@ -883,7 +902,7 @@ test('the first read failing shows the named failure, never a trace, and Try aga
   });
   await settle();
   const said = texts(renderer.root);
-  assert.match(said, /Couldn’t load setup\. Reading the setup plan \(GET \/api\/first-run\): the engine answered 500 and gave no reason\. Its log has the details\./);
+  assert.match(said, /Setup didn’t load\./);
   assert.doesNotMatch(said, /Traceback|srv/);
   const before = asked.filter((u) => u.startsWith('/api/first-run')).length;
   await act(async () => { renderer.root.find((n) => n.type === 'button' && texts(n) === 'Try again').props.onClick(); });
@@ -910,7 +929,7 @@ test('a route reason on the first read is kept as the engine wrote it, and offli
     renderer = TestRenderer.create(<VoicePreferencesProvider><FirstRun alwaysOpen fetcher={down as never} /></VoicePreferencesProvider>);
   });
   await settle();
-  assert.match(texts(renderer.root), /couldn't reach the engine\./);
+  assert.match(texts(renderer.root), /Fire isn’t answering/);
   act(() => renderer.unmount());
   closeSetup();
 });
@@ -1124,7 +1143,7 @@ test('a failed refresh keeps the person’s draft and its error, never acts on t
 
 test('page 2 with many apps: every row named, the recommended app first, and the waiting line while its sign-in is open', () => {
   const row = (id: string, name: string, extra: Partial<AppRow> = {}): AppRow => ({ id, name, agent: id, offered: true, connected: false, ...extra });
-  const signIn = { action: 'sign-in', reason: 'Sign in to connect this account.' };
+  const signIn = { action: 'sign-in', reason: 'Signed out' };
   const apps = [row('cursor', 'Grok Build', signIn), row('claude-code', 'Claude Code', signIn), row('gemini', 'Gemini CLI'),
     row('orca', 'Orca', { offered: false, connected: true })];
   const appearance = { themes: [], current: 'fire', onTheme: () => {}, modes: [], mode: 'system', onMode: () => {} };
@@ -1136,10 +1155,10 @@ test('page 2 with many apps: every row named, the recommended app first, and the
   const order = renderer.root.findAll((n) => typeof n.type === 'string' && n.props['data-app'] !== undefined).map((n) => n.props['data-app']);
   assert.deepEqual(order, ['claude-code', 'cursor', 'gemini', 'orca', 'goose']);
   const cursor = renderer.root.find((n) => n.props['data-app'] === 'cursor' && typeof n.type === 'string');
-  assert.match(texts(cursor), /^Grok Build Sign in to connect this account\. Sign in to Grok Build$/);
+  assert.match(texts(cursor), /^Grok Build Signed out Sign in to Grok Build$/);
   assert.match(texts(renderer.root.findByProps({ role: 'status' })), /Orca · Connected/);
   act(() => renderer.update(draw('claude-code')));
-  assert.equal(texts(renderer.root.findByProps({ role: 'status' })), 'Waiting for you to sign in to Claude Code');
+  assert.equal(texts(renderer.root.findByProps({ role: 'status' })), 'Sign in to Claude Code');
   act(() => renderer.unmount());
 });
 
@@ -1197,8 +1216,8 @@ test('alpha: one rule says what the engine’s rating of a voice means, and noth
 
 test('alpha: a press Fire never answered, or refused without words, is a short sentence on its tile, and the request is for Copy', () => {
   const said = (status: number, reason: string) => appFailure('Echo', new RequestError(`Connecting Echo (POST /api/first-run/start): ${reason}`, status, reason));
-  assert.equal(said(0, "couldn't reach the engine.").errorShort, 'Fire didn’t answer.');
-  assert.equal(said(500, 'the engine answered 500 and gave no reason. Its log has the details.').errorShort, 'Hasn’t connected. Ask your AI why.');
+  assert.equal(said(0, "couldn't reach the engine.").errorShort, 'Fire didn’t answer');
+  assert.equal(said(500, 'the engine answered 500 and gave no reason. Its log has the details.').errorShort, 'Hasn’t connected. Ask your AI why');
   assert.match(said(0, "couldn't reach the engine.").errorDetails, /POST \/api\/first-run\/start/);
   assert.deepEqual([said(409, 'The app couldn’t open.').error, said(409, 'The app couldn’t open.').errorShort], ['The app couldn’t open.', undefined], 'its own words when it has some');
 });
@@ -1216,23 +1235,41 @@ test('alpha: the apps are in order of where they stand when setup opens, and non
   act(() => renderer.unmount());
 });
 
+test('alpha: an app’s tile stays where it was pressed, from Get to Connected', () => {
+  const get = (id: string): AppDownload => ({ id, name: id, agent: id, what: 'Command line' });
+  const here = (id: string, extra: Partial<AppRow> = {}): AppRow => ({ id, name: id, agent: id, offered: true, connected: false, ...extra });
+  const draw = (apps: AppRow[], downloads: AppDownload[]) => <PlainSetup apps={apps} downloads={downloads} getting={new Set()} errors={{}} pressed={new Set()} voices={[]} voice={null} languages={[]}
+    onPress={() => {}} onAction={() => {}} onGet={() => {}} onVoice={() => {}} />;
+  let r!: TestRenderer.ReactTestRenderer;
+  act(() => { r = TestRenderer.create(draw([here('codex')], [get('orca'), get('hermes'), get('pi')])); });
+  const order = () => r.root.findAll((n) => n.type === 'div' && n.props['data-app']).map((n) => n.props['data-app']).join();
+  assert.equal(order(), 'codex,orca,hermes,pi');
+  for (const pi of [here('pi', { action: 'installing', reason: 'Installing.' }), here('pi', { action: 'retry-install', reason: 'Stopped.' }), here('pi', { action: 'sign-in' }), here('pi', { offered: false, connected: true })]) {
+    act(() => r.update(draw([here('codex'), pi], [get('orca'), get('hermes')])));
+    assert.equal(order(), 'codex,orca,hermes,pi');
+  }
+  act(() => r.update(draw([here('codex'), here('pi', { action: 'installing' })], [get('orca'), get('hermes'), get('pi')])));
+  assert.equal(order(), 'codex,orca,hermes,pi', 'listed as both for a moment: one tile');
+  act(() => r.unmount());
+});
+
 test('alpha: an app’s row says one thing, with one button', () => {
   const row = (extra: Partial<AppRow> = {}): AppRow => ({ id: 'claude-code', name: 'Claude Code', agent: 'claude', offered: true, connected: false, ...extra });
   assert.deepEqual(plainRow(row(), false), { button: { label: 'Connect', does: 'press' } }, 'nothing known yet: its name and Connect');
   assert.deepEqual(plainRow(row({ offered: false, words: 'Connecting' }), true), { state: 'connecting' });
   assert.deepEqual(plainRow(row({ action: 'joining', offered: true, reason: 'Connecting to the app.' }), true), { state: 'connecting' });
-  assert.deepEqual(plainRow(row({ action: 'sign-in', reason: 'Sign in to connect this account.' }), true),
-    { line: 'Sign in to connect this account.', button: { label: 'Sign in', full: 'Continue in Claude', does: 'act' } }, 'short on its tile, whole in its name');
-  assert.deepEqual(plainRow(row({ action: 'waiting-code', reason: 'Claude is getting Code ready.' }), true),
-    { line: 'Claude is getting Code ready.', button: { label: 'Try again', full: 'Try again', does: 'act' } }, 'what it waits for, never Try again alone');
-  assert.deepEqual(plainRow(row({ action: 'open-code', reason: 'Open Code to connect Claude.' }), false),
-    { line: 'Open Code to connect Claude.', button: { label: 'Open Code', full: 'Open Code in Claude', does: 'act' } });
-  assert.equal(plainRow(row({ id: 'hermes', name: 'Hermes', agent: 'hermes', action: 'repair-hermes', reason: 'Repair the Hermes installation to connect it here.' }), false).line,
+  assert.deepEqual(plainRow(row({ action: 'sign-in', reason: 'Signed out' }), true),
+    { line: 'Signed out', button: { label: 'Sign in', full: 'Continue in Claude', does: 'act' } }, 'short on its tile, whole in its name');
+  assert.deepEqual(plainRow(row({ action: 'waiting-code', reason: 'Claude is preparing Code' }), true),
+    { line: 'Claude is preparing Code', button: { label: 'Try again', full: 'Try again', does: 'act' } }, 'what it waits for, never Try again alone');
+  assert.deepEqual(plainRow(row({ action: 'open-code', reason: 'Open Code in Claude' }), false),
+    { line: 'Open Code in Claude', button: { label: 'Open Code', full: 'Open Code in Claude', does: 'act' } });
+  assert.equal(plainRow(row({ id: 'hermes', name: 'Hermes', agent: 'hermes', action: 'repair-hermes', reason: 'Hermes needs a repair' }), false).line,
     undefined, 'too long for a tile: its button says it');
   assert.deepEqual(plainRow(row({ id: 'goose', name: 'Goose', agent: 'goose', action: 'sign-in', step: 'Set up', reason: 'Choose a provider in Goose.' }), true),
     { line: 'Choose a provider in Goose.', button: { label: 'Set up', full: 'Set up Goose', does: 'act' } }, 'an app with a setup of its own names it');
-  assert.deepEqual(plainRow(row({ action: 'access', reason: 'This account’s policy prevents access.' }), true),
-    { line: 'This account’s policy prevents access.', button: { label: 'View access', full: 'View access in Claude', does: 'act' } });
+  assert.deepEqual(plainRow(row({ action: 'access', reason: 'This account has no access' }), true),
+    { line: 'This account has no access', button: { label: 'View access', full: 'View access in Claude', does: 'act' } });
   assert.deepEqual(plainRow(row({ action: 'retry', reason: 'Codex didn’t answer. Check that it opens by itself, then press Try again.' }), true),
     { line: 'Codex didn’t answer. Check that it opens by itself, then press Try again.', failed: true, button: { label: 'Try again', full: 'Try again', does: 'act' } },
     'a failure says why');
@@ -1242,8 +1279,8 @@ test('alpha: an app’s row says one thing, with one button', () => {
   assert.deepEqual(plainRow(row({ action: 'start-orca', reason: 'Orca didn’t start.' }), false),
     { line: 'Orca didn’t start.', failed: true, button: { label: 'Try again', full: 'Try again', does: 'act' } });
   assert.deepEqual(plainRow(row({ action: 'installing', reason: 'Installing.' }), false), { line: 'Installing.' });
-  assert.deepEqual(plainRow(row({ action: 'signing-in', reason: 'Finish signing in to connect this account.' }), true),
-    { line: 'Finish signing in to connect this account.', button: { label: 'Try again', full: 'Try again', does: 'act' } });
+  assert.deepEqual(plainRow(row({ action: 'signing-in', reason: 'Finish signing in' }), true),
+    { line: 'Finish signing in', button: { label: 'Try again', full: 'Try again', does: 'act' } });
   assert.deepEqual(plainRow(row({ error: 'It didn’t start.' }), false), { line: 'It didn’t start.', failed: true, button: { label: 'Try again', does: 'press' } });
   assert.deepEqual(plainRow(row({ offered: false, connected: true }), false), { state: 'connected' });
   assert.deepEqual(plainRow(row({ offered: false, connected: true, error: 'Claude Code hasn’t connected.' }), false), { state: 'connected' }, 'it connected after all');
@@ -1261,11 +1298,24 @@ test('alpha: an app whose window is here says that it needs its command-line too
     act(() => r.unmount());
     return said;
   };
-  assert.equal(tile(app({ reason: PLAIN_COPY.needsTool, bytes: 329_000_000 })), 'Grok BuildNeeds its command-line tool\u00a0· 329\u00a0MBGet');
-  assert.equal(tile(app({ reason: PLAIN_COPY.needsTool })), 'Grok BuildNeeds its command-line toolGet');
+  assert.equal(tile(app({ reason: 'Needs its command-line tool', bytes: 329_000_000 })), 'Grok BuildNeeds its command-line tool\u00a0· 329\u00a0MBGet');
+  assert.equal(tile(app({ reason: 'Needs its command-line tool' })), 'Grok BuildNeeds its command-line toolGet');
+  assert.equal(tile(app({ reason: 'Needs Microsoft Visual C++', bytes: 42_000_000 })), 'Grok BuildNeeds Microsoft Visual C++\u00a0· 42\u00a0MBGet');
   assert.equal(tile(app({ reason: 'Install Grok Build to connect it here.' })), 'Grok BuildGet', 'nothing of it is here: as it was');
   assert.equal(tile(app({ reason: 'Install it to connect it here.', with: ['Node.js'], bytes: 349_000_000 })), 'Grok BuildWith Node.js\u00a0· 349\u00a0MBGet', 'what comes along is said before the press');
   assert.match(tile(app({ action: 'retry-install', step: 'Get', reason: 'It didn’t start. Get it again.', with: ['Node.js'], bytes: 349_000_000 })), /It didn’t start\. Get it again\..*With Node\.js\u00a0· 349\u00a0MBGet$/, 'also when it is got again');
+
+  const area = (reason: string) => {
+    let r!: TestRenderer.ReactTestRenderer;
+    act(() => { r = TestRenderer.create(<PlainSetup apps={[app({ reason })]} downloads={[{ id: 'pi', name: 'Pi', agent: 'pi', what: 'Command line' }]} getting={new Set()} errors={{}} pressed={new Set()} voices={[]} voice={null} languages={[]}
+      onPress={() => {}} onAction={() => {}} onGet={() => {}} onVoice={() => {}} />); });
+    const tiles = r.root.findAll((n) => n.type === 'div' && n.props['data-app']).map((n) => n.props['data-app']);
+    const none = /No apps found/.test(words(r.root));
+    act(() => r.unmount());
+    return { tiles, none };
+  };
+  assert.deepEqual(area('Needs its command-line tool'), { tiles: ['cursor', 'pi'], none: false }, 'an app that is here comes first, and one was found');
+  assert.deepEqual(area('Install Grok Build to connect it here.'), { tiles: ['pi', 'cursor'], none: true });
 });
 
 test('alpha: the page holds the line for an AI, the apps, the voices and one line, and nothing of the old setup', () => {
@@ -1296,7 +1346,7 @@ test('alpha: the page holds the line for an AI, the apps, the voices and one lin
   // To read, with nothing to press: the languages, the machine and the memory the voice uses.
   assert.match(texts(root.findByProps({ 'data-voice-languages': '' })), /^2 languages: English, Swedish$/);
   const machine = root.findByProps({ 'data-row': 'mac' });
-  assert.match(texts(machine), /Apple M4.*16 GB.*Memory the voice uses 8 GB/);
+  assert.match(texts(machine), /Apple M4.*16 GB.*Memory 8 GB/);
   assert.equal(machine.find((n) => n.props['data-ram-segment'] !== undefined).props.style.width, '50%');
   assert.equal(machine.findAll((n) => ['button', 'input'].includes(n.type)).length, 0);
   // What it downloads: closed, by plain name.
@@ -1321,7 +1371,7 @@ test('alpha: the page holds the line for an AI, the apps, the voices and one lin
   assert.equal(pressed.at(-1), 'done');
   act(() => renderer.unmount());
   act(() => { renderer = TestRenderer.create(draw([])); });
-  assert.match(texts(renderer.root), /No app found on this machine\./);
+  assert.match(texts(renderer.root), /No apps found/);
   assert.match(texts(renderer.root), /Goose/);
   act(() => renderer.unmount());
 });
@@ -1407,7 +1457,7 @@ test('alpha: an app installed in another window is there when the user comes bac
   const asked: string[] = [];
   const shared: { homes: Home[] } = { homes: [] };
   const renderer = await alphaSetup(alphaEngine(shared, asked));
-  assert.match(texts(renderer.root), /No app found on this machine\./);
+  assert.match(texts(renderer.root), /No apps found/);
   shared.homes = [home('echo', 'available', { action: 'connect' })];
   await act(async () => { for (const fn of [...(listeners.get('focus') ?? [])]) fn({ type: 'focus' }); });
   await settle(60);
@@ -1427,7 +1477,7 @@ test('alpha: an app that needs a sign-in says so on its row; once done it goes o
   const state: Parameters<typeof fakeEngine>[0] = { homes: [home('echo', 'available', { action: 'connect' })] };
   const asksSignIn = () => {
     if (state.homes[0]!.action !== 'connect') return undefined;
-    state.homes = [home('echo', 'available', { action: 'sign-in', reason: 'Sign in to connect this account.' })];
+    state.homes = [home('echo', 'available', { action: 'sign-in', reason: 'Signed out' })];
     viewFeed.emit('homes');
     return { ok: true, status: 200, json: async () => ({ ok: true }) } as unknown as Response;
   };
@@ -1435,7 +1485,7 @@ test('alpha: an app that needs a sign-in says so on its row; once done it goes o
   await act(async () => { connectEcho(renderer.root).props.onClick(); });
   await settle(60);
   assert.equal(setupOpen(), true, 'setup stays until the app has connected');
-  assert.match(texts(renderer.root), /Echo Sign in /);
+  assert.match(texts(renderer.root), /Echo Signed out /);
   // Signed in, in the app itself: the engine lists it ready, and setup connects it.
   state.homes = [home('echo', 'available')];
   await act(async () => { viewFeed.emit('homes'); });
@@ -1465,7 +1515,7 @@ test('alpha: a row says Connecting for as long as the engine is at work on the p
   await settle();
   assert.match(texts(renderer.root), /Echo Connecting/, 'answered: it joins in a moment');
   await settle(300);
-  assert.match(texts(renderer.root), /Echo Hasn’t connected\. Ask your AI why\. .*Try again/);
+  assert.match(texts(renderer.root), /Echo Hasn’t connected\. Ask your AI why .*Try again/);
   act(() => renderer.unmount());
 });
 
@@ -1478,11 +1528,11 @@ test('alpha: when the minute is over and the engine knows why the app isn’t co
   const engine: Parameters<typeof fakeEngine>[0] = { homes: [home('echo', 'available', { action: 'connect' })] };
   const renderer = await alphaSetup(alphaEngine(engine, []));
   await act(async () => { connectEcho(renderer.root).props.onClick(); });
-  engine.homes = [home('echo', 'waiting', { reason, short: 'Didn’t start. Check it opens by itself.', details: 'echo waiting: exit 1\nFire 1, here' })];
+  engine.homes = [home('echo', 'waiting', { reason, short: 'Didn’t start. Check it opens', details: 'echo waiting: exit 1\nFire 1, here' })];
   await act(async () => { viewFeed.emit('homes'); });
   await settle(400);
   const said = texts(renderer.root);
-  assert.ok(said.includes('Echo Didn’t start. Check it opens by itself.') && !said.includes(reason) && !/hasn’t connected/i.test(said));
+  assert.ok(said.includes('Echo Didn’t start. Check it opens') && !said.includes(reason) && !/hasn’t connected/i.test(said));
   await act(async () => { renderer.root.find((n) => n.type === 'button' && n.props['aria-label'] === 'Copy error').props.onClick(); });
   assert.deepEqual(copied, [`${reason}\n\necho waiting: exit 1\nFire 1, here`]);
   act(() => renderer.unmount());
@@ -1518,7 +1568,7 @@ test('alpha: Set up later keeps the voice for next time and connects and downloa
 
 test('alpha: an app that only needed its sign-in brings the voice when it connects, not before', async () => {
   const asked: string[] = [];
-  const state: Parameters<typeof fakeEngine>[0] = { homes: [home('echo', 'available', { action: 'sign-in', reason: 'Sign in to connect this account.' })] };
+  const state: Parameters<typeof fakeEngine>[0] = { homes: [home('echo', 'available', { action: 'sign-in', reason: 'Signed out' })] };
   const engine = alphaEngine(state, asked);
   const renderer = await alphaSetup((async (url: string, init?: RequestInit) => url === '/api/homes/echo/action/sign-in'
     ? { ok: true, status: 200, json: async () => ({ ok: true, id: 'echo' }) } as unknown as Response : engine(url, init)) as typeof engine);

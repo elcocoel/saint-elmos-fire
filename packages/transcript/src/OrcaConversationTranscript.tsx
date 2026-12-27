@@ -111,6 +111,7 @@ import { TranscriptBox } from './orca/components/native-chat/TranscriptBox';
 import { OrcaAgentMessageCard } from './orca/components/native-chat/OrcaAgentMessageCard';
 import { useNativeChatOlderHistoryAutoload } from './orca/components/native-chat/viewport/history/use-native-chat-older-history-autoload';
 import { NativeChatOlderHistoryRow } from './orca/components/native-chat/viewport/history/NativeChatOlderHistoryRow';
+import { RequestButton } from './orca/components/native-chat/prompts/RequestCard';
 import { NativeChatFileLinkExistenceProvider, NativeChatFilePathLinks } from './orca/components/native-chat/links/NativeChatFilePathLinks';
 
 export type OrcaConversationTranscriptProps = {
@@ -665,7 +666,7 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
             const result = await chatAction<{ cancelled: boolean }>(chatId, 'tasks/stop', { taskId: task.taskId });
             if (!result.cancelled) throw new Error();
           } catch {
-            notify?.('Orca did not stop the background task.');
+            notify?.('Not stopped');
           } finally {
             setStopping((before) => new Set([...before].filter((id) => id !== task.taskId)));
           }
@@ -710,7 +711,7 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
         const canContinue = chatId && turnItemId && journal?.latestTurn?.itemId === turnItemId &&
           journal.latestTurn.turn.state === 'interrupted' && entry.item.orca?.body.orcaStop;
         const continueAction = canContinue && notice.look === 'line' ? (
-          <button className="fm-approval-button" type="button" disabled={continuing === turnItemId}
+          <RequestButton disabled={continuing === turnItemId}
             onClick={async () => {
               setContinuing(turnItemId);
               try {
@@ -718,9 +719,9 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
                 if (result.outcome !== 'continued' && result.outcome !== 'pending') throw new Error();
               } catch {
                 setContinuing(null);
-                notify?.('Orca did not confirm that the turn continued.');
+                notify?.('Maybe not continued. Check the chat');
               }
-            }}><Play aria-hidden /> Continue</button>
+            }}><Play aria-hidden /> Continue</RequestButton>
         ) : null;
         return (
           <NativeChatFilePathLinks key={entry.key}>
@@ -731,7 +732,7 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
                   await navigator.clipboard.writeText([notice.text, notice.detail].filter(Boolean).join('\n'));
                   notify?.('Error copied');
                 } catch {
-                  notify?.('Could not copy the error.');
+                  notify?.('Couldn’t copy');
                 }
               } : undefined} />
           </NativeChatFilePathLinks>
@@ -948,7 +949,7 @@ function SessionHint({ notices, progress }: { notices: readonly { code?: string 
 }
 
 /** Fire's words for a conversation with nothing said yet (ConversationTranscript.tsx). */
-function ConversationEmptyState({ agent, freshSession, line = 'Send the first message when you are ready.' }: {
+function ConversationEmptyState({ agent, freshSession, line = 'No messages yet' }: {
   agent: AgentView; freshSession: boolean; line?: string;
 }) {
   const offline = agent.profile === null;
@@ -958,7 +959,7 @@ function ConversationEmptyState({ agent, freshSession, line = 'Send the first me
       title={offline ? 'Unreachable' : freshSession ? `New session · ${agentDisplayLabel(agent)}` : agentDisplayLabel(agent)}
       body={
         offline
-          ? `No /identity response from ${agent.endpoint}. Is the agent running?`
+          ? 'The agent isn’t answering'
           : line
       }
     />

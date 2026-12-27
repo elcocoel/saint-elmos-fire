@@ -49,7 +49,9 @@ tools/test/
 tools/tests/
 tools/ui-gate/
 tools/check-boundary.mjs
+tools/check-composer-menu.mjs
 tools/check-generic.mjs
+tools/check-one-choice.mjs
 tools/check-settings.mjs
 tools/check-spacing.mjs
 tools/check-squeeze.mjs
@@ -59,6 +61,7 @@ tools/engine_env.py
 tools/generic-baseline.json
 tools/scratch-orca.md
 tools/scratch-orca.sh
+tools/one-choice.json
 tools/settings-allowlist.json
 tools/spacing-allowlist.json
 tools/spacing-guarded.json

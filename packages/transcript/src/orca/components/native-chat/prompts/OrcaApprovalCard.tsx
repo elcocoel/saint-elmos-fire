@@ -4,6 +4,7 @@
 //     as buttons, the first drawn as the primary)
 // MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
 // Changes (the approval card in the current card language, the one between-agent messages use):
+//   - Its box, title, facts, detail and buttons are the shared parts (RequestCard.tsx).
 //   - Drawn in the inter-agent card's language (.fm-agent-card and its head, native-chat-notices.css): the same edge,
 //     radius, fill and type; the shield sits in the card's round avatar slot. Phosphor ShieldWarning for lucide's
 //     ShieldQuestion (Phosphor has no question shield). Tokens only (fm-approval-* in native-chat-notices.css).
@@ -16,18 +17,24 @@
 //     carries Orca's title ("Run a command?") and `description` its detail (the command line), or the title again.
 //     So the title is `command`, and the detail is `description` when it says something else.
 //   - Not ported: the cancel and collapse controls, Escape and the focus hand-off (Fire's card has none; behaviour
-//     stays Fire's), the reason and needed-path lines (Fire's request does not carry them), the
-//     detail's preview fold (the detail block scrolls instead, as the tool run's command does), i18n.
+//     stays Fire's), the detail's preview fold (the detail block scrolls instead, as the tool run's command does), i18n.
+//   - What Orca 1.4.315's card says beside the title, in its order (native-chat-approval-request.ts): the description, the
+//     reason, the path it needs, then the plan and its file, the page to open (a link), or the call: a command as the plain
+//     line with its other arguments under it, anything else as "name: value" lines (RequestDetail).
+//   - A request to open a page (a sign-in an agent's server asks for) has Orca's two choices. The one that opens it does so
+//     first and answers after, as Orca's does on the computer and on the phone, and can't be pressed without a web address.
 //   - A request that says which files it would change draws them as diffs over the detail (OrcaPlannedChanges).
 //   - A plan is drawn as an answer in the chat is, with Fire's MarkdownView, whole and without the code box.
+//   - Orca's line for the user's own words (1.4.315), "what to change" on a plan and "what to do instead" on any other
+//     request, in Fire's question field and on a row of its own over the choices: Enter sends the words with the choice that says no, Escape clears them, and
+//     while there are any that choice and Cancel are the only buttons. A choice that wants words puts the cursor there.
 //   - Keeps Fire's `data-widget-body="consent-approval"` and `data-consent-choice` marks, so what finds Fire's card
 //     (the e2e) finds this one.
 'use client';
 
-import { TranscriptBox } from '../TranscriptBox';
-
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ShieldWarning, X } from '@phosphor-icons/react';
+import { openLink } from '@elmo/ui/open-link';
 import {
   consentApprovalOptions,
   type ConsentApprovalChoice,
@@ -35,11 +42,25 @@ import {
 } from '@/shared/conversation-widgets/ConsentApprovalWidget';
 import { MarkdownView } from '@/shared/transcript-widgets/MarkdownView';
 import { OrcaPlannedChanges } from '../OrcaEditDiff';
-import type { PlannedChange } from '../../../shared/native-chat-edit-diff';
+import { shownByDiffs, type ApprovalRequest } from '../../../shared/native-chat-approval-request';
+import type { DeclineWords, PlannedChange } from '../../../shared/native-chat-edit-diff';
 import { InteractionSubmissionGate } from '@/shared/conversation-widgets/interaction-submission';
+import { RequestActions, RequestButton, RequestDetail, RequestFact, RequestNote, RequestPlan, RequestWords, TranscriptRequestCard } from './RequestCard';
 
 const NO_CHOICES =
-  'This runtime declared no decisions for this request. Answer it where the runtime is reachable, or stop the turn.';
+  'Can’t be answered here. Answer in the app, or press Stop';
+
+/** Orca's choice that opens the page, by id. */
+const OPEN = 'open';
+
+/** Orca's host takes this many characters (APPROVAL_DECLINE_WORDS_MAX_LENGTH). */
+const WORDS_MAX_LENGTH = 16 * 1024;
+/** What is typed on a card and not sent yet, by request: a card drawn again (another pane, another tab) still has it. */
+const typed = new Map<string, string>();
+/** Where the cursor was in a line that has just gone. A press on the line of a pane without the focus gives that pane the
+ *  focus, which draws its card anew: the new line takes the cursor over, unless the user went elsewhere meanwhile. */
+let left: { request: string; from: number; to: number; at: number } | null = null;
+const LEFT_FOR_MS = 3000;
 
 /** The request's title and the detail worth showing under it (see the header: Fire's engine mapping). */
 export function approvalCardText(consent: ConsentApprovalRequest): { title: string; detail: string | null } {
@@ -50,23 +71,38 @@ export function approvalCardText(consent: ConsentApprovalRequest): { title: stri
 
 export function OrcaApprovalCard({
   consent,
+  request = null,
   changes = [],
   plan = null,
+  words = null,
   onAnswer,
+  onWords,
   onCancel,
 }: {
   consent: ConsentApprovalRequest;
+  /** What its app says of it beside the title and the detail (`approvalRequest`). */
+  request?: ApprovalRequest | null;
   /** The files this would change, when its app says so: drawn open, so the user sees them before the answer. */
   changes?: readonly PlannedChange[];
   /** The plan it waits with (`pendingPlan`), in place of the detail. */
   plan?: string | null;
+  /** The choice the user's own words go with (`declineWords`); the line is drawn when `onWords` takes them. */
+  words?: DeclineWords | null;
   onAnswer: (choice: ConsentApprovalChoice) => Promise<void> | void;
+  onWords?: (choice: ConsentApprovalChoice, words: string) => Promise<void>;
   onCancel?: () => Promise<void>;
 }) {
   const [submitting, setSubmitting] = useState(false);
+  const [text, setText] = useState(() => typed.get(consent.requestId) ?? '');
+  const line = useRef<HTMLTextAreaElement>(null);
   const gate = useRef(new InteractionSubmissionGate());
   const options = consentApprovalOptions(consent);
-  const { title, detail } = approvalCardText(consent);
+  const takesWords = !!(words && onWords);
+  const said = takesWords ? text.trim() : '';
+  const shown = approvalCardText(consent);
+  const page = request?.page ?? null;
+  const asksPage = !!request?.asksPage;
+  const call = request?.command ?? (changes.some((change) => change.path === shown.detail) ? null : shown.detail);
   // Fire's primary: the runtime's order, opaque ids, and never the deny.
   const primaryValue = options.find((option) => option.value !== 'deny')?.value;
 
@@ -82,46 +118,102 @@ export function OrcaApprovalCard({
     }
   }
 
+  useLayoutEffect(() => {
+    const field = line.current;
+    if (!field) return;
+    const page = field.ownerDocument;
+    if (left?.request === consent.requestId) {
+      if (performance.now() - left.at < LEFT_FOR_MS && page.activeElement === page.body) {
+        field.focus({ preventScroll: true });
+        field.setSelectionRange(left.from, left.to);
+      }
+      left = null;
+    }
+    return () => {
+      if (page?.activeElement === field) left = { request: consent.requestId, from: field.selectionStart, to: field.selectionEnd, at: performance.now() };
+    };
+  }, [consent.requestId, takesWords]);
+
+  function write(next: string) {
+    if (next) typed.set(consent.requestId, next);
+    else typed.delete(consent.requestId);
+    setText(next);
+  }
+
+  function clear() {
+    write('');
+    line.current?.focus();
+  }
+
+  const sendWords = () => submit(async () => {
+    await onWords!(words!.optionId, said);
+    typed.delete(consent.requestId);
+  });
+
   return (
-    <TranscriptBox>
-      <div className="fm-agent-card fm-approval-card" role="group" aria-label={title} data-widget-body="consent-approval">
-        <div className="fm-agent-card-head fm-approval-head">
-          <span className="fm-agent-card-avatar" aria-hidden="true">
-            <ShieldWarning />
-          </span>
-          <p className="fm-approval-title">{title}</p>
-          {onCancel && <button className="fm-transcript-action" type="button" aria-label="Cancel request" title="Cancel request"
-            disabled={submitting} onClick={() => void submit(onCancel)}><X aria-hidden /></button>}
-        </div>
-        <div className="fm-agent-card-body fm-approval-body">
-          {changes.length ? <OrcaPlannedChanges changes={changes} /> : null}
-          {plan ? <div className="fm-approval-plan"><MarkdownView>{plan}</MarkdownView></div>
-            : detail && !changes.some((change) => change.path === detail) ? <pre className="fm-approval-detail">{detail}</pre> : null}
-          {options.length > 0 ? (
-            <div className="fm-approval-actions" data-surface-human-only="">
-              {options.map((option) => {
-                const primary = option.value === primaryValue;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    className="fm-approval-button"
-                    data-primary={primary ? 'true' : undefined}
-                    data-consent-choice={option.value}
-                    title={option.detail}
-                    disabled={submitting}
-                    onClick={() => void submit(() => onAnswer(option.value))}
-                  >
-                    {submitting && primary ? 'Answering…' : option.label}
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="fm-approval-note">{NO_CHOICES}</p>
-          )}
-        </div>
-      </div>
-    </TranscriptBox>
+    <TranscriptRequestCard data-widget-body="consent-approval" title={shown.title} mark={<ShieldWarning />}
+      end={onCancel && <button className="fm-transcript-action" type="button" aria-label="Cancel request" title="Cancel request"
+        disabled={submitting} onClick={() => void submit(onCancel)}><X aria-hidden /></button>}
+      answers={<>
+        {takesWords ? (
+          <RequestWords line={line} ask={plan ? 'What to change…' : 'Do this instead…'} value={text} maxLength={WORDS_MAX_LENGTH} disabled={submitting}
+            onText={write}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === 'Escape' && text) {
+                event.preventDefault();
+                event.stopPropagation();
+                write('');
+              } else if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                if (said) void sendWords();
+              }
+            }} />
+        ) : null}
+        {said ? (
+          <RequestActions data-surface-human-only="">
+            <RequestButton primary data-consent-choice={words!.optionId} disabled={submitting} onClick={() => void sendWords()}>
+              {submitting ? 'Answering…' : plan ? 'Send and keep planning' : 'Deny and send'}
+            </RequestButton>
+            <RequestButton disabled={submitting} onClick={clear}>Cancel</RequestButton>
+          </RequestActions>
+        ) : options.length > 0 ? (
+          <RequestActions data-surface-human-only="">
+            {options.map((option) => {
+              const primary = option.value === primaryValue;
+              const opens = asksPage && option.value === OPEN;
+              return (
+                <RequestButton
+                  key={option.value}
+                  primary={primary}
+                  data-consent-choice={option.value}
+                  title={option.detail}
+                  disabled={submitting || (opens && !page)}
+                  onClick={() => (takesWords && words!.wanted && option.value === words!.optionId
+                    ? line.current?.focus() : void submit(() => {
+                      if (opens) openLink(page!.href);
+                      return onAnswer(option.value);
+                    }))}
+                >
+                  {submitting && primary ? 'Answering…' : option.label}
+                </RequestButton>
+              );
+            })}
+          </RequestActions>
+        ) : (
+          <RequestNote>{NO_CHOICES}</RequestNote>
+        )}
+      </>}>
+      {changes.length ? <OrcaPlannedChanges changes={changes} /> : null}
+      {request?.description ? <RequestFact>{request.description}</RequestFact> : null}
+      {request?.reason ? <RequestFact>{request.reason}</RequestFact> : null}
+      {request?.access ? <RequestFact label="Needs access to:"><code>{request.access}</code></RequestFact> : null}
+      {plan ? <RequestPlan><MarkdownView>{plan}</MarkdownView></RequestPlan>
+        : page ? <RequestFact>{page.host}<br /><a href={page.href} target="_blank" rel="noreferrer">{page.href}</a></RequestFact>
+        : request?.address ? <RequestDetail>{request.address}</RequestDetail>
+        : call ? <RequestDetail drawn={shownByDiffs(changes)}>{call}</RequestDetail> : null}
+      {request?.planFile ? <RequestFact label="Plan file:"><code>{request.planFile}</code></RequestFact> : null}
+      {request?.others ? <RequestDetail>{request.others}</RequestDetail> : null}
+    </TranscriptRequestCard>
   );
 }

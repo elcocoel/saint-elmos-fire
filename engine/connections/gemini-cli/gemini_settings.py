@@ -81,7 +81,7 @@ def installed_schema(program, cache=None):
             _SCHEMAS[stamp] = (*read_schema(program, cache or schema_cache()), None)
         except RuntimeError as exc:
             log.warning("%s", exc)
-            _SCHEMAS[stamp] = (None, None, "Fire couldn’t read Gemini’s list of settings, so these are the settings in its files.")
+            _SCHEMAS[stamp] = (None, None, "Only the settings in Gemini’s files")
         for old in [key for key in _SCHEMAS if key[0] == stamp[0] and key != stamp]:
             del _SCHEMAS[old]
     return _SCHEMAS[stamp]
@@ -108,7 +108,7 @@ def app_form(store, folders, program, cache=None):
     documents = [document.root.value for path in paths if (document := _read(path, jsonc=True)) is not None]
     form = {**present_settings(documents), "origin": "files", **({"version": version} if version else {})}
     if form["pages"]:
-        form["pages"][0]["description"] = problem or "Fire couldn’t find Gemini’s list of settings, so these are the settings in its files."
+        form["pages"][0]["description"] = problem or "Only the settings in Gemini’s files"
     return form
 
 

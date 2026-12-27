@@ -8,6 +8,7 @@
 // compiles under React 18's types as well as React 19's (Fire).
 // fire: it stays with its trigger wherever that goes (watch-place.ts), not only on a resize or a scroll. Before, a menu
 // opened while a phone's keyboard was leaving stood where its button had been.
+// fire: a width of { least } is the trigger's own, and a pop-over that holds a list names its own role (ComposerMenu.tsx).
 'use client';
 
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
@@ -67,10 +68,14 @@ export function samePlace(a: PopoverPlace | null, b: PopoverPlace): boolean {
   return ['left', 'top', 'bottom', 'width', 'maxHeight'].every((k) => x[k] === y[k]);
 }
 
+/** A pop-over's width: a number; { least }, as wide as what opened it, and in a pane that leaves that less than `least`
+ *  as wide as `least` where the window has room for it (keep it a constant); or null, its own, from CSS. */
+export type PopoverWidth = number | Readonly<{ least: number }> | null;
+
 // A rail menu can supply its size in CSS. The other pickers have a fixed width and grow upwards.
 export function usePopoverPlace(
   open: boolean, trigger: RefObject<HTMLElement | null>, panel: RefObject<HTMLElement | null>,
-  align: PopoverAlign, width: number | null, offset: number, side: PopoverSide,
+  align: PopoverAlign, width: PopoverWidth, offset: number, side: PopoverSide,
 ) {
   const [place, setPlace] = useState<PopoverPlace | null>(null);
   const measure = useCallback(() => {
@@ -78,7 +83,7 @@ export function usePopoverPlace(
     if (!rect) return;
     const size = width == null ? panel.current?.getBoundingClientRect() : null;
     const next = popoverPlace(rect, { width: window.innerWidth, height: window.innerHeight }, align,
-      width ?? size?.width ?? 0, offset, side, size?.height);
+      width !== null && typeof width === 'object' ? (window.innerWidth < width.least + 16 ? rect.width : Math.max(rect.width, width.least)) : width ?? size?.width ?? 0, offset, side, size?.height);
     setPlace(current => samePlace(current, next) ? current : next);
   }, [trigger, panel, align, width, offset, side]);
   const placeFrame = useFrameLatest(measure);
@@ -115,7 +120,7 @@ export function usePopoverPlace(
 export function usePopover(
   trigger: RefObject<HTMLElement | null>,
   align: PopoverAlign,
-  width: number,
+  width: Exclude<PopoverWidth, null>,
   { offset = 4, refocus = true, side = 'top' }: { offset?: number; refocus?: boolean; side?: PopoverSide } = {},
 ) {
   const [open, setOpen] = useState(false);
@@ -144,10 +149,13 @@ export function Popover({
   title,
   icon,
   fixedSize = false,
+  host,
+  role = 'dialog',
 }: {
   place: PopoverPlace | null;
   panel: Ref<HTMLDivElement>;
-  label: string;
+  /** Left out when `role` is 'presentation': what it holds says its own name. */
+  label?: string;
   className: string;
   children: ReactNode;
   onPointerEnter?: (event: React.PointerEvent) => void;
@@ -158,6 +166,9 @@ export function Popover({
   title?: ReactNode;
   icon?: ReactNode;
   fixedSize?: boolean;
+  /** Where it is put, for a trigger inside a dialog the browser holds above the page; else the page itself. */
+  host?: Element | null;
+  role?: 'dialog' | 'presentation';
 }) {
   // Size the picker from its unfiltered list. Further choices and expanded lists scroll inside it.
   const fixed = fixedSize && !touchLayout();
@@ -173,7 +184,7 @@ export function Popover({
     <div
       ref={panel}
       className={`fm-popover ${className}${onClose && !title ? ' fm-has-corner-close' : ''}`}
-      role="dialog"
+      role={role}
       aria-label={label}
       style={{ ...place, height: height || undefined }}
       onPointerEnter={onPointerEnter}
@@ -182,6 +193,6 @@ export function Popover({
       {title ? <SurfaceHead icon={icon} title={title} onClose={onClose} /> : onClose ? <CornerClose onClose={onClose} /> : null}
       {children}
     </div>,
-    document.body,
+    host ?? document.body,
   );
 }

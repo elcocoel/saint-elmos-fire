@@ -9,5 +9,5 @@
   "detail":{"blocks":[{"id":"path","label":"Installed path","field":"origin","kind":"text","mark":true}]},
   "actions":[],
   "states":{"empty":"No packages installed.","noMatches":"No packages match.","loading":"Loading packages…",
-    "unavailable":"Pi could not read packages.","previewEmpty":"No installed path reported.","actionFailed":"Pi could not complete the action."}
+    "unavailable":"Didn’t load","previewEmpty":"No installed path reported.","actionFailed":"Pi could not complete the action."}
 }

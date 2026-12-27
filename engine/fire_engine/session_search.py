@@ -110,7 +110,7 @@ class SearchIndex:
             db.execute("BEGIN IMMEDIATE")
             state = self.state(db)
             if revision != state["revision"]:
-                raise HTTPException(409, "Search settings changed. Try again.")
+                raise HTTPException(409, "Changed. Try again")
             if action == "clear":
                 db.execute("DROP TABLE sessions")
                 db.execute("DROP TABLE read")
@@ -156,7 +156,7 @@ class SearchIndex:
         with closing(self.connect()) as db, db:
             db.execute("BEGIN")
             if not self.state(db)["enabled"]:
-                raise HTTPException(409, "Turn on search inside sessions.")
+                raise HTTPException(409, "Turn on search in sessions")
             if not terms:
                 return []
             expression = " ".join(f'"{term}"' for term in terms)
@@ -382,7 +382,7 @@ def mount(app: FastAPI, root: Path, *, sources=sources, read=read_chat) -> None:
     async def refresh(*, force: bool) -> dict:
         state = await asyncio.to_thread(index.status)
         if not state["enabled"]:
-            raise HTTPException(409, "Turn on search inside sessions.")
+            raise HTTPException(409, "Turn on search in sessions")
         if force or not state["indexedAt"] or time.time() - state["indexedAt"] >= STALE_SECONDS:
             filling.start(state["revision"])
             await filling.ready(some=not state["sessions"])
@@ -436,7 +436,7 @@ def mount(app: FastAPI, root: Path, *, sources=sources, read=read_chat) -> None:
                                                   native_hits(app, body.query, body.scope), app_hits(app, body.query))
         fresh = await asyncio.to_thread(index.status)
         if not fresh["enabled"] or fresh["revision"] != state["revision"]:
-            raise HTTPException(409, "Search settings changed. Try again.")
+            raise HTTPException(409, "Changed. Try again")
         unique = {}
         for hit in await still_there(kept) + native + apps:
             unique.setdefault((hit["home"], hit["host"], hit["chat"] or hit["id"]), hit)

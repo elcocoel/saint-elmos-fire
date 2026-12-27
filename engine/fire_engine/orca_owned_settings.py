@@ -536,10 +536,10 @@ def icon_value(key: str, value: str) -> dict | None:
 def named_list(value, presets: list) -> dict:
     if (not isinstance(value, list) or not 3 <= len(value) <= 100
             or any(not isinstance(line, str) or len(line) > 4096 or "\0" in line for line in value)):
-        raise invalid("Enter a preset name and at least one directory.")
+        raise invalid("Enter a name and a directory")
     old, name, *directories = (line.strip() for line in value)
     if not name or len(name) > 100 or not all(directories):
-        raise invalid("Enter a preset name and at least one directory.")
+        raise invalid("Enter a name and a directory")
     existing = next((preset for preset in presets if preset["name"] == old), None)
     if old and existing is None:
         raise invalid("Choose an existing preset.")
@@ -652,7 +652,7 @@ def project_recipe(native: dict, key: str, value, *, settings: dict | None = Non
             parsed = [line.partition("=") for line in value]
             if (any(not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*", name) or not separator or not text
                     for name, separator, text in parsed) or len({name for name, _, _ in parsed}) != len(parsed)):
-                raise invalid("Enter one value per model option as name=value.")
+                raise invalid("One name=value per line")
             selection["options"] = {name: {"agentId": agent, "value": text} for name, _, text in parsed}
         elif value.strip():
             selection["model"] = {"agentId": agent, "value": value.strip()}
@@ -718,7 +718,7 @@ async def save_project(rpc, repo: str, data: dict, key: str, value) -> None:
             if key == "ghAccount" and expected:
                 validated, _ = await orca_world.call(rpc, "github.validateAccountBinding", {**selector, **expected})
                 if not validated.get("ok"):
-                    raise invalid("Orca could not use this GitHub account.")
+                    raise invalid("This GitHub account didn’t work")
             updates = {key: expected}
         elif key.startswith("repoIcon"):
             expected = icon_value(key, value.strip())
@@ -774,7 +774,7 @@ def verify_recipe(repo: dict, key: str, value, *, settings: dict | None = None) 
 
 
 def unconfirmed():
-    return orca_world.CallFailed("Orca did not confirm the requested value.", code="outcome_unknown", status=409)
+    return orca_world.CallFailed("Orca didn’t confirm it", code="outcome_unknown", status=409)
 
 
 async def update(rpc, action: str, target: dict | None, args: dict) -> dict:
@@ -793,7 +793,7 @@ async def update(rpc, action: str, target: dict | None, args: dict) -> dict:
     if legacy_agent:
         field = {"kind": "text", "label": "Agent", "allowEmpty": True}
     if not field or field.get("access"):
-        raise invalid("This setting is read-only in Fire.")
+        raise invalid("Read-only here")
     if project:
         repo = ident[len(PROJECT):]
         readings, _, repo_data = await project_scope(rpc, repo)
@@ -802,9 +802,9 @@ async def update(rpc, action: str, target: dict | None, args: dict) -> dict:
         readings, _, limit = await global_scope(rpc)
         token = [limit.get("daemonNonce"), limit.get("launch")]
     if revision(readings, token) != args["revision"]:
-        raise orca_world.CallFailed("Orca settings changed. Review the current value and try again.", code="stale", status=409)
+        raise orca_world.CallFailed("Settings changed. Try again", code="stale", status=409)
     if not legacy_agent and readings[key]["state"] not in {"set", "unset"}:
-        raise invalid("Orca cannot write this setting on the connected host.")
+        raise invalid("Can’t be changed on this host")
     if field.get("optionsFromReading"):
         field = {**field, "options": readings[key]["options"]}
     if field["kind"] == "agentPicker":

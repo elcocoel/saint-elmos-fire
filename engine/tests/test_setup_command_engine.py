@@ -280,6 +280,6 @@ def test_an_app_that_refuses_fires_window_is_said_by_the_command_and_on_its_tile
     world.open_window("copy")
     until(lambda: any("copied" in row for row in world.seen()), 60, "the copied line", world)
     said = see_through(world, "--app", "opencode", "--voice", "light", "--no-language-add-on")
-    sentence = "Fire couldn’t add fire_window to OpenCode’s settings, so only chats started in Fire can use Fire’s window."
+    sentence = "Fire couldn’t add itself to OpenCode’s settings, so only chats started in Fire can use Fire’s window."
     assert said.count(sentence) == 1 and "OpenCode is connected to Fire." in said, said
     until(lambda: sentence in world.seen()[-1]["page"], 15, "the page to say it", world)

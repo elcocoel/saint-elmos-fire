@@ -100,7 +100,7 @@ export function ListTerminal({ home, handle: initialHandle, binding, title, canS
       form.reset();
       setRefresh(value => value + 1);
     } catch (refused) {
-      setError(refusal(refused, 'Could not send terminal input.'));
+      setError(refusal(refused, 'Not sent'));
     } finally {
       setBusy(false);
     }
@@ -117,7 +117,7 @@ export function ListTerminal({ home, handle: initialHandle, binding, title, canS
       setStatus('stopped');
       onStopped();
     } catch (refused) {
-      setError(refusal(refused, 'Could not stop the terminal.'));
+      setError(refusal(refused, 'Not stopped'));
     } finally {
       setBusy(false);
     }
@@ -142,7 +142,7 @@ export function ListTerminal({ home, handle: initialHandle, binding, title, canS
       setHandles(before => [...new Set([...before, created])]);
       focus(created);
     } catch (refused) {
-      setError(refusal(refused, 'Could not split the terminal.'));
+      setError(refusal(refused, 'Didn’t split'));
     } finally {
       setBusy(false);
     }
@@ -185,7 +185,7 @@ export function ListTerminal({ home, handle: initialHandle, binding, title, canS
       if (!usable(context) || !selection?.anchorNode || !output.current?.contains(selection.anchorNode) || selection.isCollapsed) {
         return fail('unavailable', 'Nothing is selected in the terminal.');
       }
-      void navigator.clipboard.writeText(selection.toString()).catch(() => setError('Could not copy terminal output.'));
+      void navigator.clipboard.writeText(selection.toString()).catch(() => setError('Couldn’t copy'));
       return ok({ said: 'The selection is copied.' });
     } },
     'terminal.paste': { description: 'Paste the clipboard into the terminal’s input (Paste into Terminal).', userOnly: TERMINAL_PASTE_USER_ONLY, run: (_args, context) => {
@@ -195,7 +195,7 @@ export function ListTerminal({ home, handle: initialHandle, binding, title, canS
       const end = field.selectionEnd ?? field.value.length;
       void navigator.clipboard.readText().then(text => {
         if (handleRef.current === handle && field.isConnected && document.activeElement === field) field.setRangeText(text, start, end, 'end');
-      }).catch(() => setError('Could not paste terminal input.'));
+      }).catch(() => setError('Couldn’t paste'));
       return ok({ said: 'The clipboard is pasted.' });
     } },
     'terminal.close': { description: 'Close the terminal (Close Terminal View).', run: (_args, context) => {
@@ -225,7 +225,7 @@ export function ListTerminal({ home, handle: initialHandle, binding, title, canS
     <header>
       <h3 id={titleId}>{title}</h3>
       <span role="status">{{
-        opening: 'Opening terminal…', running: 'Terminal', stopped: 'Terminal stopped', unavailable: 'Terminal output unavailable',
+        opening: 'Opening terminal…', running: 'Terminal', stopped: 'Terminal stopped', unavailable: 'Output didn’t load',
       }[status]}</span>
     </header>
     {handles.length > 1 && <div className="fm-list-action-buttons" role="group" aria-label="Terminal panes">

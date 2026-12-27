@@ -72,9 +72,9 @@ PROVIDER_KEYS = ("claude", "codex", "gemini", "antigravity", "opencodeGo", "kimi
 FLAG_KEYS = ("minimaxCookieConfigured", "minimaxApiKeyConfigured", "opencodeGoApiKeyConfigured",
              "grokAuthConfigured", "cursorAuthConfigured", "zcodePlanApiKeyConfigured")
 
-UNREACHABLE = "Orca isn't answering, so usage can't be read."
-NOT_SHARED = "This Orca doesn't share its usage."
-NO_ORCA = "Orca isn't connected here."
+UNREACHABLE = "Orca isn’t answering"
+NOT_SHARED = "Update Orca to see usage"
+NO_ORCA = "Orca isn’t connected"
 
 
 def _provider(raw: Any) -> dict | None:

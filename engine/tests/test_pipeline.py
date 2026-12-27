@@ -137,9 +137,9 @@ def test_consent_interception_is_text_only(utterance, option, text):
 # Each agent names its options its own way (stablyai/orca @ ccd4592). Voice took OpenCode's ids, so
 # a spoken yes on a Codex or Claude chat came back "Orca refused the call". Voice picks the request's own one-time
 # allow or deny, never a session-wide one (Fire: voice can never choose always).
-CLAUDE_OPTIONS = [{"id": "allow", "label": "Allow"}, {"id": "allowForSession", "label": "Allow for this session"},
+CLAUDE_OPTIONS = [{"id": "allow", "label": "Allow"}, {"id": "allowForSession", "label": "Allow for session"},
                   {"id": "deny", "label": "Deny"}]
-CODEX_OPTIONS = [{"id": "accept", "label": "Allow"}, {"id": "acceptForSession", "label": "Allow for this session"},
+CODEX_OPTIONS = [{"id": "accept", "label": "Allow"}, {"id": "acceptForSession", "label": "Allow for session"},
                  {"id": "decline", "label": "Decline"}, {"id": "cancel", "label": "Stop"}]
 CODEX_SHORT = [{"id": "accept", "label": "Allow"}, {"id": "cancel", "label": "Stop"}]
 
@@ -171,7 +171,7 @@ def test_consent_unclear_answer_stays_parked():
     h = run(scenario())
     assert h.chat.approvals == [] and h.chat.sent == []
     assert h.notices() == [{"type": "notice", "level": "info", "code": "consent", "delivered": False,
-                            "reason": "Approval open", "text": "Please answer yes or no."}]
+                            "reason": "Approval open", "text": "Say yes or no"}]
     assert h.lane.pending_approval() is not None
     # A: the words are not swallowed: their row stays, whole, Not sent with why (Send here / Copy on the page).
     assert [f["text"] for f in h.events("text") if f.get("complete")] == ["maybe later?"]
@@ -460,7 +460,7 @@ def test_a_socket_closing_mid_utterance_keeps_the_words_unsent():
 
 
 def test_typed_words_while_an_approval_waits_are_given_back():
-    # A, typed: they used to vanish behind "Please answer yes or no." Now the page is told, with its key, and gives
+    # A, typed: they used to vanish behind "Say yes or no" Now the page is told, with its key, and gives
     # them back to the composer.
     async def scenario():
         async with Harness(page=_approval_page()) as h:
@@ -469,9 +469,9 @@ def test_typed_words_while_an_approval_waits_are_given_back():
 
     h, result = run(scenario())
     assert h.chat.sent == [] and h.chat.approvals == []
-    assert result["ok"] is False and result["error"] == "Please answer yes or no."
+    assert result["ok"] is False and result["error"] == "Say yes or no"
     assert [f["data"] for f in h.events("hermes")] == [
-        {"type": "error", "message": "Please answer yes or no.", "correlationKey": "typed-1"}]
+        {"type": "error", "message": "Say yes or no", "correlationKey": "typed-1"}]
 
 
 def _turn_events(texts: list[tuple[str, str]], *, end=("completed", "success")):

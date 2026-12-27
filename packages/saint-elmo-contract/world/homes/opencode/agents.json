@@ -9,5 +9,5 @@
     "blocks":[{"id":"description","label":"Description","kind":"text","field":"description"}]},
   "actions":[],
   "states":{"empty":"No agents available.","noMatches":"No matching agents.","loading":"Loading agents…",
-    "unavailable":"OpenCode could not load agents.","previewEmpty":"No agent details.","actionFailed":"OpenCode could not select the agent."}
+    "unavailable":"Didn’t load","previewEmpty":"No agent details.","actionFailed":"OpenCode could not select the agent."}
 }

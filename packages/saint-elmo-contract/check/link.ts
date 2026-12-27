@@ -29,9 +29,19 @@ export function plain<T>(value: T): T {
   return value === undefined ? value : JSON.parse(JSON.stringify(value));
 }
 
+/** A page a server asked for that the user is through with: its request says when, in whichever turn it stands. */
+function pageFinished(state: any, action: any): any {
+  const marked = (turn: any) => ({ ...turn, responseParts: (turn.responseParts ?? []).map((part: any) =>
+    (part.kind === 'inputRequest' && part.request.id === action.requestId
+      ? { ...part, request: { ...part.request, _meta: { ...(part.request._meta ?? {}), 'saint-elmo/completedAt': action.completedAt } } }
+      : part)) });
+  return { ...state, turns: (state.turns ?? []).map(marked), ...(state.activeTurn ? { activeTurn: marked(state.activeTurn) } : {}) };
+}
+
 function reduceAny(channel: string, state: any, action: any): any {
   const type = String(action?.type ?? '');
   if (type === 'x-saint-elmo/queue') return { ...state, _meta: { ...(state._meta ?? {}), 'saint-elmo/queue': action.queue } };
+  if (type === 'x-saint-elmo/pageFinished') return pageFinished(state, action);
   if (type.startsWith('x-')) return state;
   if (channel.startsWith('ahp-chat:')) return chatReducer(state, action, () => {});
   if (channel.startsWith('ahp-session:')) return sessionReducer(state, action, () => {});

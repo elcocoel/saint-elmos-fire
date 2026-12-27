@@ -30,7 +30,7 @@ from fire_engine.orca_chat import ChatInfo
 FIRE_PORT, MYAPP_PORT = (int(p) for p in os.environ.get("FIRE_TEST_PORTS", "8850,8851").split(","))
 FIRE_BASE, MYAPP_BASE = f"http://127.0.0.1:{FIRE_PORT}", f"http://127.0.0.1:{MYAPP_PORT}"
 SECOND = "claude_25e1e0f9_dc89_4ed0_ad92_4a7e448ad788"  # the second test chat
-NOT_SELECTED = "That chat is not the selected Orca chat."
+NOT_SELECTED = "This chat isn’t open any more"
 
 
 class CountingResources(FakeResources):

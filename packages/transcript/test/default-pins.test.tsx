@@ -37,36 +37,33 @@ function pins(root: TestRenderer.ReactTestInstance) {
   return root.findAll((n) => n.type === 'button' && n.props.className === 'fm-model-pin');
 }
 
-test('pins: one per model plus one for the effort; the default is marked; a press pins, a pinned one does nothing', () => {
+test('pins: one per model, never two in a row; the current one keeps its effort too', async () => {
   const sets: [string, string][] = [];
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
-    renderer = TestRenderer.create(<ModelPanel options={CLAUDE_CODE} pending={null} onSet={(k, v) => sets.push([k, v])} onClose={() => {}} />);
+    renderer = TestRenderer.create(<ModelPanel options={CLAUDE_CODE} pending={null} onSet={(k, v) => { sets.push([k, v]); }} onClose={() => {}} />);
   });
   const found = pins(renderer.root);
-  assert.equal(found.length, 3);
-  // The effort's pin sits beside the effort, on the current model's row, before that row's own pin.
   assert.deepEqual(found.map((p) => p.props['aria-label']), ['Default (recommended): the default for new chats',
-    'Make High effort the default for new chats', 'Make Opus the default for new chats']);
-  assert.deepEqual(found.map((p) => p.props['aria-pressed']), [true, false, false]);
-  const row = renderer.root.find((n) => n.props.className === 'fm-model-row' && n.props['data-current'] === 'true');
-  assert.equal(row.findAll((n) => n.type === 'button' && n.props.className === 'fm-model-pin').length, 2);
-  act(() => found[0]!.props.onClick());
-  act(() => found[2]!.props.onClick());
-  act(() => found[1]!.props.onClick());
+    'Make Opus, High effort the default for new chats']);
+  assert.deepEqual(found.map((p) => p.props['aria-pressed']), [true, false]);
+  await act(async () => found[0]!.props.onClick());
+  await act(async () => found[1]!.props.onClick());
   assert.deepEqual(sets, [['default:model', 'opus'], ['default:effort', 'high']]);
 });
 
-test('pins: a pinned effort shows pressed; no pins for a chat whose default Fire does not hold (Orca)', () => {
+test('pins: the current model is the default only with its effort; no pins for a chat whose default Fire does not hold (Orca)', async () => {
+  const sets: [string, string][] = [];
+  const show = (more: Partial<ChatSettingsOptions>) => (
+    <ModelPanel options={{ ...CLAUDE_CODE, models: CLAUDE_CODE.models.map((m) => ({ ...m, isDefault: m.id === 'opus' })), ...more }}
+      pending={null} onSet={(k, v) => { sets.push([k, v]); }} onClose={() => {}} />);
   let renderer!: TestRenderer.ReactTestRenderer;
-  act(() => {
-    renderer = TestRenderer.create(
-      <ModelPanel options={{ ...CLAUDE_CODE, pinned: { effort: 'high' } }} pending={null} onSet={() => {}} onClose={() => {}} />,
-    );
-  });
+  act(() => { renderer = TestRenderer.create(show({ pinned: { model: 'opus', effort: 'high' } })); });
   assert.equal(pins(renderer.root)[1]!.props['aria-pressed'], true);
-  act(() => {
-    renderer.update(<ModelPanel options={{ ...CLAUDE_CODE, pinsDefault: false }} pending={null} onSet={() => {}} onClose={() => {}} />);
-  });
+  act(() => renderer.update(show({ pinned: { model: 'opus' } })));
+  assert.equal(pins(renderer.root)[1]!.props['aria-pressed'], false);
+  await act(async () => pins(renderer.root)[1]!.props.onClick());
+  assert.deepEqual(sets, [['default:effort', 'high']]);
+  act(() => renderer.update(show({ pinsDefault: false })));
   assert.equal(pins(renderer.root).length, 0);
 });

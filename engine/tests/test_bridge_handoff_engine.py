@@ -262,3 +262,44 @@ def test_a_turn_runs_through_an_engine_restart_and_a_plain_quit_still_stops_it(i
         if keep:
             Path(keep).write_text(json.dumps(proof, indent=1) + "\n")
         shutil.rmtree(scratch, ignore_errors=True)
+
+
+def test_an_engine_killed_again_and_again_always_connects_again():
+    """The engine is killed outright, no handoff, and the next one starts at moments spread over the 0 to 5 s after. Its
+    app connects every time, on one bridge, and nothing is left at the end. The bridge takes 2 s to end, as Codex's does.
+    ``FIRE_KILLS`` kills (50 is the proof); ``FIRE_KILLS_LOG=<file>`` keeps when each engine looked and how long it took."""
+    from test_bridge_comes_back import bridges, slow_to_end
+
+    kills = int(os.environ.get("FIRE_KILLS", "6"))
+    scratch = Path(tempfile.mkdtemp(prefix="mhe-", dir="/tmp"))
+    os.chmod(scratch, 0o700)
+    folder = scratch / "me"
+    folder.mkdir(mode=0o700)
+    engines, took = Engines(folder, scratch), []
+    try:
+        slow_to_end(folder, 2)
+        engines.start()
+        until(fixture_connected, 90, "the fixture to connect", engines.log)
+        for turn in range(kills):
+            before, after = live_pid(folder), 5 * turn / max(1, kills - 1)
+            engines.proc.kill()
+            engines.proc.wait(10)
+            killed = time.monotonic()
+            time.sleep(after)
+            engines.start()
+            up = time.monotonic()
+            until(fixture_connected, 200, f"the fixture to connect after kill {turn + 1}", engines.log)
+            took.append({"startedAfter": round(after, 2), "upAfter": round(up - killed, 2),
+                         "connectedAfterUp": round(time.monotonic() - up, 2), "same": live_pid(folder) == before})
+            assert bridges(folder) == [live_pid(folder)], f"one bridge, at {took[-1]}"
+            assert handoff.read_owner(folder / "homes", "fx")["engine"] == engines.proc.pid
+        engines.end()
+        until(lambda: not bridges(folder), 15, "the bridge to stop with a plain Quit")
+        assert not list((folder / "homes").glob("fx.*.json")), "no record, no live file"
+    finally:
+        engines.end()
+        for pid in bridges(folder):
+            os.kill(pid, signal.SIGKILL)  # a failed run's bridge, by its scratch folder
+        if os.environ.get("FIRE_KILLS_LOG"):
+            Path(os.environ["FIRE_KILLS_LOG"]).write_text(json.dumps(took, indent=1) + "\n")
+        shutil.rmtree(scratch, ignore_errors=True)

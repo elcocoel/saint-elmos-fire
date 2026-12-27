@@ -33,7 +33,7 @@ from test_box_catalog import engine, mac  # noqa: F401 - the chooser's fixture
 
 TOO_OLD = "it needs a newer Linux (GNU C library 2.38; this one has 2.35)"
 REASON = f"Nemotron Unified can't start on this machine: {TOO_OLD}."
-PENDING = "Nemotron Unified is being checked on this machine."
+PENDING = "Nemotron Unified is being checked"
 # The loader's own words (glibc's dl-version.c and dl-load.c), as ctypes raises them on a refusing Linux.
 GLIBC = ("/opt/Fire/engine/native/libparakeet.so: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.38' not found "
          "(required by /opt/Fire/engine/native/libparakeet.so)")

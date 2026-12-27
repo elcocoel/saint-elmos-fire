@@ -48,7 +48,7 @@ The tables group the bridge’s AHP capabilities by level. The files in `world/f
 | Outline and older history | Older history; The navigator | `outline`, `olderHistory` | `fetchTurns`, `chat/turnsLoaded`, `ChatState.turnsNextCursor`, `x-saint-elmo/outline` |
 | Chat settings | Settings: permission, model, effort, plan, fast | (the chat's `config`: chatMutable settings beyond model and effort) | `ChatState.config`, `chat/configChanged` |
 | Queue edit and steer | Steer a card (Orca's Steer); Steer at once (Cmd/Ctrl+Enter); Reorder, edit a card; The queue's pause after a Stop, the returned holds, Resume | `queueEdit`, `steer`, `queuePause` | `chat/pendingMessageSet`, `chat/queuedMessagesReordered`, `_meta:saint-elmo/queue`, `x-saint-elmo/queueResume` |
-| Questions | Questions | `questions` | `chat/inputRequested`, `chat/inputAnswerChanged`, `chat/inputCompleted` |
+| Questions | Questions | `questions` | `chat/inputRequested`, `chat/inputAnswerChanged`, `chat/inputCompleted`; for a page to visit, the request's `url` with no questions, and `x-saint-elmo/pageFinished` once the user is through with it |
 | Rename | Rename a chat | `rename` | `session/titleChanged` |
 | The tree as Orca shows it | Orca's status words: working, blocked, waiting, done, failed, idle; Background tasks; The where line; The same agent chat seen by two homes | `workspaces`, `statusWords`, `agentRef`, `where`, `backgroundWork` | `SessionSummary.status`, `_meta:saint-elmo/status`, `chat/backgroundWorkSet`, `chat/backgroundWorkRemoved`, `x-saint-elmo/where`, `_meta:saint-elmo/agentRef` |
 | Open in the app | Open in the home app (a chat, or a file from a link) | `reveal` | `x-saint-elmo/reveal` |

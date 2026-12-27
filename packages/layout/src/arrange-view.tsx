@@ -192,7 +192,7 @@ export function ArrangeBar({ layout, wireframe = false }: { layout: Layout; wire
     <div className="fm-overlay ml-arrange-bar" role="toolbar" aria-label="Arrange the window" ref={ref}>
       <div className="ml-arrange-row">
         <span className="fm-overlay-label">Arrange</span>
-        <span className="ml-arrange-hint">Drag a block onto another</span>
+        <span className="ml-arrange-hint">Drag blocks together</span>
         {free && <button type="button" className="fm-overlay-item ml-arrange-action" aria-pressed={wireframe} data-arrange-wireframe=""
           {...commandButton('layout.wireframe', { on: !wireframe })}>Wireframe</button>}
         {free && <button type="button" className="fm-overlay-item ml-arrange-action" data-arrange-save="" {...commandButton('layout.save')}>Save</button>}

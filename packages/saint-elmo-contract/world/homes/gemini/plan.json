@@ -12,8 +12,8 @@
     "cancelled":{"label":"Cancelled","tone":"cancelled","rank":1},
     "blocked":{"label":"Blocked","tone":"warning","rank":1}
   },"totals":[]},
-  "states":{"noTarget":{"title":"Select a Gemini CLI session."},"empty":{"title":"No plan mode or recorded to-do list."},
-    "refreshing":{"title":"Loading recorded tasks…"},"failed":{"title":"Tasks could not be refreshed."},
-    "stale":{"title":"These tasks may be out of date."},"unavailable":{"title":"Task data is unavailable."},
+  "states":{"noTarget":{"title":"Choose a session"},"empty":{"title":"No plan or to-dos"},
+    "refreshing":{"title":"Loading recorded tasks…"},"failed":{"title":"Didn’t refresh"},
+    "stale":{"title":"May be out of date"},"unavailable":{"title":"Task data is unavailable."},
     "detailLoading":{"title":"Loading tasks…"},"detailEmpty":{"title":"No task details."},"detailFailed":{"title":"Task details unavailable."}}
 }

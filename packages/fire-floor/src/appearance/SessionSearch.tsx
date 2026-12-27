@@ -18,7 +18,7 @@ type Change = 'enable' | 'disable' | 'clear';
 async function request<T>(suffix = '', options?: RequestInit): Promise<T> {
   const response = await fetch(route + suffix, options);
   const value = await response.json().catch(() => null);
-  if (!response.ok || !value) throw new Error(typeof value?.detail === 'string' ? value.detail : 'Session search unavailable');
+  if (!response.ok || !value) throw new Error(typeof value?.detail === 'string' ? value.detail : 'Search didn’t work');
   return value;
 }
 
@@ -51,7 +51,7 @@ export default function SessionSearch({ navigation, close, homes }: {
     setBusy(activity);
     setError('');
     try { await work(); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : 'Session search unavailable'); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'Search didn’t work'); }
     finally { setBusy(''); }
   }
 
@@ -90,7 +90,7 @@ export default function SessionSearch({ navigation, close, homes }: {
   }
   return <SettingsPage title="Session search" navigation={navigation} titleId="fm-session-search-heading">
     <SettingsCard><SettingsRows rows={[
-      { kind: 'control', name: 'Search inside sessions', help: 'Fire makes a searchable copy of conversation text on this computer.',
+      { kind: 'control', name: 'Search inside sessions', help: 'Keeps a searchable copy on this computer',
         control: ({ helpId }) => <SettingsControls>
           <output role="status">{busy || label}</output>
           <SettingsSwitch label="Search inside sessions" describedBy={helpId} humanOnly checked={status?.enabled ?? false} disabled={!status || !!busy}
@@ -105,8 +105,8 @@ export default function SessionSearch({ navigation, close, homes }: {
           }))} />
         <SettingsButton type="submit" icon={<MagnifyingGlass aria-hidden />} disabled={!query.trim() || !!busy}>Search</SettingsButton>
       </SettingsControls></SettingsRow> },
-      { kind: 'fold', name: 'Advanced', help: 'Clear the search copy.', rows: [
-        { kind: 'action', name: 'Clear search data', help: 'Turns search off and removes Fire’s searchable copy.', verb: 'Clear',
+      { kind: 'fold', name: 'Advanced', rows: [
+        { kind: 'action', name: 'Clear search data', help: 'Turns search off and deletes the copy', verb: 'Clear',
           off: !status || !!busy || (!status.enabled && !status.indexedAt), run: event => setClearTrigger(event.currentTarget) },
       ] },
     ]} /></SettingsCard>
@@ -120,7 +120,7 @@ export default function SessionSearch({ navigation, close, homes }: {
 
     {clearTrigger && <ActionConfirm
       pending={{ action: { label: 'Clear' }, trigger: clearTrigger, question: 'Clear search data on this computer?',
-        preview: 'Turns off search and removes Fire’s searchable copy.' }}
+        preview: 'Turns search off and deletes the copy' }}
       onClose={() => setClearTrigger(undefined)} onConfirm={() => void change('clear')} />}
   </SettingsPage>;
 }

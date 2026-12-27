@@ -19,6 +19,7 @@ import numpy as np
 
 from fire_engine.desktop_platform import mlx_runtimes
 from fire_engine.resources import run_locked
+from fire_engine.stacks.base import NOT_SPOKEN
 
 logger = logging.getLogger(__name__)
 
@@ -106,7 +107,7 @@ class PvadSession:
             tts_latency = time.monotonic() - tts_start
             if encoded is None:
                 detail = "TTS render returned no audio; response was text-only"
-                await self._send_json({"event": "pipeline_fault", "stage": "tts", "detail": detail, "recoverable": True})
+                await self._send_json({"event": "pipeline_fault", "stage": "tts", "detail": NOT_SPOKEN, "recoverable": True})
                 logger.warning("voice pipeline_fault stage=tts detail=%s", detail)
                 return False
             await self._send_json({"event": "metrics", "metrics": {"tts": {"latency": tts_latency}}})
@@ -118,9 +119,8 @@ class PvadSession:
             return sent
         except Exception:
             logger.exception("TTS failed")
-            detail = "TTS render failed; response was text-only"
             try:
-                await self._send_json({"event": "pipeline_fault", "stage": "tts", "detail": detail, "recoverable": True})
+                await self._send_json({"event": "pipeline_fault", "stage": "tts", "detail": NOT_SPOKEN, "recoverable": True})
             except Exception:
                 pass
             return False

@@ -12,14 +12,21 @@ import re
 from urllib.parse import unquote, urlsplit
 from urllib.request import url2pathname
 
+from saint_elmo_kit import approval_words
+from saint_elmo_kit.tool_facts import WORDS
+
 DEFAULT = "default"
 COMPACT = "compact"
 ALIASES = {"bash": "shell", "task": "subagent", "apply_patch": "patch"}
 KINDS = {"shell": "execute", "webfetch": "fetch", "edit": "edit", "patch": "edit", "write": "edit", "grep": "search",
          "glob": "search", "context": "search", "read": "read", "subagent": "think"}
-CHOICES = [{"optionId": "once", "kind": "allow_once", "name": "Allow once"},
-           {"optionId": "always", "kind": "allow_always", "name": "Always allow"},
-           {"optionId": "reject", "kind": "reject_once", "name": "Reject"}]
+#: A no without words ends OpenCode's turn; with words it goes on.
+CHOICES = [{"optionId": "once", "kind": "allow_once", "name": approval_words.ALLOW},
+           {"optionId": "always", "kind": "allow_always", "name": approval_words.ALWAYS},
+           {"optionId": "reject", "kind": "reject_once", "name": approval_words.STOP, "_meta": {WORDS: "optional"}}]
+#: OpenCode gives the model the words of a no as the call's error, bare, under the type it also gives a rule's refusal. So
+#: they say themselves whose they are: to the model, and to a chat read again.
+SAID_NO = "The user said no: "
 #: What OpenCode's ACP tells the agent when its question can't be shown.
 UNSHOWN = ("The question couldn't be shown to the user in this client. Continue without an answer: make reasonable assumptions "
            "and state them, or ask the user in your reply if you can't proceed.")
@@ -61,7 +68,9 @@ def tool_over(ident, name, given, state):
 
 def tool_failed(ident, name, given, content, error):
     words = str((error or {}).get("message") or "The tool failed.")
-    return {"toolCallId": ident, "status": "failed", "title": tool_title(name, given), "kind": KINDS.get(tool_name(name), "other"),
+    refused = (error or {}).get("type") == "permission.rejected" and words.startswith(SAID_NO)
+    return {**({"_meta": {WORDS: words.removeprefix(SAID_NO)}} if refused else {}),
+            "toolCallId": ident, "status": "failed", "title": tool_title(name, given), "kind": KINDS.get(tool_name(name), "other"),
             "content": [*tool_blocks(content), {"type": "content", "content": {"type": "text", "text": words}}]}
 
 

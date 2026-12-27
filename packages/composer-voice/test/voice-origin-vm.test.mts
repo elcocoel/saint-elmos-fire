@@ -584,8 +584,8 @@ test('B: typed words the engine refuses on the voice socket are said in their ch
     session.sendText = (_text: string, _images?: string[], correlationKey?: string) => { key = correlationKey ?? ''; return true; };
     await act(async () => { await vm.sendMessage('also add a test'); });
     assert.match(key, /^typed:/);
-    await act(async () => { (session.callbacks.onEnvelopeEvent as unknown as (d: object) => void)({ type: 'error', message: 'Please answer yes or no.', correlationKey: key }); });
-    assert.equal(vm.error, 'Please answer yes or no.');
+    await act(async () => { (session.callbacks.onEnvelopeEvent as unknown as (d: object) => void)({ type: 'error', message: 'Say yes or no', correlationKey: key }); });
+    assert.equal(vm.error, 'Say yes or no');
     assert.equal(vm.drafts.selected(vm.draftScope).value, 'also add a test');
   } finally {
     await act(async () => { vm.stopListening(); renderer.unmount(); });

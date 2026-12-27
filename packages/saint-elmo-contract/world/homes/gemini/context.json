@@ -8,6 +8,6 @@
   "actions":[],
   "open":{"placement":"file","slots":["memory"],"path":"path"},
   "states":{"empty":"No memory files found.","emptyBranch":"No memory files.","noMatches":"No matching memory files.",
-    "unavailable":"Gemini CLI memory files are unavailable.","loading":"Loading memory files…","noRoot":"Select a Gemini workspace.",
+    "unavailable":"Didn’t load","loading":"Loading memory files…","noRoot":"Select a Gemini workspace.",
     "actionFailed":"{app} memory file could not be read."}
 }

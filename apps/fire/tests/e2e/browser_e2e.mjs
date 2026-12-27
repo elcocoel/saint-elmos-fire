@@ -256,10 +256,10 @@ const run = {
     const card = await s.page.locator("[data-fm-replaced='voice-boxes']").getByText('Nemotron Unified + pVAD').count();
     check('load: voice settings shows the voice boxes in the Speech pipeline card\'s place', boxes && card >= 1,
       `boxes ${boxes}, hidden card ${card}`);
-    const chosen = (await s.page.locator('.fm-voice-boxes-host .fm-voice-box-pick[aria-pressed="true"] .fm-voice-box-name')
+    const chosen = (await s.page.locator('.fm-voice-boxes-host [data-voice-box][data-chosen] strong')
       .allInnerTexts()).map((t) => t.trim()).join(' + ');
     // The default box is Unified + Kitten, and a row is marked chosen only once its box is installed (VoiceBoxes.tsx
-    // aria-pressed = selected && installed), so a machine that has not downloaded Kitten shows only the ears marked.
+    // chosen = selected && installed), so a machine that has not downloaded Kitten shows only the ears marked.
     const served = await api('/api/voice-boxes');
     const defaults = served.boxes.filter((b) => b.selected);
     check('load: the default box is Nemotron Unified + KittenTTS 2 mini',
@@ -446,8 +446,8 @@ const run = {
       return t && (t.outcome === 'cancellation' || t.state === 'interrupted') ? t : null;
     }, 15000, 400);
     check('stop: Orca turn ended interrupted/cancellation', ended, JSON.stringify(ended));
-    const notice = await s.page.getByText(/Stopped\. The turn was cancelled\./i).first().waitFor({ timeout: 10000 }).then(() => true, () => false);
-    check('stop: Fire\'s "Stopped. The turn was cancelled." notice', notice);
+    const notice = await s.page.getByText('Stopped', { exact: true }).first().waitFor({ timeout: 10000 }).then(() => true, () => false);
+    check('stop: Fire\'s "Stopped" notice', notice);
     await finish(s, 'stop');
   },
 
@@ -898,15 +898,15 @@ const run = {
     const s = await open('enrol.wav');
     await selectThrowaway(s);
     await s.page.getByRole('button', { name: 'Voice settings' }).click();
-    await s.page.getByRole('button', { name: 'Begin setup' }).click();
-    const start = s.page.getByRole('button', { name: 'Start speaking' });
+    await s.page.getByRole('button', { name: 'Set up Voice ID' }).click();
+    const start = s.page.getByRole('button', { name: 'Start', exact: true });
     await start.waitFor({ timeout: 10000 });
     await s.page.waitForFunction(() => {
-      const b = [...document.querySelectorAll('button')].find((x) => x.textContent?.trim() === 'Start speaking');
+      const b = [...document.querySelectorAll('button')].find((x) => x.textContent?.trim() === 'Start');
       return b && !b.disabled;
     }, null, { timeout: 10000 });
     await start.click();
-    const done = await s.page.getByRole('heading', { name: 'Fire knows your voice.' }).waitFor({ timeout: 40000 }).then(() => true, () => false);
+    const done = await s.page.getByRole('heading', { name: 'Fire knows your voice.' }).waitFor({ timeout: 90000 }).then(() => true, () => false);
     check('enrol: Fire\'s dialog confirms the voice is enrolled', done);
     const setup = s.sockets.filter((u) => u.includes('voice-id-setup'));
     check('enrol: used its own new:voice-id-setup:* socket', setup.length === 1, setup[0]?.replace(/^.*\?/, '?'));

@@ -28,7 +28,7 @@
         "queue.move", "queue.edit", "queue.send", "queue.remove", "queue.resume"],
       "events": ["GET /api/world/events"],
       "source": ["SDKMessage", "SDKControlRequest", "SDKControlResponse", "AHP subscribe", "CLI --resume"],
-      "later": ["Native forks and checkpoint restoration", "Child transcripts and attaching background agents", "User dialog and MCP elicitation variants", "Native task control", "Semantic slash-command execution"]
+      "later": ["Native forks and checkpoint restoration", "Child transcripts and attaching background agents", "User dialog variants", "Native task control", "Semantic slash-command execution"]
     },
     "history": {
       "entities": ["SessionCheckpoint"],

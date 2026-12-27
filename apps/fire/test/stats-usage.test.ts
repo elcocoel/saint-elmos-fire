@@ -44,6 +44,11 @@ test('a disconnected statistics host and partial source preserve available usage
   assert.equal(snapshot.partial, true);
 });
 
+test('a Fire without Orca has no activity to count, and nothing failed', async () => {
+  const none = { ok: false, code: 'not_supported', message: "Orca isn't on this computer.", result: { status: 503 } };
+  const fetcher: typeof fetch = async path => Response.json(String(path).includes('commands') ? none : { entities: [], unavailable: [] });
+  assert.deepEqual(await readUsage(new AbortController().signal, fetcher), { stats: undefined, sources: [], partial: false });
+});
 
 test('usage headlines keep cost, activity, and both cache values in reading order', () => {
   const [usage] = usageSources([row('opencode', 'usageReport', 'overview', { metrics: [

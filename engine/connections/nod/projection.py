@@ -11,6 +11,7 @@ from connections.nod.usage import counted, usage_inventory
 from connections.nod.ideas import idea_rows
 from connections.nod.rules import PREFERENCES, rule_rows
 from connections.nod.settings import model_readings, settings_scope
+from saint_elmo_kit import approval_words
 from saint_elmo_kit.tool_facts import ACP_KIND
 
 BUSY = {"queued", "running"}
@@ -29,8 +30,8 @@ def approval_options(card, task):
         return [{"id": "approve", "label": title, "kind": "approve", "group": 0, "_meta": ONCE},
                 {"id": "decline", "label": "Skip this step", "kind": "deny", "group": 0, "_meta": NOT_NOW},
                 {"id": "stop-task", "label": "Stop the task", "kind": "deny", "group": 0}]
-    decline = card.get("decline") or ("No" if title.lower().split()[:1] == ["cancel"] else "Cancel")
-    label = (title.split() or ["Approve"])[0] if "fields" in card else title
+    [decline] = approval_words.labels([(card.get("decline") or approval_words.DENY, "reject_once")])
+    label = (title.split() or [approval_words.ALLOW])[0] if "fields" in card else title
     return [{"id": "approve", "label": label, "kind": "approve", "group": 0, "_meta": ONCE},
             {"id": "decline", "label": decline, "kind": "deny", "group": 0, "_meta": NOT_NOW}]
 

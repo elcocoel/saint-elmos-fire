@@ -33,6 +33,7 @@ from typing import Callable
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
+from fire_engine.boxes.said import why
 from fire_engine import acp_agents, box_catalog, desktop_platform, first_run, language_addon
 from fire_engine.connection_setup import FINISHED_IN_APP, NAMES, REASONS, SIGNING_WINDOW, ConnectionSetup, own_words, sign_in, signing_delay
 from fire_engine.connections import rescan
@@ -227,7 +228,7 @@ class OutsideSetup:
                 setup._schedule()
         except (OSError, TimeoutError, RuntimeError, ValueError) as exc:
             logger.exception("outside setup: %s didn't connect", key)
-            self.error = str(exc) or "It didn’t connect."
+            self.error = why(exc, "It didn’t connect")
         finally:
             setup.changed()
             self.changed()

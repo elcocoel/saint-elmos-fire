@@ -7,7 +7,7 @@
   "detail":{"blocks":[{"id":"prompt","label":"Prompt","kind":"text","field":"prompt"},
     {"id":"files","label":"Tracked files","kind":"text","field":"fileList","mark":true}]},
   "actions":[],
-  "states":{"empty":"No checkpoints in this conversation.","noMatches":"No matching checkpoints.",
+  "states":{"empty":"No checkpoints","noMatches":"No matching checkpoints.",
     "unavailable":"Checkpoints are unavailable.","loading":"Loading checkpoints…",
     "previewEmpty":"No additional checkpoint information.","actionFailed":"The checkpoint action failed."}
 }

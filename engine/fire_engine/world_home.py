@@ -10,10 +10,11 @@ from pathlib import Path
 from fastapi import Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from fire_engine.boxes.said import why
 from fire_engine import preview_mode, preview_settings
 from fire_engine.app_catalogue import APPS, CATALOGS, says
 from fire_engine.homes import said
-from fire_engine.homes.chat import chat_settings_view, page_of
+from fire_engine.homes.chat import asks_page, chat_settings_view, page_of
 from fire_engine.homes.client import HomeClient, HomeRpcError
 from fire_engine.homes.supervisor import HomeLink, chat_id, split_chat_id, tree_state
 from fire_engine.orca_chat import OrcaCallError, normalize_item
@@ -233,7 +234,7 @@ def chat_entities(home: str, chat: str, summary: dict, state: dict, at: int, ses
                              title=body.get("title") or "Approval", detail=body.get("detail") or "",
                              revision=item["revision"], options=options))
     for part in (state.get("activeTurn") or {}).get("responseParts") or []:
-        if part.get("kind") == "inputRequest" and not part.get("response"):
+        if part.get("kind") == "inputRequest" and not part.get("response") and not asks_page(part["request"]):
             request = part["request"]
             ident = f"{chat}:{request['id']}" if says(home, "requestIdsByChat") else request["id"]
             rows.append(_row(home, "request", ident, source, chat=chat, kind="question", item=request["id"],
@@ -309,7 +310,7 @@ async def snapshot(app, homes, kinds, chat, at, agent, failed, *, workspace=None
                         state, session_state = await read_chat(home.link, session)
                         rows.extend(chat_entities(home_id, chat, summary, state, at, session_state))
                     except (ConnectionError, TimeoutError, HomeRpcError, ValueError) as exc:
-                        failed(MIRROR, home_id, 503, str(exc))
+                        failed(MIRROR, home_id, 503, why(exc, "The app didn’t answer"))
             elif chat is None:
                 for session in home.link.sessions:
                     sid = chat_id(home_id, session)
@@ -362,7 +363,7 @@ async def snapshot(app, homes, kinds, chat, at, agent, failed, *, workspace=None
                 for failure in result.get("unavailable", []):
                     failed(failure["source"], home_id, failure.get("status", 503), failure["reason"])
             except (ConnectionError, TimeoutError, HomeRpcError) as exc:
-                failed(MIRROR, home_id, 503, str(exc))
+                failed(MIRROR, home_id, 503, why(exc, "The app didn’t answer"))
     if preview_mode.on() and kinds and kinds & preview_settings.KINDS and owner and chat is None:
         for home_id in preview_settings.NAMES:
             if homes and home_id not in homes:
@@ -506,9 +507,9 @@ async def home_command(app, entry, target, arguments):
         details = exc.data if isinstance(exc.data, dict) else {}
         return details.get("status", 400 if exc.code == -32602 else 502), {"error": exc.message}
     except TimeoutError:
-        return 504, {"error": f"{said.name_of(owner, attached.entry)} didn’t answer in time. It may still finish."}
+        return 504, {"error": f"{said.name_of(owner, attached.entry)} didn’t answer. It may still finish"}
     except ConnectionError:
-        return 503, {"error": f"{said.name_of(owner, attached.entry)} closed its connection to Fire. Try again."}
+        return 503, {"error": f"{said.name_of(owner, attached.entry)} disconnected. Try again"}
     return 200, answer
 
 
@@ -535,7 +536,7 @@ async def home_turn(app, home_id: str, action: str, ident: str, arguments: dict)
             return 400, {"error": "Send takes nonempty text and an optional queue boolean."}
         receipt = await lane._chat.send(ident, text.strip(), queue=queue)
     except (OrcaCallError, HomeRpcError, TimeoutError, ConnectionError) as exc:
-        return 504, {"error": str(exc)}
+        return 504, {"error": why(exc, "The app didn’t answer")}
     if not receipt.ok:
         status = 504 if "did not confirm" in (receipt.error or "") else 409
         return status, {"error": receipt.error or "The home refused this message."}

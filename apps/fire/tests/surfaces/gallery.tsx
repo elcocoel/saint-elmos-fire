@@ -226,7 +226,7 @@ const pop = (width: number, className: string, label: string, close: () => void,
 function PopoverAt({ width, className, label, close, children }: { width: number; className: string; label: string; close: () => void; children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null);
   useDismiss(true, close, [panel]);
-  return <Popover onClose={className === 'fm-popover--context' ? undefined : close} {...(className === 'fm-popover--model' ? { title: 'Model', icon: <Brain aria-hidden="true" /> } : className === 'fm-popover--menu' ? { title: label, icon: <ShieldCheck aria-hidden="true" /> } : className === 'fm-popover--voice' ? { title: 'Voice', icon: <Waveform aria-hidden="true" /> } : {})} place={{ left: 24, top: 24, width, maxHeight: 520 }} panel={panel} label={label} className={className}>{children}</Popover>;
+  return <Popover onClose={className === 'fm-popover--context' ? undefined : close} {...(className.startsWith('fm-popover--model') ? { title: 'Model', icon: <Brain aria-hidden="true" /> } : className === 'fm-popover--menu' ? { title: label, icon: <ShieldCheck aria-hidden="true" /> } : className === 'fm-popover--voice' ? { title: 'Voice', icon: <Waveform aria-hidden="true" /> } : {})} place={{ left: 24, top: 24, width, maxHeight: 520 }} panel={panel} label={label} className={className}>{children}</Popover>;
 }
 
 // ── the surfaces, in the order the app shows them ──────────────────────────────────────────────────────────────
@@ -347,7 +347,7 @@ const ITEMS: readonly Item[] = [
   ) },
   { name: 'Permission', kind: 'menu', height: 280, surface: '.fm-popover', ways: MENU, render: (close) => pop(288, 'fm-popover--menu', 'Permission', close,
     <PermissionModeList modes={['ask', 'accept-edits', 'auto', 'full-access'] as never} agent="claude" current="full-access" disabled={false} onSelect={noop} />) },
-  { name: 'Model', kind: 'menu', height: 420, surface: '.fm-popover', ways: MENU, render: (close) => pop(384, 'fm-popover--model', 'Model', close,
+  { name: 'Model', kind: 'menu', height: 420, surface: '.fm-popover', ways: MENU, render: (close) => pop(384, 'fm-popover--model fm-model-picker', 'Model', close,
     <ModelPanel options={CLAUDE_OPTIONS} pending={null} onSet={noop as never} onClose={close} />) },
   { name: 'Context', kind: 'menu', height: 320, surface: '.fm-popover', ways: MENU,
     render: (close) => pop(288, 'fm-popover--context', 'Context', close, <ContextUsageCard usage={CONTEXT} onClose={close} />) },
@@ -366,7 +366,7 @@ const ITEMS: readonly Item[] = [
       options: [{ value: 'accept', label: 'Allow once' }, { value: 'acceptForSession', label: 'Always allow' }, { value: 'cancel', label: 'Reject' }] } as never} onAnswer={noop as never} /></div>
   ) },
   { name: 'An error', kind: 'line', height: 120, surface: '.fm-line', ways: ALL,
-    render: (close) => <div style={{ padding: 24 }}><PaneAttentionRow error="Orca did not answer." onDismiss={close} /></div> },
+    render: (close) => <div style={{ padding: 24 }}><PaneAttentionRow error="Orca didn’t answer" onDismiss={close} /></div> },
   { name: 'Not live', kind: 'line', height: 120, surface: '.fm-line', ways: ALL,
     render: (close) => <div style={{ padding: 24 }}><NoticeLine className="fm-attention-line" onClose={close}>Not live · Orca stopped answering</NoticeLine></div> },
   { name: 'Convert an attachment', kind: 'line', height: 140, surface: '.fm-line', ways: ALL, render: (close) => (

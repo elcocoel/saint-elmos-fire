@@ -35,11 +35,11 @@
         {"command": "linear.taskDetail", "when": [{"field": "provider", "in": ["linear"]}]},
         {"command": "jira.taskDetail", "when": [{"field": "provider", "in": ["jira"]}]}
       ],
-      "unavailable": "Issue details could not be refreshed."},
+      "unavailable": "Didn’t load"},
     "heading": {"mark": "displayKey", "refresh": "Refresh",
       "attribution": {"author": "openedBy", "verb": "opened this issue", "updated": "updatedAt", "updatedLabel": "updated"},
       "link": {"field": "url", "fallback": "webUrl", "open": "Open in provider",
-        "copy": {"label": "Copy issue link", "success": "Link copied", "failure": "Could not copy the link"}}},
+        "copy": {"label": "Copy issue link", "success": "Link copied", "failure": "Couldn’t copy"}}},
     "badges": [
       {"id": "open", "label": "Open", "tone": "positive", "when": {"field": "issueState", "in": ["open"]}},
       {"id": "closed", "label": "Closed", "tone": "neutral", "when": {"field": "issueState", "in": ["closed"]}}
@@ -113,9 +113,9 @@
   ],
   "states": {
     "loading": "Loading tasks…",
-    "empty": "No tasks in this scope.",
+    "empty": "No tasks",
     "noMatches": "No tasks match this search.",
-    "unavailable": "Some task sources are unavailable.",
+    "unavailable": "Didn’t load",
     "previewEmpty": "No task details.",
     "actionFailed": "Orca could not complete this task action."
   }

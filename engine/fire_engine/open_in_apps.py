@@ -45,7 +45,7 @@ def validate_apps(value) -> list[dict]:
         try:
             arguments = command_arguments(command)
         except ValueError:
-            raise ValueError("Check the command’s quotes.") from None
+            raise ValueError("Check the quotes") from None
         if not arguments or not arguments[0].strip():
             raise ValueError("Enter a terminal command.")
         seen.add(ident)
@@ -82,7 +82,7 @@ class Preferences:
     def replace(self, revision: str, apps: list[dict]) -> dict:
         with self.lock:
             if self.read()["revision"] != revision:
-                raise HTTPException(409, "Open In Apps changed. Reopen Settings.")
+                raise HTTPException(409, "Changed. Reopen Settings")
             self.path.parent.mkdir(parents=True, exist_ok=True)
             write_private_text(self.path, json.dumps(apps, indent=2) + "\n")
             return self.read()
@@ -98,7 +98,7 @@ async def launch_command(args: list[str]) -> None:
     except asyncio.TimeoutError:
         return  # Long-lived GUI processes keep running outside the request.
     if result != 0:
-        raise OSError("The command exited unsuccessfully.")
+        raise OSError("The command failed")
 
 
 async def resolved_path(app, path: str, workspace: str | None) -> Path:
@@ -161,7 +161,7 @@ def mount(app: FastAPI, root: Path, *, run=launch_command) -> None:
         try:
             return await asyncio.to_thread(preferences.replace, body["revision"], apps)
         except (OSError, ValueError):
-            raise HTTPException(503, "Apps couldn’t be saved.") from None
+            raise HTTPException(503, "Not saved") from None
 
     @app.post(ROUTE + "/launch")
     async def launch(request: Request, body: dict):
@@ -180,12 +180,12 @@ def mount(app: FastAPI, root: Path, *, run=launch_command) -> None:
             raise HTTPException(404, "This file or folder is unavailable.")
         saved = await read(request)
         if saved["revision"] != body["revision"]:
-            raise HTTPException(409, "Open In Apps changed. Choose the app again.")
+            raise HTTPException(409, "Changed. Choose again")
         item = next((row for row in saved["apps"] if row["id"] == body["app"] and row["enabled"]), None)
         if item is None:
-            raise HTTPException(404, "This app is disabled or removed.")
+            raise HTTPException(404, "This app is off or gone")
         try:
             await run([*command_arguments(item["command"]), str(target)])
         except (OSError, ValueError):
-            raise HTTPException(422, f"Couldn’t open in {item['label']}.") from None
+            raise HTTPException(422, f"{item['label']} didn’t open") from None
         return {"ok": True}

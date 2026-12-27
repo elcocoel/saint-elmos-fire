@@ -18,6 +18,7 @@ from types import SimpleNamespace
 import pytest
 
 from fire_engine import connection_setup
+from fire_engine import connections as lib
 from fire_engine import desktop_platform as desktop
 
 ENGINE = Path(__file__).resolve().parents[1]
@@ -254,6 +255,34 @@ def test_a_packaged_app_opens_its_manifest_executable_outside_fire(windows, tmp_
     assert windows == [str(package / "app\\Claude.exe")]
 
 
+def test_an_apps_own_page_opens_and_without_it_the_app(windows, tmp_path, monkeypatch):
+    """Hermes' Sign in: its window at its providers, where a program answers its link."""
+    exe = tmp_path / "Hermes Agent.exe"
+    exe.write_bytes(b"MZ")
+    monkeypatch.setattr(connection_setup.desktop, "registered_app", lambda name: exe)
+    page = connection_setup.acp_agents.sign_in("hermes")["login"]["page"]
+    asyncio.run(connection_setup.open_app("hermes", page))
+    assert windows == [page] and page.startswith("hermes://")
+
+    def answered_by_nothing(target):
+        if str(target) == page:
+            raise OSError("no program for it")
+        windows.append(str(target))
+    monkeypatch.setattr(connection_setup.desktop, "launch_outside", answered_by_nothing)
+    asyncio.run(connection_setup.open_app("hermes", page))
+    assert windows == [page, str(exe)]
+
+
+def test_an_app_alias_names_its_program():
+    """The link behind ...\\Microsoft\\WindowsApps\\hermes.exe, as Windows 11 gave it."""
+    words = "NousResearch.HermesBundled_e60prshbsznhj\0NousResearch.HermesBundled_e60prshbsznhj!HermesBundled\0C:\\P\\bin\\hermes.exe\x000\0"
+    data = (3).to_bytes(4, "little") + words.encode("utf-16-le")
+    link = (0x8000001B).to_bytes(4, "little") + len(data).to_bytes(2, "little") + b"\0\0" + data
+    assert str(desktop.alias_program(link)) == "C:\\P\\bin\\hermes.exe"
+    assert desktop.alias_program((0xA000000C).to_bytes(4, "little") + link[4:]) is None  # an ordinary link
+    assert desktop.alias_program(link[:12]) is None
+
+
 @pytest.mark.usefixtures("pretended_system_has_its_chip")
 def test_install_orca_and_links_open_outside_fire(windows, tmp_path, monkeypatch):
     installer = tmp_path / "orca-windows-setup.exe"
@@ -355,5 +384,12 @@ def test_a_store_app_is_found_without_starting_powershell(tmp_path, monkeypatch)
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     monkeypatch.setattr(subprocess, "run", refuse)
     monkeypatch.setattr(subprocess, "Popen", refuse)
+    hermes = tmp_path / "WindowsApps/NousResearch.HermesBundled_1.1.0.0_x64__e60prshbsznhj"
+    (hermes / "app/resources").mkdir(parents=True)
+    packages[hermes.name] = hermes
+    assert desktop._registered_app("hermes", "win32", -2) == hermes
+    monkeypatch.setattr(lib.desktop, "registered_app", lambda app: hermes)
+    monkeypatch.setattr(lib.desktop, "for_system", lambda *, mac, windows, linux: windows)
+    assert lib._resources("hermes") == hermes / "app/resources"  # a Store package has the app in a folder of its own
     assert desktop._registered_app("codex", "win32", -2) == here
     assert desktop._registered_app("claude", "win32", -2) is None

@@ -188,7 +188,7 @@ export async function loadShortcutState(force = false): Promise<void> {
   const response = await fetch('/api/world?home=fire&kind=shortcutPreferences');
   const body = await response.json();
   const saved = body.entities?.[0]?.entity;
-  if (!response.ok || !saved) throw new Error('Fire couldn’t load its shortcuts.');
+  if (!response.ok || !saved) throw new Error('Shortcuts didn’t load');
   receiveShortcutState(saved, force);
 }
 
@@ -207,6 +207,6 @@ export async function saveShortcut(change: { platform: ShortcutPlatform; action:
     body: JSON.stringify({ operation: 'invoke', action: 'settings.shortcuts.update', arguments: change }),
   });
   const answer = await response.json();
-  if (!response.ok || !answer.ok || !answer.result?.view) throw new Error('Fire couldn’t save the shortcut.');
+  if (!response.ok || !answer.ok || !answer.result?.view) throw new Error('Shortcut not saved');
   receiveShortcutState(answer.result.view);
 }

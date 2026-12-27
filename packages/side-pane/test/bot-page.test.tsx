@@ -62,8 +62,8 @@ function text(renderer: TestRenderer.ReactTestRenderer): string {
 test("Home: the bot's header with its quiet line, Orca's empty items, and Automations with their next run", () => {
   const out = text(render('home'));
   for (const words of ['Scout', 'Idle · next 8:00 PM · Look around', 'No items yet',
-    'When Scout takes on something for you, it shows up here with what it is doing and what it needs from you.',
-    'Automations', 'Look around', '8 PM', 'Tidy memory', 'Ask Scout in chat to run something on a schedule or when something happens.']) {
+    'When Scout takes on work, it shows here.',
+    'Automations', 'Look around', '8 PM', 'Tidy memory', 'Ask Scout in chat to run something on a schedule.']) {
     assert.ok(out.includes(words), words);
   }
 });
@@ -84,7 +84,7 @@ test('in a narrow strip only the open tab keeps its title (getTopActivityBarLayo
 test("Connectors with none: the logos, Orca's words, and Add a connector opens Orca on the bot", () => {
   const calls: string[] = [];
   const renderer = render('connectors', PAGE, calls);
-  assert.ok(text(renderer).includes('Let people reach Scout in Slack, GitHub and Linear, and let it work in your Google and other apps.'));
+  assert.ok(text(renderer).includes('Let people reach Scout in Slack, GitHub and Linear, or let it use your Google apps.'));
   const add = renderer.root.find((node) => node.type === 'button' && node.props.className === 'fm-bot-button');
   act(() => add.props.onClick());
   assert.deepEqual(calls, ['orca']);
@@ -505,14 +505,14 @@ test("an item link whose item can't be read says so: a failed read offers Try ag
     let renderer!: TestRenderer.ReactTestRenderer;
     act(() => { renderer = TestRenderer.create(panel(PAGE)); });
     act(() => { openBotItemLink('busy', 4); });
-    await reads.asked[0]!.answer({ error: 'Orca did not answer.' }, 503);
-    assert.ok(text(renderer).includes("Couldn't read this item."));
+    await reads.asked[0]!.answer({ error: 'Orca didn’t answer' }, 503);
+    assert.ok(text(renderer).includes("This didn’t load"));
     act(() => { renderer.root.findByProps({ 'data-item-retry': '' }).props.onClick(); });
     await reads.asked[1]!.answer(BUSY);
     assert.ok(text(renderer).includes('First release'), 'Try again opens it');
     act(() => { openBotItemLink('busy', 99); });
-    await reads.asked[2]!.answer({ error: 'Orca has no such item.' }, 404);
-    assert.ok(text(renderer).includes("That item isn't on this computer."));
+    await reads.asked[2]!.answer({ error: 'This item is gone' }, 404);
+    assert.ok(text(renderer).includes("Not on this computer"));
     act(() => { renderer.unmount(); });
   } finally { reads.restore(); }
 });

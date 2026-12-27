@@ -179,7 +179,7 @@ class PagedHome(AcpHome):
         async with self.settings_lock:
             try:
                 if self.revision(await self.stored_settings()) != arguments.get("revision"):
-                    raise refused("Settings changed. Review the current values and try again.", 409)
+                    raise refused("Settings changed. Try again", 409)
                 for key, value in changes.items():
                     await (self.read_own(spec["clear"], {"key": key}) if value is None else
                            self.read_own(spec["save"], {"key": key, "value": value}))
@@ -200,7 +200,7 @@ class PagedHome(AcpHome):
                 known = rows_from(spec["kind"], rows, await self.read_own(rows["method"], rows.get("params")))
                 own = next((record["id"] for record in known if self.addressed(record["id"]) == target), None)
                 if own is None:
-                    raise refused(f"{self.name} does not list this any more.", 404)
+                    raise refused(f"This is gone in {self.name}", 404)
                 await self.read_own(spec["method"], {spec["target"]: own, **given})
             except UNANSWERED as exc:
                 raise refused(f"{self.name} did not save the change: {exc}"[:300], 503) from None

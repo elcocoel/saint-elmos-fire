@@ -84,7 +84,7 @@ def test_orca_that_cannot_be_reached_is_said_plainly_and_logged(caplog):
     history = Pages(OrcaUnavailable("Orca did not answer agentSession.history within 8s"), OrcaOff(NOT_OPEN))
     watch = ChatWatch("c", history)
     run(watch.poll_once())
-    assert watch.error == "Orca didn’t answer. Open Orca and its chats come back here." and "within 8s" in caplog.text
+    assert watch.error == "Orca didn’t answer. Open it" and "within 8s" in caplog.text
     run(watch.poll_once())
     assert watch.error == NOT_OPEN
 

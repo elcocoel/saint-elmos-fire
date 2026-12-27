@@ -162,13 +162,13 @@ def test_a_failed_self_check_keeps_the_box_missing_not_ready_on_its_old_receipt(
     assert mgr.wait_idle(5)
     (row,) = mgr.list()
     assert row == {"id": "kitten", "state": "failed", "bytesDone": 8000, "bytesTotal": 8000,
-                   "error": said.CHECK.format(name="Tiny"), "errorDetails": row["errorDetails"], "errorShort": "Downloaded, but it didn’t work."}
+                   "error": said.CHECK.format(name="Tiny"), "errorDetails": row["errorDetails"], "errorShort": "Downloaded, but won’t run"}
     assert "Tiny's self-check failed after the rebuild: it spoke 0.00 s" in row["errorDetails"]
     assert steps.venv_state(new, "kitten") == "ours"  # a finished venv is kept for the next try
     # Unchanged recipe digest, old receipt, a new interpreter: still not ready, and it says why.
     assert receipts.read(new, "kitten") == before and before["recipe"] == recipe.digest
     assert receipts.status(new, recipe) == receipts.Status(
-        "missing", f"{SAID} isn't set up again after the update: Download · 0 MB.")
+        "missing", f"{SAID} isn’t set up: Download · 0 MB.")
     assert receipts.status(old, recipe).state == "ready"  # the release before: its own venv, its receipt, untouched
     # The next start checks it again, on the venv already there (no rebuild), and it comes back.
     updated["uv"].calls.clear()
@@ -392,11 +392,11 @@ def test_a_restore_cancelled_before_it_runs_says_so(updated):
     mgr = downloads(updated)
     with mgr._lock:
         assert mgr.restore_venvs() == ["kitten"]
-        assert receipts.status(new, recipe).reason == f"{SAID} is setting up again after the update."
+        assert receipts.status(new, recipe).reason == f"{SAID} is setting up again"
         assert mgr.cancel("kitten") is True
     assert mgr.wait_idle(5) and updated["uv"].calls == []
     assert receipts.status(new, recipe) == receipts.Status(
-        "missing", f"{SAID} isn't set up again after the update: Download · 0 MB.")
+        "missing", f"{SAID} isn’t set up: Download · 0 MB.")
     assert mgr.restore_venvs() == ["kitten"] and mgr.wait_idle(5)  # the next start brings it back
     assert receipts.status(new, recipe).state == "ready"
 

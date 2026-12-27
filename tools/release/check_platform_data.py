@@ -49,8 +49,6 @@ OPEN_WORK = (
     # Setup's Get for Orca, to be pressed once for real: its deb, its rpm and its AppImage each open their own way.
     "installers.apps.orca.linux-x64",
     "installers.apps.orca.linux-arm64",
-    # OpenCode publishes a Windows zip and an npm package; setup knows only its bash script.
-    "installers.apps.opencode.win-x64",
     # Fire's live connection and host switch know only Orca's Mac bundle.
     "orcaHost.win-x64",
     "orcaHost.linux-x64",
@@ -392,6 +390,8 @@ class Check:
         except (OSError, ValueError, KeyError):
             self.fault("engine/connections/acp/agents.json: unreadable")
             acp = {}
+        parts = node.get("needs") or {}
+        self.system_parts(parts)
         for app, entry in node["apps"].items():
             if not isinstance(entry, dict) or not isinstance(entry.get("what"), str) or not entry["what"].strip():
                 self.fault(f"installers.apps.{app}: needs words in \"what\"")
@@ -423,6 +423,8 @@ class Check:
                     self.fault(f"{where}.mb: a size in MB")
                 if platform in self.platforms and offered and ("mb" in cell) == (where in UNMEASURED):
                     self.fault(f"{where}.mb: " + ("measured, so take it off UNMEASURED" if "mb" in cell else "setup shows an app's size beside Get on every system: measure it"))
+                self.needs(f"{where}.needs", cell.get("needs", []), parts)
+                self.needs(f"{where}.earlier.needs", cell.get("earlier", {}).get("needs", []), parts)
                 if cell.get("kind") == "script":
                     url = cell.get("url")
                     if url == "acp":
@@ -432,7 +434,6 @@ class Check:
                     if not all(isinstance(word, str) and word for word in cell.get("args", [])) \
                             or not isinstance(cell.get("seconds", 1), int):
                         self.fault(f"{where}: args are words for the script, seconds is how long it may take")
-                    self.needs(f"{where}.needs", cell.get("needs", []))
                     parsed = urlparse(url if isinstance(url, str) else "")
                     if parsed.scheme != "https" or parsed.hostname not in hosts:
                         self.fault(f"{where}: {url!r} is not an https address on a known host {hosts}")
@@ -460,8 +461,22 @@ class Check:
                 else:
                     self.fault(f"{where}: kind is script, release or desktop")
 
-    def needs(self, where, needs) -> None:
-        """What the maker's installer needs first and Fire brings (fire_engine/needed.py): each from its own maker, checked."""
+    def system_parts(self, parts) -> None:
+        """The parts of the system an app may need (installers.needs): what tells it is here, and its own maker's signed installer."""
+        for key, part in (parts or {}).items():
+            words = ("name", "maker", "run")
+            if not isinstance(part, dict) or not all(isinstance(part.get(word), str) and part[word].strip() for word in words) \
+                    or not (isinstance(part.get("libraries"), list) and part["libraries"]) or not str(part.get("from")).startswith("https://") \
+                    or not (isinstance(part.get("mb"), int) and part["mb"] > 0):
+                self.fault(f"installers.needs.{key}: its name, the libraries that tell it is here, its maker's https installer "
+                           "(from), who signed that (maker), how it runs (run) and a size in MB")
+
+    def needs(self, where, needs, parts) -> None:
+        """What an app or its installer needs first and Fire brings (fire_engine/needed.py): each from its own maker, checked."""
+        for need in needs if isinstance(needs, list) else ():
+            if isinstance(need, str) and need not in parts:
+                self.fault(f"{where}: {need!r} isn't in installers.needs")
+        needs = [need for need in needs if not isinstance(need, str)] if isinstance(needs, list) else needs
         if not isinstance(needs, list) or not all(isinstance(need, dict) for need in needs):
             self.fault(f"{where}: a list of what the installer needs")
             return

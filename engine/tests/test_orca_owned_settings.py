@@ -168,7 +168,7 @@ def test_development_folders_keep_batch_ownership_and_the_provider_key_stays_pri
     row, = read(client)["entities"]
     assert row["entity"]["values"]["opencodeGoApiKey"] == {"state": "read-only", "value": "Configured"}
     assert fields["opencodeGoApiKey"]["label"] == "OpenCode Go API Key"
-    assert "Orca desktop" in fields["opencodeGoApiKey"]["help"]
+    assert "Orca’s desktop app" in fields["opencodeGoApiKey"]["lockReason"]
     assert not save(client, row, {"opencodeGoApiKey": "scratch-secret"})["ok"]
     assert rpc.writes == []
 

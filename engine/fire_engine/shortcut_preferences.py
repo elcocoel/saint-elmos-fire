@@ -276,7 +276,7 @@ class ShortcutPreferences:
         with _LOCK:
             data = self.file_bytes()
             if signature != self.signature(data):
-                raise ValueError("Keybindings changed. Reload from Disk.")
+                raise ValueError("Shortcuts changed. Reload from Disk")
             revision = 0
             if data is not None:
                 try:
@@ -337,7 +337,7 @@ class ShortcutPreferences:
                 saved["terminalPolicy"] = change["terminalPolicy"]
             elif imported:
                 if saved["revision"] != change["expectedRevision"]:
-                    raise ValueError("Shortcuts changed. Review the import again.")
+                    raise ValueError("Shortcuts changed. Import again")
                 saved["platformBindings"].setdefault(platform, {}).update(change["imported"])
             else:
                 by_platform = saved["platformBindings"]

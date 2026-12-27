@@ -42,6 +42,17 @@ test("an approval's answers are the user's; withdrawing the request is not an an
   assert.deepEqual(openToAgents(<OrcaApprovalCard consent={consent} onAnswer={nothing} onCancel={nothing} />), ['Cancel request']);
 });
 
+test("a plan's words are the user's, and so is sending them", () => {
+  const consent = { requestId: 'plan', command: 'Finish planning?', description: 'Dig.', options: [{ value: 'allow', label: 'Yes' }, { value: 'deny', label: 'No' }] };
+  let r!: TestRenderer.ReactTestRenderer;
+  act(() => { r = TestRenderer.create(<OrcaApprovalCard consent={consent} plan="Dig." words={{ optionId: 'deny', wanted: false }} onAnswer={nothing} onWords={nothing} />); });
+  const line = () => r.root.findByType('textarea');
+  assert.equal(line().parent!.props['data-surface-human-only'], '');
+  act(() => { line().props.onChange({ target: { value: 'Dig less' } }); });
+  act(() => r.unmount());
+  assert.deepEqual(openToAgents(<OrcaApprovalCard consent={consent} plan="Dig." words={{ optionId: 'deny', wanted: false }} onAnswer={nothing} onWords={nothing} />), []);
+});
+
 test("a question's answers are the user's", () => {
   const request = { itemId: 'q', revision: 1, body: { kind: 'question', question: 'Which?', freeTextQuestionId: 'other',
     options: [{ id: 'a', label: 'One' }, { id: 'b', label: 'Two' }] } };

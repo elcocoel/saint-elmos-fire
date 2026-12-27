@@ -10,7 +10,7 @@
     "row":{"id":["id"],"title":"name","value":{"field":"value","unit":"","unitField":"unit"},"display":"display"}}],
   "vocabulary":{"statuses":{},"totals":[]},
   "states":{"noTarget":{"title":"No usage available."},"empty":{"title":"No activity recorded."},
-    "refreshing":{"title":"Loading usage…"},"failed":{"title":"Usage could not be refreshed."},"stale":{"title":"These numbers may be out of date."},
+    "refreshing":{"title":"Loading usage…"},"failed":{"title":"Didn’t refresh"},"stale":{"title":"May be out of date"},
     "unavailable":{"title":"Usage is unavailable."},"detailLoading":{"title":"Loading details…"},
     "detailEmpty":{"title":"No details."},"detailFailed":{"title":"Details are unavailable."}}
 }

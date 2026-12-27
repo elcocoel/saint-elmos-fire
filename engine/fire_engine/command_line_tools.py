@@ -162,7 +162,7 @@ def mount(app: FastAPI, *, home: Path | None = None, platform: str | None = None
         try:
             apps = await asyncio.to_thread(lambda: [registration(home, platform, ident) for ident in PROGRAMS])
         except OSError:
-            raise HTTPException(503, "Command paths couldn’t be read.") from None
+            raise HTTPException(503, "Commands didn’t load") from None
         return {"apps": apps, "platform": platform}
 
     @app.post(ROUTE)
@@ -176,7 +176,7 @@ def mount(app: FastAPI, *, home: Path | None = None, platform: str | None = None
                 row = registration(home, platform, body["app"])
                 remove = body["action"] == "remove"
                 if row["revision"] != body["revision"] or not (row["managed"] if remove else row["canRegister"]):
-                    raise HTTPException(409, "The shell command changed. Refresh status.")
+                    raise HTTPException(409, "Changed. Refresh")
                 path = Path(row["commandPath"])
                 if remove:
                     path.unlink()
@@ -187,4 +187,4 @@ def mount(app: FastAPI, *, home: Path | None = None, platform: str | None = None
             try:
                 return await asyncio.to_thread(apply)
             except OSError:
-                raise HTTPException(409, "The shell command couldn’t be changed.") from None
+                raise HTTPException(409, "Command not changed") from None

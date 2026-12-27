@@ -5,19 +5,19 @@ import Network
 /// The splash's words. Plain, one line at a time, and they don't name the app.
 enum LaunchLine {
     static let starting = "Starting…"
-    static let setup = "Setting up on this machine. This happens once."
-    static let updating = "Downloading the newest version"
-    static let offline = "Setting up needs the internet. It goes on by itself when the connection is back."
-    static let setupRetry = "Setting up didn't finish. It tries again in a moment."
-    static let setupFailed = "Setting up stopped, and Fire doesn’t recognise why. Press Try again, or copy the details and ask your AI."
-    static let failed = "Fire didn’t start, and it doesn’t recognise why. Press Try again, or copy the details and ask your AI."
+    static let setup = "First-time setup…"
+    static let updating = "Updating…"
+    static let offline = "Waiting for the internet…"
+    static let setupRetry = "Setup stopped. Trying again…"
+    static let setupFailed = "Setup stopped. Ask your AI why"
+    static let failed = "Fire didn’t start. Ask your AI why"
 
     /// Why a launch stopped before the engine ran, then what to do. The raw error is the log's, and behind Copy details.
     /// The sentences are the engine's own (engine/fire_engine/boxes/said.py at_launch), and apps/desktop/said.cjs's;
     /// engine/tests/test_setup_stopped.py compares them.
-    static let noRoom = "This computer ran out of room for Fire. Free up some space, then press Try again."
-    static let cantWrite = "Fire isn’t allowed to save files in its folder on this computer. Check the folder’s permissions, then press Try again."
-    static let damaged = "Fire’s own files are damaged or incomplete. Download Fire again and install it over this one."
+    static let noRoom = "Disk full. Free up space"
+    static let cantWrite = "Can’t save. Check Fire’s folder"
+    static let damaged = "Fire is damaged. Install it again"
     static func why(_ error: Error) -> String {
         if let port = error as? AccountPort.Failure { return port.localizedDescription }
         if error is PayloadError || error is DecodingError { return damaged }
@@ -33,7 +33,7 @@ enum LaunchLine {
     }
 
     /// While setup still tries by itself there is nothing to press: what happened, and that it goes on.
-    static func meanwhile(_ line: String) -> String { line.components(separatedBy: ". ")[0] + ". Trying again in a moment." }
+    static func meanwhile(_ line: String) -> String { line.components(separatedBy: ". ")[0] + ". Trying again…" }
 
     /// `text` with nothing of the person's in it, as said.py's clean(): the home folder is ~, and no key or signed address.
     static func clean(_ text: String, home: String = NSHomeDirectory()) -> String {

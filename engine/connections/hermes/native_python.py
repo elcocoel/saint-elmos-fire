@@ -8,6 +8,8 @@ from pathlib import Path
 import re
 import shutil
 
+from fire_engine.desktop_platform import behind_alias
+
 # Isolated like Hermes' own launcher, so nothing in the folder or the environment gets in; `pip install --user` put
 # Hermes in the user's own packages, which that leaves out.
 PACKAGES = "import os, runpy, site, sys; site.addsitedir(site.getusersitepackages()); "
@@ -27,8 +29,9 @@ BROUGHT = ("import os, runpy, site, sys; places = {places!r}; site.addsitedir(pl
 
 
 def brought(program):
-    """The command of the Hermes in the maker's desktop app, by the manifest beside its launcher's folder; None: not that one."""
-    root = Path(shutil.which(program) or program).resolve().parent.parent
+    """The command of the Hermes in the maker's desktop app, by the manifest beside its launcher's folder; None: not that one.
+    In a Store package that is the launcher itself (``call``): Windows refuses to start the Python in it."""
+    root = behind_alias(shutil.which(program) or program).resolve().parent.parent
     try:
         runtime = json.loads((root / "manifest.json").read_text(encoding="utf-8-sig"))["runtime"]
         python, *places = (root / runtime[key] for key in ("storePython", "repoDir", "sitePackages"))
@@ -36,7 +39,17 @@ def brought(program):
         return None
     if not (python.is_file() and all(place.is_dir() for place in places)):
         return None
+    if any((folder / "AppxManifest.xml").is_file() for folder in root.parents):
+        return [program]
     return [str(python), "-I", "-c", BROUGHT.format(places=[str(place) for place in places]) + SCRIPT]
+
+
+def call(command, script):
+    """The command that runs ``script`` on Hermes' Python, and the variables it needs. A launcher reads sitecustomize.py
+    beside this file first; one that doesn't says its version, and no more."""
+    if len(command) > 1:
+        return [*command, str(script)], {}
+    return [*command, "--version"], {"PYTHONPATH": str(Path(__file__).resolve().parent), "PYTHONDONTWRITEBYTECODE": "1", "FIRE_HERMES_SCRIPT": str(script)}
 
 
 def candidates(program, follow=True):

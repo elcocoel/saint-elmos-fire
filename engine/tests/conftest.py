@@ -211,8 +211,8 @@ class FakeOrcaChat:
         self.cancels.append(session_id)
         return {"ok": True, "value": dict(self.cancel_value)}
 
-    async def respond_approval(self, session_id, item_id, expected_revision, option_id) -> dict:
-        self.approvals.append((session_id, item_id, expected_revision, option_id))
+    async def respond_approval(self, session_id, item_id, expected_revision, option_id, *, words="") -> dict:
+        self.approvals.append((session_id, item_id, expected_revision, option_id, *([words] if words else [])))
         return {"ok": True, "value": {"itemId": item_id}}
 
 

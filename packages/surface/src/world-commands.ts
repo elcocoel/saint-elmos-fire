@@ -22,7 +22,7 @@ export function installWorldCommands(fetcher: typeof fetch = (input, init) => fe
         });
         const answer = await response.json().catch(() => null) as CapabilityAnswer | null;
         if (answer && typeof answer.ok === 'boolean') return { ...answer, code: answer.code ?? (answer.ok ? 'ok' : 'action_failed'), message: answer.message ?? '' };
-        return { ok: false, code: 'engine_error', message: `The engine answered ${response.status}.` };
+        return { ok: false, code: 'engine_error', message: 'That didn’t work' };
       } catch (error) {
         return { ok: false, code: 'engine_unreachable', message: error instanceof Error ? error.message : String(error) };
       }

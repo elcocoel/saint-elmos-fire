@@ -67,7 +67,7 @@ from claude_sections import (  # noqa: E402
     hook_scope, mcp_servers, plugin_rows, read_text, scheduled_tasks, skill_definitions, task_view,
 )
 
-from saint_elmo_kit import find_text, helper_chats, registry  # noqa: E402
+from saint_elmo_kit import approval_words, find_text, helper_chats, registry  # noqa: E402
 from saint_elmo_kit import usage as usage_shape  # noqa: E402
 from saint_elmo_kit.chat_files import Disk, NewestFiles, listing  # noqa: E402
 from saint_elmo_kit.chat_list import BATCH, ROOM, ChatList, Lists, Row, first_words  # noqa: E402
@@ -76,7 +76,7 @@ from saint_elmo_kit.plain_error import app_reason  # noqa: E402
 from saint_elmo_kit.extension import reduce_any  # noqa: E402
 from saint_elmo_kit.retry import retry_part  # noqa: E402
 from saint_elmo_kit.usage_days import UsageDays  # noqa: E402
-from saint_elmo_kit.tool_facts import PLAN, changes_meta, output  # noqa: E402
+from saint_elmo_kit.tool_facts import GIVEN, PLAN, WORDS, changes_meta, output  # noqa: E402
 from file_changes import done_changes, planned_changes  # noqa: E402
 from transcript import TranscriptReader, epoch, iso, text_of  # noqa: E402
 from saint_elmo_kit.host import (  # noqa: E402
@@ -114,7 +114,7 @@ BLOCKED = [CONFIG_DIR, FIRE / "homes"]  # and every app's own key folders (``key
 # The Claude desktop app's Code tab keeps one plain JSON file per chat here (title, folder, Claude Code session id,
 # settings, archived). The bridge only reads them; the app is their only writer.
 from fire_engine import desktop_platform  # noqa: E402
-from fire_engine.desktop_platform import app_data, git_program
+from fire_engine.desktop_platform import app_data, git_program, open_link
 from fire_engine import acp_dialect, connection_features, image_shrink, key_folders, mcp_registration, window_mcp
 from fire_engine.attachments import IMAGE_LIMITS
 from fire_engine.mcp_inventory import claude_managed_folder
@@ -328,6 +328,7 @@ class Chat:
     draining: bool = False
     drained: asyncio.Event = field(default_factory=asyncio.Event)
     waiters: dict = field(default_factory=dict)  # toolCallId / requestId -> Future
+    pages: dict = field(default_factory=dict)  # (server, its id of a page it asked for) -> requestId
     background: dict = field(default_factory=dict)  # task id -> work id
     paused: str | None = None
     status_word: str = "idle"
@@ -508,7 +509,7 @@ class ClaudeCodeHome:
                 rows.extend({"kind": "backgroundAgentGroup", "id": key, "fields": fields}
                             for key, fields in background_agent_groups(sessions))
             except (ValueError, OSError, TimeoutError, TypeError):
-                unavailable.append({"source": "claude agents --json --all", "reason": "Background agents are unavailable."})
+                unavailable.append({"source": "claude agents --json --all", "reason": "Background agents didn’t load"})
         chat_id = params.get("chat") or ""
         prefix = f"{self.home_id}~"
         if kinds & {"sessionCheckpoint", "sessionPlan", "sessionUsage"} and chat_id.startswith(prefix):
@@ -533,7 +534,7 @@ class ClaudeCodeHome:
             try:
                 rows.extend({"kind": "usageReport", "id": key, "fields": fields} for key, fields in await self.usage_days.reports())
             except TimeoutError:
-                unavailable.append({"source": "Usage", "reason": "Claude Code's chats are still being counted."})
+                unavailable.append({"source": "Usage", "reason": "Still counting…"})
         workspace = params.get("workspace")
         folder = self.section_folder(workspace) if workspace else None
         if kinds & {"profile", "agentSkill"}:
@@ -574,7 +575,7 @@ class ClaudeCodeHome:
                 rows.extend({"kind": "plugin", "id": f"{self.home_id}~{key}", "fields": fields}
                             for key, fields in plugin_rows(inventory, markets))
             except (ValueError, OSError, TimeoutError, TypeError):
-                unavailable.append({"source": "claude plugin list", "reason": "Claude Code plugins are unavailable."})
+                unavailable.append({"source": "claude plugin list", "reason": "Plugins didn’t load"})
         if "automation" in kinds and folder is not None:
             found = await asyncio.to_thread(lambda: list(scheduled_tasks(folder)))
             rows.extend({"kind": "automation", "id": f"{workspace}:{key}",
@@ -1526,6 +1527,9 @@ class ClaudeCodeHome:
         async def can_use_tool(name, tool_input, ctx):
             return await self._permission(chat, name, tool_input, ctx)
 
+        async def on_elicitation(request):
+            return await self._server_asks(chat, request)
+
         async def ask_every_command(input_data, tool_use_id, context):
             if chat.settings.get("permissions") == "ask":
                 return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask",
@@ -1539,7 +1543,7 @@ class ClaudeCodeHome:
             cwd=str(chat.folder), cli_path=self.cli, model=None if model in (None, "default") else model,
             permission_mode=self._sdk_mode(settings.get("permissions") or "default"),
             resume=chat.cli_session if resume else None, session_id=None if resume else chat.cli_session,
-            include_partial_messages=True, can_use_tool=can_use_tool,
+            include_partial_messages=True, can_use_tool=can_use_tool, on_elicitation=on_elicitation,
             hooks={"PreToolUse": [HookMatcher(matcher="Bash", hooks=[ask_every_command])]},
             # the process that only reads the models runs bare; chats your user starts load their own Claude Code settings, like any chat
             setting_sources=[] if chat.check else ["user", "project", "local"],
@@ -1801,6 +1805,8 @@ class ClaudeCodeHome:
             "task_started", "task_updated", "task_progress", "task_notification",
         ):
             observe_task(self.host, chat.session, msg.data, now_ms())
+        if isinstance(msg, SystemMessage) and msg.subtype == "elicitation_complete":  # also after the turn that asked
+            return self._page_finished(chat, msg.data)
         if chat.draining:
             if isinstance(msg, ResultMessage):
                 self._drained(chat)
@@ -2053,21 +2059,24 @@ class ClaudeCodeHome:
             return await self._question(chat, turn, call_id, tool_input)
         tc = self._tool(chat, turn, call_id, name)
         tc.input = tool_input or tc.input
-        display, invocation, _ = describe_tool(name, tc.input)
+        _, invocation, _ = describe_tool(name, tc.input)
         rules = [s for s in (ctx.suggestions or []) if getattr(s, "type", None) == "addRules"]
-        options = [{"id": "allow", "label": "Yes", "kind": "approve", "group": 0},
-                   {"id": "allowSession", "label": self._always_label(name, rules), "kind": "approve", "group": 1},
-                   {"id": "deny", "label": "No, and tell Claude what to do differently", "kind": "deny", "group": 0},
-                   {"id": "denyStop", "label": "No, and stop", "kind": "deny", "group": 1}]
+        plan = str(tc.input.get("plan") or "").strip() if name == "ExitPlanMode" else ""
+        options = [{"id": "allow", "label": approval_words.ALLOW, "kind": "approve", "group": 0},
+                   {"id": "allowSession", "label": approval_words.SESSION, "kind": "approve", "group": 1},
+                   # the card's line takes the words (WORDS), so the no says only that
+                   {"id": "deny", "label": approval_words.KEEP_PLANNING if plan else approval_words.DENY, "_meta": {WORDS: "optional"}, "kind": "deny", "group": 0},
+                   {"id": "denyStop", "label": approval_words.STOP, "kind": "deny", "group": 1}]
         tc.changes = await asyncio.to_thread(planned_changes, name, tc.input, chat.folder)
         if chat.turn is not turn or chat.draining:  # stopped while the file was read
             return PermissionResultDeny(message="The turn was stopped.", interrupt=True)
         tc.ready = True
-        plan = str(tc.input.get("plan") or "").strip() if name == "ExitPlanMode" else ""
         meta = {**changes_meta(tc.changes), **({PLAN: True} if plan else {})}
+        if not meta:
+            meta[GIVEN] = tc.input  # the row's words are cut; the user sees all of it before they say yes
         self._emit(chat, {"type": "chat/toolCallReady", "turnId": turn.id, "toolCallId": call_id,
                           "invocationMessage": invocation, "toolInput": plan or invocation, **({"_meta": meta} if meta else {}),
-                          "confirmationTitle": ctx.title or (f"{display}?" if plan else f"{display}: {invocation}?"), "options": options})
+                          "confirmationTitle": approval_words.title(name, ctx.title or name, tc.changes), "options": options})
         self._sync_status(chat)
         answer = await self._wait(chat, call_id)
         if answer is None:
@@ -2083,15 +2092,10 @@ class ClaudeCodeHome:
             return PermissionResultAllow()
         tc.denied = True
         reason = answer.get("reasonMessage") or answer.get("userSuggestion")
+        if plan and choice == "deny":
+            return PermissionResultDeny(message="The user asked you to keep planning" + (f" and said: {reason}" if reason else "."))
         return PermissionResultDeny(message=f"The user said no{': ' + reason if reason else '.'}",
                                     interrupt=choice == "denyStop")
-
-    @staticmethod
-    def _always_label(name: str, rules: list) -> str:
-        contents = [r.rule_content for s in rules for r in (s.rules or []) if getattr(r, "rule_content", None)]
-        if contents:
-            return "Yes, and don't ask again this session for " + ", ".join(contents[:2])
-        return f"Yes, and don't ask again this session for {name}"
 
     async def _question(self, chat: Chat, turn: Turn, call_id: str, tool_input: dict):
         tc = self._tool(chat, turn, call_id, "AskUserQuestion")
@@ -2111,11 +2115,7 @@ class ClaudeCodeHome:
         answer = await self._wait(chat, call_id)
         if answer is None or answer.get("response") != "accept":
             return PermissionResultDeny(message="The user did not answer the question.", interrupt=answer is None)
-        drafts = {}
-        for part in (self.state(chat).get("activeTurn") or {}).get("responseParts") or []:
-            if part.get("kind") == "inputRequest" and part["request"].get("id") == call_id:
-                drafts = part["request"].get("answers") or {}
-        given = {**drafts, **(answer.get("answers") or {})}
+        given = self._given(chat, call_id, answer)
         answers = {}
         for i, q in enumerate(asked):
             a = given.get(f"q{i}") or {}
@@ -2130,6 +2130,51 @@ class ClaudeCodeHome:
                 text = ", ".join(a.get("freeformValues") or []) or "(skipped)"
             answers[q.get("question") or f"q{i}"] = text
         return PermissionResultAllow(updated_input={**tool_input, "answers": answers})
+
+    def _asked_part(self, chat: Chat, key: str) -> dict:
+        """The question ``key`` in the running turn; {} when it isn't there."""
+        return next((part for part in (self.state(chat).get("activeTurn") or {}).get("responseParts") or []
+                     if part.get("kind") == "inputRequest" and part["request"].get("id") == key), {})
+
+    def _given(self, chat: Chat, key: str, answer: dict) -> dict:
+        """The user's answers: those that came with the last one, and those given before it."""
+        return {**((self._asked_part(chat, key).get("request") or {}).get("answers") or {}), **(answer.get("answers") or {})}
+
+    async def _server_asks(self, chat: Chat, request: dict) -> dict:
+        """A connected server asks the user something, or wants them on a page: the shared cards (acp_dialect), and what MCP
+        calls the answer. "cancel" when nobody saw it: the turn stopped, or the card can't show what the server wants."""
+        server, page = request.get("mcp_server_name"), request.get("elicitation_id")
+        asked = acp_dialect.form_question({"mode": request.get("mode") or "form", "message": request.get("message"),
+                                           "requestedSchema": request.get("requested_schema"), "url": request.get("url"),
+                                           "elicitationId": page}, {})
+        if asked is None:
+            logger.warning("a question of the server %s can't be shown: %s", server, json.dumps(request)[:2000])
+            return {"action": "cancel"}
+        if chat.draining or chat.closed or chat.check:
+            return asked.cancel
+        turn, key = self._active(chat), f"question-{uuid.uuid4().hex[:12]}"
+        if asked.page:
+            chat.pages[(server, page)] = key
+        self._emit(chat, {"type": "chat/inputRequested", "turnId": turn.id, "request": {"id": key, **asked.request}})
+        self._sync_status(chat)
+        try:
+            action = await self._wait(chat, key)
+            if action is not None:
+                action = {**action, "answers": self._given(chat, key, action)}
+        finally:
+            part = self._asked_part(chat, key)
+            if part and not part.get("response"):  # taken back by the server, or stopped: the card says so
+                self._emit(chat, {"type": "chat/inputCompleted", "requestId": key, "response": "cancel"})
+                self._sync_status(chat)
+            if turn.unsolicited and not turn.tools and not turn.parts and not chat.waiters:
+                self._finish(chat, turn, None)  # nothing else happens in it: the question was all of it
+        return await asked.reply(action, open_link)
+
+    def _page_finished(self, chat: Chat, told: dict) -> None:
+        """The user is through with a page a server asked for: its request says so."""
+        key = chat.pages.pop((told.get("mcp_server_name"), told.get("elicitation_id")), None)
+        if key is not None and chat.chat in self.host.states:
+            self._emit(chat, {"type": "x-saint-elmo/pageFinished", "requestId": key, "completedAt": now_ms()})
 
     async def _wait(self, chat: Chat, key: str):
         future = asyncio.get_running_loop().create_future()
@@ -2680,14 +2725,13 @@ class ClaudeCodeHome:
                                              linux=lambda: desktop_platform.open_outside("xdg-open", "claude://"))
         if await opened() != 0:
             raise extension_error(NOT_FOUND, desktop_platform.for_system(
-                mac="The Claude app could not be opened on this Mac.", windows="The Claude app could not be opened.",
-                linux="The Claude app could not be opened."), "saint-elmo/unavailable")
-        hints = {"settings": "Claude is in front: its settings are under Claude › Settings.",
-                 "sign-in": "Claude is in front: sign in there.",
-                 "add-project": "Claude is in front: start a new Code chat there and pick the folder."}
-        hint = hints.get(action) or (f"Claude is in front: pick “{target.title}” in the Code tab's sidebar (Claude "
-                                     "can't select a chat for another program)." if target is not None else
-                                     "Claude is in front.")
+                mac="The Claude app didn’t open", windows="The Claude app didn’t open",
+                linux="The Claude app didn’t open"), "saint-elmo/unavailable")
+        hints = {"settings": "See Claude › Settings",
+                 "sign-in": "Sign in there",
+                 "add-project": "Start a Code chat there"}
+        hint = hints.get(action) or (f"Pick “{target.title}” in the Code tab" if target is not None else
+                                     "Claude is open")
         return {"ok": True, "action": action, "selected": None, "hint": hint}
 
     async def x_upload_start(self, conn: Conn, params: dict) -> dict:

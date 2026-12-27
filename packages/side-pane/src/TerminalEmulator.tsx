@@ -410,7 +410,7 @@ export function TerminalEmulator({ home, handle, title, focused, hidden, findReq
       const place = callbacks.current.workspace;
       // Fire's file viewer shows a workspace's files; Orca opens a path outside it in its editor too (not built here).
       if (!resolved || !root || !place || !isPathInsideWorktree(resolved.absolutePath, root)) {
-        say('Opens files in this workspace only.');
+        say('Not in this workspace');
         return;
       }
       const relative = toWorktreeRelativePath(resolved.absolutePath, root);

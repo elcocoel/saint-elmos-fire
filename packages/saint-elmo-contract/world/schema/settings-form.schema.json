@@ -113,7 +113,8 @@
         "unified": {"enum": ["mcp", "notifications", "terminal"]},
         "access": {"enum": ["read-only", "batch"]},
         "platform": {"const": "windows"},
-        "presentation": {"enum": ["segments", "picker", "shell-arguments", "development-folders", "host-locations"]},
+        "effortField": {"type": "string", "minLength": 1, "description": "With presentation model: the choice that is this model's effort. It is chosen in the model's own picker, not on a row of its own."},
+        "presentation": {"enum": ["segments", "picker", "model", "shell-arguments", "development-folders", "host-locations"]},
         "stacked": {"const": true},
         "wide": {"const": true},
         "detailFor": {"type": "string", "minLength": 1},
@@ -143,6 +144,8 @@
          "then": {"properties": {"kind": {"enum": ["choice", "list"]}}}},
         {"if": {"required": ["presentation"], "properties": {"presentation": {"enum": ["shell-arguments", "development-folders", "host-locations"]}}},
          "then": {"properties": {"kind": {"const": "list"}}}},
+        {"if": {"required": ["presentation"], "properties": {"presentation": {"const": "model"}}},
+         "then": {"properties": {"kind": {"const": "choice"}}}, "else": {"not": {"required": ["effortField"]}}},
         {"if": {"properties": {"kind": {"const": "handoff"}}}, "then": {"required": ["instruction"], "not": {"required": ["default"]}}, "else": {"not": {"anyOf":[{"required":["instruction"]},{"required":["launch"]}]}}}
       ]
     },

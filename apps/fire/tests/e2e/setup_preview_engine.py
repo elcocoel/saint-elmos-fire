@@ -219,7 +219,7 @@ class PreviewSetup(routes.ConnectionSetup):
                    "reason": "", "builtIn": True}
             return row if state == "connected" else {**row, "action": "joining", "reason": "Connecting to the app."}
         if state == "signed-in":
-            reason = "Use this agent in Fire." if key in connection_setup.ACP_AGENTS else "Bring your chats here."
+            reason = "Use this agent in Fire." if key in connection_setup.ACP_AGENTS else "Bring your chats here"
             return {**self._row(key, "connect", reason)}
         if state == "installing":
             return self._row(key, "installing", "Installing.")

@@ -28,7 +28,7 @@ const PROVIDER_DISPLAY_NAMES: Readonly<Record<string, string>> = {
   kimi: 'Kimi',
   antigravity: 'Antigravity',
   minimax: 'MiniMax',
-  grok: 'Grok',
+  grok: 'Grok Build',
   zcode: 'ZCode',
   cursor: 'Cursor',
   muse: 'Muse'

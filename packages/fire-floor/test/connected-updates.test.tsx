@@ -23,5 +23,20 @@ test('the table lists every installed app, connected or not, and the copies anot
   const words = JSON.stringify(view.toJSON());
   assert.deepEqual(APPS.map(({ name }) => name).filter((name) => words.includes(`"${name}"`)),
     ['Codex CLI', 'GitHub Copilot', 'Gemini CLI', 'Codex, kept by Hermes'], 'all but the one that is not installed');
-  assert.match(words, /The apps installed on this machine/);
+});
+
+test('an app that is the newest is up to date; only one with a newer version waiting is held', async (t) => {
+  const before = globalThis.fetch;
+  const apps = [app('pi', 'pi', 'Pi', { installed: { version: '1.12.0' } }), app('codex', 'codex', 'Codex CLI', { installed: { version: '1.9.0' } }),
+    app('hermes', 'hermes', 'Hermes', { hold: 'external', installed: { version: '2.0.0' } }), app('goose', 'goose', 'goose', { reason: 'why' })];
+  globalThis.fetch = (async (url: string) => Response.json(String(url).endsWith('/latest')
+    ? { versions: { pi: '1.12.0', codex: '1.12.0', hermes: '1.9.9', goose: null } } : String(url).endsWith('/servers') ? { servers: [] } : { apps })) as typeof fetch;
+  let view!: TestRenderer.ReactTestRenderer;
+  await act(async () => { view = TestRenderer.create(<ConnectedUpdates navigation={null} />); });
+  await act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+  t.after(() => { act(() => view.unmount()); globalThis.fetch = before; });
+  const words = JSON.stringify(view.toJSON());
+  assert.equal(words.match(/"Up to date"/g)?.length, 2);
+  assert.equal(words.match(/"Held"/g)?.length, 1);
+  assert.doesNotMatch(words, /Outside Fire/);
 });

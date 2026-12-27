@@ -51,6 +51,7 @@ from saint_elmo_kit.chat_list import BATCH, FIND, OLDER, WALK, matches
 from saint_elmo_kit.helper_chats import is_helper, under
 from saint_elmo_kit.start_reason import START_SAID
 
+from fire_engine.boxes.said import why
 from fire_engine import acp_agents, desktop_platform, window_mcp, worker_process
 from fire_engine.boxes.said import about, clean
 from fire_engine.fire_folder import fire_folder
@@ -534,6 +535,8 @@ class Homes:
         self._steps: dict[str, asyncio.Task] = {}
         self._ending: dict[str, asyncio.Task] = {}
         self._stepped = asyncio.Event()
+        #: The bridges of an earlier engine whose end is listened for, by pid (a bridge this engine started: _watch_exit).
+        self._listening: dict[int, asyncio.Task] = {}
         #: The engine's door, given to every bridge it starts: the chats they start reach Fire's window through it, as
         #: MCP tools (fire_engine/window_mcp.py). None: no door (tests of the homes alone).
         self.surface_url: str | None = None
@@ -563,7 +566,8 @@ class Homes:
     async def close(self) -> None:
         """Stop the bridges this engine started, or, when a restart for an update is armed (``arm_handoff``), leave
         them running for the next engine: only the links close. A plain Quit stops them, as before."""
-        tasks = [task for task in (self._task, self._registry_watch, *self._steps.values()) if task is not None]
+        tasks = [task for task in (self._task, self._registry_watch, *self._steps.values(), *self._listening.values())
+                 if task is not None]
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
@@ -619,15 +623,19 @@ class Homes:
         proof = handoff.proven(record)
         if proof is None:
             home.adoption_pending = True
+            self._hear_end(record["pid"])
             return  # alive, but its group and start couldn't be read just now: looked at again on the next tick
         if not proof:
             handoff.remove_owner(self.homes_dir, home.id, record.get("pid"))
             return
         if handoff.other_engine_alive(record):
             home.adoption_pending = True
+            self._hear_end(record["pid"])
             return  # its engine is still running (shutting down, or a second engine on this folder): not ours yet
         if record.get("engine") == os.getpid() and not record.get("leftRunningAt"):
             return  # this process's own, still run by another watcher here (tests run several): not handed over
+        if record.get("stoppingAt"):
+            return await self._see_out(home, record)
         changed = handoff.runtime_changed(record)
         if changed:
             logger.warning("homes: %s's bridge (pid %s) is stopped, not taken over: %s", home.id, record.get("pid"),
@@ -635,8 +643,25 @@ class Homes:
             home.adopted = record
             await self._stop_bridge(home)
             return
-        kept = {key: value for key, value in record.items() if key not in ("leftRunningAt", "handoffUntil")}
-        home.adopted = handoff.write_owner(self.homes_dir, home.id, {**kept, "adoptedAt": handoff.now_iso()})
+        now = None
+        deadline = time.monotonic() + LOOK_S
+        while time.monotonic() < deadline:
+            with registry.records_held(self.homes_dir) as held:  # nothing in here waits: the bridge may want it now
+                if held:
+                    now = handoff.read_owner(self.homes_dir, home.id)
+                    if now == record:
+                        kept = {key: value for key, value in record.items()
+                                if key not in ("leftRunningAt", "handoffUntil")}
+                        home.adopted = handoff.write_owner(self.homes_dir, home.id,
+                                                           {**kept, "adoptedAt": handoff.now_iso()})
+                    break
+            await asyncio.sleep(0.02)  # this bridge, or another app's, is at the records: they need a moment
+        if home.adopted is None:
+            if now is not None and now.get("stoppingAt") and now.get("pid") == record["pid"]:
+                return await self._see_out(home, now)  # it decided to stop since the look above
+            home.adoption_pending = True  # another engine's since, or held for long: looked at again
+            return
+        self._hear_end(record["pid"])
         current = handoff.code_digest(self.library, home.id, home.entry)
         # Older code, or the same code run from another release folder (a record from before folders were kept names
         # none): either way it is swapped once idle, so every bridge runs from the current release.
@@ -645,6 +670,33 @@ class Homes:
         home.idle_since = None
         logger.info("homes: %s's bridge (pid %s) carries on from the earlier engine%s", home.id, record.get("pid"),
                     "; it runs from an older release, so it is swapped once its chats are idle" if home.stale else "")
+
+    async def _see_out(self, home: Home, record: dict) -> None:
+        """A bridge that says it stops (its engine was gone) isn't taken over. Its app gets a new one the moment it has
+        ended, never beside it: it ends itself within 3 s, and is stopped as any other when it doesn't."""
+        logger.info("homes: %s's bridge (pid %s) is stopping: a new one starts after it", home.id, record["pid"])
+        self._show(home, "starting", "")
+        await self._drop_link(home)
+        await self._adopted_exit(record["pid"], 3)
+        await self._stop_bridge(Home(home.id, adopted=record))
+        home.adoption_pending = handoff.proven(record) is not False
+
+    def _hear_end(self, pid: int) -> None:
+        """Wake the watcher when a bridge an earlier engine started ends, whatever ended it. It is no child of this
+        engine, and its live file is gone before it is: without this nothing says so until the next repair look."""
+        async def listen() -> None:
+            with exit_notification(pid) as exited:
+                if exited is not None:
+                    await exited.wait()
+                    await self._exited(lambda: registry.pid_alive(pid), 1)  # its pid can answer a moment longer
+                else:
+                    while registry.pid_alive(pid):
+                        await asyncio.sleep(LOOK_S)
+            self._wake.set()
+
+        if pid not in self._listening:
+            self._listening[pid] = task = asyncio.create_task(listen(), name=f"bridge-end-{pid}")
+            task.add_done_callback(lambda _: self._listening.pop(pid, None))
 
     async def _retire_left_behind(self) -> None:
         """A bridge left running for an app whose entry is gone since (its agent removed it): stopped, once proven."""
@@ -747,6 +799,8 @@ class Homes:
         future.extend(max(0.001, left) for home_id in self.homes if (left := self.order.waits_in_line(home_id)) is not None)
         if any(home.link is None or home.stale or home.adoption_pending for home in self.homes.values()):
             future.append(self.tick_s)  # external launches and older bridges can have incomplete events
+        if any(home.link is None and home.adoption_pending for home in self.homes.values()):
+            future.append(LOOK_S)  # its app has no bridge until this one is taken over or gone
         return min(future) if future else None
 
     async def _follow_registry(self) -> None:
@@ -871,6 +925,8 @@ class Homes:
             recipe = entry.get("recipe")
             if recipe is None:
                 return self._show(home, "waiting", "unfinished", "No bridge yet: no live file, and no recipe to start one.")
+            if home.adoption_pending:  # an earlier engine's bridge still runs and isn't ours yet: never a second one
+                return self._show(home, "starting", "")
             why, detail = self._unrunnable(home, recipe, entry_file)
             if why:
                 return self._show(home, "waiting", why, detail)
@@ -1084,6 +1140,7 @@ class Homes:
         finally:
             os.close(log)
         logger.info("homes: started %s's bridge (pid %s)", home.id, home.proc.pid)
+        home.next_link, home.link_retries = 0.0, 0  # the wait was for the bridge before it
         ready = asyncio.Event()
         home.exited = self._watch_exit(home.proc, ready)
         self._bridge_ready[home.id] = ready
@@ -1162,7 +1219,7 @@ class Homes:
                 await asyncio.wait_for(exited.wait(), timeout)
             except TimeoutError:
                 return False
-            return True
+            return await self._exited(lambda: registry.pid_alive(pid), 1)  # its pid can answer a moment longer
 
     async def _stop_bridge(self, home: Home) -> None:
         """Stop the bridge this engine started, or took over: its whole group (it leads its own session)."""
@@ -1238,7 +1295,7 @@ class Homes:
             if channel:
                 link.setup_channels.add(channel)
         except Exception as exc:  # noqa: BLE001 - the card says so, the watcher goes on
-            return {"title": "", "readOnly": True, "messages": [], "error": str(exc)[:200]}
+            return {"title": "", "readOnly": True, "messages": [], "error": why(exc, "Couldn’t show this chat")}
         page = page_of(chat, 400)
         messages = [{"role": (i["body"].get("role") or ""), "text": "".join(b.get("text") or "" for b in i["body"].get("blocks") or [])[:2000]}
                     for i in page["items"] if i["body"].get("kind") == "message" and i["body"].get("role") in ("user", "assistant")]

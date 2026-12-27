@@ -102,7 +102,7 @@ export function WorkspaceActions({ workspace, path, preferAgent, launchCommand, 
     setConfirmDelete(undefined);
     setDeleting(true);
     try { await onDelete(workspace); }
-    catch { lifecycle.notify?.('Workspace couldn’t be deleted.'); menuTrigger.current?.focus(); }
+    catch { lifecycle.notify?.('Not deleted'); menuTrigger.current?.focus(); }
     finally { setDeleting(false); }
   };
   return (
@@ -206,7 +206,7 @@ export function ClosedFold({
         style={depthStyle(depth)}
         aria-expanded={open}
         data-older-fold=""
-        title={lifecycle.previewClosed ? `Chats closed${where}. Click one to preview its history.` : `Chats closed${where}; their history is kept. Click one to reopen it.`}
+        title={lifecycle.previewClosed ? `Closed${where}. Click to preview` : `Closed${where}. Click to reopen`}
         onClick={() => toggle()}
       >
         {caret}
@@ -229,7 +229,7 @@ export function ClosedFold({
             title={[
               title,
               `${agentName(agentOf(chat.sessionId, chat.agent))} · closed${age ? ` · ${age}` : ''}${chat.messageCount ? ` · ${chat.messageCount} messages` : ''}`,
-              chat.selectable ? (lifecycle.previewClosed ? 'Click to preview' : 'Click to reopen (history intact)') : 'Not reopenable on this instance (outside FIRE_ALLOWED_CHATS)',
+              chat.selectable ? (lifecycle.previewClosed ? 'Click to preview' : 'Click to reopen') : 'Not reopenable on this instance (outside FIRE_ALLOWED_CHATS)',
             ].join('\n')}
             onClick={(event) => {
               event.currentTarget.blur();
@@ -291,7 +291,7 @@ export function HiddenFold({
         data-depth={depth}
         style={depthStyle(depth)}
         aria-expanded={open}
-        title="Chats hidden here; they keep running. Click one to bring it back into a pane."
+        title="Hidden, still running. Click to show"
         onClick={(event) => {
           event.currentTarget.blur();
           toggle();
@@ -319,7 +319,7 @@ export function HiddenFold({
             title={[
               title,
               `${agentName(agentOf(chat.sessionId, chat.agent))} · hidden here, still running · ${STATE_WORDS[state]}${age ? ` · ${age}` : ''}`,
-              chat.selectable ? 'Click to bring it back into a pane' : 'Not selectable on this instance (outside FIRE_ALLOWED_CHATS)',
+              chat.selectable ? 'Click to show' : 'Not selectable on this instance (outside FIRE_ALLOWED_CHATS)',
             ].join('\n')}
             onClick={(event) => {
               event.currentTarget.blur();

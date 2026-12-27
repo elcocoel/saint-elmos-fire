@@ -82,7 +82,7 @@ for (const engine of ['chromium', 'webkit']) {
       });
       assert.equal(touched, 0, name);
 
-      for (const [line, share, text] of [['Starting', 0.42, 'Starting · 42%'], ['Downloading the newest version', null, null],
+      for (const [line, share, text] of [['Starting', 0.42, 'Starting · 42%'], ['Updating…', null, null],
         ["It didn't start on this machine. Try again, or show the logs.", null, null], ['', null, null]]) {
         await say(line, share);
         const now = await page.evaluate(look);

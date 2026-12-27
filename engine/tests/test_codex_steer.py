@@ -87,7 +87,7 @@ def test_a_turn_codex_stopped_in_says_so_and_keeps_what_it_said(root):  # noqa: 
 
     working, state, outcome, said = _read(root, crash)
     assert not working and (state, outcome) == ("failed", "failure")
-    assert "Working." in said and "Codex stopped before it finished this turn." in said
+    assert "Working." in said and "Codex stopped" in said
 
 
 def test_what_waited_when_fire_closed_waits_paused_when_it_opens_again(root):  # noqa: F811

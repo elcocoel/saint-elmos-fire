@@ -261,14 +261,14 @@ func testLaunchLines() {
     precondition(LaunchLine.plain("Getting Python ready") == LaunchLine.setup)
     precondition(LaunchLine.plain("Getting the voice engine ready") == LaunchLine.setup)
     precondition(LaunchLine.plain("Starting…") == "Starting…")
-    let (text, share) = LaunchLine.split("Setting up on this machine. This happens once. 42%")
+    let (text, share) = LaunchLine.split("First-time setup… 42%")
     precondition(text == LaunchLine.setup && share == 0.42)
-    precondition(LaunchLine.split("Setting up on this machine. This happens once. 100%").1 == 1)
+    precondition(LaunchLine.split("First-time setup… 100%").1 == 1)
     precondition(LaunchLine.split("Starting…").1 == nil && LaunchLine.split("Up 420%").1 == nil)
     for line in [LaunchLine.starting, LaunchLine.setup, LaunchLine.updating, LaunchLine.offline, LaunchLine.setupRetry] {
         precondition(!line.contains("Fire") && !line.contains("Python") && !line.contains("port"))
     }
-    precondition(LaunchLine.meanwhile(LaunchLine.noRoom) == "This computer ran out of room for Fire. Trying again in a moment.")
+    precondition(LaunchLine.meanwhile(LaunchLine.noRoom) == "Disk full. Trying again…")
     let raw = "error at /Us" + "ers/someone/Library/x and /private/me/y, https://u:" + "p@pypi.org/six?sig=abc token=abcdef"
     precondition(LaunchLine.clean(raw, home: "/private/me") == "error at ~/Library/x and ~/y, https://pypi.org/six token=(removed)", LaunchLine.clean(raw, home: "/private/me"))
     // A launch that stops says why, never the system's own words.

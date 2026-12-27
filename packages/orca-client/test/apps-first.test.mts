@@ -31,9 +31,9 @@ test('an engine that does not know the order, or is gone, breaks nothing', async
 
 test('"Continue in terminal" says why it cannot work, in one sentence', () => {
   const row = (id: string, state: string, reason?: string) => ({ id, state, reason }) as never;
-  assert.match(noTerminalReason('codex~chat', [row('orca', 'connected')])!, /only in Orca’s own chats\.$/);
+  assert.match(noTerminalReason('codex~chat', [row('orca', 'connected')])!, /^Only for Orca’s own chats$/);
   assert.equal(noTerminalReason('a-chat', [row('orca', 'connected')]), null);
   assert.equal(noTerminalReason('a-chat', [row('orca', 'unreachable', 'Orca isn’t open.')]), 'Orca isn’t open.');
-  assert.equal(noTerminalReason('a-chat', [row('orca', 'unreachable')]), 'Orca isn’t connected.');
+  assert.equal(noTerminalReason('a-chat', [row('orca', 'unreachable')]), 'Orca isn’t connected');
   assert.equal(noTerminalReason('a-chat', []), null, 'before the apps are known nothing is greyed');
 });

@@ -20,7 +20,7 @@
     {"id": "close", "label": "Close terminal", "command": "terminals.opencode.close",
       "slot": "row-menu", "target": {"kind": "row"}, "onResult": "refresh"}
   ],
-  "states": {"loading": "Loading terminals…", "empty": "No terminals in this session.", "noMatches": "No matching terminals.",
-    "unavailable": "OpenCode terminals are unavailable.", "previewEmpty": "Select a terminal to open it.",
+  "states": {"loading": "Loading terminals…", "empty": "No terminals", "noMatches": "No matching terminals.",
+    "unavailable": "Didn’t load", "previewEmpty": "Select a terminal to open it.",
     "actionFailed": "Could not complete the terminal action.", "noChat": "Open an OpenCode session to use its terminals."}
 }

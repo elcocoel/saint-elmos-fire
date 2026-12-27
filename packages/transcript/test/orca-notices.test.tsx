@@ -587,3 +587,36 @@ test("Orca's item mail (sender orca:items) is an Item update with the to-do mark
     messages: [...from.orchestration.messages, { messageId: 'm2', runId: 'r', from: 'term_worker' }] } })!;
   assert.equal(agentMessageHeading(mixed, { blocks: [] }), 'generic');
 });
+
+// ─── The user's words beside an answer ──────────────────────────────────
+
+test("the words that went with a no stay under what they were about; an answer without words draws no row", () => {
+  const options = [{ id: 'allow', label: 'Approve plan', intent: 'allow_once' }, { id: 'deny', label: 'Keep planning', intent: 'reject_once' }];
+  const approval = (fields: Record<string, unknown>, resolution: Record<string, unknown> = {}) => item({ kind: 'approval', title: 'Run a command?', options,
+    resolution: { state: 'resolved', selectedOptionId: 'deny', feedback: 'Move it\nto old', ...resolution }, ...fields });
+  const command = noticeOfItem(approval({ toolName: 'Bash', detail: JSON.stringify({ command: 'rm notes.md' }) }))!;
+  assert.deepEqual(command.request, { heading: 'You denied', recipient: 'Bash', subject: 'rm notes.md', icon: 'refused' });
+  const drawn = render(<OrcaNoticeRow notice={command} />);
+  assert.equal(byClass(drawn, 'fm-notice-answer-words')[0]!.children.join(''), 'Move it\nto old');
+  assert.equal(noticeOfItem(approval({ detail: 'rm notes.md\nls' }))!.request!.subject, 'rm notes.md');
+  assert.equal(noticeOfItem(approval({ detail: 'rm notes.md' }))!.request!.recipient, 'Run a command?');
+  const plan = noticeOfItem(approval({ subject: { kind: 'plan', text: 'Dig.' }, detail: 'Dig.' }))!;
+  assert.deepEqual(plan.request, { heading: 'You answered', recipient: 'Keep planning', subject: '', icon: 'refused' });
+  assert.equal(noticeOfItem(approval({}, { feedback: undefined })), null);
+  assert.equal(noticeOfItem(approval({}, { state: 'pending' })), null);
+});
+
+test('a page the user opened says when they are through with it, and nothing before', () => {
+  const page = (subject: object, resolution: object = { state: 'resolved', selectedOptionId: 'open' }, description = 'Sign in to Notes') =>
+    noticeOfItem(item({ kind: 'approval', title: 'Sign-in requested', description, subject: { kind: 'url', url: 'https://notes.example/', ...subject },
+      options: [{ id: 'open', label: 'Open sign-in page' }, { id: 'decline', label: 'Decline' }], resolution }));
+  const done = page({ completedAt: 1 })!;
+  assert.deepEqual(done.request, { heading: 'Sign-in finished', recipient: '', subject: 'Sign in to Notes', icon: 'done' });
+  const drawn = render(<OrcaNoticeRow notice={done} />);
+  assert.equal(textOf(drawn).replace(/\s+/g, ' ').trim().replace('finished·', 'finished ·'), 'Sign-in finished · Sign in to Notes');
+  assert.equal(byClass(drawn, 'fm-notice-task-label').length, 0, 'no empty name between the two');
+  assert.equal(page({ completedAt: 1 }, undefined, '')!.text, 'Sign-in finished');
+  assert.equal(page({}), null, "an app that doesn't tell gets no row");
+  assert.equal(page({ completedAt: 1 }, { state: 'resolved', selectedOptionId: 'decline' }), null);
+  assert.equal(page({ completedAt: 1 }, { state: 'cancelled' }), null);
+});

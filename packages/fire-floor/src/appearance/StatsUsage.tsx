@@ -45,7 +45,7 @@ async function saveCard(title: string, rows: CardRow[]) {
   card.width = 1000;
   card.height = 218 + rows.length * 64;
   const ctx = card.getContext('2d');
-  if (!ctx) throw new Error('Could not make the share card.');
+  if (!ctx) throw new Error('The picture didn’t work');
   ctx.fillStyle = '#f8f7f4';
   ctx.fillRect(0, 0, card.width, card.height);
   ctx.fillStyle = '#211d1a';
@@ -60,7 +60,7 @@ async function saveCard(title: string, rows: CardRow[]) {
     ctx.fillText(value, 942, y, 250);
   }
   const blob = await new Promise<Blob | null>(resolve => card.toBlob(resolve, 'image/png'));
-  if (!blob) throw new Error('Could not make the share card.');
+  if (!blob) throw new Error('The picture didn’t work');
   const href = URL.createObjectURL(blob);
   const save = document.createElement('a');
   save.href = href;
@@ -81,7 +81,7 @@ export default function StatsUsage({ navigation, labels }: { navigation: ReactNo
     void readUsage(controller.signal).then(next => {
       if (!controller.signal.aborted) setSnapshot(next);
     }).catch(() => {
-      if (!controller.signal.aborted) setError('Could not read usage.');
+      if (!controller.signal.aborted) setError('Usage didn’t load');
     }).finally(() => {
       if (!controller.signal.aborted) setLoading(false);
     });
@@ -109,20 +109,22 @@ export default function StatsUsage({ navigation, labels }: { navigation: ReactNo
   const since = snapshot?.stats?.since;
 
   const overview = active ? name(active.home) : 'All apps';
-  const state = loading ? 'Reading usage…' : error ? error : snapshot?.partial ? 'Some usage reports are unavailable.'
-    : snapshot && !selected.length ? 'No usage history is available.' : 'Totals from each app’s own reports.';
+  const state = loading ? 'Loading…' : error ? error : snapshot?.partial ? 'Some usage didn’t load'
+    : snapshot && !selected.length ? 'No usage yet' : 'From each app’s own reports';
+  // Without Orca nothing counts agents: no Activity, and Usage stands first.
+  const counted = !snapshot || snapshot.stats !== undefined;
   return <>
-    <SettingsPage title="Activity" navigation={navigation} titleId="fm-usage-heading"
+    {counted && <SettingsPage title="Activity" navigation={navigation} titleId="fm-usage-heading"
       description={since ? `Tracking since ${new Date(since).toLocaleDateString()}.` : undefined}>
       {totals.length ? <div className="fm-usage-stats">
         {totals.map(({ name, value, icon: Icon }) => <SettingsCard key={name}>
           <div><Icon aria-hidden /><strong>{value ?? '—'}</strong></div><span>{name}</span>
         </SettingsCard>)}
-      </div> : snapshot && <SettingsCard><SettingsNote>Activity summary unavailable.</SettingsNote></SettingsCard>}
-    </SettingsPage>
-    <SettingsPage title="Usage" titleId="fm-usage-analytics" card>
+      </div> : snapshot && <SettingsCard><SettingsNote>No activity to show</SettingsNote></SettingsCard>}
+    </SettingsPage>}
+    <SettingsPage title="Usage" navigation={counted ? undefined : navigation} titleId="fm-usage-analytics" card>
       <SettingsRows rows={[
-        { kind: 'picker', name: 'Usage of', called: 'Usage analytics provider', help: 'All apps together, or one app.', value: active?.home ?? '', set: setHome,
+        { kind: 'picker', name: 'Usage of', called: 'Usage analytics provider', value: active?.home ?? '', set: setHome,
           options: [{ value: '', label: 'All apps' }, ...(snapshot?.sources ?? []).map(source => ({ value: source.home, label: name(source.home) }))] },
         { kind: 'actions', id: 'overview', name: overview, help: <span role={error ? 'alert' : 'status'}>{state}</span>, actions: [
           shareRows.length > 0 && { verb: 'Share', icon: <ShareNetwork aria-hidden />, trusted: true, userOnly: true,

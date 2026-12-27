@@ -246,7 +246,7 @@ def test_spoken_words_never_go_without_a_file_that_did_not_upload(store, queues)
     assert held == [], "nothing goes without the file"
     boxed = [f for f in h.events("utterance") if f["outcome"] == "draft"]
     assert [(f["text"], f["reason"]) for f in boxed] == [
-        ("what colour is this square", "A file didn't upload, so your message was not sent. Retry it or remove it to send.")]
+        ("what colour is this square", "Not sent: a file didn’t upload")]
     assert h.chat.attached == [[shot]]
 
 
@@ -263,7 +263,7 @@ class Impatient(StagedAttachments):
         return await super().take(chat, wait_s=wait_s)
 
 
-STILL_UPLOADING = "A file is still uploading, so your message was not sent. Send it when the file is ready."
+STILL_UPLOADING = "Not sent: a file is still uploading"
 
 
 @pytest.mark.parametrize("queues", [True, False], ids=["into a new turn", "into a running turn"])

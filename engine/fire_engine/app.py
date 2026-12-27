@@ -38,6 +38,7 @@ from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 
 from fire_engine.homes.chat import NoAnswerYet
+from fire_engine.boxes.said import why
 from fire_engine.homes.client import HomeWriteRefused, agent_request
 from fire_engine.lane import (
     ANOTHER_CHAT,
@@ -424,6 +425,14 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
     @app.exception_handler(HomeWriteRefused)
     async def home_write_refused(_request: Request, exc: HomeWriteRefused):
         return JSONResponse({"ok": False, "error": str(exc)}, status_code=403)
+
+    @app.exception_handler(Exception)
+    async def unforeseen(_request: Request, exc: Exception):  # the log has it whole (uvicorn's own error line)
+        from fire_engine.boxes.said import for_a_request
+
+        own = os.environ.get("FIRE_DIR", "").strip()
+        return JSONResponse({"ok": False, "error": for_a_request(exc, Path(own) if own else None)}, status_code=500)
+
     app.state.lane = lane
     app.state.resources = resources
     app.state.voice = voice
@@ -1025,7 +1034,7 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
         try:
             return await lane.look_further(home, find.strip()[:512] or None)
         except (OrcaUnavailable, OrcaCallError, TimeoutError) as exc:
-            return JSONResponse({"error": str(exc) or "No answer in time."}, status_code=503)
+            return JSONResponse({"error": why(exc, "The app didn’t answer")}, status_code=503)
 
     @app.get("/api/chats/gone")
     async def gone_chats(request: Request):
@@ -1304,7 +1313,7 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
             return JSONResponse({"ok": False, "error": ANOTHER_CHAT}, status_code=409)
         if notice is not None and notice.get("code") == "consent" and notice.get("delivered") is False:
             # Typed words that answer nothing while an approval waits are not taken: said, and handed back to the
-            # composer (they used to vanish behind "Please answer yes or no.").
+            # composer (they used to vanish behind "Say yes or no").
             return JSONResponse({"ok": False, "error": notice["text"], "notice": notice}, status_code=409)
         if notice is None and not queues:
             notice = await deliver_into_the_running_turn(lane, text, origin="typed", attachments=attachments or None)
@@ -1425,7 +1434,7 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
                             "working": lane.working, "actionablePromptIds": list(lane.actionable),
                             "turnItemId": lane.current_turn_item_id()})
                 yield _sse(_queue_frame(selected.session_id if selected else None, lane.queue))
-                for pending in lane.pending_approvals():
+                if (pending := lane.pending_approval()) is not None:
                     yield _sse(_consent_card(pending))
                 while True:
                     try:
@@ -1545,7 +1554,8 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
             return
         stack = resolve_stack(requested)
         if stack is None:
-            await _refuse(websocket, f"The speech pipeline {requested!r} is not served by Fire.")
+            logger.warning("voice socket: no speech pipeline %r here", requested)
+            await _refuse(websocket, "Pick another voice")
             return
         # The voice picker: the asked box is the base; the chat's language picks the ears, its voice the engine.
         derived = stack.id if dictation_only else chat_speech.effective(conversation_id, requested).pipeline
@@ -1553,7 +1563,7 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
             stack = resolve_stack(derived)
         available, reason = stack.availability()
         if not available:
-            await _refuse(websocket, reason or f"{stack.label} is unavailable.")
+            await _refuse(websocket, reason or "This voice can’t start")
             return
 
         async with voice.lock:
@@ -1624,7 +1634,8 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
         try:
             resolve_speech_pipeline(recipe)
         except ValueError as exc:
-            await _refuse(websocket, str(exc))
+            logger.warning("voice ID socket: %s", exc)
+            await _refuse(websocket, "This voice can’t start")
             return
         late = LateSend()
         pipeline = MiniVoicePipeline(

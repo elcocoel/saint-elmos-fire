@@ -46,7 +46,7 @@ export type TerminalAgentFacts = {
 
 async function json<T>(response: Response): Promise<T> {
   const parsed = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(typeof parsed?.error === 'string' ? parsed.error : `The engine answered ${response.status}.`);
+  if (!response.ok) throw new Error(typeof parsed?.error === 'string' ? parsed.error : 'That didn’t work');
   return parsed as T;
 }
 

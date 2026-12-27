@@ -56,7 +56,7 @@ async function list(answer: () => Response, use: (page: { press: (label: string)
 test('the plain reason shows; without one the general sentence, with the connection’s name', async () => {
   const general = `${NAME} couldn’t complete the project action.`;
   const said: [() => Response, string][] = [
-    [() => Response.json({ ok: false, code: 'invalid_arguments', message: 'The working directory does not exist.' }), 'The working directory does not exist.'],
+    [() => Response.json({ ok: false, code: 'invalid_arguments', message: 'This folder doesn’t exist' }), 'This folder doesn’t exist'],
     [() => Response.json({ ok: false, message: 'Choose a chat first.' }, { status: 409 }), 'Choose a chat first.'],
     [() => Response.json({ ok: false, message: 'Internal error' }), general],
     [() => Response.json({ ok: false, message: 'Invalid request: unknown variant `thread/start`' }), general],

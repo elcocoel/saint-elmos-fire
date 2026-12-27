@@ -12,9 +12,9 @@
       "display": "display", "machineValue": "machineValue"}
   }],
   "vocabulary": {"statuses": {}, "totals": []},
-  "states": {"noTarget": {"title": "Usage is unavailable."}, "empty": {"title": "Your activity and the models used will show up here."},
+  "states": {"noTarget": {"title": "Usage is unavailable."}, "empty": {"title": "No activity yet"},
     "refreshing": {"title": "Opening usage…"}, "failed": {"title": "Could not load usage."},
-    "stale": {"title": "Usage may be out of date."}, "unavailable": {"title": "Usage is unavailable."},
-    "detailLoading": {"title": "Opening the log…"}, "detailEmpty": {"title": "No steps were recorded for this request."},
+    "stale": {"title": "May be out of date"}, "unavailable": {"title": "Usage is unavailable."},
+    "detailLoading": {"title": "Opening the log…"}, "detailEmpty": {"title": "No steps"},
     "detailFailed": {"title": "Could not load activity."}}
 }

@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'rea
 import { ActionConfirm } from '@elmo/ui/ActionConfirm';
 import { SettingsCard, SettingsField, SettingsPicker, SettingsRow, SettingsSwitchRow, SettingsTextArea } from '@elmo/ui/settings/parts';
 import { SurfaceHead } from '@elmo/ui/SurfaceHead';
+import { ModelPicker } from '@elmo/transcript/orca/components/native-chat/ModelPicker';
 import { CommandPreview } from './ListCommandForm';
 import { isClock, ViewClockPicker, ViewDatePicker } from './ViewDateTime';
 import { refusal } from './view-command';
@@ -89,6 +90,7 @@ export function ListCommandPageForm({ home, form, label, caption, rowFields, var
   useEffect(() => ask(all, filled)); // what a choice just made calls for; what was asked stays
   const missing = fields.some(field => field.required && field.kind !== 'checkbox'
     && (field.kind === 'clock' ? !isClock(filled[field.id]) : !filled[field.id].trim()));
+  const efforts = new Set(all.flatMap(field => field.kind === 'select' && field.effortField ? [field.effortField] : [])); // on their model's row
   const editing = form.fields.some(field => field.defaultField);
   const changed = fields.some(field => filled[field.id] !== start[field.id]);
 
@@ -137,6 +139,13 @@ export function ListCommandPageForm({ home, form, label, caption, rowFields, var
       const chosen = options.find(option => option.value === value);
       const display = chosen?.label ?? (state === 'loading' ? 'Loading…' : state === 'failed' ? unavailable
         : value ? humanText(value) ?? 'No longer there' : options.length ? 'Select…' : 'None');
+      if (field.presentation === 'model') {
+        const level = all.find(item => item.id === field.effortField);
+        const efforts = level?.kind === 'select' ? choicesOf(level, filled).options : [];
+        return <ModelPicker id={id} called={field.label} describedBy={helpId} current={value} shown={display} models={options.map(({ value: key, label: name }) => ({ id: key, label: name }))}
+          editable={options.length > 0} onChoose={onValue}
+          effort={level && efforts.length > 1 ? { levels: efforts, value: filled[level.id], onChoose: next => update(level.id, next) } : null} />;
+      }
       return <SettingsPicker id={id} label={field.label} describedBy={helpId} display={display} editable={options.length > 1 || !chosen && options.length > 0}
         searchLabel={options.length >= SEARCH_FROM ? 'Search ' + field.label.toLocaleLowerCase() : undefined}
         options={options.map(option => ({ label: option.label, checked: option.value === value, action: () => onValue(option.value) }))} />;
@@ -165,7 +174,7 @@ export function ListCommandPageForm({ home, form, label, caption, rowFields, var
               options={variant.options.map(option => ({ label: option.label, checked: option.value === variant.value,
                 action: () => variant.onChange(option.value) }))} />
           </SettingsRow>}
-          {fields.filter(field => !field.hidden).map(field => {
+          {fields.filter(field => !field.hidden && !efforts.has(field.id)).map(field => {
             const labelId = title + field.id;
             if (field.kind === 'checkbox') return <SettingsSwitchRow key={field.id} label={field.label} description={field.help}
               checked={filled[field.id] === 'true'} disabled={busy} onToggle={() => update(field.id, String(filled[field.id] !== 'true'))} />;

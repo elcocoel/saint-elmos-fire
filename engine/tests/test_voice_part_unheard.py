@@ -11,7 +11,7 @@ from conftest import THROWAWAY, run
 from test_pipeline import Harness, _approval_page
 
 KEY = "voice-input:gap"
-PART = "Part of that wasn't heard, so it was not sent. The rest is in the message box."
+PART = "Not sent: part wasn’t heard. See the message box"
 
 
 async def stretches(h: Harness, *script, key: str = KEY) -> None:
@@ -70,7 +70,7 @@ def test_dictation_keeps_its_words_and_says_part_was_not_heard():
     finals = [f["text"] for f in h.events("text") if f.get("complete")]
     assert finals == ["dear team kind regards"], "the composer's words, once"
     assert box(h) == [{"event": "utterance", "correlationKey": KEY, "chat": THROWAWAY, "outcome": "draft", "text": "",
-                       "reason": "Part of that wasn't heard."}]
+                       "reason": "Part wasn’t heard"}]
     assert h.chat.sent == []
 
 

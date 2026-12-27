@@ -129,13 +129,13 @@ const activate = { label: 'Open workspace', target: 'row',
 
 const hostedChecks: WorldSectionSpec = {
   kinds: ['hostedReview'], groups: { hostedReview: 'Pull requests' }, families: ['hostedReview', 'github', 'gitlab'],
-  repo: true, workspace: true, empty: 'No pull request for this branch.',
+  repo: true, workspace: true, empty: 'No pull request',
 };
 
 const ORCA_VIEWS: Readonly<Record<string, WorldSectionSpec>> = {
   search: {
     kinds: ['workspace', 'hostTab'], groups: { workspace: 'Workspaces', hostTab: 'Browser tabs' },
-    families: ['workspaces', 'placement'], commandPrefixes: ['workspaces.', 'hostTabs.'], empty: 'No workspaces or browser tabs.',
+    families: ['workspaces', 'placement'], commandPrefixes: ['workspaces.', 'hostTabs.'], empty: 'No workspaces',
     selectRows: (items) => items.filter(({ ref, entity }) => ref.kind === 'workspace' || entity.type === 'browser' || entity.kind === 'browser'),
     actions: { 'workspaces.activate': activate },
   },
@@ -143,20 +143,20 @@ const ORCA_VIEWS: Readonly<Record<string, WorldSectionSpec>> = {
     kinds: ['hostedWorkItem', 'githubRepository', 'gitlabConnection', 'linearConnection', 'jiraConnection'],
     groups: { hostedWorkItem: 'Tasks', githubRepository: 'Providers', gitlabConnection: 'Providers',
       linearConnection: 'Providers', jiraConnection: 'Providers' },
-    families: ['github', 'gitlab', 'linear', 'jira'], repo: true, empty: 'No tasks for this scope.',
+    families: ['github', 'gitlab', 'linear', 'jira'], repo: true, empty: 'No tasks',
   },
   artifacts: {
     kinds: ['orcaCapability'], groups: { orcaCapability: 'Library' }, families: ['files', 'chats'], commandPrefixes: ['artifacts.', 'chats.artifactLink'],
-    empty: 'No artifacts.', unavailable: 'Orca’s artifact library is unavailable on this host.',
+    empty: 'No artifacts', unavailable: 'Not available on this host',
     selectRows: (items) => items.filter(({ ref }) => ref.id === 'artifacts.list'),
   },
   skills: {
     kinds: ['skillCatalog'], groups: { skillCatalog: 'Skills' }, families: ['chats'], commandPrefixes: ['skills.'],
-    workspace: true, empty: 'No skills in this workspace.',
+    workspace: true, empty: 'No skills',
   },
   automations: {
     kinds: ['automation', 'automationRun'], groups: { automation: 'Automations', automationRun: 'Recent runs' },
-    families: ['automations'], empty: 'No automations or runs.',
+    families: ['automations'], empty: 'No automations',
     actions: {
       'automations.runNow': { label: 'Run now', target: 'row' },
       'automations.delete': { label: 'Delete automation', target: 'row' },
@@ -164,98 +164,98 @@ const ORCA_VIEWS: Readonly<Record<string, WorldSectionSpec>> = {
   },
   'agent-dashboard': {
     kinds: ['run', 'task', 'dispatch', 'worker'], groups: { run: 'Runs', task: 'Tasks', dispatch: 'Dispatches', worker: 'Workers' },
-    families: ['orchestration'], empty: 'No orchestration activity.',
+    families: ['orchestration'], empty: 'No activity',
     actions: { 'orchestration.runShow': { label: 'Refresh run', target: 'row' } },
   },
   activity: {
     kinds: ['hostNotice', 'notice', 'chat'], groups: { hostNotice: 'Notifications', notice: 'Notices', chat: 'Chats' },
-    families: ['notifications', 'chats'], empty: 'No recent activity.',
+    families: ['notifications', 'chats'], empty: 'No activity',
     selectRows: (items) => items.filter(({ ref, entity }) =>
       ref.kind !== 'chat' || ['working', 'blocked', 'waiting', 'done', 'failed'].includes(String(entity.status))),
   },
   'workspace-board': {
-    kinds: ['workspace'], groups: { workspace: 'Workspaces' }, families: ['workspaces'], empty: 'No workspaces.',
+    kinds: ['workspace'], groups: { workspace: 'Workspaces' }, families: ['workspaces'], empty: 'No workspaces',
     actions: { 'workspaces.activate': activate },
   },
   agents: {
-    kinds: ['vaultRecord'], groups: { vaultRecord: 'Saved sessions' }, families: ['history'], empty: 'No saved sessions.',
+    kinds: ['vaultRecord'], groups: { vaultRecord: 'Saved sessions' }, families: ['history'], empty: 'No sessions',
   },
   'attached-worktrees': {
     kinds: ['workspace'], groups: { workspace: 'Attached worktrees' }, families: ['workspaces'], workspace: true,
-    empty: 'No worktrees attached to this folder.',
+    empty: 'No worktrees',
     selectRows: (items, workspace) => items.filter(({ entity }) => entity.parent === workspace?.id),
     actions: { 'workspaces.activate': activate },
   },
   'pr-checks': hostedChecks,
   'source-control': {
     kinds: ['gitStatus'], groups: { gitStatus: 'Changes' }, families: ['files'], commandPrefixes: ['git.'],
-    workspace: true, empty: 'No changes in this workspace.',
+    workspace: true, empty: 'No changes',
     selectRows: (items, workspace) => items.filter(({ entity }) => entity.workspace === workspace?.id),
     actions: { 'git.fetch': { label: 'Fetch', target: 'workspace' } },
   },
   checks: hostedChecks,
   ports: {
     kinds: ['workspacePort'], groups: { workspacePort: 'Ports' }, families: ['screens'], commandPrefixes: ['terminals.scan', 'terminals.stop', 'terminals.probe'],
-    workspace: true, repo: true, empty: 'No listening ports in this workspace.',
+    workspace: true, repo: true, empty: 'No ports',
   },
 };
 
 const COPILOT_VIEWS: Readonly<Record<string, WorldSectionSpec>> = {
   'copilot.timeline': {
-    chat: true, kinds: ['item'], groups: { item: 'Transcript' }, families: [], empty: 'No messages in this session.',
+    chat: true, kinds: ['item'], groups: { item: 'Transcript' }, families: [], empty: 'No messages',
     selectRows: (items) => items.filter(({ entity }) => typeof entity.text === 'string' && entity.text.trim()),
   },
   'copilot.tasks': {
-    chat: true, kinds: ['childWork'], groups: { childWork: 'Subagents' }, families: [], empty: 'No subagent activity.',
+    chat: true, kinds: ['childWork'], groups: { childWork: 'Subagents' }, families: [], empty: 'No subagents',
   },
   'copilot.usage': {
-    kinds: ['usagePool'], groups: { usagePool: 'Plan usage' }, families: [], empty: 'No plan usage is available.',
-    unavailable: 'Copilot’s plan usage is unavailable.',
+    kinds: ['usagePool'], groups: { usagePool: 'Plan usage' }, families: [], empty: 'No usage yet',
+    unavailable: 'Usage didn’t load',
   },
   'copilot.agents': {
-    kinds: ['agentKind'], groups: { agentKind: 'Agent types' }, families: [], empty: 'No agent types are available.',
+    kinds: ['agentKind'], groups: { agentKind: 'Agent types' }, families: [], empty: 'No agents',
   },
   'copilot.plugins': {
-    kinds: ['plugin'], groups: { plugin: 'Installed plugins' }, families: [], empty: 'No plugins installed.',
+    kinds: ['plugin'], groups: { plugin: 'Installed plugins' }, families: [], empty: 'No plugins',
   },
   'copilot.permissions': {
-    chat: true, kinds: ['request'], groups: { request: 'Pending requests' }, families: [], empty: 'No pending requests.',
+    chat: true, kinds: ['request'], groups: { request: 'Pending requests' }, families: [], empty: 'No requests',
   },
   'copilot.settings': {
-    kinds: ['appSettings'], groups: { appSettings: 'Effective settings' }, families: [], empty: 'No settings are available.',
+    kinds: ['appSettings'], groups: { appSettings: 'Effective settings' }, families: [], empty: 'No settings',
   },
   'copilot.accounts': {
-    kinds: ['account'], groups: { account: 'Active account' }, families: [], empty: 'No account status is available.',
+    kinds: ['account'], groups: { account: 'Active account' }, families: [], empty: 'No account',
   },
 };
 
 const GEMINI_VIEWS: Readonly<Record<string, WorldSectionSpec>> = {
   'gemini.workspace': {
     kinds: ['workspace'], groups: { workspace: 'Working directories' }, families: ['workspaces'],
-    empty: 'No Gemini CLI working directories.',
+    empty: 'No folders',
   },
   'gemini.agents': {
     kinds: ['childWork'], groups: { childWork: 'Recorded subagents' }, families: ['chats'],
-    empty: 'No Gemini CLI subagent recordings.',
+    empty: 'No subagents',
   },
   'gemini.extensions': {
     kinds: ['plugin'], groups: { plugin: 'Installed extensions' }, families: ['plugins'],
-    empty: 'No installed Gemini CLI extensions.',
+    empty: 'No extensions',
   },
   'gemini.permissions': {
     chat: true, kinds: ['request'], groups: { request: 'Pending approvals' }, families: ['chats'],
-    empty: 'No pending Gemini CLI approvals.',
+    empty: 'No approvals',
   },
   'gemini.usage': {
     kinds: ['vaultRecord'], groups: { vaultRecord: 'Saved sessions' }, families: ['history'],
-    empty: 'No Gemini CLI session usage.',
+    empty: 'No usage yet',
     selectRows: (items) => items.filter(({ entity }) => Number(entity.totalTokens) > 0),
     detail: ({ entity }) => typeof entity.totalTokens === 'number'
       ? `${entity.totalTokens.toLocaleString()} tokens` : undefined,
   },
   'gemini.settings': {
     kinds: ['appSettings'], groups: { appSettings: 'Settings' }, families: ['settings'],
-    empty: 'No Gemini CLI settings have been saved.',
+    empty: 'No settings',
     detail: ({ entity }) => Object.entries(typeof entity.values === 'object' && entity.values
       ? entity.values : {}).map(([key, value]) => `${key.replace('.', ' · ')} ${String(value)}`).join(', ') || undefined,
   },
@@ -267,15 +267,15 @@ const PI_VIEWS: Readonly<Record<string, WorldSectionSpec>> = {
   'pi.prompts': COPILOT_VIEWS['copilot.permissions'],
   'pi.settings': {
     ...GEMINI_VIEWS['gemini.settings'],
-    empty: 'No Pi settings have been saved.',
+    empty: 'No settings',
   },
   'pi.usage': {
     ...GEMINI_VIEWS['gemini.usage'],
-    empty: 'No Pi session statistics have been recorded.',
+    empty: 'No usage yet',
   },
   'pi.models': {
     chat: true, kinds: ['chatOptions'], groups: { chatOptions: 'Current model' }, families: ['chats'],
-    empty: 'Select a Pi session to view its model.',
+    empty: 'Choose a session',
     detail: ({ entity }) => typeof entity.model === 'string' ? entity.model : undefined,
   },
 };
@@ -284,22 +284,22 @@ const HERMES_VIEWS: Readonly<Record<string, WorldSectionSpec>> = {
   'hermes.profiles': {
     kinds: ['workspace'], groups: { workspace: 'Profiles' }, families: ['workspaces'],
     selectRows: (items) => items.filter(({ entity }) => entity.kind === 'profile'),
-    empty: 'No Hermes profiles are available.',
+    empty: 'No profiles',
   },
   'hermes.schedules': {
     kinds: ['automation'], groups: { automation: 'Scheduled jobs' }, families: ['automations'],
     detail: ({ entity }) => entity.enabled ? 'Enabled' : 'Paused',
-    empty: 'No Hermes jobs are scheduled.',
+    empty: 'No jobs',
   },
 };
 
 const NOD_VIEWS: Readonly<Record<string, WorldSectionSpec>> = {
   'nod.scheduled': {
     kinds: ['automation', 'automationRun'], groups: { automation: 'Schedules', automationRun: 'Recent runs' },
-    families: [], empty: 'No schedules or runs.',
+    families: [], empty: 'No schedules',
   },
   'nod.usage': {
-    kinds: ['workUsage'], groups: { workUsage: 'Work usage' }, families: [], empty: 'No usage is available.',
+    kinds: ['workUsage'], groups: { workUsage: 'Work usage' }, families: [], empty: 'No usage yet',
     selectRows: (items) => items.filter(({ entity }) => entity.scope === 'lane'),
     detail: ({ entity }) => {
       const { inputTokens, outputTokens } = entity;
@@ -309,7 +309,7 @@ const NOD_VIEWS: Readonly<Record<string, WorldSectionSpec>> = {
   },
   'nod.settings': {
     kinds: ['appSettings'], groups: { appSettings: 'Configuration' }, families: [],
-    empty: 'No Nod configuration is available.',
+    empty: 'No settings',
   },
 };
 

@@ -116,14 +116,14 @@ test("a filter that matches nothing shows Orca's empty state once the app has lo
   assert.equal(status[0]!.props.role, 'status');
   assert.deepEqual(
     status[0]!.findAll((n) => n.type === 'p').map(textOf),
-    ['No results match your search', 'Try a chat title, workspace, project, or agent.'],
+    ['No results match your search', 'Try a title, project or agent'],
   );
   assert.equal(heads(), 0, 'no Now and no project bands');
-  assert.equal(textOf(renderer.root).includes('Nothing working right now'), false);
+  assert.equal(textOf(renderer.root).includes('Nothing working'), false);
   // Some match but none is live: Now keeps its own line.
   type('codex');
   assert.equal(renderer.root.findAll((n) => n.props.className === 'fm-empty').length, 0);
-  assert.equal(textOf(renderer.root).includes('Nothing working right now'), true);
+  assert.equal(textOf(renderer.root).includes('Nothing working'), true);
 });
 
 test("Orca's own list has every chat: words that match nothing say so at once", () => {

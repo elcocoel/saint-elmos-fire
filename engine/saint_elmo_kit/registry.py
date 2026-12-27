@@ -7,6 +7,7 @@ folder is 0700 and the files 0600, owned by the user; the token lives only in th
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import secrets
@@ -70,6 +71,31 @@ def write_private_text(path: Path, text: str) -> None:
         except FileNotFoundError:
             pass
         raise
+
+
+@contextlib.contextmanager
+def records_held(homes: Path):
+    """The ownership records in this folder, for this process alone while it reads one, decides and writes it: a bridge
+    that stops because its engine is gone, and an engine that takes a bridge over, each do that in here, so the second
+    of two at once reads what the first one wrote. Yields False when another process is at it (nothing is waited for:
+    ask again in a moment). It is the folder that is locked: no file to leave behind, and the system lets go of it when
+    a process dies. A disk that knows no locks holds nobody up."""
+    try:
+        folder = os.open(homes, os.O_RDONLY)
+    except OSError:
+        yield True
+        return
+    try:
+        held = True
+        try:
+            kit_platform.lock_exclusive(folder)
+        except BlockingIOError:
+            held = False
+        except OSError:
+            pass
+        yield held
+    finally:
+        os.close(folder)
 
 
 def entry_path(homes: Path, home_id: str) -> Path:

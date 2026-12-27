@@ -278,6 +278,41 @@ def test_an_approval_refused_ends_the_turn_and_one_for_always_is_not_asked_again
     run(world, script)
 
 
+def test_the_words_beside_a_no_reach_opencode_and_stay_in_the_chat(world):
+    """OpenCode takes them with the refusal (``message``): the call fails with them and the turn goes on. They are still
+    there when the chat comes from the app alone."""
+    words = "Move it to the archive"
+
+    async def script():
+        await world.fire()
+        play = await world.new()
+        assert (await play.chats.send(play.chat, "Run `rm -rf ./gone`")).ok
+        page = await until_page(play, lambda page: page["actionablePromptIds"], "the approval")
+        asked = next(item for item in page["items"] if item["itemId"] in page["actionablePromptIds"])
+        assert asked["body"]["declineFeedback"] is True
+        assert [choice["id"] for choice in asked["body"]["options"] if choice.get("words")] == ["reject"], "only the no takes words"
+        await play.chats.respond_approval(play.chat, asked["itemId"], asked["revision"], "reject", words=words)
+        page = await until_page(play, idle, "the end")
+        assert [item["body"]["state"] for item in page["items"] if item["body"]["kind"] == "turn"] == ["completed"], "it goes on"
+        return play.chat, kept(page)
+
+    async def again():
+        await world.fire()
+        chat = await _until(lambda: next(iter(world.sessions), None), 30, "the old chat in the app's own list")
+        play = world.play(f"{APP}~{chat.removeprefix('ahp-session:/')}")
+        return kept(await until_page(play, lambda page: len(page["items"]) > 3, "the old chat"))
+
+    def kept(page):
+        return [(item["body"]["detail"] or item["body"]["title"], item["body"]["resolution"]) for item in page["items"] if item["body"]["kind"] == "approval"]
+    _, live = run(world, script)
+    assert live == [("rm -rf ./gone", {"state": "resolved", "selectedOptionId": "reject", "feedback": words})]
+    if opencode_worlds.REAL:
+        assert f"The user said no: {words}" in (world.root / "model.jsonl").read_text(), "the model read them"
+    for path in world.root.rglob("sessions.json"):
+        path.unlink()
+    assert run(world, again) == live
+
+
 @pytest.mark.skipif(not hasattr(signal, "SIGSTOP"), reason="a program can't be held still here")
 def test_a_server_that_is_held_up_turns_none_of_fires_requests_away(world):
     """A busy computer lets the server wait its turn: what Fire asks meanwhile waits too, as with the real OpenCode."""

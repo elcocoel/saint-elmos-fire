@@ -295,7 +295,7 @@ class Module:
             try:
                 return preferences.read()
             except (KeyError, ValueError, OSError):
-                return JSONResponse({"error": "Fire couldn’t read its notification settings."}, status_code=500)
+                return JSONResponse({"error": "Notification settings didn’t load"}, status_code=500)
 
         @app.post("/api/notifications")
         async def save(request: Request):
@@ -306,7 +306,7 @@ class Module:
             except (KeyError, ValueError):
                 return JSONResponse({"error": "Invalid notification settings."}, status_code=400)
             except OSError:
-                return JSONResponse({"error": "Fire couldn’t save its notification settings."}, status_code=500)
+                return JSONResponse({"error": "Not saved"}, status_code=500)
             self.feed.wake()
             return settings
 
@@ -337,9 +337,9 @@ class Module:
                     raise ValueError()
                 away.set_telegram(body["telegram"] if isinstance(body["telegram"], dict) else None)
             except (ValueError, KeyError):
-                return JSONResponse({"error": "Check the bot token and the chat id."}, status_code=400)
+                return JSONResponse({"error": "Check the token and chat ID"}, status_code=400)
             except OSError:
-                return JSONResponse({"error": "Fire couldn’t save the channel."}, status_code=500)
+                return JSONResponse({"error": "Not saved"}, status_code=500)
             return await away_read(request)
 
         @app.post("/api/notifications/away/test")
@@ -353,7 +353,7 @@ class Module:
             away = getattr(app.state, "away", None)
             if away is None or not isinstance(body, dict) or body.get("confirmed") is not True:
                 return JSONResponse({"error": "Confirm the test message."}, status_code=400)
-            ok, error = await away.send("Fire: a test from this machine. The alerts you choose arrive here.")
+            ok, error = await away.send("A test from Fire")
             return {"ok": ok, **({"error": error} if error else {})}
 
         @app.get("/api/notifications/machines")
@@ -432,14 +432,14 @@ class Module:
             mime = request.headers.get("content-type")
             name = request.query_params.get("name", "").strip()
             if mime not in SOUND_TYPES or not name or len(name) > 160 or "/" in name or "\\" in name:
-                return JSONResponse({"error": "Choose a supported audio file."}, status_code=400)
+                return JSONResponse({"error": "Choose an audio file"}, status_code=400)
             data = bytearray()
             async for chunk in request.stream():
                 data.extend(chunk)
                 if len(data) > MAX_SOUND:
-                    return JSONResponse({"error": "Choose an audio file under 4 MB."}, status_code=413)
+                    return JSONResponse({"error": "Choose one under 4 MB"}, status_code=413)
             if not data:
-                return JSONResponse({"error": "The audio file is empty."}, status_code=400)
+                return JSONResponse({"error": "This file is empty"}, status_code=400)
             digest = hashlib.sha256(data).hexdigest()
             try:
                 preferences.sounds.mkdir(parents=True, exist_ok=True)
@@ -452,7 +452,7 @@ class Module:
                         Path(upload.name).unlink(missing_ok=True)
                 settings = preferences.update({"preset": "custom"}, custom={"name": name, "mime": mime, "id": digest})
             except OSError:
-                return JSONResponse({"error": "Fire couldn’t save the audio file."}, status_code=500)
+                return JSONResponse({"error": "Sound not saved"}, status_code=500)
             self.feed.wake()
             return settings
 

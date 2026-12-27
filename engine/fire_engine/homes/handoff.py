@@ -13,6 +13,9 @@ What this module keeps:
   the runtime it runs on (its Python environment, that environment's bootstrap stamp, the Python and the lock).
   Written when the engine starts a bridge; removed when the engine stops it; kept when it leaves it running. The next
   engine takes a bridge over only when its environment is unchanged; otherwise it stops it (the honest outcome).
+  Who writes it: the engine it names, while that runs; once that is gone, the bridge (``stoppingAt``: its engine is gone
+  and it stops) or the next engine (which takes it over), whichever holds the records first (``registry.records_held``).
+  The other reads that and gives way: a bridge that stops isn't taken over, and one taken over doesn't stop.
 - **Whether the bridges may stay** for this restart: never on Windows (the shell ends the engine's whole process tree),
   never for an app update (the new app may start another release), and on a Mac only when the next release needs the
   same Python and the same packages. Every Mac release shares one Python environment (``engine/bootstrap``: ``rt/.venv``),

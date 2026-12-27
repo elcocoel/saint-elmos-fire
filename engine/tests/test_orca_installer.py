@@ -7,6 +7,7 @@ import urllib.error
 
 import pytest
 
+from fire_engine.boxes.said import Dropped, WrongFile
 from fire_engine import connection_setup as setup
 
 BODY = b"an installer" * 1000
@@ -46,6 +47,6 @@ def test_a_changed_or_longer_installer_is_never_kept(github):
     pages, name, folder = github
     for body in (b"x" * len(BODY), BODY + b"more"):
         pages[f"{RELEASES}/download/v1.4.323/{name}"] = body
-        with pytest.raises(RuntimeError):
+        with pytest.raises((Dropped, WrongFile)):
             setup._fetch_orca()
         assert list(folder.iterdir()) == []

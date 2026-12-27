@@ -1,5 +1,5 @@
-"""What a person reads when a download or a set-up step fails (fire_engine/boxes/said.py): a sentence for what happened
-and what to do, whatever went wrong, never bare program text; and beside it, always, the machine's own text for Copy,
+"""What a person reads when a download or a set-up step fails (fire_engine/boxes/said.py): a few words for what happened
+or what to do, whatever went wrong, never bare program text; and beside it, always, the machine's own text for Copy,
 with nothing of the person's in it."""
 from __future__ import annotations
 
@@ -27,8 +27,8 @@ INSIDE = re.compile(
     r"\b(?:uv|venv|pip|python|wheel|recipe|receipt|hash|sha256|box|payload|bootstrap|worker|pipeline|socket|errno|http|ssl|"
     r"dns|tls|certificate|bytes|exception|error|none|null)\b|[{}<>\[\]_/\\]|\b\d{3}\b(?! MB)", re.IGNORECASE)
 NAME = "KittenTTS 2 mini"
-#: What a sentence tells the person to do: every one ends in one of these.
-TO_DO = ("press Retry", "Press Retry", "Copy the details", "copy the details")
+#: The button beside the words says the rest, so a line has at most this many.
+MOST = 7
 
 
 def raw(cause: BaseException) -> BaseException:
@@ -100,35 +100,31 @@ def test_every_failure_has_its_sentence_and_its_machine_text(err, line):
 
 
 def assert_said(sentence: str) -> None:
-    """A sentence for a person: what happened, then what to do, and no program text."""
+    """A line for a person: a few words for what happened or what to do, and no program text."""
     assert not INSIDE.search(sentence), INSIDE.search(sentence)
-    assert sentence.endswith(".") and len(sentence.split()) > 5 and any(step in sentence for step in TO_DO), sentence
+    assert 2 <= len(sentence.split()) <= MOST and not sentence.endswith("."), sentence
     assert "!" not in sentence and "'" not in sentence
 
 
 @pytest.mark.parametrize("line", said.SENTENCES)
-def test_every_sentence_says_what_happened_and_what_to_do(line):
+def test_every_sentence_is_a_few_plain_words(line):
     assert_said(line.format(name=NAME, host=HOST))
 
 
 def test_an_unknown_cause_is_said_to_be_unknown():
-    for line in (DOWNLOAD, SETUP, said.REQUEST):
-        assert "doesn’t recognise" in line and "opy the details and ask your AI" in line
+    for line in (DOWNLOAD, SETUP):
+        assert line.endswith("Ask your AI why")
     assert said.said(RuntimeError("list index out of range")) == DOWNLOAD
 
 
-def test_the_figures_and_names_fire_knows_are_in_the_sentence():
-    assert said.no_room("Chatterbox", "5.2 GB", "400 MB") == ("Not enough room: Chatterbox needs 5.2 GB and this computer has "
-                                                             "400 MB free. Free up some space, then press Retry.")
-    assert "Core components need 104 MB" in said.no_room("Core components", "104 MB", "3 MB")
+def test_the_figures_are_in_the_line_and_the_server_behind_copy():
+    assert said.no_room("Chatterbox", "5.2 GB", "400 MB") == "Needs 5.2 GB, only 400 MB free"
     gone = download.DownloadError("HTTP 404", http_status=404)
-    assert said.said(gone, name=NAME).startswith("KittenTTS 2 mini isn’t at the server any more.")
     gone.host = HOST
-    assert said.said(gone, name=NAME).startswith(f"KittenTTS 2 mini isn’t at {HOST} any more.")
+    assert said.said(gone, name=NAME) == GONE and f"server: {HOST}" in said.details(gone)
     # a helper program's words name the server it asked
-    assert said.said(step("HTTP status client error (403 Forbidden) for url (https://pypi.org/x)")).startswith("pypi.org refused")
-    refused = said.said(download.DownloadError("HTTP 403", http_status=403))
-    assert refused.startswith("The server refused the download")
+    asked = step("HTTP status client error (403 Forbidden) for url (https://pypi.org/x)")
+    assert said.said(asked) == REFUSED and "server: pypi.org" in said.details(asked)
 
 
 def _errors():
@@ -178,7 +174,7 @@ def test_a_failed_row_of_the_queue_always_has_both(monkeypatch, tmp_path):
         (row,) = mgr.list()
         assert row["state"] == "failed"
         assert_said(row["error"])
-        assert row["errorShort"] in said.SHORT.values()
+        assert row["errorShort"] == row["error"]
         assert type(err).__name__ in row["errorDetails"] and said.about() in row["errorDetails"]
 
 
@@ -225,10 +221,7 @@ def test_a_programs_long_output_keeps_its_end():
     assert len(text) < said.DETAILS_MAX + 200 and "the reason" in text and "…" in text
 
 
-def test_every_sentence_has_a_short_one_for_a_card():
-    assert set(said.SHORT) == set(said.SENTENCES)
-    for whole, brief in said.SHORT.items():
-        assert len(brief) <= 42 and not INSIDE.search(brief), f"{brief}: two lines of a card"
-        assert said.short(whole.format(name="KittenTTS 2 mini", host=HOST)) == brief
-    assert said.short(said.no_room(NAME, "3.1 GB", "1.2 GB")) == "Needs 3.1 GB, only 1.2 GB free."
+def test_every_sentence_fits_a_card():
+    for line in (*said.SENTENCES, said.no_room(NAME, "3.1 GB", "1.2 GB")):
+        assert len(line) <= 42 and said.short(line) == line, f"{line}: two lines of a card"
     assert said.short("KittenTTS has its own words.") is None

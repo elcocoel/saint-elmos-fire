@@ -18,6 +18,6 @@
     {"id":"effort","label":"Effort","kind":"text","field":"effort","mark":true}]},
   "actions":[],
   "states":{"empty":"No subagents configured.","noMatches":"No matching subagents.","loading":"Loading subagents…",
-    "unavailable":"Claude Code subagents are unavailable.","previewEmpty":"No additional subagent details.",
+    "unavailable":"Didn’t load","previewEmpty":"No additional subagent details.",
     "actionFailed":"The subagent action failed."}
 }

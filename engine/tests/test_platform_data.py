@@ -160,7 +160,7 @@ def test_the_open_work_only_gets_shorter():
     assert len(set(checker.OPEN_WORK)) == len(checker.OPEN_WORK)
 
 
-@pytest.mark.parametrize("code", ["orca-linux-x64-appimage", "no-windows-installer", "gpu-needs-mactop"])
+@pytest.mark.parametrize("code", ["orca-linux-x64-appimage", "gpu-needs-mactop"])
 def test_an_open_reason_on_a_new_entry_fails(code):
     """"Not tried" and "not built" are no reason, not even with words an older entry already uses."""
     found = faults(lambda d: d["updates"]["codex"].update({"linux-x64": {"reason": code}}))
@@ -491,8 +491,6 @@ def test_an_app_without_an_installer_entry_for_a_platform_fails():
 
 
 def test_an_app_with_no_installer_on_a_platform_says_why():
-    data = real()
-    assert data["installers"]["apps"]["opencode"]["platforms"]["win-x64"] == {"reason": "no-windows-installer"}
     assert said(faults(lambda d: d["installers"]["apps"]["opencode"]["platforms"].update({"win-x64": {"reason": ""}})),
                 "opencode.win-x64", "unknown reason")
     assert said(faults(lambda d: d["installers"]["apps"]["orca"]["platforms"]["linux-x64"].pop("reason")),
@@ -560,6 +558,16 @@ def test_what_a_script_needs_first_comes_checked_from_its_maker():
     assert said(faults(lambda d: cell(d).update({"args": [""]})), "args are words for the script")
 
 
+def test_a_part_of_the_system_stands_once_with_its_makers_signed_installer():
+    part = lambda d: d["installers"]["needs"]["visual-c++"]
+    assert said(faults(lambda d: part(d).pop("maker")), "installers.needs.visual-c++: its name")
+    assert said(faults(lambda d: part(d).update({"from": "http://example.invalid/x.exe"})), "installers.needs.visual-c++")
+    goose = lambda d: d["installers"]["apps"]["goose"]["platforms"]["win-x64"]
+    assert said(faults(lambda d: goose(d).update({"needs": ["visual-basic"]})), "'visual-basic' isn't in installers.needs")
+    cursor = lambda d: d["installers"]["apps"]["cursor"]["platforms"]["win-x64"]
+    assert said(faults(lambda d: cursor(d).update({"earlier": {"needs": ["visual-basic"]}})), "cursor.win-x64.earlier.needs")
+
+
 def test_installer_selection_reads_the_data(monkeypatch):
     from fire_engine import connection_setup as setup
     from fire_engine import platform_data
@@ -576,7 +584,7 @@ def test_installer_selection_reads_the_data(monkeypatch):
         for app in ("claude-code", "codex", "cursor", "opencode"):
             assert setup._offered(app) and setup.installs_here(app), (platform, app)
     monkeypatch.setattr(platform_data, "platform_key", lambda: "win-x64")
-    assert setup._offered("claude-code") and not setup.installs_here("opencode")
+    assert setup._offered("claude-code") and setup.installs_here("opencode")
     assert setup._script("cursor")[0] == "https://x.ai/cli/unified/install.ps1"
     monkeypatch.setattr(platform_data, "platform_key", lambda: "mac-arm64")
     assert setup._script("opencode")[0] == "https://opencode.ai/install" and setup._app_cell("cursor")["mb"] == 329

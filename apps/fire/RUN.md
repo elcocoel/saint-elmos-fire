@@ -26,4 +26,4 @@ apps/fire/run.sh    # Fire on http://127.0.0.1:8848/
 5. **Talk to a working agent.** Your message waits as a card at the end of the chat, and goes when the agent is done. **Steer** sends it into the running turn.
 6. **Approve** on the card, or say "yes", "go ahead" or "allow it", or "no" or "reject". A spoken yes allows it once; a lasting permission takes a tap.
 7. **Stop the voice or the work.** **Stop audio** ends the spoken reply and leaves the agent working. So does talking over it, except for an agent in a terminal, which is interrupted. **Stop** in the composer ends the agent's turn.
-8. **Voice ID** lets only your voice start a message. In Voice settings, choose **Begin setup**, then **Start speaking**, and talk for 15 seconds. A change applies the next time the voice starts.
+8. **Voice ID** lets only your voice start a message. In Voice settings, choose **Set up**, then **Start**, and keep talking until the count is done; then say one sentence more. A change applies the next time the voice starts.

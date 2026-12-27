@@ -24,7 +24,7 @@ try Data("\(port)\n".utf8).write(to: data.appendingPathComponent("port"))
 let serve = """
 #!/bin/bash
 printf 'progress: Getting Python ready\\n'
-printf 'progress: Setting up on this machine. This happens once. 40%%\\n'
+printf 'progress: First-time setup… 40%%\\n'
 sleep 0.3
 printf 'progress: Starting Fire on port %s...\\nprogress: Starting\\xe2\\x80\\xa6\\n' "$FIRE_PORT"
 exec /usr/bin/python3 -c '
@@ -46,7 +46,7 @@ httpd.serve_forever()
 '
 """
 let crash = "#!/bin/sh\necho 'progress: Starting…'\nexit 1\n"
-let offline = "#!/bin/sh\necho 'progress: Setting up on this machine. This happens once. 10%'\nexit 78\n"
+let offline = "#!/bin/sh\necho 'progress: First-time setup… 10%'\nexit 78\n"
 
 let fixture = try UpdateFixture(folder: folder.appendingPathComponent("fixture"))
 let feedDir = fixture.folder.appendingPathComponent("feed")

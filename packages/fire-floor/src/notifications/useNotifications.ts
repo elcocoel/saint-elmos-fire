@@ -26,7 +26,7 @@ async function send(path: string, body?: BodyInit, type = 'application/json') {
     method: 'POST', headers: { 'Content-Type': type }, body,
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'Fire couldn’t update notifications.');
+  if (!response.ok) throw new Error(data.error || 'Not saved');
   return data;
 }
 

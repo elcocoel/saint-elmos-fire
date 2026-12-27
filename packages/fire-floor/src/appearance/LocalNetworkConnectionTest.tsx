@@ -7,13 +7,13 @@ const method = 'permissions.testLocalNetwork';
 type Target = { host: string; port: number };
 type Success = Target & { testedAt: number };
 const failures: Readonly<Record<string, string>> = {
-  'invalid-target': 'Enter a local hostname or private address.',
-  timeout: 'Connection timed out.',
-  refused: 'The port refused the connection.',
-  unreachable: 'The target could not be reached.',
-  unresolved: 'The hostname could not be resolved.',
-  denied: 'macOS blocked Local Network access.',
-  failed: 'The connection test failed.',
+  'invalid-target': 'Enter a local name or address',
+  timeout: 'No answer',
+  refused: 'Refused at this port',
+  unreachable: 'Can’t be reached',
+  unresolved: 'Unknown name',
+  denied: 'macOS blocks the local network',
+  failed: 'Test failed',
 };
 
 function readSuccess(): Success | undefined {
@@ -63,8 +63,8 @@ export function LocalNetworkConnectionTest() {
 
   const off = testing || !available;
   return <SettingsFold label="Test connection" humanOnly description={lastSuccess
-    ? `Last verified ${new Date(lastSuccess.testedAt).toLocaleString()} · ${targetName(lastSuccess)}` : 'No successful test saved.'}>
-    <SettingsRow label="Host and port" description="A local hostname or private address." onSubmit={event => event.preventDefault()}>
+    ? `Last verified ${new Date(lastSuccess.testedAt).toLocaleString()} · ${targetName(lastSuccess)}` : 'Not tested yet'}>
+    <SettingsRow label="Host and port" onSubmit={event => event.preventDefault()}>
       <SettingsControls>
         <SettingsField label="Host" value={host} placeholder="192.168.1.20" maxLength={255} autoComplete="off" required disabled={off}
           onChange={event => setHost(event.target.value)} />
@@ -77,7 +77,7 @@ export function LocalNetworkConnectionTest() {
       </SettingsControls>
     </SettingsRow>
     {error && <SettingsNote tone="error">{error}</SettingsNote>}
-    {!available && <SettingsNote>Connection testing requires the current Fire desktop app.</SettingsNote>}
+    {!available && <SettingsNote>Update the Fire app to test</SettingsNote>}
     {pending && trigger.current && <ActionConfirm pending={{ action: { label: 'Test Connection' }, trigger: trigger.current,
       question: `Test the connection to ${targetName(pending)}?`, cancelLabel: 'Cancel' }} destructive={false}
       onClose={() => setPending(undefined)} onConfirm={() => void run(pending)} />}

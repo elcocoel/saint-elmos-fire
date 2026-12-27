@@ -25,6 +25,7 @@ import { useDismiss } from '@elmo/ui/dismiss';
 import { focusOpened, pressedByFinger } from '@elmo/ui/finger-focus';
 import { appleKeyboard } from '@elmo/ui/client-platform';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
+import { AgentModels, LOADING_MODELS, ModelBody } from '@elmo/transcript/orca/components/native-chat/ModelPicker';
 import { BotAvatar } from './BotAvatar';
 import { agentLabel } from './settings/BotSettingsView';
 
@@ -263,8 +264,6 @@ function AgentField({ read, pick, blocks, disabled, open, onOpen, onPick }: {
   open: boolean; onOpen: (open: boolean) => void; onPick: (pick: NewBotAgentPick) => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  const effortLabel = useId();
-  const [query, setQuery] = useState('');
   const [models, setModels] = useState<Record<string, NewBotModel[] | 'loading' | 'failed'>>({});
   useDismiss(open, () => onOpen(false), [panel, '[data-new-bot-agent]']);
   const agents = read?.agentChoices?.agents ?? [];
@@ -281,11 +280,6 @@ function AgentField({ read, pick, blocks, disabled, open, onOpen, onPick }: {
   }, [open, shownAgent, models]);
   const list = Array.isArray(models[shownAgent]) ? models[shownAgent] as NewBotModel[] : [];
   const model = list.find((entry) => entry.id === (setup.launch?.model ?? '')) ?? list.find((entry) => entry.isDefault) ?? null;
-  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const matches = (text: string) => terms.every((term) => text.toLowerCase().includes(term));
-  const railAgents = agents.filter((agent) => !terms.length || matches(`${agent} ${agentLabel(agent)}`)
-    || (agent === shownAgent && list.some((entry) => matches(`${entry.id} ${entry.label}`))));
-  const shownModels = list.filter((entry) => !terms.length || matches(`${entry.id} ${entry.label}`) || matches(agentLabel(shownAgent)));
   const permissions = agentPermissions(read, shownAgent);
   const permission = setup.permissionMode ?? null;
   const [permissionMenu, setPermissionMenu] = useState(false);
@@ -316,56 +310,23 @@ function AgentField({ read, pick, blocks, disabled, open, onOpen, onPick }: {
               <span className="fm-new-bot-dot" aria-hidden /><span className="fm-overlay-item-name">{label('bots.new.chatDefault')}</span>
               {chosenDefault ? <Check aria-hidden /> : null}
             </button>
-            <label className="fm-model-search">
-              <MagnifyingGlass aria-hidden />
-              <input type="search" value={query} placeholder={label('agentPicker.searchAllModelsAndAgentsPlaceholder')}
-                aria-label={label('agentPicker.searchAllModelsAndAgentsPlaceholder')} onChange={(event) => setQuery(event.target.value)} />
-            </label>
-            <div className="fm-new-bot-agent-grid">
-              <div className="fm-new-bot-rail" role="radiogroup" aria-label={label('bots.new.agent')}>
-                {railAgents.map((agent) => (
-                  <button key={agent} type="button" role="radio" aria-checked={agent === shownAgent} aria-label={agentLabel(agent)}
-                    title={agentLabel(agent)} className="fm-overlay-item fm-new-bot-rail-item" data-new-bot-agent-choice={agent}
-                    onClick={() => onPick(agent === chatDefaultAgent(read) ? 'chat-default' : { agent })}>
-                    <AgentIcon agent={agent} />
-                  </button>
-                ))}
-              </div>
-              <div className="fm-model-list fm-new-bot-models" role="radiogroup" aria-label={agentLabel(shownAgent)}
-                aria-busy={models[shownAgent] === 'loading' || undefined}>
-                {shownModels.map((entry) => (
-                  <button key={entry.id} type="button" role="radio" aria-checked={entry.id === model?.id} className="fm-model-item"
-                    data-new-bot-model={entry.id} onClick={() => choose({ model: entry.id, effort: undefined, fastMode: undefined })}>
-                    <span className="fm-model-item-body"><span className="fm-model-item-label">{entry.label}</span></span>
-                    <span className="fm-model-item-check" aria-hidden>{entry.id === model?.id ? <Check /> : null}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="fm-new-bot-options">
-                {model && model.efforts.length ? (
-                  <div className="fm-new-bot-efforts" role="radiogroup" aria-labelledby={effortLabel}>
-                    <span id={effortLabel} className="fm-overlay-label">{label('components.native-chat.composer.effort')}</span>
-                    {[{ value: '', label: label('settings.bots.permissionDefaultShort') }, ...model.efforts].map((level) => {
-                      const on = (current?.effort ?? '') === level.value;
-                      return (
-                        <button key={level.value || 'default'} type="button" role="radio" aria-checked={on} className="fm-model-item"
-                          data-new-bot-effort={level.value} onClick={() => choose({ model: model.id, effort: level.value || undefined })}>
-                          <span className="fm-model-item-body"><span className="fm-model-item-label">{level.label}</span></span>
-                          <span className="fm-model-item-check" aria-hidden>{on ? <Check /> : null}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : null}
-                {model?.supportsFastMode ? (
-                  <div className="fm-new-bot-fast">
-                    <span>{label('components.native-chat.composer.optionValue.fast')}</span>
-                    <button type="button" role="switch" aria-checked={!!current?.fastMode} className="fm-view-switch"
-                      aria-label={label('components.native-chat.composer.fastMode')} data-new-bot-fast=""
-                      onClick={() => choose({ model: model.id, fastMode: !current?.fastMode || undefined })}><span aria-hidden /></button>
-                  </div>
-                ) : null}
-              </div>
+            <div className="fm-model-picker">
+              <AgentModels agents={agents} browsed={shownAgent} running="" picked={null} disabled={disabled}
+                onBrowse={(agent) => onPick(agent === chatDefaultAgent(read) ? 'chat-default' : { agent })}>
+                {models[shownAgent] === undefined || models[shownAgent] === 'loading' ? LOADING_MODELS : (
+                  <ModelBody key={shownAgent} models={list} current={model?.id}
+                    onChoose={(id) => { if (id !== model?.id) choose({ model: id, effort: undefined, fastMode: undefined }); }}
+                    effort={model?.efforts.length ? {
+                      levels: [{ value: '', label: label('settings.bots.permissionDefaultShort') }, ...model.efforts],
+                      value: current?.effort ?? '',
+                      onChoose: (value) => choose({ model: model.id, effort: value || undefined }),
+                    } : null}
+                    speed={model?.supportsFastMode ? {
+                      fast: !!current?.fastMode,
+                      onChoose: (fast) => choose({ model: model.id, fastMode: fast || undefined }),
+                    } : null} />
+                )}
+              </AgentModels>
             </div>
             {permissions.modes.length ? (
               <div className="fm-new-bot-permissions">

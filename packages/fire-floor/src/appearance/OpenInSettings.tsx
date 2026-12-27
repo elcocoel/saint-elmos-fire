@@ -42,7 +42,7 @@ export default function OpenInSettings() {
       setEdit(undefined);
       setRemove(undefined);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Apps couldn’t be saved.');
+      setError(failure instanceof Error ? failure.message : 'Not saved');
     } finally {
       saving.current = false;
       setBusy(false);
@@ -57,7 +57,7 @@ export default function OpenInSettings() {
     void update(apps.some(app => app.id === edit.id) ? apps.map(app => app.id === edit.id ? edit : app) : [...apps, edit]);
   };
 
-  return <SettingsFold label="Open in" description="Apps in a workspace’s Open in menu." value={error || (config
+  return <SettingsFold label="Open in" value={error || (config
     ? apps.filter(app => app.enabled).map(app => app.label).join(', ') || 'No apps enabled' : 'Loading…')}>
     {menu && <PopupMenu anchor={menu} point="bottom-end" label="Add app" close={() => setMenu(undefined)}
       // Inside Settings' panel (a dialog role on the setup surface, not a <dialog>): a menu left in the body sits under it.
@@ -75,7 +75,7 @@ export default function OpenInSettings() {
       <SettingsButton icon={<Trash aria-hidden />} label={`Remove ${app.label}`} disabled={busy || !!edit}
         onClick={event => setRemove({ app, anchor: event.currentTarget })} />
     </SettingsControls></SettingsRow>)}
-    <SettingsRow label="Add an app" description="An editor, or any command that opens a folder.">
+    <SettingsRow label="Add an app">
       <SettingsButton menu expanded={!!menu} disabled={!canAdd} onClick={event => setMenu(menu ? undefined : event.currentTarget)}>Add app <CaretDown aria-hidden /></SettingsButton>
     </SettingsRow>
     {edit && <SettingsForm submit="Save" busy={busy} onCancel={() => setEdit(undefined)} onSubmit={saveEdit}>

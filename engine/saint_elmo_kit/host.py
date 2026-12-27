@@ -57,6 +57,8 @@ NOT_FOUND, PERMISSION_DENIED, ALREADY_EXISTS, CONFLICT = -32008, -32009, -32010,
 MAX_FRAME = 16 * 1024 * 1024
 #: A bridge with no client looks this often whether the engine that started it still runs.
 ENGINE_CHECK_S = 3.0
+#: And this soon again when another process was at the ownership records just then.
+HELD_S = 0.05
 
 
 class RpcError(Exception):
@@ -119,6 +121,8 @@ class Host:
         self.on_connected: Callable[[Conn], None] | None = None
         self.lists: chat_list.Lists | None = None  # the app's old chats, read a batch at a time
         self.snapshot_view: Callable[[Conn, str, dict, dict], dict] | None = None
+        #: channel -> what reads it before it is shown (None: nothing to read), for an app that keeps a chat in a file
+        self.reader: Callable[[str], Callable[[], Awaitable[None]] | None] | None = None
         self._server: Server | None = None
         self._socket_path: Path | None = None
         self._tasks: set[asyncio.Task] = set()
@@ -159,8 +163,9 @@ class Host:
         (``SAINT_ELMO_ENGINE_PID``) and its ownership record (``SAINT_ELMO_OWNER_FILE``, fire_engine/homes/handoff.py):
         with no client, it looks every ENGINE_CHECK_S whether that engine still runs, and stops at once when it doesn't,
         a turn running or not. Only a bridge the record says was left running for the next engine (a restart for an
-        update) waits for it, up to ``SAINT_ELMO_ORPHAN_EXIT_S`` with no client and no turn. A bridge its agent runs has
-        none of these, and no such limit."""
+        update) waits for it, up to ``SAINT_ELMO_ORPHAN_EXIT_S`` with no client and no turn. Either way it says so in
+        the record before it stops (``stoppingAt``), so no engine takes it over any more; one that an engine took over
+        first stays. A bridge its agent runs has none of these, and no such limit."""
         try:
             limit = float(os.environ.get("SAINT_ELMO_ORPHAN_EXIT_S") or 0)
         except ValueError:
@@ -209,6 +214,38 @@ class Host:
         record = registry.read_json(Path(os.environ.get("SAINT_ELMO_OWNER_FILE") or os.devnull))
         return record if isinstance(record, dict) and record.get("pid") == os.getpgrp() else {}
 
+    @staticmethod
+    def _left_running(record: dict) -> bool:
+        until = record.get("handoffUntil")  # its engine was killed on the way to a restart it had armed
+        return bool(record.get("leftRunningAt")) \
+            or isinstance(until, (int, float)) and time.time() <= until + 2 * ENGINE_CHECK_S
+
+    def _say_stopping(self, *, waited: bool = False) -> bool | None:
+        """Say in the ownership record that this bridge stops, unless an engine has it or it was left for the next one
+        (``waited``: that one never came). False: it stays. None: the records are being written just now, ask again.
+
+        The record is read again in here: its engine may have written it last between our look at it and its end, and
+        the next engine may have taken this bridge over since."""
+        from saint_elmo_kit import registry
+        from saint_elmo_kit.kit_platform import pid_alive
+
+        path = Path(os.environ.get("SAINT_ELMO_OWNER_FILE") or os.devnull)
+        with registry.records_held(path.parent) as held:
+            if not held:
+                return None
+            record = self._owner()
+            if self._left_running(record):
+                if not waited:
+                    return False
+            elif pid_alive(record.get("engine") or self._engine_pid):
+                return False
+            if record:
+                try:
+                    registry.write_private_json(path, {**record, "stoppingAt": registry.now_iso()})
+                except OSError as exc:  # a full disk: it stops all the same, and an engine that has it hears it end
+                    logger.warning("couldn't say in the ownership record that this bridge stops: %s", exc)
+            return True
+
     def _look_for_engine(self) -> None:
         from saint_elmo_kit.kit_platform import pid_alive
 
@@ -219,13 +256,18 @@ class Host:
         if record.get("leftRunningAt"):
             self._handed_over = True
         elif not pid_alive(record.get("engine") or self._engine_pid):
-            until = record.get("handoffUntil")  # its engine was killed on the way to a restart it had armed
-            if not isinstance(until, (int, float)) or time.time() > until + 2 * ENGINE_CHECK_S:
-                logger.info("Fire's engine is gone: stopping")
-                self._engine_pid = 0
-                self._stop_group(bool(record))
-                return
-            self._handed_over = True
+            if self._left_running(record):
+                self._handed_over = True
+            else:
+                stops = self._say_stopping()
+                if stops is None:
+                    self._alone_timer = asyncio.get_running_loop().call_later(HELD_S, self._look_for_engine)
+                    return
+                if stops:
+                    logger.info("Fire's engine is gone: stopping")
+                    self._engine_pid = 0
+                    self._stop_group(bool(record))
+                    return
         self._adjust_alone()  # its engine is here (it connects again), or the next one is on its way
 
     def _stop_group(self, owned: bool) -> None:
@@ -240,6 +282,14 @@ class Host:
     def _alone(self) -> None:
         self._alone_timer = None
         if self._orphan_limit and not self.busy():
+            stops = self._say_stopping(waited=True) if self._engine_pid else True
+            if stops is None:
+                self._alone_timer = asyncio.get_running_loop().call_later(HELD_S, self._alone)
+                return
+            if not stops:  # the next engine has just taken it over, and connects in a moment
+                self._handed_over = False
+                self._adjust_alone()
+                return
             logger.info("no client for %.0f s and no turn running: stopping", self._orphan_limit)
             os.kill(os.getpid(), signal.SIGTERM)
 
@@ -333,6 +383,8 @@ class Host:
     def _looks_further(self, method: str, params: dict) -> bool:
         """The app has to be asked for this one: a chat that isn't in the catalogue, older chats, or a search. Nothing on the
         connection waits for that."""
+        if method == "subscribe" and self._reader(params.get("channel")) is not None:
+            return True
         if self.lists is None:
             return False
         if method == "subscribe":
@@ -364,12 +416,15 @@ class Host:
         if self.lists is not None and self.lists.unread and (read := self.lists.unread.get(params.get("channel"))):
             await read()
         if method == "initialize":
+            await self._read_first(params.get("initialSubscriptions"))
             return self._initialize(conn, params)
         if method == "reconnect":
+            await self._read_first(params.get("subscriptions"))
             return self._reconnect(conn, params)
         if method == "subscribe":
             if self.lists is not None and isinstance(params.get("channel"), str) and params["channel"] not in self.states:
                 await self.lists.reach(params["channel"])
+            await self._read_first([params.get("channel")])
             return self._subscribe(conn, params)
         if method == "listSessions" and "listSessions" not in self.requests:
             if self._looks_further(method, params):
@@ -384,6 +439,14 @@ class Host:
                                       (self.profile.get("notOffered") or {}).get(_capability_of(method)))
             raise RpcError(METHOD_NOT_FOUND, f"Method not found: {method}")
         return await handler(conn, params)
+
+    def _reader(self, channel) -> Callable[[], Awaitable[None]] | None:
+        return self.reader(channel) if self.reader is not None and isinstance(channel, str) else None
+
+    async def _read_first(self, channels) -> None:
+        for channel in channels if isinstance(channels, list) else []:
+            if (read := self._reader(channel)) is not None:
+                await read()
 
     async def _notification(self, conn: Conn, method: str, params: dict) -> None:
         if not conn.initialized:
@@ -471,6 +534,13 @@ class Host:
 
     def add_channel(self, channel: str, state: dict) -> None:
         self.states[channel] = state
+
+    def put_state(self, channel: str, state: dict) -> None:
+        """A state made elsewhere, for a channel nobody is subscribed to: there is no action to send."""
+        changed = bool(self.states[channel].get("activeTurn")) != bool(state.get("activeTurn"))
+        self.states[channel] = state
+        if changed:
+            self._adjust_alone()
 
     def remove_channel(self, channel: str) -> None:
         old = self.states.pop(channel, None)

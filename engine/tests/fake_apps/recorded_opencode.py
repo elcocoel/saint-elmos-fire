@@ -130,6 +130,7 @@ class Server:
         self.listeners = []
         #: chat -> the run on this server, as the real one's: another server of the same home knows nothing of it
         self.runs, self.asked, self.always = {}, {}, set()
+        self.refused = {}  # call -> the words of the no to it
         self.said = {}  # message -> how many pieces of its text have been said
         with self.lock:
             self.state = self.read()
@@ -241,6 +242,9 @@ class Server:
             return False
         if kind == "session.renamed" and not self.state["sessions"][data["sessionID"]]["title"].startswith("New session"):
             return True  # the app names a chat once, and never one the user named
+        if kind == "session.tool.success" and data["id"] in self.refused:  # a no with words: the call fails with them, the turn goes on
+            kind, data = "session.tool.failed", {**{key: data[key] for key in ("sessionID", "assistantMessageID", "id")},
+                                                 "error": {"type": "permission.rejected", "message": self.refused[data["id"]]}}
         if kind not in ("permission.asked", "form.created"):
             if kind == "session.execution.started":  # a sub-agent's run, or the one it wakes
                 self.runs[data["sessionID"]] = stop
@@ -420,7 +424,9 @@ class Server:
             body = body or {}
             if body.get("decision") == "always":
                 self.always.add(asked[1]["action"])
-            if body.get("decision") == "reject":  # that ends the turn
+            if body.get("decision") == "reject" and body.get("message"):
+                self.refused[asked[1]["source"]["id"]] = body["message"]
+            elif body.get("decision") == "reject":  # that ends the turn
                 asked[3].set()
                 return 204, None
             asked[2].set()

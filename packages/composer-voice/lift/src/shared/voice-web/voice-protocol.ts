@@ -6,7 +6,20 @@
 //      `turnId`. A frame without one reads as before.
 //   2. Live words: an operator partial's `tentative` (the end of its text that may still change, heard again while
 //      the user speaks) is read beside its text. A frame without one reads as before.
+//   3. Voice ID says where its setup is (`setup`, and while recording `asked` and `heard`), and that it just
+//      refused someone's speech (`unrecognised`). A frame without them reads as before.
 'use client';
+
+/** What a `voice_id` frame says while a voice is being set up, and when it just refused someone's speech. */
+export type VoiceIdSetupReading = {
+  setup?: 'record' | 'prove' | 'refused' | 'done';
+  /** Seconds of speech the recording asks for, and has. */
+  asked?: number;
+  heard?: number;
+  unrecognised?: boolean;
+};
+
+const VOICE_ID_SETUPS: readonly unknown[] = ['record', 'prove', 'refused', 'done'];
 
 /**
  * The voice wire's own account of the voice-id state facts it carries.
@@ -64,7 +77,7 @@ export type VoiceInboundEvent =
   | { event: 'output_end' }
   | { event: 'turn_settled'; turnId: string; messageId: string }
   | { event: 'stop'; target?: string }
-  | { event: 'voice_id'; enrolled: boolean; active: boolean; strategy?: string; encoder: boolean; enrolling: boolean; error?: string }
+  | { event: 'voice_id'; enrolled: boolean; active: boolean; strategy?: string; encoder: boolean; enrolling: boolean; error?: string } & VoiceIdSetupReading
   | { event: 'speech_start' }
   | { event: 'speech_end' }
   | { event: 'dispatch_state'; mode: 'auto' | 'manual' | 'release' }
@@ -329,6 +342,10 @@ export function decodeVoiceInboundEvent(payload: Record<string, unknown>): Voice
         encoder: payload.encoder === true,
         enrolling: payload.enrolling === true,
         error: typeof payload.error === 'string' ? payload.error : undefined,
+        setup: VOICE_ID_SETUPS.includes(payload.setup) ? payload.setup as VoiceIdSetupReading['setup'] : undefined,
+        asked: typeof payload.asked === 'number' ? payload.asked : undefined,
+        heard: typeof payload.heard === 'number' ? payload.heard : undefined,
+        unrecognised: payload.unrecognised === true,
       };
     case 'speech_start':
       return { event };

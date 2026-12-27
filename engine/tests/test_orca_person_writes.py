@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from fire_engine import orca_live, orca_requests
 from fire_engine.homes.client import HomeWriteRefused, agent_request
-from fire_engine.orca_chat import OrcaCallError, OrcaChat, RequestMoved
+from fire_engine.orca_chat import OrcaCallError, OrcaChat, RequestMoved, payload_fingerprint
 from fire_engine.orca_rpc import OrcaUnavailable
 
 CHAT = "codex_scratch"
@@ -44,7 +44,7 @@ class Orca:
 
     async def person_write(self, method, params):
         if self.answers["window"] is None:
-            raise orca_live.NotPaired("Orca's paired client is not connected.")
+            raise orca_live.NotPaired("Orca isn’t connected")
         return self.write("window", method)
 
     def write(self, way, method):
@@ -89,6 +89,17 @@ def test_the_users_press_goes_over_the_paired_window(world, press, method):
     assert orca.writes == [("window", method)]
 
 
+def test_a_plans_words_are_part_of_the_press_orca_checks(world, monkeypatch):
+    orca, chat = world()
+    sent = []
+    monkeypatch.setattr(orca_live.hub(), "person_write", lambda method, params: sent.append(params) or orca.person_write(method, params))
+    asyncio.run(chat.respond_approval(CHAT, "ap", 1, "deny", words="Dig less"))
+    [params] = sent
+    fields = {"itemId": "ap", "expectedRevision": 1, "optionId": "deny", "feedback": "Dig less"}
+    assert {key: params[key] for key in fields} == fields
+    assert params["envelope"]["payloadFingerprint"] == payload_fingerprint("agentSession.respondTo:approval", CHAT, fields)
+
+
 def test_the_users_answer_goes_over_the_paired_window(world):
     orca, chat = world(socket=ONLY_A_PERSON)
     assert answer(chat).status_code == 200
@@ -127,7 +138,7 @@ def test_an_orca_that_wants_a_person_says_so_when_the_window_is_down(world):
 
 
 def test_a_press_orca_did_not_answer_is_not_sent_again(world):
-    orca, chat = world(window=OrcaUnavailable("Orca did not answer."))
+    orca, chat = world(window=OrcaUnavailable("Orca didn’t answer"))
     with pytest.raises(OrcaUnavailable):
         asyncio.run(approve(chat))
     assert answer(chat).status_code == 502

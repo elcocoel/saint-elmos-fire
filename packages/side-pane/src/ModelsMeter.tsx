@@ -57,7 +57,7 @@ export function useModels(open: boolean) {
       if (alive.current) { setView((was) => was && was.readAt > next.readAt ? was : next); setError(null); }
       return true;
     } catch (err) {
-      if (alive.current) setError(err instanceof ModelsUnavailable ? err.message : "Fire's engine isn't answering.");
+      if (alive.current) setError(err instanceof ModelsUnavailable ? err.message : "Fire isn’t answering");
       return false;
     }
   }, []);
@@ -92,7 +92,7 @@ export function useModels(open: boolean) {
       if (alive.current) { setView((was) => was && was.readAt > next.readAt ? was : next); setError(null); }
       return null;
     } catch (err) {
-      return err instanceof ModelsUnavailable ? err.message : "Fire's engine isn't answering.";
+      return err instanceof ModelsUnavailable ? err.message : "Fire isn’t answering";
     }
   }, []);
 
@@ -135,7 +135,7 @@ export function ModelsMeter() {
   if (!view) {
     return error ? (
       <div className="fm-models" data-models-state="unreachable">
-        <span className="fm-models-unreachable" title={error}><Warning aria-hidden="true" /> Models unavailable</span>
+        <span className="fm-models-unreachable" title={error}><Warning aria-hidden="true" /> Models didn’t load</span>
       </div>
     ) : null;
   }
@@ -158,7 +158,7 @@ export function ModelsMeter() {
         <span className="fm-models-dot">·</span>
         <span className="fm-models-num" data-tone={tone}>{formatBytes(bytes)}</span>
         <span className="fm-models-pressure" data-tone={tone} aria-hidden="true" />
-        {error ? <Warning className="fm-models-warn" aria-label="The engine isn't answering: the last reading" /> : null}
+        {error ? <Warning className="fm-models-warn" aria-label="Fire isn’t answering. Last known" /> : null}
       </button>
       {open ? ((panel) => anchor ? createPortal(panel, document.body) : panel)(
         <ModelsPanel
@@ -345,7 +345,7 @@ export function ModelsPanel({ view, error, style, onRefresh, onUnload, onPolicy,
  *  and the busiest programs; one plain line when there's no reading here. */
 function GpuBlock({ gpu }: { gpu: NonNullable<ModelsView['gpu']> }) {
   if (!gpu.available) return <p className="fm-models-note">{gpu.reason}</p>;
-  if (gpu.pending) return <p className="fm-models-note">Reading the GPU…</p>;
+  if (gpu.pending) return <p className="fm-models-note">Loading…</p>;
   const tone = gpuTone(gpu);
   const busy = Math.max(0, Math.min(100, gpu.busyPercent ?? 0));
   return (
@@ -363,7 +363,7 @@ function GpuBlock({ gpu }: { gpu: NonNullable<ModelsView['gpu']> }) {
       <div className="fm-models-legend">
         {gpu.top?.length
           ? <span>{`Busiest: ${gpu.top.map((t) => `${t.name} ${Math.round(t.percent)}%`).join(' · ')}`}</span>
-          : <span>Nothing is using the GPU much.</span>}
+          : <span>GPU idle</span>}
       </div>
     </div>
   );

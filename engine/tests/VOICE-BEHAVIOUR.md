@@ -257,7 +257,20 @@ For the first row of section 8, beside the `state` frames:
 - The message is sent once every piece has been transcribed, in order.
 - A piece under 0.3 s (4,800 samples) is not transcribed: 9 chunks are dropped, 10 are kept.
 - If no words were heard, nothing is sent and no final line is shown.
-- The setup socket for Voice ID passes on only `speech_start` and `speech_end`.
+- The setup socket for Voice ID passes on only `speech_start` and `speech_end`, and the setup's own `voice_id` frames.
+
+Voice ID's setup, in the `voice_id` frame's `setup`:
+
+| `setup` | What happens |
+|---|---|
+| `record` | Only speech counts. `asked` is 15; `heard` is the whole seconds of speech so far, sent when it changes. Silence changes nothing. |
+| `prove` | The recording could be used. The next sentence goes through the gate that will guard the microphone, holding the new voice. Nothing is saved yet. |
+| `done` | It was let in: the voice is saved and Voice ID is on. |
+| `refused` | 3 s of speech and a pause of 1 s, and it was not. Nothing is saved; an earlier voice stays as it was. |
+
+Under 8 s of speech, too quiet, cut off by the microphone, or more than one voice: an `error`, and nothing is saved.
+
+With Voice ID on, a `voice_id` frame says `unrecognised` when it refused someone and that is worth a line, and one without it takes the line away: at most 15 s, and at once when the user is let in. When it does is in `fire_engine/voice_id_notice.py`. It changes nothing else: no other frame, no verdict, no timing.
 
 ## 14. What becomes of the words
 
@@ -308,8 +321,8 @@ A clip goes in one `media` frame if the whole frame is at most 512 KiB. Otherwis
 
 ## 17. Faults, limits, closing
 
-- Audio that isn't base64, or whose length isn't whole samples: `pipeline_fault`, `stage` "decode", `recoverable` true, `detail` "audio frame failed base64/float32 decode; segment dropped". An empty frame is nothing. The session goes on.
-- A transcription that fails: `pipeline_fault`, `stage` "stt", `detail` "transcription failed for one segment; utterance may be incomplete". Nothing of that utterance is sent, in any mode: `utterance`, `outcome` "draft" carries the words that were heard for the chat's message box, and `reason`. In dictation the final has them, and `text` is empty.
+- Audio that isn't base64, or whose length isn't whole samples: `pipeline_fault`, `stage` "decode", `recoverable` true, `detail` "Some sound was lost". An empty frame is nothing. The session goes on.
+- A transcription that fails: `pipeline_fault`, `stage` "stt", `detail` "Didn’t catch that". Nothing of that utterance is sent, in any mode: `utterance`, `outcome` "draft" carries the words that were heard for the chat's message box, and `reason`. In dictation the final has them, and `text` is empty.
 - 32 pieces can wait while one is transcribed. Another is dropped, with the warning "Transcription queue full", and counts as a transcription that failed.
 - If the socket closes in an utterance, what was heard is transcribed and kept, and not sent: `unsent_at_close` is (key, words, whether it was dictation). After that the session says nothing.
 - An unknown frame is ignored.

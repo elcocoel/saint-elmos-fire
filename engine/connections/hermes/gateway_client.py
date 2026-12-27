@@ -30,6 +30,7 @@ from fire_engine.acp_client import AcpClient, AcpError
 from fire_engine.cli_launch import launch
 from fire_engine.desktop_platform import path_from_uri
 from fire_engine.fire_folder import fire_folder
+from saint_elmo_kit import approval_words
 
 logger = logging.getLogger(__name__)
 
@@ -77,8 +78,8 @@ EDITS = [("ask", "Default"), ("workspace_session", "Accept Edits"), ("session", 
 #: The same choice under ACP's older name for it, which a chat's saved settings can hold.
 MODES = {"ask": "default", "workspace_session": "accept_edits", "session": "dont_ask"}
 EFFORTS = ("default", "none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra")
-APPROVALS = {"once": ("allow_once", "allow_once", "Allow once"), "session": ("allow_session", "allow_always", "Allow for session"),
-             "always": ("allow_always", "allow_always", "Allow always"), "deny": ("deny", "reject_once", "Deny")}
+APPROVALS = {"once": ("allow_once", "allow_once"), "session": ("allow_session", "allow_always"),
+             "always": ("allow_always", "allow_always"), "deny": ("deny", "reject_once")}
 #: Hermes' short words for a refusal, as the user reads them; any other is shown as Hermes gives it.
 REFUSALS = {
     "session_busy": "Hermes is still working in this chat.", "admission_started": "Hermes has already started this message.",
@@ -799,7 +800,9 @@ class HermesClient:
         command = str(asked.get("command") or "")
         title = f"Approve edit: {edit.get('path')}" if edit else ": ".join(filter(None, (asked.get("description"), command)))
         content = [{"type": "diff", "path": edit.get("path"), "oldText": edit.get("old_text"), "newText": edit.get("new_text") or ""}] if edit else None
-        options = [APPROVALS[choice] for choice in ("once", "session", "always", "deny") if choice in (asked.get("choices") or ("once", "deny"))]
+        # a yes that lasts keeps to what Hermes says is risky here ("recursive delete", under the title), not to this one command
+        names = {"once": approval_words.ALLOW, "session": approval_words.SESSION, "always": approval_words.ALWAYS, "deny": approval_words.DENY}
+        options = [(*APPROVALS[choice], name) for choice, name in names.items() if choice in (asked.get("choices") or ("once", "deny"))]
         chosen = None
         try:
             reply = await self.on_permission({"sessionId": chat.id, "options": [
@@ -807,7 +810,7 @@ class HermesClient:
                 "toolCall": {"toolCallId": tool, "title": title, "kind": "edit" if edit else "execute",
                              **({"content": content} if content else {}), **({"rawInput": {"command": command}} if command else {})}})
             option = (reply.get("outcome") or {}).get("optionId")
-            chosen = next((choice for choice, (ident, _, _) in APPROVALS.items() if ident == option), None)
+            chosen = next((choice for choice, (ident, _) in APPROVALS.items() if ident == option), None)
         finally:
             if own:
                 self.on_update({"sessionId": chat.id, "update": {"sessionUpdate": "tool_call_update", "toolCallId": tool, "title": title,

@@ -90,7 +90,7 @@ export function SettingsSearch({ tabs, pick }: {
         <button type="button" className="fm-overlay-item" onClick={event => open(row, event.currentTarget)}>
           <span className="fm-overlay-item-name">{row.text}</span><span className="fm-overlay-item-secondary">{row.owner}</span>
         </button>
-      </li>)}</ul> : <p role="status">No settings match.</p>}
+      </li>)}</ul> : <p role="status">No matches</p>}
     </nav>}
   </section>;
 }

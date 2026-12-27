@@ -22,11 +22,14 @@ from fastapi.testclient import TestClient
 from conftest import FakeOrcaChat, FakeResources
 from fire_engine.app import create_app
 from fire_engine.lane import ChatLane
+from fire_engine import voice_id_controller
 from fire_engine.voice_id_controller import LOCAL_PRINCIPAL, VoiceIdController
+from fire_engine.voice_id_controller import FAILED, NOT_DOWNLOADED, NOT_HERE
+from fire_engine.voice_id_recording import MORE_VOICES, TOO_LOUD, TOO_QUIET, TOO_SHORT, Recording, unusable
 from fire_engine.voice_pipeline import MiniVoicePipeline
 from voice import capabilities, voice_id
-from voice.config import SAMPLE_RATE
-from voice.pipeline import SpeechDetector
+from voice.config import CHUNK_SIZE, SAMPLE_RATE
+from voice.pipeline import VAD_FACTORIES, SpeechDetector
 from voice.speech_pipelines import resolve_speech_pipeline
 
 PORT = 8848
@@ -120,39 +123,174 @@ def test_socket_status_reports_the_strategy_the_detector_actually_runs(root):
     assert list(sent.sent[-1]) == FRAME_KEYS  # Fire's field order, no error
 
 
-def test_finish_requires_minimum_audio(root):
+class _LoudIsSpeech:
+    """Silero's place in these tests: a loud chunk is speech."""
+
+    smoothed_prob = 0.0
+
+    def process_chunk(self, chunk) -> float:
+        self.smoothed_prob = float(np.sqrt(np.mean(chunk ** 2)) > 0.01)
+        return self.smoothed_prob
+
+    def reset(self) -> None:
+        self.smoothed_prob = 0.0
+
+
+def _tone(seconds: float, level: float = 0.1) -> np.ndarray:
+    """A steady sound where a chunk is as loud as the next: "speech" for these tests."""
+    return (level * np.sin(np.arange(int(seconds * SAMPLE_RATE)) * 0.3)).astype(np.float32)
+
+
+def _silence(seconds: float) -> np.ndarray:
+    return np.zeros(int(seconds * SAMPLE_RATE), dtype=np.float32)
+
+
+ME = np.eye(1, 192, dtype=np.float32)
+SOMEONE = np.eye(1, 192, k=1, dtype=np.float32)
+
+
+@pytest.fixture
+def ears(monkeypatch):
+    """The recording and the proof with ``_LoudIsSpeech``, and an encoder that hears whoever ``ears`` says."""
+    who = {"recorded": ME, "proves": ME}
+    monkeypatch.setattr(voice_id_controller, "Recording", lambda: Recording(vad=_LoudIsSpeech()))
+    real = voice_id_controller.Proof
+
+    def proof(gate):
+        gate._encoder = lambda window: who["proves"]
+        return real(gate)
+
+    monkeypatch.setitem(VAD_FACTORIES, "silero", lambda settings: _LoudIsSpeech())  # no model file needed
+    monkeypatch.setattr(voice_id_controller, "Proof", proof)
+    monkeypatch.setattr(voice_id, "encoder_available", lambda: True)
+    monkeypatch.setattr(voice_id, "compute_embedding", lambda audio, sample_rate=SAMPLE_RATE, **kw: who["recorded"])
+    return who
+
+
+async def _say(controller, audio: np.ndarray) -> None:
+    """The page's frames, one chunk each, as the pipeline hands them on."""
+    for start in range(0, len(audio) - CHUNK_SIZE + 1, CHUNK_SIZE):
+        if not controller.consumes_audio(audio[start:start + CHUNK_SIZE]):
+            return
+        gate = controller._proof and controller._proof.detector.speaker_gate
+        if gate:
+            gate.wait_for_pending()
+        await controller.enrolment_heard()
+
+
+async def _record(controller, audio: np.ndarray) -> None:
+    await controller.handle("enroll_start")
+    await _say(controller, audio)
+    await controller.handle("enroll_finish")
+
+
+def test_only_speech_counts(root, ears, caplog):
+    caplog.set_level("INFO", logger="fire_engine.voice_id_controller")
     controller, sent = _controller(root)
-    controller._enroll_buffer = [np.zeros(SAMPLE_RATE, dtype=np.float32)]  # 1s only
-    asyncio.run(controller.handle("enroll_finish"))
-    status = sent.sent[-1]
-    assert status["event"] == "voice_id"
-    assert status["error"] == "Heard only 1.0s — Voice ID needs at least 8s of you speaking."
-    assert status["enrolled"] is False
-    assert "start" in controller.detector.listening_calls  # listening resumes even on failure
+
+    async def run():
+        await controller.handle("enroll_start")
+        await _say(controller, _silence(20))
+        assert len(sent.sent) == 1, "silence moves nothing"
+        await _say(controller, _tone(3))
+        await _say(controller, _silence(20))
+        await controller.handle("enroll_finish")
+
+    asyncio.run(run())
+    frames = [f for f in sent.sent if f.get("setup") == "record"]
+    assert frames[0]["asked"] == 15 and frames[0]["heard"] == 0
+    assert [f["heard"] for f in frames] == [0, 1, 2, 3]
+    assert sent.sent[-1]["error"] == TOO_SHORT
+    assert "heard only 3." in caplog.text and "it needs 8s" in caplog.text, "the seconds are in the log"
 
 
-def test_finish_computes_saves_and_installs(root):
+def test_fifteen_seconds_of_silence_are_no_recording(root, ears):
+    controller, sent = _controller(root)
+    asyncio.run(_record(controller, _silence(15)))
+    assert sent.sent[-1]["error"] == TOO_SHORT
+    assert sent.sent[-1]["enrolled"] is False and "start" in controller.detector.listening_calls
+    assert not (root / "voice_id" / "speaker_embedding_ecapa.npy").exists()
+
+
+def test_a_recording_turns_nothing_on_until_its_own_gate_lets_the_person_in(root, ears):
+    voice_id.set_enabled(root, LOCAL_PRINCIPAL, False)
     controller, sent = _controller(root, cls=_CountingController)
-    controller._enroll_buffer = [np.zeros(SAMPLE_RATE * 10, dtype=np.float32)]
-    with patch.object(voice_id, "compute_embedding",
-                      lambda audio, sample_rate=SAMPLE_RATE, **kw: np.ones((1, 192), dtype=np.float32)):
-        asyncio.run(controller.handle("enroll_finish"))
-    assert controller.gate_installs == 1
-    assert (root / "voice_id" / "speaker_embedding_ecapa.npy").is_file()
-    assert voice_id.load_embedding(root, LOCAL_PRINCIPAL) is not None
-    assert sent.sent[-1]["enrolled"] is True and "error" not in sent.sent[-1]
+
+    async def run():
+        await _record(controller, _tone(10))
+        assert sent.sent[-1]["setup"] == "prove" and sent.sent[-1]["enrolling"] is True
+        assert voice_id.load_embedding(root, LOCAL_PRINCIPAL) is None and controller.gate_installs == 0
+        await _say(controller, _tone(3))
+
+    asyncio.run(run())
+    assert sent.sent[-1]["setup"] == "done" and sent.sent[-1]["enrolled"] is True and "error" not in sent.sent[-1]
+    assert np.array_equal(voice_id.load_embedding(root, LOCAL_PRINCIPAL), ME)
+    assert controller.gate_installs == 1 and voice_id.is_enabled(root, LOCAL_PRINCIPAL)
 
 
-def test_finish_reports_a_failed_compute(root):
+def test_a_voice_its_gate_refuses_is_said_so_and_the_recording_from_before_stays(root, ears):
+    voice_id.save_embedding(root, LOCAL_PRINCIPAL, ME)
+    ears.update(recorded=SOMEONE)  # the new recording holds someone else, or a noise
+    controller, sent = _controller(root, cls=_CountingController)
+
+    async def run():
+        await _record(controller, _tone(10))
+        await _say(controller, _tone(1.5))
+        await _say(controller, _silence(3))
+        assert sent.sent[-1]["setup"] == "prove", "a word or two decides nothing"
+        await _say(controller, _tone(4))
+        assert sent.sent[-1]["setup"] == "prove", "not before the sentence is over"
+        await _say(controller, _silence(3))
+
+    asyncio.run(run())
+    assert sent.sent[-1]["setup"] == "refused" and sent.sent[-1]["enrolling"] is False
+    assert np.array_equal(voice_id.load_embedding(root, LOCAL_PRINCIPAL), ME) and controller.gate_installs == 0
+    assert controller.consumes_audio(_tone(0.1)) is False
+
+
+@pytest.mark.parametrize("before", [None, ME])
+def test_leaving_halfway_changes_nothing(root, ears, before):
+    if before is not None:
+        voice_id.save_embedding(root, LOCAL_PRINCIPAL, before)
     controller, sent = _controller(root)
-    controller._enroll_buffer = [np.zeros(SAMPLE_RATE * 10, dtype=np.float32)]
+
+    async def run():
+        await _record(controller, _tone(10))
+        await controller.handle("enroll_cancel")
+        await _say(controller, _tone(5))
+
+    asyncio.run(run())
+    kept = voice_id.load_embedding(root, LOCAL_PRINCIPAL)
+    assert kept is None if before is None else np.array_equal(kept, before)
+    assert "setup" not in sent.sent[-1] and sent.sent[-1]["enrolling"] is False
+    assert controller.detector.listening_calls[-1] == "start"
+
+
+def test_what_cannot_be_used_is_refused_with_its_reason():
+    same = lambda piece: ME  # noqa: E731
+    assert unusable(_tone(10), same) is None
+    assert unusable(_tone(10, level=0.004), same) == TOO_QUIET
+    assert unusable(np.clip(_tone(10, level=3.0), -1, 1), same) == TOO_LOUD
+    one, two = _tone(6), _tone(6, level=0.2)
+    assert unusable(np.concatenate([one, two]), lambda piece: ME if np.abs(piece).max() < 0.15 else SOMEONE) == MORE_VOICES
+
+
+def test_an_unusable_recording_is_never_kept(root, ears):
+    controller, sent = _controller(root)
+    asyncio.run(_record(controller, np.clip(_tone(10, level=3.0), -1, 1)))
+    assert sent.sent[-1]["error"] == TOO_LOUD and "setup" not in sent.sent[-1]
+    assert controller._proof is None and not (root / "voice_id" / "speaker_embedding_ecapa.npy").exists()
+
+
+def test_finish_reports_a_failed_compute(root, ears, monkeypatch):
+    controller, sent = _controller(root)
 
     def broken(audio, sample_rate=SAMPLE_RATE, **kw):
         raise RuntimeError("encoder exploded")
 
-    with patch.object(voice_id, "compute_embedding", broken):
-        asyncio.run(controller.handle("enroll_finish"))
-    assert sent.sent[-1]["error"] == "Enrollment failed: encoder exploded"
+    monkeypatch.setattr(voice_id, "compute_embedding", broken)
+    asyncio.run(_record(controller, _tone(10)))
+    assert sent.sent[-1]["error"] == FAILED
     assert not (root / "voice_id" / "speaker_embedding_ecapa.npy").exists()
 
 
@@ -166,26 +304,29 @@ def test_clear_removes_embedding_and_gate(root):
     assert sent.sent[-1]["enrolled"] is False
 
 
-def test_cancel_drops_buffer_and_resumes(root):
+def test_cancel_drops_the_recording_and_resumes(root, ears):
     controller, sent = _controller(root)
-    controller._enroll_buffer = [np.zeros(100, dtype=np.float32)]
-    asyncio.run(controller.handle("enroll_cancel"))
-    assert controller._enroll_buffer is None
+
+    async def run():
+        await controller.handle("enroll_start")
+        await controller.handle("enroll_cancel")
+
+    asyncio.run(run())
+    assert controller._recording is None
     assert "start" in controller.detector.listening_calls
     assert sent.sent[-1]["event"] == "voice_id"
 
 
-def test_start_diverts_up_to_thirty_seconds_and_stops_listening(root):
+def test_start_diverts_up_to_thirty_seconds_and_stops_listening(root, ears):
     controller, sent = _controller(root)
-    assert controller.consumes_audio(np.zeros(512, dtype=np.float32)) is False  # not enrolling: heard
+    assert controller.consumes_audio(_tone(0.1)) is False  # not enrolling: heard
     asyncio.run(controller.handle("enroll_start"))
     assert controller.detector.listening_calls == ["stop"]
-    assert sent.sent[-1]["enrolling"] is True and list(sent.sent[-1]) == FRAME_KEYS
-    assert controller._enroll_cap == 30 * SAMPLE_RATE
-    second = np.zeros(SAMPLE_RATE, dtype=np.float32)
-    for _ in range(31):
+    assert sent.sent[-1]["enrolling"] is True and list(sent.sent[-1])[:7] == FRAME_KEYS
+    second = _tone(1)
+    for _ in range(33):
         assert controller.consumes_audio(second) is True  # never reaches the VAD/turn pipeline
-    assert controller._enroll_samples == 30 * SAMPLE_RATE and len(controller._enroll_buffer) == 30
+    assert controller._recording.seconds == pytest.approx(30, abs=0.1)
 
 
 def test_start_without_the_encoder_is_fires_visible_error(root):
@@ -195,9 +336,9 @@ def test_start_without_the_encoder_is_fires_visible_error(root):
             patch("fire_engine.voice_id_controller.encoder_offered", return_value=False):
         asyncio.run(controller.handle("enroll_start"))
     status = sent.sent[-1]
-    assert status["error"] == "Voice ID encoder not installed on the voice host (uv sync --extra voice-id)."
+    assert status["error"] == NOT_HERE
     assert status["encoder"] is False and status["enrolling"] is False
-    assert controller._enroll_buffer is None and controller.detector.listening_calls == []
+    assert controller._recording is None and controller.detector.listening_calls == []
 
 
 # ── Voice ID's libraries come when someone records their voice ──
@@ -232,35 +373,34 @@ def test_the_encoder_that_can_come_is_offered_and_the_reading_starts_its_downloa
         assert controller.status()["encoder"] is True  # Fire's dialog lets the person start
         asyncio.run(controller.handle("enroll_start"))
     assert arrival.fetches == 1 and sent.sent[-1]["enrolling"] is True and "error" not in sent.sent[-1]
-    assert controller._enroll_buffer == [] and controller.detector.listening_calls == ["stop"]
+    assert controller._recording is not None and controller.detector.listening_calls == ["stop"]
 
 
-def test_the_finished_reading_waits_for_the_encoder_then_enrols(root):
+def test_the_finished_reading_waits_for_the_encoder_then_asks_for_the_proof(root, ears):
     import threading
 
     controller, sent = _controller(root, cls=_CountingController)
-    controller._enroll_buffer = [np.zeros(SAMPLE_RATE * 10, dtype=np.float32)]
+    controller._recording = Recording(vad=_LoudIsSpeech())
+    controller._recording.add(_tone(10))
     arrival = _Arrival()
     threading.Timer(0.2, arrival.arrive).start()
     with patch.object(voice_id, "encoder_available", lambda: arrival.here), \
-            patch("fire_engine.voice_id_controller.fetch_encoder", arrival.fetch), \
-            patch.object(voice_id, "compute_embedding",
-                         lambda audio, sample_rate=SAMPLE_RATE, **kw: np.ones((1, 192), dtype=np.float32)):
+            patch("fire_engine.voice_id_controller.fetch_encoder", arrival.fetch):
         asyncio.run(controller.handle("enroll_finish"))
-    assert arrival.here and controller.gate_installs == 1
-    assert sent.sent[-1]["enrolled"] is True and "error" not in sent.sent[-1]
+    assert arrival.here and sent.sent[-1]["setup"] == "prove" and "error" not in sent.sent[-1]
 
 
-def test_an_encoder_that_did_not_download_says_why_and_saves_nothing(root):
+def test_an_encoder_that_did_not_download_says_why_and_saves_nothing(root, ears):
     controller, sent = _controller(root)
-    controller._enroll_buffer = [np.zeros(SAMPLE_RATE * 10, dtype=np.float32)]
+    controller._recording = Recording(vad=_LoudIsSpeech())
+    controller._recording.add(_tone(10))
     arrival = _Arrival()
     arrival.arrive(here=False)
     with patch.object(voice_id, "encoder_available", lambda: arrival.here), \
             patch("fire_engine.voice_id_controller.fetch_encoder", arrival.fetch), \
             patch("fire_engine.voice_id_controller.encoder_error", return_value="HTTP 503"):
         asyncio.run(controller.handle("enroll_finish"))
-    assert sent.sent[-1]["error"] == "Voice ID's speaker encoder didn't download: HTTP 503"
+    assert sent.sent[-1]["error"] == NOT_DOWNLOADED
     assert not (root / "voice_id" / "speaker_embedding_ecapa.npy").exists()
     assert "start" in controller.detector.listening_calls  # listening resumes all the same
 
@@ -333,8 +473,7 @@ def test_faithful_gate_without_the_encoder_installs_nothing_and_says_why(root):
         status = controller.status()
     assert detector.speaker_gate is None
     assert status["active"] is False and status["encoder"] is False and status["enrolled"] is True
-    assert status["error"] == ("Voice ID verifier needs the speaker encoder — run "
-                               "`uv sync --extra voice --extra web --extra voice-id`.")
+    assert status["error"] == NOT_HERE
 
 
 def test_faithful_gate_that_cannot_be_built_says_so(root):
@@ -344,7 +483,7 @@ def test_faithful_gate_that_cannot_be_built_says_so(root):
     with patch("voice.voice_id_verifier.EcapaOnsetVerifier", side_effect=RuntimeError("no torch today")):
         assert controller.install_gate(detector) is False
     assert detector.speaker_gate is None
-    assert controller.status()["error"] == "Voice ID verifier unavailable: no torch today"
+    assert controller.status()["error"] == FAILED
 
 
 def test_voice_id_strategy_installs_personalized_vad(root):
@@ -614,5 +753,4 @@ def test_missing_encoder_is_the_visible_status_error_on_both_sockets(sockets, ro
         voice_id.save_embedding(root, LOCAL_PRINCIPAL, np.ones((1, 192), dtype=np.float32))
         frame, gate = open_status("nemotron_pvad_candidate")
     assert gate is None and frame["active"] is False and frame["encoder"] is False
-    assert frame["error"] == ("Voice ID verifier needs the speaker encoder — run "
-                              "`uv sync --extra voice --extra web --extra voice-id`.")
+    assert frame["error"] == NOT_HERE

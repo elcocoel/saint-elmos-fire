@@ -76,7 +76,7 @@
     "empty": "No schedules yet.",
     "noMatches": "No matching schedules.",
     "loading": "Loading schedules…",
-    "unavailable": "Goose's schedules could not be read.",
+    "unavailable": "Didn’t load",
     "previewEmpty": "No schedule details.",
     "actionFailed": "Goose could not load this schedule."
   }

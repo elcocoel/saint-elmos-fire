@@ -26,7 +26,7 @@ type Change = { permission: Permission; label: string; trigger: HTMLElement; ope
 
 async function readShell(type: string, fields: Record<string, unknown> = {}): Promise<Statuses> {
   const reply: unknown = await window.fireShell?.send({ type, ...fields });
-  if (!reply || typeof reply !== 'object') throw new Error('Fire desktop is required.');
+  if (!reply || typeof reply !== 'object') throw new Error('Open the Fire app');
   return reply as Statuses;
 }
 
@@ -50,7 +50,7 @@ export default function DeveloperPermissions({ navigation, title }: { navigation
       const next = await readShell('permissions.status');
       if (attempt === sequence.current) { setStatuses(next); setError(''); }
     } catch {
-      if (attempt === sequence.current) setError('Could not read permissions.');
+      if (attempt === sequence.current) setError('Permissions didn’t load');
     } finally {
       if (attempt === sequence.current) setLoading(false);
     }
@@ -80,7 +80,7 @@ export default function DeveloperPermissions({ navigation, title }: { navigation
       if (attempt === sequence.current) setStatuses(next);
       else await refresh();
     } catch {
-      setError('Could not request permission.');
+      setError('That didn’t work');
     } finally {
       requestingNative.current = false;
       setRequesting(undefined);
@@ -90,7 +90,7 @@ export default function DeveloperPermissions({ navigation, title }: { navigation
 
   return <SettingsPage title={title} navigation={navigation} titleId="fm-permissions-head" humanOnly card
     actions={available && <SettingsRefresh label="Refresh permissions" disabled={loading} onRefresh={() => void refresh()} />}>
-    {!available && <SettingsNote>Available in Fire for macOS.</SettingsNote>}
+    {!available && <SettingsNote>Only on a Mac</SettingsNote>}
     {error && <SettingsNote tone="error">{error}</SettingsNote>}
     {available && <SettingsRows rows={permissions.flatMap((permission): SettingRow[] => {
       const { id, label, action } = permission;

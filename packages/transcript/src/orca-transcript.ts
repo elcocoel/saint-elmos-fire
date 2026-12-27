@@ -12,7 +12,7 @@
 //   a message Orca wrote itself (an automation's run, a connector's delivery, a bot's kickoff, a card's answer, a
 //   took-over turn, an envelope Orca unwraps) -> what orca/shared/host-message-kind.ts says: the row with Orca's
 //   words, or no row (the layout draws its notice, or nothing)
-//   approval, turn     -> no row (approvals are the consent card; turn items set the assistant rows' state)
+//   approval, turn     -> no row (approvals are the consent card, and a notice where the user's words went with the answer; turn items set the assistant rows' state)
 // Rows follow Orca's `sequence`. A message's `image-ref` blocks ride on its row as `images` (attachments A3).
 // A subagent's own items (Orca's `agentId`) are not the chat's rows: Orca v1.4.301 moves them out of the conversation
 // (projectNativeChatTranscript), and its subagent row stands for them. An image operation (Codex's "Viewed image",

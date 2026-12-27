@@ -41,7 +41,7 @@ export default function NotificationSettings({ notifications, homes }: {
     const controller = new AbortController();
     async function read(path: string) {
       const response = await fetch(path, { signal: controller.signal });
-      if (!response.ok) throw new Error('Could not read notifications.');
+      if (!response.ok) throw new Error('Notifications didn’t load');
       return response.json();
     }
     void Promise.all([
@@ -75,7 +75,7 @@ export default function NotificationSettings({ notifications, homes }: {
     setBusy(true);
     setFeedback('');
     try { await action(); }
-    catch (error) { setFeedback(error instanceof Error ? error.message : 'Fire couldn’t update notifications.'); }
+    catch (error) { setFeedback(error instanceof Error ? error.message : 'Not saved'); }
     finally { setBusy(false); }
   }
 
@@ -107,15 +107,15 @@ export default function NotificationSettings({ notifications, homes }: {
 
   async function sendTest() {
     const outcome = await test();
-    setFeedback(!outcome?.active ? 'Turn on a delivery channel to send a test.'
-      : outcome.delivered ? 'macOS accepted the test notification.'
-      : outcome.voice ? 'Fire played the test voice line.'
-      : 'Test notification ran.');
+    setFeedback(!outcome?.active ? 'Turn one on first'
+      : outcome.delivered ? 'Sent'
+      : outcome.voice ? 'Sent'
+      : 'Sent');
   }
 
   const off = busy || !settings?.enabled;
   if (!settings) return <SettingsPage title="Notifications" titleId="fire-notification-heading">
-    <SettingsNote live>{loadError ? 'Fire couldn’t load its notification settings.' : 'Loading notifications…'}</SettingsNote>
+    <SettingsNote live>{loadError ? 'Settings didn’t load' : 'Loading notifications…'}</SettingsNote>
   </SettingsPage>;
   const custom = settings.customSound;
   // Three sections, each one card: what Fire tells you about, how it tells you, and which apps may.
@@ -130,18 +130,18 @@ export default function NotificationSettings({ notifications, homes }: {
         toggle('notifyHidden', 'Notify about hidden workspaces', 'Also tell you about workspaces you have hidden.'),
         toggle('suppressFocused', 'Suppress while focused', 'No banner, sound or voice while Fire is in front.'),
         toggle('suppressInView', 'Suppress for chats in view', 'Nothing for a chat you are looking at.'),
-        { kind: 'fold', name: 'Machines', help: 'Which machines’ agents can notify you here.',
+        { kind: 'fold', name: 'Machines',
           value: `${hostChoices.filter(machine => machine.checked).length} of ${hostChoices.length}`,
           rows: hostChoices.map((machine): SettingRow => ({ kind: 'switch', id: machine.id, name: machine.label, on: machine.checked, off,
             set: on => void run(() => update({ hosts: Object.fromEntries(machine.ids.map(id => [id, on])) })) })) },
         { kind: 'fold', name: 'Recent notifications', value: feed.length ? String(feed.length) : 'None', rows: feed.length
           ? feed.map((notice): SettingRow => ({ kind: 'action', id: notice.id, name: notice.message || notice.title || lines[notice.kind],
             help: new Date(notice.at).toLocaleTimeString(), verb: 'Dismiss', called: 'Dismiss notification', run: () => dismiss(notice.id) }))
-          : [{ kind: 'own', id: 'none', piece: <SettingsNote>No notifications.</SettingsNote> }] },
+          : [{ kind: 'own', id: 'none', piece: <SettingsNote>No notifications</SettingsNote> }] },
       ] },
       { title: 'How you’re notified', userOnly: true, rows: [
-        canRequestNotifications() && toggle('system', 'macOS notifications', permission === 'denied' ? 'Allow Fire in System Settings → Notifications.'
-          : permission === 'notDetermined' ? 'Allow notifications during Fire Setup.'
+        canRequestNotifications() && toggle('system', 'macOS notifications', permission === 'denied' ? 'Allow it in System Settings → Notifications'
+          : permission === 'notDetermined' ? 'Allow it in Setup'
           : 'A banner in the system’s notification center.'),
         toggle('voice', 'Fire’s voice', 'Fire says what happened.'),
         toggle('marks', 'Rail and tab marks', 'A mark on the chat’s tab and in the rail.'),
@@ -154,7 +154,7 @@ export default function NotificationSettings({ notifications, homes }: {
           ], set: value => { if (value === 'choose') file.current?.click(); else void run(() => update({ preset: value as Settings['preset'] })); } },
         settings.enabled && settings.sound && { kind: 'range', name: 'Sound volume', value: draftVolume ?? settings.volume, min: 0, max: 100,
           text: `${draftVolume ?? settings.volume}%`, off: busy, set: setDraftVolume, done: saveVolume },
-        { kind: 'action', name: 'Test notification', help: feedback || 'Send one through every channel that is on.', verb: 'Send', off, trusted: true,
+        { kind: 'action', name: 'Test notification', help: feedback || undefined, verb: 'Send', off, trusted: true,
           run: event => setPending({ trigger: event.currentTarget }) },
       ] },
     ]} />
@@ -166,7 +166,7 @@ export default function NotificationSettings({ notifications, homes }: {
           if (selected && trigger) setPending({ file: selected, trigger });
         }} />
     <AwaySettings notifications={notifications} />
-    <SettingsGroups groups={[{ title: 'Connected apps', userOnly: true, help: 'Which apps’ agents can notify you.',
+    <SettingsGroups groups={[{ title: 'Connected apps', userOnly: true,
       rows: homes.map((home): SettingRow => ({ kind: 'switch', id: home.id, name: home.name, on: settings.apps[home.id] !== false, off,
         set: on => void run(() => update({ apps: { [home.id]: on } })) })) }]} />
       {pending && <ActionConfirm pending={{ action: { label: pending.file ? 'Use sound' : 'Send test notification' },

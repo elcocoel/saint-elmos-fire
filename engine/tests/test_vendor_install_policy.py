@@ -139,6 +139,9 @@ def windows(monkeypatch, machine):
     monkeypatch.setattr(connection_setup.urllib.request, "urlopen", serve(machine, "ps1"))
 
 
+BLOCKED = "This computer blocks Claude Code’s installer"
+
+
 @pytest.mark.parametrize("key", ["claude-code", "codex", "cursor"])
 def test_default_windows_policy_runs_the_vendor_script_in_this_process_only(root, monkeypatch, key):
     machine = Machine()
@@ -170,7 +173,7 @@ def test_without_the_fix_the_default_policy_refuses_the_script(root, monkeypatch
 def test_a_configured_restriction_is_kept(root, monkeypatch, scopes):
     machine = Machine(scopes)
     windows(monkeypatch, machine)
-    assert press_install(root, "claude-code") == ("retry-install", "The installer didn’t finish.")
+    assert press_install(root, "claude-code") == ("retry-install", BLOCKED)
     run = machine.calls[-1]
     assert run == ["powershell.exe", "-NoProfile", "-Command", run[-1]]
     assert machine.ran == []
@@ -191,7 +194,7 @@ def test_a_configured_permission_runs_under_that_policy_unchanged(root, monkeypa
 def test_a_failed_probe_adds_nothing(root, monkeypatch, failure):
     machine = Machine(probe=failure)
     windows(monkeypatch, machine)
-    assert press_install(root, "claude-code") == ("retry-install", "The installer didn’t finish.")
+    assert press_install(root, "claude-code") == ("retry-install", BLOCKED)
     run = machine.calls[-1]
     assert run == ["powershell.exe", "-NoProfile", "-Command", run[-1]]
     assert machine.ran == []
@@ -226,7 +229,7 @@ def test_a_failed_update_says_so_as_a_failed_install_does(monkeypatch, caplog):
         return 1, "", "no space left on device"
     monkeypatch.setattr(connection_setup, "command", command)
     monkeypatch.setattr(connection_setup.desktop, "registered_app", lambda name: None)
-    with pytest.raises(RuntimeError, match="The installer didn’t finish."):
+    with pytest.raises(RuntimeError, match="Disk full. Free up space"):
         asyncio.run(connection_setup.vendor_install("claude-code", str(Path("/nowhere/.local/bin/claude"))))
     assert ran == [(str(Path("/nowhere/.local/bin/claude")), "update")]
     assert "claude-code: its installer ended with 1: no space left on device" in caplog.text

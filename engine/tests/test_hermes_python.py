@@ -97,3 +97,48 @@ def test_a_python_without_hermes_is_not_taken(tmp_path):
     program.write_text(f"#!{sys.executable}\n{SCRIPT}")
     with pytest.raises(OSError, match="Fire could not find the Python this Hermes runs on."):
         asyncio.run(PARTS["runtime"](str(program)))
+
+
+#: What the maker's launcher does before it starts Hermes (scripts/build/launcher_wrapper.py in Hermes).
+LAUNCHER = """import importlib, os, sys
+os.environ.pop("PYTHONPATH", None)
+sys.path[:0] = [{repo!r}, {site!r}]
+importlib.import_module("hermes_bootstrap")
+sys.exit(importlib.import_module("hermes_cli.main").main())
+"""
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the launcher is a shell script here")
+def test_the_store_apps_hermes_runs_fires_script_in_its_own_launcher(tmp_path, monkeypatch):
+    """Windows puts an alias on PATH, far from the package it starts, and lets nobody start the Python in the package."""
+    root = tmp_path / "package/app/resources/agent-payload"
+    for name, words in {"repo/hermes_cli/__init__.py": "", "repo/hermes_bootstrap.py": "", "site/needed.py": "", "bin/hermes": "",
+                        "repo/hermes_cli/main.py": "def main():\n    print('Hermes itself started')\n"}.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(words)
+    (tmp_path / "package/AppxManifest.xml").write_text("<Package/>")
+    (root / "manifest.json").write_text(json.dumps({"runtime": {
+        "storePython": os.path.relpath(os.path.realpath(sys.executable), root), "repoDir": "repo", "sitePackages": "site"}}))
+    (root / "launch.py").write_text(LAUNCHER.format(repo=str(root / "repo"), site=str(root / "site")))
+    alias = tmp_path / "WindowsApps/hermes"
+    alias.parent.mkdir()
+    alias.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{root / "launch.py"}" "$@"\n')
+    alias.chmod(0o755)
+    monkeypatch.setitem(PARTS["brought"].__globals__, "behind_alias", lambda path: root / "bin/hermes" if Path(path) == alias else Path(path))
+    said = tmp_path / "say.py"
+    # Hermes loads its plugins on other threads: what they import mustn't wait for the launcher.
+    said.write_text("import os, sys, threading\nimport hermes_cli, needed\n"
+                    "def plugin():\n    import hermes_bootstrap, hermes_cli.main\n    hermes_cli.main.main()\n"
+                    "thread = threading.Thread(target=plugin, daemon=True)\nthread.start()\nthread.join(5)\nprint(__name__, sum('connections' in folder for folder in sys.path), sys.dont_write_bytecode, os.environ['HERMES_SITE'], sys.stdin.read())\n")
+
+    async def run(command, given):
+        child = await asyncio.create_subprocess_exec(*command, env={**os.environ, **given}, stdin=asyncio.subprocess.PIPE,
+                                                     stdout=asyncio.subprocess.PIPE)
+        out = (await child.communicate(b"asked"))[0].decode()
+        return child.returncode, out.split()
+
+    command = PARTS["brought"](str(alias))
+    assert command == [str(alias)]
+    assert asyncio.run(run(*PARTS["call"](command, said))) == (0, ["Hermes", "itself", "started", "__main__", "0", "True", str(root / "site"), "asked"])
+    assert asyncio.run(run(command, {})) == (0, ["Hermes", "itself", "started"])  # as anybody else starts it
+    assert PARTS["call"](["python", "-c", "x"], said) == (["python", "-c", "x", str(said)], {})

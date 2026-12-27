@@ -1025,7 +1025,7 @@ const PaneLeaf = memo(function PaneLeaf({ groupId, group, isFocused, hasSplitGro
             openIn={hasOpenIn && file.sessionId && !fileChat?.workspace.railSsh ? (facts, anchor) => {
               const workspace = workspaceOfFileOwner(file.sessionId) ??
                 (!homeOfId(file.sessionId) && facts.inWorkspace ? fileChat?.workspace.id : undefined);
-              if (facts.watch && !workspace) { actions.notify('Workspace unavailable.'); return; }
+              if (facts.watch && !workspace) { actions.notify('This workspace is gone'); return; }
               const path = workspace ? (facts.relativePath ?? file.path).replace(/^\//, '') : facts.path;
               actions.openIn({ path, workspace, label: facts.name, anchor });
             } : undefined}
@@ -1250,7 +1250,7 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
     const chat = searchChat.sessionId;
     const facts = await statFile(chat, item.path);
     if (!current() || fileTarget.current !== chat) return;
-    if (isFileProblem(facts)) throw new Error('Unable to open file');
+    if (isFileProblem(facts)) throw new Error('The file didn’t open');
     opener(focusedGroup.id)({sessionId: chat, path: facts.path, line: item.line, column: item.column});
     if (!item.skill) rememberFile(searchChat.workspace.id, item.path);
     setPickerMode(null);
@@ -1309,7 +1309,7 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
   const draftBusy = useSelectedDraft(draftSource, (draft) => !!draft.pendingSubmission);
   const canAdd = Boolean(connected && selectedOrcaChatId === connected && hasSelectedView && !draftBusy);
   const addToDraft = (text: string) => {
-    if (!canAdd) { lifecycle?.notify?.('Select a chat to add this selection.'); return; }
+    if (!canAdd) { lifecycle?.notify?.('Open a chat first'); return; }
     setSelectedDraft(draft => draft.pendingSubmission ? draft : {...draft, value: draft.value + (draft.value ? '\n' : '') + text});
   };
   // Each pane draws when what it shows changes (PaneLeaf, memoised); its strip's handlers reach it through one steady
@@ -1334,7 +1334,7 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
     newTerminal: (groupId) => {
       const place = terminalPlace(useSplitStore.getState(), chatsById, sidebarWorkspace, groupId);
       if (place) void openNewTerminal(place, lifecycle?.notify);
-      else lifecycle?.notify?.('Pick a workspace first.');
+      else lifecycle?.notify?.('Choose a workspace first');
     },
   };
   const actions = useMemo<LeafActions>(() => ({
@@ -1401,7 +1401,7 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
           {botHome ? <BotGroupPageToggle workspaceId={botHome} around={emptyRow} /> : null}
           {inFocus ? <LaneAttentionRow /> : null}
           <div className="flex flex-1 items-center justify-center p-[var(--space-4)]">{botHome
-            ? <p className="font-body text-sm text-[var(--text-secondary)]">Select a chat.</p>
+            ? <p className="font-body text-sm text-[var(--text-secondary)]">Choose a chat</p>
             : emptyLine(claim?.kind === 'bot' ? undefined : claim?.workspaceKey)}</div>
         </div>
       );
@@ -1460,7 +1460,7 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
               workspace={searchChat.workspace.id} initialMode={pickerMode} onPick={openMatch} onClose={() => setPickerMode(null)}/>}
             {orcaFiles && preferences && <EditorPreferences onClose={() => setPreferences(false)}/>}
             {findsFiles && searchChat && canAdd && !pickerMode && <DraftFileMentions key={searchChat.sessionId} vm={draftSource} chat={searchChat.sessionId}
-              agent={searchChat.agent} skills={orcaFiles} onOpen={hit => { void openMatch(hit).catch(() => lifecycle?.notify?.('Unable to open skill')); }}/>}
+              agent={searchChat.agent} skills={orcaFiles} onOpen={hit => { void openMatch(hit).catch(() => lifecycle?.notify?.('The skill didn’t open')); }}/>}
             {fileMenu ? (
               <FileTabMenu
                 request={fileMenu}

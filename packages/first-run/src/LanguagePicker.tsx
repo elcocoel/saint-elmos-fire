@@ -185,7 +185,7 @@ export function LanguagePicker({ languages, selected, advice, checking, onSelect
     <p className="fr-language-prompt" role="status"><span className="fr-pick-count">{`${count} selected`}</span>{paint
       ? `Release to ${paint.adding ? 'add' : 'remove'} ${paint.ids.size}. Esc cancels.`
       : !matching.length ? 'No matches'
-      : checking ? 'Checking which languages fit…'
+      : checking ? 'Checking languages…'
       : ''}{languages.some((row) => row.localSpeech === false) && <span className="fr-local-key"><CloudArrowDown aria-hidden="true" /> Voice setup needed</span>}</p>
   </section>;
 }

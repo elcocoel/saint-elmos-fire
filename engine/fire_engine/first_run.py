@@ -297,7 +297,6 @@ def _speed(entry: box_catalog.Entry) -> str:
 def _option(entry: box_catalog.Entry, chosen: list[box_catalog.Lang], memory: float, picked: set[str],
             used: set[str], budget: float) -> dict:
     fits = memory <= 0 or box_catalog.engine_gb() + box_catalog.load_gb(entry) <= budget
-    doing = "hears" if entry.kind == "ears" else "speaks"
     size = box_catalog.download_gb(entry)
     is_built = box_catalog.built(entry)
     return {
@@ -310,8 +309,8 @@ def _option(entry: box_catalog.Entry, chosen: list[box_catalog.Lang], memory: fl
         "clones": entry.clones, "voices": entry.voices, "licence": entry.licence, "licenceLine": entry.licence_line,
         "line": entry.line, "fits": fits,
         "requires": list(entry.requires),
-        "fitLine": None if fits else (f"About {voice_boxes._gb(box_catalog.engine_gb() + box_catalog.load_gb(entry))} while it "
-                                      f"{doing}: more than the {voice_boxes._gb(budget)} you chose."),
+        "fitLine": None if fits else (f"Needs about {voice_boxes._gb(box_catalog.engine_gb() + box_catalog.load_gb(entry))}, "
+                                      f"over your {voice_boxes._gb(budget)}"),
     }
 
 

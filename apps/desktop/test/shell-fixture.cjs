@@ -3,6 +3,7 @@
 // stops once the page window is up. It prints what it saw. desktop-integration.test.mts runs it in a scratch home:
 //   SHELL_FIXTURE=linux|win32 SHELL_ROOT=<scratch folder> node apps/desktop/test/shell-fixture.cjs
 const {EventEmitter} = require('node:events');
+const fs = require('node:fs');
 const Module = require('node:module');
 const path = require('node:path');
 const {PassThrough} = require('node:stream');
@@ -18,20 +19,34 @@ const seen = {switches: [], windows: [], appUserModelId: null, dialog: null};
 
 const heard = {};
 
+class WebContentsView {
+  constructor() { this.webContents = Object.assign(new EventEmitter(), {isLoading: () => false, executeJavaScript: async () => true, close() {}}); }
+  setBounds() {} setBackgroundColor() {}
+}
 class BrowserWindow extends EventEmitter {
   constructor(options) {
     super();
-    this.seen = {title: options.title ?? null, shown: false, maximized: false, icon: options.icon ?? null, backgroundColor: options.backgroundColor ?? null, bar: options.titleBarOverlay ?? null, bounds: [options.x, options.y, options.width, options.height]};
+    this.seen = {title: options.title ?? null, show: options.show, shown: false, steps: [], maximized: false, icon: options.icon ?? null, backgroundColor: options.backgroundColor ?? null, bar: options.titleBarOverlay ?? null, bounds: [options.x, options.y, options.width, options.height]};
     this.seen.themeSource = electron.nativeTheme.themeSource;
     seen.windows.push(this.seen);
+    (seen.windowsNow ??= []).push(this);
     this.destroyed = false;
     if (options.webPreferences.preload) seen.page = this;
     this.webContents = Object.assign(new EventEmitter(), {isLoading: () => false, send() {}, setWindowOpenHandler() {},
-      mainFrame: {url: 'http://127.0.0.1:18848/'}, executeJavaScript: async () => true});
+      mainFrame: {url: 'http://127.0.0.1:18848/'}, executeJavaScript: async code => { if (code.includes('fonts.ready')) { await new Promise(done => setTimeout(done, 100)); this.step('drawn with its font'); } return true; }, capturePage: async () => {}, loadURL: async () => {}, focus() {}, navigationHistory: {clear() {}}});
+    // Linux's splash: a cover on the main window. What it loads is the window's.
+    this.contentView = Object.assign(new EventEmitter(), {getBounds: () => this.getBounds(), removeChildView: () => { this.seen.uncovered = true; }, addChildView: view => {
+      // It takes a while to draw what it has loaded.
+      view.webContents.executeJavaScript = async code => { if (code.includes('requestAnimationFrame')) { await new Promise(done => setTimeout(done, 200)); this.step('drawn'); } return true; };
+      view.webContents.loadFile = (file, {hash}) => { Object.assign(this.seen, {file, hash}); setTimeout(() => view.webContents.emit('did-finish-load')); };
+    }});
   }
   loadFile(file, options) { Object.assign(this.seen, {file, hash: options?.hash ?? null}); setTimeout(() => { this.emit('ready-to-show'); this.webContents.emit('did-finish-load'); }); }
-  async loadURL() {} restore() {} show() { this.visible = this.seen.shown = true; } showInactive() { this.visible = true; } focus() {}
-  maximize() { this.seen.maximized = true; } isVisible() { return !!this.visible; } isMinimized() { return false; } isMaximized() { return false; }
+  async loadURL() {} restore() {} show() { this.visible = this.seen.shown = true; this.since = Date.now(); this.step('shown'); } hide() { this.visible = false; }
+  // How it came onto the screen, and whether the updating window had been told to go by then.
+  step(name) { this.seen.steps.push(name + (fs.existsSync(path.join(root, 'local/Fire/app-update/opened')) ? ', told' : '')); }
+  setOpacity(value) { this.step('opacity ' + value); } showInactive() { this.visible = true; } focus() {}
+  maximize() { this.seen.maximized = true; this.step('maximized'); } isVisible() { return !!this.visible; } isMinimized() { return false; } isMaximized() { return false; }
   isFullScreen() { return false; } isFocused() { return false; }
   setMinimumSize() {} isDestroyed() { return this.destroyed; }
   getBounds() { return {x: 0, y: 0, width: 1040, height: 740}; }
@@ -40,12 +55,12 @@ class BrowserWindow extends EventEmitter {
 const display = {bounds: {x: 0, y: 0, width: 1536, height: 864}, workArea: {x: 0, y: 0, width: 1536, height: 834}};
 const electron = {
   app: {
-    commandLine: {appendSwitch: (name, value) => seen.switches.push([name, value])},
-    getVersion: () => '0.2.0', getPath: name => ['documents', 'home'].includes(name) ? path.join(root, name) : seen.userData, setPath: (name, folder) => { seen.userData = folder; }, requestSingleInstanceLock: () => true, on() {}, quit() {}, exit: () => { seen.exited = true; },
+    commandLine: {getSwitchValue: () => '', appendSwitch: (name, value) => seen.switches.push([name, value])},
+    getVersion: () => '0.2.0', getPath: name => ['documents', 'home'].includes(name) ? path.join(root, name) : seen.userData, setPath: (name, folder) => { seen.userData = folder; }, requestSingleInstanceLock: () => true, on() {}, quit() {}, exit: () => { seen.exited = true; seen.stood = Date.now() - seen.windowsNow?.[0]?.since; },
     setAppUserModelId: id => { seen.appUserModelId = id; },
     whenReady: () => Promise.resolve(),
   },
-  BrowserWindow, ipcMain: {handle: (channel, act) => { heard[channel] = act; }, on: (channel, act) => { heard[channel] = act; }},
+  BrowserWindow, WebContentsView, ipcMain: {handle: (channel, act) => { heard[channel] = act; }, on: (channel, act) => { heard[channel] = act; }},
   dialog: {showMessageBox: async (window, options) => { seen.dialog = options.message; return {response: 2}; }},
   Menu: {buildFromTemplate: () => ({}), setApplicationMenu: menu => { seen.menu = menu; }},
   nativeImage: {createFromPath: () => ({resize: () => ({})})},
@@ -67,7 +82,7 @@ const execFile = () => { throw Error('the shell runs uv through promisify(execFi
 execFile[promisify.custom] = async () => ({stdout: path.join(root, 'python') + '\n'});
 const child = {...require('node:child_process'), execFile, spawn: () => {
   const broker = Object.assign(new EventEmitter(), {stdin: new PassThrough(), stdout: new PassThrough()});
-  queueMicrotask(() => broker.stdout.write('{"port":18848}\n'));
+  setTimeout(() => broker.stdout.write('{"port":18848}\n'), Number(process.env.SHELL_WAIT || 0));  // a real engine takes its time
   return broker;
 }};
 global.fetch = async () => ({ok: true, json: async () => ({origins: {fire: 'http://127.0.0.1:18848'}})});
@@ -82,7 +97,8 @@ Module._load = function (request, parent) {
 require(main);
 const end = Date.now() + 10000;
 (async function wait() {
-  if (seen.windows.length < 2 && !seen.dialog && !seen.exited && Date.now() < end) return setTimeout(wait, 20);
+  if (seen.windows.length < 2 && !seen.windows[0]?.uncovered && !seen.dialog && !seen.exited && Date.now() < end) return setTimeout(wait, 20);
+  if (process.env.SHELL_WAIT) await new Promise(done => setTimeout(done, Number(process.env.SHELL_WAIT)));
   seen.stands = process.cwd();
   // The page paints another mode (preload.cjs says it); a page that isn't Fire's is not listened to.
   const {webContents} = seen.page ?? {};
@@ -98,7 +114,7 @@ const end = Date.now() + 10000;
     await new Promise(done => setTimeout(done, 200));  // what the first window's opening reads and writes
     seen.failed = [await ask(), await ask(), await ask({seen: true}), await ask()].map(status => status.failed ?? null);
   }
-  delete seen.page;
+  delete seen.page; delete seen.windowsNow;
   process.stdout.write(JSON.stringify(seen) + '\n');
   process.exit(0);
 })();

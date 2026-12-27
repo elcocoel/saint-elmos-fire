@@ -8,11 +8,13 @@ export type LiveRequest = Readonly<{
   body: Readonly<Record<string, unknown>>;
 }>;
 
-/** The questions waiting in a chat that has no Orca journal: another app's, held on the chat's own items. */
+/** What waits for the user in a chat that has no Orca journal and can be dismissed: another app's questions and the pages its
+ *  servers ask for, held on the chat's own items. */
 export function questionsOfItems(items: readonly ItemView[]): readonly LiveRequest[] {
   return items.flatMap((item) => {
     const body = item.orca?.body;
-    return body?.kind === 'question' && record(body.resolution).state === 'pending' && typeof item.revision === 'number'
+    const page = body?.kind === 'approval' && record(body.subject).kind === 'url';
+    return body && (page || body.kind === 'question') && record(body.resolution).state === 'pending' && typeof item.revision === 'number'
       ? [{ itemId: item.itemId, revision: item.revision, body }] : [];
   });
 }
@@ -22,8 +24,12 @@ type FreeText = Readonly<{ allowEmpty?: boolean; multiline?: boolean; initialVal
 type Question = Readonly<{
   id: string;
   label: string;
+  /** What the app says before its first question. */
+  introduction?: string;
   header?: string;
   multiSelect: boolean;
+  /** The app takes the rest without it. */
+  optional: boolean;
   options: readonly Option[];
   freeText: FreeText | null;
 }>;
@@ -55,7 +61,8 @@ export function questionFields(body: LiveRequest['body']): readonly Question[] {
     });
     const input = record(field.freeTextInput);
     return [{
-      id, label, header: strings(field.header), multiSelect: field.multiSelect === true, options,
+      id, label, introduction: strings(field.introduction), header: strings(field.header), multiSelect: field.multiSelect === true,
+      optional: field.optional === true, options,
       freeText: custom ? {
         allowEmpty: input.allowEmpty === true, multiline: input.multiline === true,
         initialValue: strings(input.initialValue), placeholder: strings(input.placeholder),
@@ -75,8 +82,10 @@ export function fieldAnswer(field: Question, choice: QuestionChoice): QuestionAn
 }
 
 export function questionResponse(fields: readonly Question[], choices: readonly QuestionChoice[]): readonly QuestionAnswer[] | null {
-  const answers = fields.map((field, index) => fieldAnswer(field, choices[index] ?? { optionIds: [], other: '' }));
-  return answers.length > 0 && answers.every((answer) => answer !== null) ? answers : null;
+  const given = fields.map((field, index) => fieldAnswer(field, choices[index] ?? { optionIds: [], other: '' }));
+  if (given.every((answer) => answer === null)) return null;
+  const answers = given.map((answer, index) => answer ?? (fields[index]!.optional ? { questionId: fields[index]!.id, optionIds: [] } : null));
+  return answers.every((answer) => answer !== null) ? answers : null;
 }
 
 /** Orca owns exact interaction-mode commands on chats advertising that option. */
@@ -107,7 +116,7 @@ export async function chatAction<T>(chat: string, path: string, body?: object, s
   const value = await result.json().catch(() => null);
   if (!result.ok || value?.ok === false || !value || typeof value !== 'object') {
     // Orca's own error code rides along when the engine passed one on (orca_requests.py `refusal`).
-    throw Object.assign(new Error(typeof value?.error === 'string' ? value.error : `${appNameOf(chat)} did not complete the action.`),
+    throw Object.assign(new Error(typeof value?.error === 'string' ? value.error : `${appNameOf(chat)} didn’t do that`),
       typeof value?.code === 'string' ? { code: value.code } : {});
   }
   return ('value' in value ? value.value : value) as T;

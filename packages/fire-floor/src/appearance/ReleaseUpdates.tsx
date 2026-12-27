@@ -25,7 +25,7 @@ function support(method: string) {
   return window.fireShell?.capabilities.includes(method) === true;
 }
 async function shell<T>(method: string, fields: Record<string, unknown> = {}) {
-  if (!support(method)) throw new Error('Requires a newer Fire desktop app.');
+  if (!support(method)) throw new Error('Update the Fire app first');
   return await window.fireShell?.send({ type: method, ...fields }) as T;
 }
 const UP_TO_DATE = 'Up to date';
@@ -36,7 +36,7 @@ function statusLine(status: ReleaseStatus) {
     return Number.isNaN(date.valueOf()) ? 'Release on hold' : 'On hold until ' + date.toLocaleDateString(undefined, { dateStyle: 'medium' });
   }
   if (status.download) return 'Update available';
-  if (status.needsShell) return 'Requires a newer Fire desktop app.';
+  if (status.needsShell) return 'Update the Fire app first';
   return status.available ? 'Update available' : UP_TO_DATE;
 }
 
@@ -60,7 +60,7 @@ export function ReleaseUpdates() {
     if (desktop) {
       void Promise.all([readPreferences(), readStatus()]).then(([next, release]) => {
         if (!abort.signal.aborted) { setPrefs(next); setStatus(release); }
-      }).catch(() => { if (!abort.signal.aborted) setNotice('Could not read Fire update settings.'); });
+      }).catch(() => { if (!abort.signal.aborted) setNotice('Update settings didn’t load'); });
       if (!settable) void releasesAnswer(abort.signal).then(answer => { if (!abort.signal.aborted) setReached(answer); });
       window.addEventListener('fire:update.status', update);
     }
@@ -69,10 +69,10 @@ export function ReleaseUpdates() {
       if (value && typeof value === 'object') setStatus(previous => ({ ...(previous?.download ? { download: previous.download } : {}), ...value }));
     }
     void fetch('/api/settings/updates/servers', { signal: abort.signal }).then(async response => {
-      if (!response.ok) throw new Error('Could not read paired servers.');
+      if (!response.ok) throw new Error('Servers didn’t load');
       const body = await response.json() as { servers: PairedServer[] };
       if (!abort.signal.aborted) setServers(body.servers);
-    }).catch(() => { if (!abort.signal.aborted) setNotice('Could not read paired servers.'); });
+    }).catch(() => { if (!abort.signal.aborted) setNotice('Servers didn’t load'); });
     return () => { abort.abort(); window.removeEventListener('fire:update.status', update); };
   }, [desktop, settable]);
   function request(label: string, trigger: HTMLElement, work: Pending['work'], detail?: string) {
@@ -93,7 +93,7 @@ export function ReleaseUpdates() {
     if (settable) return control('check');
     const answer = await releasesAnswer();
     setReached(answer);
-    if (!answer) throw new Error('Update unavailable.');
+    if (!answer) throw new Error('Update didn’t work');
     if (window.fireShell) await lookForUpdate(window.fireShell);
     window.dispatchEvent(new CustomEvent('fire:update.status', { detail: await readStatus() }));
   }
@@ -135,7 +135,7 @@ export function ReleaseUpdates() {
   const staged = status?.frame ? status.frameVersion : status?.stagedVersion;
   async function apply() {
     const host = window.fireShell;
-    if (!host || !ready || !staged || !status?.stagedIdentity) throw new Error('No release is ready.');
+    if (!host || !ready || !staged || !status?.stagedIdentity) throw new Error('No update ready');
     const capabilities = ['update.apply', ...host.capabilities.filter(capability => capability === 'voice.state')];
     const problem = await applyUpdate({ capabilities, send: message => message.type === 'update.apply'
       ? control('apply', staged, status.stagedIdentity)
@@ -145,8 +145,8 @@ export function ReleaseUpdates() {
   /** A button of a row here: only the user's own press counts, and most ask first. */
   const press = (verb: string, off: boolean, run: (trigger: HTMLButtonElement) => void, called?: string) =>
     ({ verb, called, off: busy || off, trusted: true, run: (event: { currentTarget: HTMLButtonElement }) => run(event.currentTarget) });
-  const choose = (name: string, help: string, options: { value: string; label: string }[], value: string | undefined, label: string,
-    fields: (value: string) => Record<string, unknown>): SettingRow => ({ kind: 'choice', name, help, options, value, off: busy || value === undefined,
+  const choose = (name: string, options: { value: string; label: string }[], value: string | undefined, label: string,
+    fields: (value: string) => Record<string, unknown>): SettingRow => ({ kind: 'choice', name, options, value, off: busy || value === undefined,
       set: (next, event) => {
         if (event.nativeEvent.isTrusted && next !== value) request(label, event.currentTarget, () => save(fields(next)), options.find(option => option.value === next)?.label);
       } });
@@ -160,13 +160,13 @@ export function ReleaseUpdates() {
         press('Check', false, trigger => request('Check for updates', trigger, look), 'Check for updates'),
         press('Release notes', false, trigger => request('Release notes', trigger, releaseNotes)),
       ] },
-    settable && choose('Update delay', 'How long a release waits before Fire installs it.', delays, prefs && String(prefs.delayDays), 'Set update delay',
+    settable && choose('Update delay', delays, prefs && String(prefs.delayDays), 'Set update delay',
       value => ({ setting: 'delay', days: Number(value) })),
     status?.availableAt && { kind: 'actions', name: `Release ${short ?? ''}`, help: statusLine(status), actions: [
       !!release && press('Skip delay once', !status.releaseIdentity, trigger => request('Skip delay once', trigger,
         () => control('skipDelay', release, status.releaseIdentity), short)),
     ] },
-    settable && choose('Release channel', 'Which releases Fire installs.', Object.entries(channels).map(([value, label]) => ({ value, label })), prefs?.channel,
+    settable && choose('Release channel', Object.entries(channels).map(([value, label]) => ({ value, label })), prefs?.channel,
       'Change release channel', channel => ({ setting: 'channel', channel })),
     settable && !!(staged || (release && !status?.availableAt)) && { kind: 'actions', name: 'Release build', help: (staged ?? release)?.slice(0, 12), actions: [
       !!ready && press(ready === 'page' ? 'Reload to update' : 'Restart to update', !staged || !status?.stagedIdentity,
@@ -183,7 +183,7 @@ export function ReleaseUpdates() {
         : row?.outcome ? row.outcome.replaceAll('-', ' ').replace(/^./, letter => letter.toUpperCase()) : row ? 'Checked' : 'Unchecked',
         value: row?.activeVersion, code: true };
     }),
-    { kind: 'actions', name: 'All paired servers', help: 'Check each server, or update the ones Fire manages.', actions: [
+    { kind: 'actions', name: 'All paired servers', actions: [
       press('Check', !managed.length, trigger => request('Check for server updates', trigger, () => checkServers(managed, false)), 'Check for server updates'),
       press('Update all', !updateable.length, trigger => request('Update all paired servers', trigger,
         () => checkServers(updateable, true), updateable.map(row => row.name).join(', ')), 'Update all paired servers'),
@@ -206,7 +206,7 @@ export function ReleaseUpdates() {
         setPending(undefined);
         setBusy(true);
         setNotice('');
-        void action().catch(error => setNotice(error instanceof Error ? error.message : 'Update unavailable.')).finally(() => setBusy(false));
+        void action().catch(error => setNotice(error instanceof Error ? error.message : 'Update didn’t work')).finally(() => setBusy(false));
       }} />}
   </>;
 }

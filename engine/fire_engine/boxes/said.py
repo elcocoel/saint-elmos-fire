@@ -1,5 +1,5 @@
-"""A download that failed, for a person: one plain sentence for what happened, a second for what to do when there is
-something to do, and the machine's own text for whoever has to diagnose it.
+"""A download that failed, for a person: a few words for what happened, or for what to do when there is something to do, and
+the machine's own text for whoever has to diagnose it.
 
 ``said(err)`` is the sentence, asked wherever a failed download or set-up step reaches a screen (the queue in runner.py).
 It follows the exception to its cause, and a helper program's own last words for what only it knows (``sort``). The
@@ -21,72 +21,44 @@ import os
 import re
 import socket
 import ssl
+import urllib.error
 from pathlib import Path
 
-# {name} is the model's or part's real name, {host} the server asked. "press Retry" is the button beside the sentence;
-# where that button has another name, the page puts it there (packages/first-run/src/FailedLine.tsx).
-NO_ROOM = "This computer ran out of room for {name}. Free up some space, then press Retry."
-CANT_WRITE = "Fire isn’t allowed to save files in its folder on this computer. Check the folder’s permissions, then press Retry."
-UNREACHED = "Fire can’t reach the internet. Check your connection, then press Retry."
-SILENT = "The download stopped because nothing arrived for a while. Check your connection, then press Retry."
-DROPPED = "The connection dropped before the download was done. Check your connection, then press Retry."
-CLOCK = "This computer’s date is wrong, so the download can’t be verified. Set the date, then press Retry."
-WATCHED = "Fire can’t make a safe connection to {host}, so it stopped the download. Try another network, then press Retry."
-WEB_PAGE = "This network wants you to sign in first. Open a browser, sign in, then press Retry."
-REFUSED = "{host} refused the download, or this network blocks it. Try another network, then press Retry."
-GONE = "{name} isn’t at {host} any more. A newer Fire may know where it is: update Fire, then press Retry."
-BUSY = "{host} can’t send the download right now. Wait a few minutes, then press Retry."
-WRONG_FILE = "The file arrived damaged. Press Retry to fetch it again."
-CHECK = "{name} is downloaded, but it didn’t work when Fire tried it. Press Retry. If it fails again, copy the details and ask your AI."
-IN_THE_WAY = "Files that Fire didn’t make are where {name} goes, so Fire left them alone. Copy the details to see where, move them, then press Retry."
-SETUP = "Something went wrong while setting up {name}, and Fire doesn’t recognise it. Copy the details and ask your AI."
-REQUEST = "That didn’t work, and Fire doesn’t recognise why. Copy the details and ask your AI."
-DOWNLOAD = "Something went wrong that Fire doesn’t recognise. Copy the details and ask your AI."
+# The button beside the words says the rest (Retry, Try again, Copy). A card's two lines hold every one of them.
+NO_ROOM = "Disk full. Free up space"
+CANT_WRITE = "Can’t save. Check Fire’s folder"
+UNREACHED = "No internet"
+SILENT = "Download stalled"
+DROPPED = "Connection lost"
+CLOCK = "Set this computer’s date"
+WATCHED = "Not secure. Try another network"
+WEB_PAGE = "Sign in to this network"
+REFUSED = "Refused. Try another network"
+GONE = "Update Fire first"
+BUSY = "Server busy. Try again later"
+WRONG_FILE = "The download was damaged"
+CHECK = "Downloaded, but won’t run"
+IN_THE_WAY = "Move the files in its way"
+SETUP = "Setup stopped. Ask your AI why"
+REQUEST = "That didn’t work"
+DOWNLOAD = "Download stopped. Ask your AI why"
 
 #: Every sentence, for the checks on them (tests/test_plain_failures.py).
 SENTENCES = (NO_ROOM, CANT_WRITE, UNREACHED, SILENT, DROPPED, CLOCK, WATCHED, WEB_PAGE, REFUSED, GONE, BUSY, WRONG_FILE,
              CHECK, IN_THE_WAY, SETUP, REQUEST, DOWNLOAD)
 
-#: The same for a card (Voice settings' Light and Better), which has its button beside it: what happened, and what to check,
-#: on two lines at most, so no card grows. Copy there takes the whole sentence.
-SHORT = {
-    NO_ROOM: "Not enough room. Free up some space.",
-    CANT_WRITE: "Can’t save files. Check Fire’s folder.",
-    UNREACHED: "No internet. Check your connection.",
-    SILENT: "Download stalled. Check your connection.",
-    DROPPED: "The connection dropped. Check it.",
-    CLOCK: "This computer’s date is wrong. Set it.",
-    WATCHED: "No safe connection. Try another network.",
-    WEB_PAGE: "Sign in to this network in a browser.",
-    REFUSED: "Download refused. Try another network.",
-    GONE: "The file is gone. Update Fire.",
-    BUSY: "The server is busy. Wait a few minutes.",
-    WRONG_FILE: "The file arrived damaged.",
-    CHECK: "Downloaded, but it didn’t work.",
-    IN_THE_WAY: "Other files are in its way. Move them.",
-    SETUP: "Setting it up failed. Ask your AI why.",
-    REQUEST: "That didn’t work. Ask your AI why.",
-    DOWNLOAD: "Something went wrong. Ask your AI why.",
-}
-
-#: What stands for a figure Fire doesn't have.
-SOMETHING, SOMEWHERE = "this download", "the server"
+#: What stands for a server Fire doesn't know.
+SOMEWHERE = "the server"
 
 
 def no_room(name: str, need: str, free: str) -> str:
-    """NO_ROOM with its figures, where Fire knows them."""
-    needs = "need" if name.endswith("s") else "needs"  # "Core components"
-    return f"Not enough room: {name} {needs} {need} and this computer has {free} free. Free up some space, then press Retry."
+    """NO_ROOM with its figures, where Fire knows them; ``name`` stands beside it."""
+    return f"Needs {need}, only {free} free"
 
 
 def short(sentence: str) -> str | None:
-    """``SHORT`` for a sentence with its names filled in, NO_ROOM's with its figures too; None for any other words."""
-    if figures := re.fullmatch(r"Not enough room: .+ needs? (.+) and this computer has (.+) free\. .+", sentence):
-        return "Needs {}, only {} free.".format(*figures.groups())
-    for whole, brief in SHORT.items():
-        if re.fullmatch(re.sub(r"\\\{\w+\\\}", ".+", re.escape(whole)), sentence, re.IGNORECASE):
-            return brief
-    return None
+    """The words for a card, when they are these; None for any other."""
+    return sentence if sentence in SENTENCES or re.fullmatch(r"Needs .+, only .+ free", sentence) else None
 
 
 class Said(Exception):
@@ -119,18 +91,24 @@ _AWAY = {errno.ECONNREFUSED, errno.ENETDOWN, errno.ENETUNREACH, errno.EHOSTUNREA
 #: OpenSSL's numbers for a certificate that isn't valid yet, or not any more: today's date is the likely reason.
 _DATES = {9, 10}
 
-#: A helper program's own words (uv's), and what they mean. In order: the first that fits.
+#: A helper program's own words (uv's; and what the apps' installers run: curl, wget, npm, git, PowerShell), and what they
+#: mean. In order: the first that fits.
 _WORDS = tuple((re.compile(mark, re.IGNORECASE), line) for mark, line in (
-    (r"no space left|disk is full|not enough space|os error (?:28|112)\b|quota exceeded", NO_ROOM),
-    (r"invalid peer certificate: (?:expired|notvalidyet|certificate (?:has )?(?:expired|not valid))", CLOCK),
-    (r"invalid peer certificate|certificate verify failed|unknownissuer", WATCHED),
-    (r"\b(?:401|403|407|451) (?:unauthorized|forbidden|proxy|unavailable)|status client error \((?:401|403|407|451)", REFUSED),
-    (r"status client error \((?:404|410)", GONE),
-    (r"status client error \((?:408|429)|status server error", BUSY),
+    (r"no space left|disk is full|not enough space|os error (?:28|112)\b|quota exceeded|\bENOSPC\b", NO_ROOM),
+    (r"invalid peer certificate: (?:expired|notvalidyet|certificate (?:has )?(?:expired|not valid))|certificate (?:has expired|is not yet valid)|\bCERT_(?:HAS_EXPIRED|NOT_YET_VALID)\b", CLOCK),
+    (r"invalid peer certificate|certificate verify failed|unknownissuer|ssl certificate problem|certificate verification failed|"
+     r"self.signed.cert|unable to get local issuer|could not establish trust relationship", WATCHED),
+    (r"\b(?:401|403|407|451) (?:unauthorized|forbidden|proxy|unavailable)|status client error \((?:401|403|407|451)|"
+     r"error:? \(?(?:401|403|407|451)\b|\bE40[13]\b", REFUSED),
+    (r"status client error \((?:404|410)|error:? \(?(?:404|410)\b|\bE404\b", GONE),
+    (r"status client error \((?:408|429)|status server error|error:? \(?(?:408|429|5\d\d)\b(?! MB)", BUSY),
     (r"hash mismatch|invalid (?:zip|gzip|deflate)|failed to extract", WRONG_FILE),
-    (r"\btimed? ?out\b", SILENT),
-    (r"dns error|failed to lookup|tcp connect error|connection refused|network is unreachable|no route to host", UNREACHED),
-    (r"connection (?:reset|closed|aborted)|unexpected eof|incompletemessage|error sending request", DROPPED),
+    (r"\btimed? ?out\b|\bE(?:SOCKET)?TIMEDOUT\b", SILENT),
+    (r"dns error|failed to lookup|tcp connect error|connection refused|network is unreachable|no route to host|"
+     r"(?:could not|couldn.t|unable to) resolve|could not be resolved|no such host|name resolution|name or service not known|"
+     r"nodename nor servname|failed to connect to|unable to connect to|\bE(?:NOTFOUND|AI_AGAIN|CONNREFUSED|NETUNREACH)\b", UNREACHED),
+    (r"connection (?:reset|closed|aborted)|unexpected eof|incompletemessage|error sending request|"
+     r"transfer closed with|recv failure|ssl_error_syscall|connection was closed|early eof|hung up unexpectedly|\bECONNRESET\b", DROPPED),
     (r"permission denied|access is denied|read-only file system|os error (?:5|13|30)\b", CANT_WRITE),
 ))
 
@@ -140,7 +118,8 @@ def chain(err: BaseException) -> list[BaseException]:
     out: list[BaseException] = []
     while err is not None and err not in out:
         out.append(err)
-        err = err.__cause__ or (None if err.__suppress_context__ else err.__context__)
+        reason = getattr(err, "reason", None) if isinstance(err, urllib.error.URLError) else None
+        err = err.__cause__ or (reason if isinstance(reason, BaseException) else None if err.__suppress_context__ else err.__context__)
     return out
 
 
@@ -164,10 +143,12 @@ def _of(err: BaseException) -> str | None:
         return SILENT
     if isinstance(err, ssl.SSLError):
         return WATCHED
-    if isinstance(err, OSError):
+    if isinstance(err, urllib.error.URLError) and isinstance(err.reason, PermissionError):
+        return REFUSED  # a firewall on this computer, not a file
+    if isinstance(err, OSError) and not isinstance(err, urllib.error.HTTPError):
         return (NO_ROOM if err.errno in _FULL else CANT_WRITE if err.errno in _NO_WRITE
                 else UNREACHED if err.errno in _AWAY else SILENT if err.errno == errno.ETIMEDOUT else None)
-    status = getattr(err, "http_status", None)
+    status = getattr(err, "http_status", getattr(err, "code", None) if isinstance(err, urllib.error.HTTPError) else None)
     if status is not None:
         return (REFUSED if status in (401, 403, 407, 451) else GONE if status in (404, 410)
                 else BUSY if status in (408, 425, 429) or status >= 500 else None)
@@ -223,7 +204,7 @@ def at_launch(err: BaseException) -> str | None:
     this can (tests/test_setup_stopped.py compares them)."""
     if sort(err, "") in ("", GONE, WRONG_FILE):
         return None
-    return said(err, name="Fire").replace("press Retry", "press Try again")
+    return said(err)
 
 
 def _output(causes: list[BaseException]) -> str:
@@ -237,14 +218,13 @@ def _host(causes: list[BaseException]) -> str:
     return asked or SOMEWHERE
 
 
-def said(err: BaseException, otherwise: str = DOWNLOAD, *, name: str = SOMETHING) -> str:
-    """The sentence for the person."""
+def said(err: BaseException, otherwise: str = DOWNLOAD, *, name: str = "") -> str:
+    """The words for the person; ``name`` stands beside them."""
     causes = chain(err)
     own = next((str(one) for one in causes if isinstance(one, Said) and str(one)), None)
     if own:
         return own
-    line = sort(err, otherwise).format(name=name, host=_host(causes))
-    return line[0].upper() + line[1:] if line.startswith((SOMEWHERE, SOMETHING)) else line
+    return sort(err, otherwise)
 
 
 # ── the machine's text ──────────────────────────────────────────────────────────────

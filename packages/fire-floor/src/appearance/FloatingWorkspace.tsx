@@ -92,7 +92,7 @@ export function FloatingWorkspace({ status }: { status: HTMLElement | null }) {
       setTabs(rows => [...rows, { handle, title: tabTitle(rows.length) }]);
       setCurrent(handle);
       trigger.blur();
-    } catch (error) { setError(error instanceof Error ? error.message : 'Could not open a floating terminal.'); }
+    } catch (error) { setError(error instanceof Error ? error.message : 'The terminal didn’t open'); }
     finally { setBusy(false); }
   }
   function forget(handle: string) {

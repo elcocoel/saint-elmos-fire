@@ -51,7 +51,7 @@ def _sources(sources: object, *, strict: bool) -> list[dict]:
                 raise ValueError("Choose a worktree source.")
             key, path, root = _source(candidate)
             if key in ids or root in roots:
-                raise ValueError("That worktree source is already listed.")
+                raise ValueError("Already listed")
         except ValueError:
             if strict:
                 raise
@@ -116,7 +116,7 @@ class WorkspacePreferences:
                     "allowArtifactPublishing": False,
                     "worktreeVisibilityDefaults": _native_visibility(native.get("worktreeVisibilityDefaults"))}
         if not isinstance(data, dict) or type(data.get("nestWorkspaces")) is not bool:
-            raise ValueError("Workspace settings could not be read.")
+            raise ValueError("Settings didn’t load")
         return {"nestWorkspaces": data["nestWorkspaces"], "allowArtifactPublishing": data.get("allowArtifactPublishing") is True,
                 "worktreeVisibilityDefaults": visibility(data.get("worktreeVisibilityDefaults"))}
 
@@ -128,7 +128,7 @@ class WorkspacePreferences:
         with _LOCK:
             before = self.read()
             if patch.get("revision") != _revision(before):
-                raise LookupError("Workspace settings changed. Try again.")
+                raise LookupError("Settings changed. Try again")
             nest = patch.get("nestWorkspaces", before["nestWorkspaces"])
             if type(nest) is not bool:
                 raise ValueError("Choose whether to nest workspaces.")
@@ -154,7 +154,7 @@ def mount(app) -> None:
         try:
             data = storage.read()
         except (OSError, ValueError):
-            return JSONResponse({"error": "Could not read workspace settings."}, status_code=503)
+            return JSONResponse({"error": "Settings didn’t load"}, status_code=503)
         return {**data, "revision": _revision(data)}
 
     @app.post(PATH)
@@ -167,6 +167,6 @@ def mount(app) -> None:
         except LookupError as error:
             return JSONResponse({"error": str(error)}, status_code=409)
         except OSError:
-            return JSONResponse({"error": "Could not save workspace settings."}, status_code=503)
+            return JSONResponse({"error": "Settings not saved"}, status_code=503)
         except ValueError as error:
             return JSONResponse({"error": str(error)}, status_code=400)

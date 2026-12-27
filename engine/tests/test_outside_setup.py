@@ -242,19 +242,19 @@ def test_the_exit_code_is_0_only_with_the_app_connected(run, monkeypatch):
     assert code == 0 and "Nothing was changed" in said and "still" not in said
     assert run(*ASK, before={"state": "done"}, answer=(200, {**done, "connection": {"state": "stopped"}}))[0] == 1
     code, said = run(*ASK, before=False, answer=(200, going()))
-    assert code == 3 and "run the same command again" in said
+    assert code == 3 and "un the same command again" in said
     assert run(*ASK)[0] == 3  # Fire closed, or still preparing
-    for action, words in (("sign-in", "sign in to Codex"), ("retry", "run the same command again"), ("quota", "usage limit")):
+    for action, words in (("sign-in", "sign in to Codex"), ("retry", "un the same command again"), ("quota", "Usage limit")):
         code, said = run(*ASK, answer=(200, going(connection={"state": "step", "action": action, "reason": REASONS[action]})))
         assert code == 1 and words in said, said
     # An app that can't connect: the sentence setup shows, its button named as this command, and the machine's words.
     refused = {"state": "step", "action": "retry", "reason": BUTTON["unsafe"].format(name="Codex"), "details": "codex waiting: Not started: homes\nFire 1, here"}
     code, said = run(*ASK, answer=(200, going(connection=refused)))
     assert code == 1 and "still connecting" not in said
-    assert "Other accounts on this computer can change Codex’s connection" in said and "then run the same command again." in said
+    assert "Codex can’t start. Fire’s folder isn’t private" in said and "Run the same command again:" in said
     assert "press Try again" not in said and "  codex waiting: Not started: homes" in said
     code, said = run(*ASK, answer=(200, going(connection={"state": "failed", "reason": ""})))
-    assert code == 1 and "Fire doesn’t know why" in said
+    assert code == 1 and "Codex didn’t connect. Check it opens" in said
     monkeypatch.setattr(setup_command, "PATIENCE_S", 0.0)
     code, said = run(*ASK, answer=(200, going(connection={"state": "connecting", "reason": "Codex didn’t start. Fire is trying again."})))
     assert code == 3 and "Codex is still connecting. Codex didn’t start. Fire is trying again." in said
@@ -272,7 +272,7 @@ def test_the_microphone_line_promises_no_question_the_system_may_not_ask(monkeyp
 
 
 def test_an_app_that_did_not_take_fires_window_is_said_once_it_is_known(run, fire, monkeypatch, capsys):
-    said = "Fire couldn’t add fire_window to OpenCode’s settings, so only chats started in Fire can use Fire’s window."
+    said = "Fire couldn’t add itself to OpenCode’s settings, so only chats started in Fire can use Fire’s window."
     fire.connections.tools = lambda key: {"state": "failed", "said": said} if key == "opencode" else None
     fire.press("opencode")
     assert settle(fire, "connected")["tools"]["said"] == said

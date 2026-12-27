@@ -151,7 +151,7 @@ def test_an_acp_app_asks_and_gets_the_users_answers_in_its_own_form(root):  # no
 
     log = _talk(root, "opencode", {"prompts": ASKS}, play)
     opened = next(message for message in log if message.get("method") == "initialize")
-    assert opened["params"]["clientCapabilities"]["elicitation"] == {"form": {}}, "Fire says it shows forms"
+    assert opened["params"]["clientCapabilities"]["elicitation"] == {"form": {}, "url": {}}, "Fire says it shows forms"
     assert answers(log) == [{"action": "accept", "content": {"q0_custom": "Green", "q1": ["Milk", "Sugar"], "q2": True, "q3": 5}}]
 
 
@@ -187,7 +187,7 @@ def test_a_question_ends_with_the_app(root):  # noqa: F811
         await _until(lambda: homes.connected("opencode") and homes.connected("opencode").link is not first, 30, "the app back")
         page = await chats.history(chat, 0)
         assert not page["actionablePromptIds"] and not page["working"], bodies(page)
-        assert "OpenCode stopped before it finished this turn." in str(bodies(page)), "in words, not with the name of a protocol"
+        assert "OpenCode stopped" in str(bodies(page)), "in words, not with the name of a protocol"
         [row] = [row for project in homes.tree("opencode")["projects"] for w in project["workspaces"] for row in w["chats"]
                  if row["sessionId"] == chat]
         assert (row["state"], row["outcome"]) == ("done", "failure"), "the list marks it as failed, also once the app is back"
@@ -206,7 +206,7 @@ def test_what_waits_stays_when_the_app_stops_and_goes_when_the_user_clears_it(ro
         assert (await chats.send(chat, "next", queue=True)).queued
         await _until(lambda: homes.connected("opencode") and homes.connected("opencode").link is not first, 30, "the app back")
         page = await chats.history(chat, 0)
-        assert "OpenCode stopped before it finished this turn." in str(bodies(page))
+        assert "OpenCode stopped" in str(bodies(page))
         [card] = page["queuedMessages"]
         assert page["queuePause"], "it waits for the user"
         await chats.queued_message(chat, "delete", card["messageId"])
@@ -289,6 +289,23 @@ def test_a_form_the_card_cannot_hold_is_refused_and_choices_take_words_only_wher
     assert asked.decline == {"action": "decline"}
 
 
+def test_each_field_of_a_form_asks_its_own_question_and_the_forms_words_open_the_first():
+    def asks(fields, message="Who is the notebook for?"):
+        form = acp_dialect.form_question({"message": message, "requestedSchema": {"properties": fields}}, {})
+        return [(question.get("title"), question["message"]) for question in form.request["questions"]]
+
+    gift, name, size = {"type": "boolean", "title": "Gift wrap"}, {"type": "string", "title": "Name"}, {"type": "string", "enum": ["S", "M"]}
+    assert asks({"gift": gift, "name": name, "size": size, "note": {**name, "title": "Note", "description": "What should the card say?"}}) == [
+        ("Gift wrap", "Who is the notebook for?\n\nGift wrap"), ("Name", "Name"), (None, "size"), ("Note", "What should the card say?")]
+    assert asks({"name": name, "gift": gift}, "") == [("Name", "Name"), ("Gift wrap", "Gift wrap")]
+    # a field on its own: the form's words are its question, before the field's own when it has them
+    assert asks({"name": name}) == [("Name", "Who is the notebook for?")]
+    assert asks({"name": {**name, "description": "First name"}}) == [("Name", "Who is the notebook for?\n\nFirst name")]
+    assert asks({"name": name}, "") == [("Name", "Name")]
+    # a choice and the field for its typed words are one question
+    assert asks({"size": {**size, "title": "Size"}, "size_custom": {"type": "string"}}) == [("Size", "Who is the notebook for?")]
+
+
 # ── approvals ──
 
 
@@ -306,7 +323,7 @@ def test_an_approvals_first_choice_is_once_whatever_order_the_app_lists_them_in(
     async def play(chats, chat, _homes):
         assert (await chats.send(chat, "GO")).ok
         card = await _item(chats, chat, lambda body: body["kind"] == "approval", "the approval")
-        assert [option["label"] for option in card["body"]["options"]] == ["Allow", "Allow for this session", "Reject"]
+        assert [option["label"] for option in card["body"]["options"]] == ["Allow", "Allow for session", "Deny"]
         await chats.respond_approval(chat, card["itemId"], card["revision"], card["body"]["options"][0]["id"])
         assert ("assistant", "Done.") in shape(await _done(chats, chat))
 
@@ -502,6 +519,21 @@ def test_a_change_shown_only_with_the_approval_is_kept_and_an_approval_joins_its
     assert answers(log) == [{"outcome": {"outcome": "selected", "optionId": "yes"}}]
 
 
+def test_an_approval_shows_all_the_call_was_given(root):  # noqa: F811
+    allow = [{"optionId": "yes", "name": "Allow once", "kind": "allow_once"}, {"optionId": "no", "name": "Deny", "kind": "reject_once"}]
+    given = {"page": "https://notes.example/plan", "question": "What is left?" * 200}
+    prompts = {"ASK": [{"ask": "session/request_permission", "params": {"sessionId": "{session}", "options": allow, "toolCall": {
+        "toolCallId": "t", "title": "ask_page (notes MCP Server)", "kind": "other", "rawInput": given}}}, words("Done."), END]}
+
+    async def play(chats, chat, _homes):
+        assert (await chats.send(chat, "ASK")).ok
+        body = (await _item(chats, chat, lambda b: b["kind"] == "approval", "the approval"))["body"]
+        assert body["title"] == "Use ask_page from Notes?" and json.loads(body["detail"]) == given
+        await chats.cancel(chat)
+
+    _talk(root, "gemini", {"prompts": prompts}, play)
+
+
 def test_what_a_tool_changed_is_read_from_every_form_apps_send():
     read = acp_dialect.tool_changes
     edit = read({"kind": "edit", "rawInput": {"filePath": "/a", "oldString": "one\n", "newString": "two\n"}})
@@ -660,7 +692,7 @@ def test_an_app_that_asks_the_user_before_it_opens_a_chat_is_asked_once_and_the_
     async def play(chats, _chat, homes):
         row = await _until(lambda: next((s for s in homes.connected("goose").link.sessions.values() if s["title"] == "An old one"), None), 10, "the old chat")
         old = f"goose~{row['resource'].removeprefix('ahp-session:/')}"
-        with pytest.raises(NoAnswerYet, match="^Goose didn't answer in time.$"):
+        with pytest.raises(NoAnswerYet, match="^Goose didn’t answer$"):
             await chats.history(old, 0)
         if ends == "opens":
             assert shape(await chats.history(old, 0)) == [("user", "Before."), ("assistant", "Yes.")]
@@ -833,7 +865,7 @@ def test_the_apps_own_title_shows_unless_the_user_named_the_chat(root):  # noqa:
 @pytest.mark.parametrize("home_id, left_out", [("opencode", []), ("hermes", ["compress", "reset", "steer"]),
                                                ("copilot", ["allow-all", "permissions", "autopilot"]), ("gemini", [])])
 def test_the_apps_commands_are_in_the_list_the_page_already_has(root, home_id, left_out):  # noqa: F811
-    rows = [{"name": name, "description": f"Does {name}", "input": {"hint": "words"}} for name in ("review", "init", *left_out)]
+    rows = [{"name": name, "description": f"Does {name}", "input": {"hint": "words"}} for name in ("review", "init", "memory show", *left_out, *(f"{name} now" for name in left_out))]
     script = {"new": [{"update": {"sessionUpdate": "available_commands_update", "availableCommands": rows}}, {"result": {"sessionId": "{session}"}}],
               "prompts": {"/review": [words("Reviewing."), END]}}
 
@@ -842,7 +874,7 @@ def test_the_apps_commands_are_in_the_list_the_page_already_has(root, home_id, l
         rows = [c for p in homes.tree(home_id)["projects"] for w in p["workspaces"] for c in w["chats"]]
         assert next(row for row in rows if row["sessionId"] == chat)["composerPrompts"] is True
         listed = await home.link.client.request("x-saint-elmo/composerPrompts", {"operation": "list", "target": chat, "arguments": {}})
-        assert [c["name"] for c in listed["commands"]] == ["review", "init"]
+        assert [c["name"] for c in listed["commands"]] == ["review", "init", "memory show"]
         assert listed["commands"][0] == {"name": "review", "kind": "command", "source": "extension", "description": "Does review", "sourceInfo": {}}
         assert (await chats.send(chat, "/review the change")).ok
         assert ("assistant", "Reviewing.") in shape(await _done(chats, chat))
@@ -1087,7 +1119,7 @@ def test_a_tool_named_beside_the_call_is_the_kind_it_is_and_an_approval_that_say
     async def play(chats, chat, _homes):
         assert (await chats.send(chat, "EDIT")).ok
         item = await _item(chats, chat, lambda body: body["kind"] == "approval", "the approval")
-        assert [option["label"] for option in item["body"]["options"]] == ["Allow once", "Always allow", "Reject", "Always reject"]
+        assert [option["label"] for option in item["body"]["options"]] == ["Allow", "Always allow", "Deny", "Always deny"]
         assert item["body"]["changes"][0]["patch"]["head"].endswith("-old\n+new\n")
         await chats.respond_approval(chat, item["itemId"], item["revision"], "allow_once")
         assert ("diff", "/w/a.md") in shape(await _done(chats, chat))
@@ -1107,7 +1139,7 @@ def test_a_command_the_app_cuts_in_its_title_is_shown_whole_to_whoever_allows_it
     async def play(chats, chat, _homes):
         assert (await chats.send(chat, "RUN")).ok
         item = await _item(chats, chat, lambda body: body["kind"] == "approval", "the approval")
-        assert item["body"]["title"] == whole
+        assert item["body"]["title"] == "Run this?" and item["body"]["detail"] == whole
         await chats.respond_approval(chat, item["itemId"], item["revision"], "allow_once")
         assert [body["input"] for body in bodies(await _done(chats, chat)) if body["kind"] == "tool-call"] == [whole]
 
@@ -1199,7 +1231,7 @@ def test_an_error_the_app_also_says_as_its_reply_is_shown_once(root):  # noqa: F
     async def play(chats, chat, _homes):
         assert (await chats.send(chat, "FAIL")).ok
         page = json.dumps((await _done(chats, chat))["items"])
-        assert page.count("No network.") == 1 and "Goose did not finish the turn." in page
+        assert page.count("No network.") == 1 and "Goose didn\\u2019t finish" in page
 
     _talk(root, "goose", {"prompts": prompts}, play)
 
@@ -1213,7 +1245,7 @@ TRUST = {"launch": FOLDER["launch"], "error": {"code": -32600, "message": "Inval
 async def _asked_trust(chats, chat, folder):
     item = await _item(chats, chat, lambda body: body["kind"] == "approval" and body["resolution"]["state"] == "pending", "the question")
     body = item["body"]
-    assert (body["title"], body["detail"]) == (FOLDER["title"], f"{FOLDER['why']}\n\n{folder}")
+    assert (body["title"], body["decisionReason"], body["detail"]) == (FOLDER["title"], FOLDER["why"], str(folder))
     assert [(option["label"], option["kind"], option["acpKind"]) for option in body["options"]] == [
         (FOLDER["yes"], "approve", "allow_always"), (FOLDER["no"], "deny", "reject_once")]
     return item

@@ -111,7 +111,7 @@ class ChatControls:
         page = await self.lane._chat.history(session_id, 200)
         point = latest_fork_point(page.get("items") or [])
         if not point:
-            raise LifecycleRefused("No completed response is available to fork.")
+            raise LifecycleRefused("Nothing to fork yet")
         agent = tab["agent"]
         new_id = f"{agent}_{str(uuid.uuid4()).replace('-', '_')}"
         fields = {"worktree": f"id:{worktree}", "agent": agent,
@@ -127,8 +127,8 @@ class ChatControls:
         if not frame.get("ok") or result.get("ok") is not True:
             refusal = (result.get("refusal") or {}).get("details") or {}
             if refusal.get("reason") == "providerRejected":
-                raise LifecycleRefused("The agent couldn't fork this saved response.")
-            raise LifecycleRefused("Orca didn't confirm the fork.")
+                raise LifecycleRefused("Couldn’t fork this reply")
+            raise LifecycleRefused("Orca didn’t confirm the fork")
         if self.lane.allowed is not None:
             self.lane.allowed.add(new_id)
         return {"ok": True, "sessionId": new_id}
@@ -137,7 +137,7 @@ class ChatControls:
         self.lane._require_allowed(session_id)
         result = await self.call("agentSession.regenerateName", {"sessionId": session_id})
         if result.get("accepted") is not True:
-            raise LifecycleRefused("Orca couldn't start naming this chat.")
+            raise LifecycleRefused("Couldn’t name this chat")
         return result
 
     async def worker_auto_close(self, session_id: str, *, change: bool = False) -> dict:
@@ -178,18 +178,18 @@ class ChatControls:
     async def reveal(self, session_id: str, kind: str) -> dict:
         record = await self.vault_record(session_id)
         if record.get("executionHostId") not in (None, "local"):
-            raise LifecycleRefused("That saved path is on another host.")
+            raise LifecycleRefused("It’s on another computer")
         path = {"log": record.get("filePath"), "workspace": record.get("cwd"),
                 "artifacts": record.get("antigravityArtifactPath")}.get(kind)
         if not isinstance(path, str) or not os.path.isabs(path) or not os.path.exists(path):
-            raise LifecycleRefused("That saved path is unavailable.")
+            raise LifecycleRefused("This path is gone")
         from fire_engine.desktop_platform import opening_allowed
         if not opening_allowed():
             raise LifecycleRefused("This Fire instance does not open local apps.")
         from fire_engine.file_links import run_open
 
         if await run_open("-R", path) != 0:
-            raise LifecycleRefused("The file manager couldn't reveal it.")
+            raise LifecycleRefused("Couldn’t show the file")
         return {"ok": True}
 
     async def preview(self, session_id: str) -> dict:
@@ -276,7 +276,7 @@ def mount(app) -> None:
             return JSONResponse({"error": str(exc)}, status_code=409)
         except (OrcaCallError, OrcaUnavailable) as exc:
             logger.info("Live chat control %s: %s", operation.__name__, exc)
-            return JSONResponse({"error": "Orca couldn't complete that action."}, status_code=503)
+            return JSONResponse({"error": "That didn’t work"}, status_code=503)
 
     @app.post("/api/orca/chat-tabs/{session_id}/props")
     async def set_props(session_id: str, patch: dict):

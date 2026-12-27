@@ -64,13 +64,13 @@ permission mode for OpenCode chats), and the bridge passes Orca's words on.
 
 ## Approval choices
 
-Orca's own, the same for every agent it hosts:
+Orca's own ids, in Fire's shared words (`saint_elmo_kit/approval_words.py`):
 
 | Option id | Label | kind | group |
 |---|---|---|---|
-| `once` | Allow once | approve | 0 |
+| `once` | Allow | approve | 0 |
 | `always` | Always allow | approve | 1 |
-| `reject` | Reject | deny | 0 |
+| `reject` | Deny | deny | 0 |
 
 
 ## The queue and steer

@@ -13,6 +13,11 @@ from typing import Awaitable, Callable, Protocol
 
 import numpy as np
 
+#: What the person reads when part of a conversation fails (``pipeline_fault``'s ``detail``); the log has the reason.
+SOUND_LOST = "Some sound was lost"
+NOT_HEARD = "Didn’t catch that"
+NOT_SPOKEN = "Couldn’t speak this reply"
+
 SendJson = Callable[[dict], Awaitable[bool]]
 SendMedia = Callable[[bytes, str, int], Awaitable[bool]]
 

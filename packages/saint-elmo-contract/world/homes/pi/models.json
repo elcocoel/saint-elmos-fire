@@ -5,18 +5,18 @@
   "commit":{"command":"settings.pi.update","mode":"scope","label":"Save"},
   "groups":[
     {"id":"select","label":"Select Model","fields":[
-      {"id":"defaultModelRef","kind":"choice","label":"Default model","help":"Choose the default for new Pi sessions. The current session uses the model selected in Fire’s composer.",
+      {"id":"defaultModelRef", "presentation": "model", "effortField": "defaultThinkingLevel","kind":"choice","label":"Default model","help":"For new sessions",
        "mark":true,"optionsFromReading":true,"optionSearch":"Search models"},
-      {"id":"modelCatalog","kind":"records","label":"Available models","help":"Models reported by this Pi connection."}
+      {"id":"modelCatalog","kind":"records","label":"Available models","help":""}
     ]},
     {"id":"thinking","label":"Thinking","fields":[
-      {"id":"defaultThinkingLevel","kind":"choice","label":"Default thinking level","help":"Thinking level for new Pi sessions. The model determines which levels it supports.","options":[
+      {"id":"defaultThinkingLevel","kind":"choice","label":"Default thinking level","help":"For new sessions","options":[
         {"label":"Off","value":"off"},{"label":"Minimal","value":"minimal"},{"label":"Low","value":"low"},
         {"label":"Medium","value":"medium"},{"label":"High","value":"high"},{"label":"Extra high","value":"xhigh"},
         {"label":"Max","value":"max"}]}
     ]},
     {"id":"scoped","label":"Scoped Models","fields":[
-      {"id":"enabledModels","kind":"list","label":"Model cycling order","help":"The models Pi cycles through, in order. None chosen: all of them.","optionsFromReading":true,"optionSearch":"Search models"}
+      {"id":"enabledModels","kind":"list","label":"Model cycling order","help":"None chosen: all of them","optionsFromReading":true,"optionSearch":"Search models"}
     ]}
   ]
 }

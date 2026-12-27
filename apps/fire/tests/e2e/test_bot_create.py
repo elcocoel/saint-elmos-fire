@@ -183,17 +183,25 @@ def main(shots: Path) -> int:
 
         def step_agent():
             page("click", sel="[data-new-bot-agent]")
-            page("wait", sel="[data-new-bot-model]", timeout=60_000)
-            models = page("eval", js="[...document.querySelectorAll('[data-new-bot-model]')].map(n => n.dataset.newBotModel)")
+            menu = "[data-new-bot-agent-menu]"
+            page("wait", sel=f"{menu} .fm-model-item", timeout=60_000)
+            models = page("eval", js=f"[...document.querySelectorAll('{menu} .fm-model-item')].map(n => n.title)")
             answers["model"] = models[1] if len(models) > 1 else models[0]
-            page("click", sel=f"[data-new-bot-model='{answers['model']}']")
-            efforts = page("eval", js="[...document.querySelectorAll('[data-new-bot-effort]')].map(n => n.dataset.newBotEffort)")
-            answers["effort"] = "high" if "high" in efforts else next((e for e in efforts if e), None)
-            if answers["effort"]:
-                page("click", sel=f"[data-new-bot-effort='{answers['effort']}']")
-            answers["fast"] = page("count", sel="[data-new-bot-fast]") > 0
-            if answers["fast"]:
-                page("click", sel="[data-new-bot-fast]")
+            page("click", sel=f"{menu} .fm-model-item[title='{answers['model']}']")
+
+            def choose(title, wanted):
+                """The value picked in one of the model's selects on its row, or None where the model has no such select."""
+                return page("eval", js=f"""(() => {{
+                  const select = document.querySelector("{menu} select[aria-label='{title}']");
+                  if (!select) return null;
+                  const values = [...select.options].map(option => option.value);
+                  const value = values.includes('{wanted}') ? '{wanted}' : values.find(Boolean);
+                  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, value);
+                  select.dispatchEvent(new Event('change', {{ bubbles: true }}));
+                  return value;
+                }})()""")
+            answers["effort"] = choose("Effort", "high")
+            answers["fast"] = choose("Speed", "true") == "true"
             page("click", sel="[data-new-bot-permission]")
             page("click", sel="[data-new-bot-permission-choice=auto]")
             page("shot", name="fire-5-agent.png")

@@ -27,7 +27,7 @@
 // Rename by hand, the traditional way, as Orca does it: Orca @ ccd4592 renames
 // a chat on its tab: "Change Title" (a pencil) in the tab menu (SortableTabContextMenu.tsx), after the close group, or
 // a double-click on the title (SortableTab.tsx); the field is the title, selected; Enter or a click away keeps it,
-// Escape drops it (use-sortable-tab-rename.ts). A blank name says "A chat name can't be empty" and sends nothing; a
+// Escape drops it (use-sortable-tab-rename.ts). A blank name says "Enter a name" and sends nothing; a
 // failure says "Couldn't rename this chat" (structured-chat-rename.ts). Here the row sits in the one chat menu (a pane
 // tab's and a panel row's) and opens the field where the menu was asked for. `rename` draws the new name at once
 // (chat-rename.ts) and, when the app says no, brings the old one back with the app's own words after Orca's. Another
@@ -63,6 +63,7 @@ import { clearCloseAsk, openCloseAsk, readCloseAsk, spokenOutcome } from './clos
 import { ChatMenu, type ChatMenuEntry } from './ChatMenu';
 import { FailedLine } from '@elmo/first-run/FailedLine';
 import type { Failure } from '@elmo/first-run/downloads';
+import { onSayLine } from '@elmo/ui/say-line';
 import { toastPlacement, useToastLine } from './toast-line';
 import { LifecycleContext, launchKey, type ChatLifecycle, type ChatMenuOptions, type LaunchOptions } from './lifecycle-context';
 import { homeOfId, notOfferedReason, offers } from '@elmo/orca-client/offers';
@@ -155,6 +156,7 @@ export function ChatLifecycleProvider({
   const [failure, setFailure] = useState<{ failure: Failure; closed?: () => void } | null>(null);
   const notifyFailure = useCallback((next: Failure | null, closed?: () => void) => setFailure((now) => (
     !next ? null : now && now.failure.error === next.error && now.failure.errorDetails === next.errorDetails ? now : { failure: next, closed })), []);
+  useEffect(() => onSayLine(say), [say]);
   const mark = useCallback((sessionId: string, on: boolean) => {
     setPending((was) => {
       const next = new Set(was);
@@ -176,7 +178,7 @@ export function ChatLifecycleProvider({
       await refreshTree();
     } catch (error) {
       if (error instanceof CloseNeedsConfirm) setAsk({ sessionId, rect, pin });
-      else if (error instanceof PinnedCloseNeedsConfirm) say("The tab is pinned. Open its menu to close it.");
+      else if (error instanceof PinnedCloseNeedsConfirm) say("Pinned. Unpin it to close");
       else say(error instanceof Error ? error.message : String(error));
     } finally {
       mark(sessionId, false);
@@ -242,7 +244,7 @@ export function ChatLifecycleProvider({
   const rename = useCallback((sessionId: string, title: string) => {
     const name = normalizeChatName(title);
     if (name === null) {
-      say("A chat name can't be empty"); // Orca's words: clearing would leave the chat with no name
+      say("Enter a name"); // Orca's words: clearing would leave the chat with no name
       return;
     }
     const token = holdTitle(sessionId, name);
@@ -502,7 +504,7 @@ function Toast({ children, stays = false, onDismiss }: { children: ReactNode; st
     return () => window.removeEventListener('resize', place);
   }, []);
   // One that stays can be up before a chat opens: it moves above that chat's dock when the floor draws it, and goes
-  // along when the dock changes its size.
+  // along when the dock changes its size, or the transcript does as the chat's line comes and goes.
   useEffect(() => {
     if (!stays) return;
     let frame = 0;
@@ -511,8 +513,7 @@ function Toast({ children, stays = false, onDismiss }: { children: ReactNode; st
       setStyle((now) => (now?.left === next?.left && now?.bottom === next?.bottom ? now : next));
     };
     const sizes = new ResizeObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(place); });
-    const dock = dockEdge()?.parentElement;
-    if (dock) sizes.observe(dock);
+    for (const part of [dockItself()?.parentElement, ...document.querySelectorAll('.fm-rail-host')]) if (part) sizes.observe(part);
     place();
     return () => { cancelAnimationFrame(frame); sizes.disconnect(); };
   });
@@ -525,9 +526,12 @@ function Toast({ children, stays = false, onDismiss }: { children: ReactNode; st
   );
 }
 
-const dockEdge = () => document.querySelector('.se-control-dock-resize-handle') ?? document.querySelector('[role="region"][aria-label^="Message "]');
+// A chat's own line at its foot (ChatFloor AttentionRow, below the transcript) stands on the dock, or in its place: the
+// notice goes above that too, so neither covers the other.
+const dockEdge = () => document.querySelector('.fm-rail-host ~ .fm-attention-line') ?? dockItself();
+const dockItself = () => document.querySelector('.se-control-dock-resize-handle') ?? document.querySelector('[role="region"][aria-label^="Message "]');
 
-/** The control dock's top edge and centre, read where the page draws it (its resize line, else the composer). */
+/** The control dock's top edge and centre, read where the page draws it (the chat's line on it, its resize line, else the composer). */
 function dockTop(): { top: number; centre: number } | null {
   const edge = dockEdge();
   if (!edge) return null;

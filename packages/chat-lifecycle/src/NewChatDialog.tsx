@@ -21,7 +21,8 @@ import { pinDefault, startChat, workspaceAgents, workspaceModels, type AgentSurf
 import { homeOfId, offers } from '@elmo/orca-client/offers';
 import { ORCA_HOME, pickedHome } from '@elmo/orca-client/homes';
 import { AddProject, ADD_PROJECT_TITLE } from './AddProject';
-import { DefaultPin, EffortSegments, ModelChoiceList } from '@elmo/ui/orca/components/native-chat/ModelChoiceList';
+import { EffortSegments } from '@elmo/ui/orca/components/native-chat/ModelChoiceList';
+import { ModelPicker } from '@elmo/transcript/orca/components/native-chat/ModelPicker';
 import { OrcaLiveContext, useOrcaComposer } from '@elmo/orca-client/orca-live';
 import { readComposerSettings, setComposerSetting, type ComposerSettings } from '@elmo/orca-client/orca-composer';
 import { LaunchDefaults } from './LaunchDefaults';
@@ -344,60 +345,40 @@ export function NewChatDialog({
             </div>
           </div>
 
-          {/* The overlay's model list and effort segments, as the composer's model popover draws them. An app that has named
+          {/* The message box's own picker: the model, with its effort on its row. An app that has named
               no model yet (some do in their first chat) has nothing to choose from: it starts on its own default. */}
           {pickModel && models?.length !== 0 ? <div className="fm-handoff-field">
             <span className="fm-handoff-label" id={`${titleId}-model`}>Model</span>
             {models === null ? (
               <p className="fm-handoff-note">Loading models…</p>
             ) : (
-              <div className="fm-newchat-models">
-                <ModelChoiceList
-                  models={pins ? models : models.map((m) => ({ ...m, label: m.isDefault ? `${m.label} (default)` : m.label }))}
-                  current={model}
-                  disabled={starting}
-                  busy={pinning}
-                  label="Model"
-                  onChoose={(id) => {
-                    if (id === model) return;
-                    const next = models.find((m) => m.id === id) ?? null;
-                    setExplicit(true);
-                    setModel(next?.id ?? null);
-                    setEffort(next?.defaultEffort ?? next?.efforts[0]?.value ?? null);
-                  }}
-                  {...(pins ? { defaultId: live ? host?.model ?? null : defaultModel?.id ?? null, onPin: (id: string) => void pin('model', id) } : {})}
-                />
-              </div>
+              <ModelPicker
+                models={pins ? models : models.map((m) => ({ ...m, label: m.isDefault ? `${m.label} (default)` : m.label }))}
+                current={model}
+                editable={!starting}
+                busy={pinning}
+                onChoose={(id) => {
+                  if (id === model) return;
+                  const next = models.find((m) => m.id === id) ?? null;
+                  setExplicit(true);
+                  setModel(next?.id ?? null);
+                  setEffort(next?.defaultEffort ?? next?.efforts[0]?.value ?? null);
+                }}
+                {...(pins ? { defaultId: live ? host?.model ?? null : defaultModel?.id ?? null, onPin: (id: string) => void pin('model', id) } : {})}
+                effort={chosen && {
+                  levels: chosen.efforts,
+                  value: effort,
+                  onChoose: (value) => { setExplicit(true); setEffort(value); },
+                  pin: pins && effort ? {
+                    pinned: live ? host?.model === model && host?.effort === effort : effort === chosen.defaultEffort,
+                    what: `${chosen.efforts.find((e) => e.value === effort)?.label ?? effort} effort`,
+                    disabled: pinning,
+                    onPin: () => void pin('effort', effort),
+                  } : null,
+                }}
+              />
             )}
           </div> : null}
-
-          {chosen?.efforts.length ? (
-            <div className="fm-handoff-field fm-newchat-effort">
-              <span className="fm-handoff-label" id={`${titleId}-effort`}>Effort</span>
-              {(() => {
-                const segments = (
-                  <EffortSegments
-                    efforts={chosen.efforts}
-                    current={effort}
-                    labelledBy={`${titleId}-effort`}
-                    disabled={starting}
-                    onChoose={(value) => { setExplicit(true); setEffort(value); }}
-                  />
-                );
-                return pins && effort ? (
-                  <span className="fm-option-pinned">
-                    {segments}
-                    <DefaultPin
-                      pinned={live ? host?.model === model && host?.effort === effort : effort === chosen.defaultEffort}
-                      what={`${chosen.efforts.find((e) => e.value === effort)?.label ?? effort} effort`}
-                      disabled={starting || pinning}
-                      onPin={() => void pin('effort', effort)}
-                    />
-                  </span>
-                ) : segments;
-              })()}
-            </div>
-          ) : null}
 
           {/* Orca 1.4.309's "Open in" (AgentLaunchOpenIn.tsx): Chat or Terminal, the agent's own place first chosen. */}
           {target.surfaces && agent ? (

@@ -41,7 +41,7 @@ export function McpProjectConfigs({ workspace, apps, revision }: { workspace: st
     }).catch(() => {
       if (!controller.signal.aborted) {
         setConfigs(undefined);
-        setProblem('MCP config inspection is unavailable.');
+        setProblem('Configs didn’t load');
       }
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
@@ -57,7 +57,7 @@ export function McpProjectConfigs({ workspace, apps, revision }: { workspace: st
       });
       if (!response.ok || !(await response.json()).ok) throw new Error();
     } catch {
-      setProblem('Could not reveal this config.');
+      setProblem('Couldn’t show it');
     } finally {
       setRevealing(false);
     }
@@ -78,7 +78,7 @@ export function McpProjectConfigs({ workspace, apps, revision }: { workspace: st
     <SettingsRow label="MCP Configs"><SettingsRefresh label="Refresh MCP configs" disabled={loading} onRefresh={() => setRefresh(value => value + 1)} /></SettingsRow>
     {problem && <SettingsNote tone="error">{problem}</SettingsNote>}
     <SettingsRows rows={files} />
-    {configs ? !configs.length && <SettingsNote live>No MCP configs</SettingsNote> : !problem && <SettingsNote live>Checking MCP configs…</SettingsNote>}
+    {configs ? !configs.length && <SettingsNote live>No MCP configs</SettingsNote> : !problem && <SettingsNote live>Checking…</SettingsNote>}
     {pending && <ActionConfirm pending={{ action: { label: 'Reveal' }, title: pending.path, trigger: pending.trigger, cancelLabel: 'Cancel' }}
       portal={pending.trigger.closest('dialog') ?? undefined} destructive={false} onClose={() => setPending(undefined)} onConfirm={() => {
         pending.trigger.focus({preventScroll:true});

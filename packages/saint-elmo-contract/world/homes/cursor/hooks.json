@@ -12,7 +12,7 @@
   "scope": "workspace",
   "configuredOnly": true,
   "emptyLabel": "No hooks configured.",
-  "note": "Grok Build reads these from its hook files. Change them there.",
+  "note": "Change these in Grok Build’s hook files.",
   "groups": [
     {
       "id": "grok-events",

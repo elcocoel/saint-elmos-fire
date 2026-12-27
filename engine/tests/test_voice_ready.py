@@ -148,7 +148,7 @@ def test_a_part_that_fails_is_said_with_what_to_try_again(fire, part):
     fire.through("core", "unified", "kitten")
     fire.idle()
     now = fire.says(LIGHT)
-    assert now["state"] == "failed" and now["retry"] == [part] and "it didn’t work when Fire tried it" in now["error"] and now["percent"] is None
+    assert now["state"] == "failed" and now["retry"] == [part] and "Downloaded, but won’t run" in now["error"] and now["percent"] is None
     assert not fire.opens("unified", "kitten")[0]  # nor does the voice open: its files are whole and its check failed
     fire.fails.clear()
     fire.let_go[part].set()

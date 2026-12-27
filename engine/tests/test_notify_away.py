@@ -153,7 +153,7 @@ def test_the_kinds_the_user_sends_away_reach_their_chat_once_and_only_those(
             code, saved = _post(f"http://127.0.0.1:{fire}/api/notifications/away", {"telegram": {"token": TOKEN, "chat": CHAT}})
             assert code == 200 and saved["telegram"] == {"set": True, "chat": CHAT} and TOKEN not in json.dumps(saved)
             code, tried = _post(f"http://127.0.0.1:{fire}/api/notifications/away/test", {"confirmed": True})
-            assert code == 200 and tried == {"ok": True} and telegram.texts()[-1].startswith("Fire: a test")
+            assert code == 200 and tried == {"ok": True} and telegram.texts()[-1].startswith("A test from Fire")
             telegram.got.clear()
 
             engine.notify("desk", "Stop BTC fired at 98,000", what="exit", key="e2", title="Desk")

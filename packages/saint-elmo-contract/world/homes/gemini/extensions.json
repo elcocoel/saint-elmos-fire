@@ -33,7 +33,7 @@
   "states": {
     "empty": "No extensions installed.",
     "noMatches": "No matching extensions.",
-    "unavailable": "Gemini CLI could not load extensions.",
+    "unavailable": "Didn’t load",
     "loading": "Loading extensions…",
     "previewEmpty": "No extension details are available.",
     "actionFailed": "Gemini CLI could not change the extension."

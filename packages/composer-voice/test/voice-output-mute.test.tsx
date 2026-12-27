@@ -28,9 +28,9 @@ test('mute: Fire ID control shape; a tap calls Fire toggleOutputMuted and nothin
 test('mute: muted reads as pressed with the slashed speaker; off while voice is off', () => {
   const muted = render({ outputMuted: true, listening: true, onToggle: () => {} });
   assert.equal(muted.props['aria-pressed'], true);
-  assert.equal(muted.props['aria-label'], 'Unmute the spoken reply');
+  assert.equal(muted.props['aria-label'], 'Unmute replies');
   const idle = render({ outputMuted: true, listening: false, onToggle: () => {} });
   assert.equal(idle.props.disabled, true);
   assert.equal(idle.props['aria-pressed'], false, 'Fire resets the mute when listening stops');
-  assert.match(voiceOutputMuteCopy(false, true).title, /Listening carries on/);
+  assert.match(voiceOutputMuteCopy(false, true).title, /^Mute replies$/);
 });

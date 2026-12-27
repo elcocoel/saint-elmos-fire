@@ -223,7 +223,7 @@ def test_with_nothing_to_go_back_to_the_shell_hears_why(machine):
     machine.current("two", "last-good")
     machine.internet(False)
     ran = machine.start()
-    assert ran.returncode == 78 and "stopped: Fire can’t reach the internet." in ran.stdout
+    assert ran.returncode == 78 and "stopped: No internet" in ran.stdout
     assert machine.stamp() == stamped(WINDOW)
 
 
@@ -369,7 +369,7 @@ def test_windows_and_linux_keep_the_last_release_when_a_part_is_not_here(desktop
     """The window's, a library's, or the voice's own environment: no stamp, the reason said, the old folder untouched."""
     desktop.cache.discard(gone)
     assert desktop_bootstrap.setup(desktop.engine, desktop.env) is None
-    assert "stopped: Fire can’t reach the internet." in capfd.readouterr().out
+    assert "stopped: No internet" in capfd.readouterr().out
     assert not desktop.stamp.exists() and (desktop.old / ".venv/.fire-bootstrap").read_text() == "old"
     desktop.online = True
     assert desktop_bootstrap.setup(desktop.engine, desktop.env) is not None and desktop.stamp.is_file()

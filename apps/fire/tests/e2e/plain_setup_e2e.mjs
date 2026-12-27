@@ -273,7 +273,7 @@ try {
   {
     const at = await setup(signIn);
     const text = await at.text();
-    check('sign-in: the row says so, with one button', await at.panel.locator('[data-app="claude-code"] button').count() === 1 && /Claude Code Sign in/.test(text), text);
+    check('sign-in: the row says so, with one button', await at.panel.locator('[data-app="claude-code"] button').count() === 1 && /Claude Code Signed out Sign in/.test(text), text);
     await grid(at, 'sign-in');
     await at.shot('g-sign-in');
     await at.close();
@@ -281,7 +281,7 @@ try {
   {
     const at = await setup(none);
     const text = await at.text();
-    check('none found: it says so, and lists the apps to get ', /No app found on this machine/.test(text)
+    check('none found: it says so, and lists the apps to get ', /No apps found/.test(text)
       && /Claude Code 370 MB Get Codex 450 MB Get Grok Build 329 MB Get OpenCode 235 MB Get Orca 714 MB Get/.test(text), text);
     await grid(at, 'none found');
     await at.shot('e-none-found');
@@ -307,7 +307,7 @@ try {
   }
   { // a connected app whose settings didn't take Fire's window tools (connection_setup.py, rows)
     const note = 'Fire couldn’t add fire_window to Codex’s settings, so only chats started in Fire can use Fire’s window.';
-    const short = 'Only chats started in Fire can control it.';
+    const short = 'Window control is off';
     const at = await setup(many, 'light', undefined, async (page) => {
       const told = await (await fetch(`${many}/api/homes`)).json();
       // The others without a line of their own: the tiles share one height, and a neighbour's reason may take a third line.
@@ -374,7 +374,8 @@ try {
     const wide = await box();
     check('a corner drags the panel larger, the pointer on it', Math.abs(wide.width - 1370) <= 4 && Math.abs(wide.height - 796) <= 4, JSON.stringify(wide));
     const has = [await columns('.fr-tiles'), await columns('.fm-themes-row'), await themes()];
-    check('width gives columns of apps and of themes, height gives the themes room', had.slice(0, 2).join() === '2,2' && has.slice(0, 2).join() === '3,3' && has[2] > had[2] + 40, `${had} then ${has}`);
+    // the themes are the Appearance menu's own list: two columns at any width
+    check('width gives columns of apps, the themes keep two, height gives the themes room', had.slice(0, 2).join() === '2,2' && has.slice(0, 2).join() === '3,2' && has[2] > had[2] + 40, `${had} then ${has}`);
     await at.page.reload();
     await at.panel.locator('[data-voice-choice]').nth(1).waitFor({ timeout: 45_000 });
     await at.page.waitForTimeout(500);

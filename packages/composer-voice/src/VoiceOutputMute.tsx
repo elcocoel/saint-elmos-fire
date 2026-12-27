@@ -22,11 +22,11 @@ export type VoiceOutputMuteProps = Readonly<{
 
 export function voiceOutputMuteCopy(outputMuted: boolean, listening: boolean): { label: string; title: string } {
   if (!listening) {
-    return { label: 'Mute the spoken reply', title: 'Mute the spoken reply (when voice is on)' };
+    return { label: 'Mute replies', title: 'Mute replies' };
   }
   return outputMuted
-    ? { label: 'Unmute the spoken reply', title: 'Spoken reply muted: text only. Tap to hear it again.' }
-    : { label: 'Mute the spoken reply', title: 'Mute the spoken reply: text only. Listening carries on.' };
+    ? { label: 'Unmute replies', title: 'Unmute replies' }
+    : { label: 'Mute replies', title: 'Mute replies' };
 }
 
 /** The button itself, in Fire's ID control's shape. Exported for tests. */

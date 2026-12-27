@@ -26,6 +26,7 @@ import {
   type OrcaTurnDiffFile,
   type PlannedChange,
 } from '../../shared/native-chat-edit-diff';
+import { RequestFact } from './prompts/RequestCard';
 
 /** "+2 −2": Source Control's counts. */
 export function OrcaDiffCounts({ added, removed }: { added: number; removed: number }) {
@@ -77,6 +78,7 @@ export function OrcaPlannedChanges({ changes }: { changes: readonly PlannedChang
   }), [changes]);
   return edits.map((edit) => (
     <div key={edit.path} className="fm-edit-diff">
+      <RequestFact><code>{edit.path}</code></RequestFact>
       <DiffView path={edit.path} diff={edit.diff} />
       {edit.partial ? <span className="fm-edit-partial" role="status">Partial diff</span> : null}
     </div>

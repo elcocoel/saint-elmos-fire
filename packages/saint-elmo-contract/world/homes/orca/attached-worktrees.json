@@ -31,10 +31,10 @@
   "open": {"action": "open", "placement": "workspace", "resultChat": "chat"},
   "states": {
     "loading": "Loading worktrees…",
-    "empty": "No worktrees attached to this folder.",
+    "empty": "No worktrees",
     "emptyBranch": "No attached worktrees.",
     "noMatches": "No attached worktrees match.",
-    "unavailable": "Attached worktrees are unavailable.",
+    "unavailable": "Didn’t load",
     "noRoot": "Select a folder workspace.",
     "actionFailed": "{app} could not open this worktree."
   }

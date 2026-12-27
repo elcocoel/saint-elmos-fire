@@ -65,7 +65,7 @@
    keeps its heading and scrolls by itself, its inner margin being the bars'. How it grows: a tile is never much wider,
    there are more of them in a row. */
 .fr-panel[data-plain] { --fr-inset: var(--overlay-panel-padding); }
-.fr-panel[data-plain], .fm-alpha-voice-cards { --fr-block: calc(var(--composition-widget-list) + var(--space-2)); }
+.fr-panel[data-plain], .fr-tiles { --fr-block: calc(var(--composition-widget-list) + var(--space-2)); }
 .fr-panel[data-plain] .fr-body { padding: 0; }
 .fr-panel[data-plain] .fr-content { gap: 0; overflow: hidden; }
 .fr-panel[data-plain] .fr-content > .fr-line { padding: var(--fr-inset); }
@@ -94,7 +94,6 @@
 .fr-quad-head { flex: none; padding-inline: var(--fr-inset); }
 .fr-quad-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); min-height: var(--size-row); }
 .fr-quad-title > .fr-area-label { color: var(--text-primary); font: var(--type-section); letter-spacing: normal; text-transform: none; }
-.fr-quad-title .fr-choices { gap: var(--space-1); }
 .fr-quad-body, .fr-quad > .fm-themes > .fm-themes-scroll { padding: var(--space-1) var(--fr-inset) var(--fr-inset); } /* the top: room for a ring around the first row */
 .fr-quad-body { flex: 1 1 auto; }
 .fr-quad[data-area='machine'] > .fr-quad-body { flex: 1 1 0; height: 0; }
@@ -123,25 +122,28 @@
 .fr-cue-track { stroke: var(--hairline); }
 .fr-cue-done { stroke: var(--accent); stroke-linecap: round; }
 
-/* One small progress window: under a pane's row of tabs and buttons, over none of them; in setup, in the reserved strip
-   above every page. */
+/* The downloads label: at the window's top right, under a pane's row of tabs and buttons; label-place.ts moves it off what
+   is pressed there. */
 .fr-background-progress {
+  --label-end: var(--space-4);
   position: fixed;
   z-index: calc(var(--layer-window) + 2);
-  inset-block-start: var(--space-12);
-  inset-inline-end: var(--space-4);
+  inset-block-start: var(--label-top, var(--space-12));
+  inset-inline-end: var(--label-end);
   max-inline-size: calc(100% - var(--space-8));
   color: var(--text-primary);
 }
-/* setup's own strip */
-.fr-background-progress[data-setup] { inset-block-start: var(--space-2); }
+/* in setup's title bar, before its ×; the bar stays as high as without it, and the list lies over the page under it */
+.fm-window-head > .fr-background-progress, .se-interactive-surface__actions > .fr-background-progress { position: relative; z-index: auto; inset: auto; flex: none; margin-block: calc(-1 * var(--space-1)); }
+.fm-window-head:has(.fr-background-progress) { position: relative; z-index: 2; }
 .fr-background-progress > summary { list-style: none; background: var(--overlay-surface); border-color: transparent; box-shadow: var(--overlay-shadow); } /* rule 7: the pill reads by its fill and shadow; the list under it keeps the one edge */
 .fr-background-progress > summary::-webkit-details-marker { display: none; }
 .fr-background-progress > summary svg { inline-size: var(--icon-menu); block-size: var(--icon-menu); }
 .fr-background-detail {
+  --detail-size: min(var(--size-float), calc(100vw - var(--space-8))); /* ui-gate-ok: whole in the window */
   position: absolute;
-  inset-inline-end: 0;
-  inline-size: min(var(--size-float), calc(100vw - var(--space-8)));
+  inset-inline-end: min(0px, calc(100vw - var(--label-end) - var(--detail-size) - var(--space-4))); /* ui-gate-ok: at the label's end, or as far as the window goes */
+  inline-size: var(--detail-size);
   margin-block-start: var(--space-2);
   padding: var(--overlay-panel-padding);
   border: var(--stroke) solid var(--overlay-edge);
@@ -221,7 +223,6 @@
 .fr-steps i[data-state='done'] { background: var(--text-tertiary); }
 .fr-steps i[data-state='now'] { width: var(--space-8); background: var(--text-primary); }
 
-.fr-theme:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
 .fr-app-layout { display: grid; gap: var(--space-4); align-items: start; }
 .fr-app-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--rhythm-group); align-items: start; }
 .fr-app-layout { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--space-6); padding-block-end: var(--space-4); }
@@ -296,7 +297,6 @@
 
 /* 1 · what was found, and the languages this Mac can run */
 .fr-found-tick { display: inline-block; width: var(--icon-menu); height: var(--icon-menu); margin-right: var(--space-1); vertical-align: -0.125em; color: var(--status-success); }
-.fr-choices { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 /* 2 · the roster's themes, each tile drawn in its own theme's tokens, light or dark as the Mac is */
 .fr-appearance { display: grid; gap: var(--space-3); min-width: 0; }
 .fr-appearance-preview {
@@ -315,26 +315,6 @@
 .fr-preview-chat > span { font: var(--type-item-secondary); color: var(--text-secondary); }
 .fr-preview-chat strong { font: var(--type-heading); }
 .fr-preview-input { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: var(--stroke) solid var(--edge); border-radius: var(--overlay-item-radius); background: var(--surface-card); color: var(--text-secondary); font: var(--type-item-secondary); }
-.fr-themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--space-12) + var(--space-6))), 1fr)); gap: var(--space-2); }
-.fr-theme {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  border: var(--stroke) solid var(--overlay-edge);
-  border-radius: var(--radius-control);
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-}
-.fr-theme:hover { background: var(--overlay-item-hover); }
-.fr-theme[aria-checked='true'] { border-color: var(--accent); background: var(--accent-subtle); box-shadow: inset 0 0 0 var(--stroke) var(--accent); }
-.fr-theme-swatch { display: block; height: var(--space-10); padding: var(--space-1); border: var(--stroke) solid var(--edge); border-radius: var(--overlay-item-radius); background: var(--background); }
-.fr-theme-card { display: flex; height: 100%; flex-direction: column; gap: var(--space-1); padding: var(--space-2); border-radius: var(--radius-badge); background: var(--surface-card); }
-.fr-theme-card i { display: block; height: var(--space-1); border-radius: var(--radius-pill); }
-.fr-theme-card i:first-child { width: 60%; background: var(--text-primary); }
-.fr-theme-card i:last-child { width: var(--space-6); height: var(--space-2); margin-top: auto; background: var(--accent); }
-.fr-theme-name { color: var(--text-primary); font: var(--type-item-secondary); overflow-wrap: normal; }
 
 /* Voice settings' "Run setup again" (RunSetupInVoiceSettings), in the settings stack's own card */
 .fm-setup-again-body { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
@@ -520,7 +500,7 @@ html[data-fr-selecting] .fr-language-tiles .fm-chip-toggle[data-tip]::after { di
 .fr-model-choice:has(input:disabled) { cursor: default; }
 .fr-model-choice .fr-check { margin-top: var(--space-1); }
 .fr-model-choice:has(input:focus-visible) { box-shadow: var(--shadow-ring); }
-.fr-option-copy { display: grid; flex: 1; min-width: 0; gap: var(--stroke); font: var(--type-item-secondary); color: var(--text-secondary); }
+.fr-option-copy { display: grid; flex: 1; min-width: 0; gap: var(--stroke); font: var(--type-item-secondary); color: var(--text-secondary); overflow-wrap: anywhere; }
 .fr-option-name { display: flex; align-items: baseline; gap: var(--space-2); }
 .fr-option-name strong { flex: 1; min-width: 0; }
 .fr-option-ram { flex: none; font: var(--type-meta); color: var(--text-secondary); }
@@ -532,7 +512,9 @@ html[data-fr-selecting] .fr-language-tiles .fm-chip-toggle[data-tip]::after { di
 .fr-addon .fr-check input:checked + .fr-check-mark { border-color: var(--accent); background: var(--accent); color: var(--accent-foreground); }
 .fr-addon-size { color: var(--text-secondary); white-space: nowrap; }
 .fr-addon-size::before { content: "· "; }
-.fr-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--fr-block) - var(--stroke))), 1fr)); grid-auto-rows: 1fr; gap: var(--space-2); }
+.fr-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--fr-block) - var(--stroke))), 1fr)); gap: var(--space-2); }
+/* choice cards are all as tall as the tallest; the apps' tiles are not, so that none grows when another says more */
+.fr-tiles[role='radiogroup'] { grid-auto-rows: 1fr; }
 /* A tile reads by its fill (rule 7: no outline inside the panel); the chosen voice by the accent's. */
 .fr-tile, .fm-overlay-item.fr-tile {
   display: flex; align-items: center; gap: var(--space-2); box-sizing: border-box; min-width: 0;
@@ -621,6 +603,9 @@ html[data-fr-selecting] .fr-language-tiles .fm-chip-toggle[data-tip]::after { di
   .fr-foot:not(:has(> .fr-action-note)) { grid-template-rows: minmax(calc(var(--size-control) + var(--space-2)), auto) auto; }
   .fr-actions .fr-later { margin-inline-end: 0; }
   .fr-head .fr-cues { margin-inline-start: 0; justify-content: start; }
+  /* the downloads label beside them would leave the title no room: the cues take a line of their own */
+  .fr-panel > .fm-surface-head:has(> .fr-background-progress) { flex-wrap: wrap; }
+  .fr-panel > .fm-surface-head:has(> .fr-background-progress) .fr-cues { order: 1; flex-basis: 100%; justify-content: start; }
   .fr-download-models { grid-template-columns: 1fr; gap: var(--space-5); }
   .fr-flow-arrow { left: var(--space-2); top: 100%; width: var(--space-5); height: var(--space-5); transform: rotate(90deg); }
 }

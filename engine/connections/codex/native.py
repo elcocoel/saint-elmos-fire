@@ -45,12 +45,15 @@ def find_rg():
 BACKGROUND="""Background shell work must stay managed by Codex. For a requested background command, call exec_command on the command itself with yield_time_ms=1. Do not add shell ampersands, nohup, setsid, or output redirections to detach it: macOS can reject detached jobs and they disappear from the native inventory. Return after exec_command yields a process ID; let the native terminal manager retain the running command."""
 
 
+#: Fire shows a server's form in a chat of the user's (``threadSource``) whatever its approvals are. Codex goes by both:
+#: without them it answers every form in a Full access chat itself, with a no (codex-rs/codex-mcp/src/elicitation.rs).
+FORMS={'openai/standard-form-input':{}}
 #: Every call still open when Codex's app-server ends.
 GONE='Codex app-server disconnected'
 
 
 class RPC:
- def __init__(self):self.seq=0;self.pending={};self.queues={};self.proc=None;self.observe=None
+ def __init__(self):self.seq=0;self.pending={};self.queues={};self.proc=None;self.observe=None;self.hand_in=lambda tid,message:False
  async def start(self, program=None, *, quiet=False, env=None, wait=90):
   codex=program or find_codex()
   if not codex:raise SystemExit("Codex isn't on this computer: no ChatGPT app with Codex, and no codex on PATH.")
@@ -62,7 +65,7 @@ class RPC:
   argv,env=launch([codex,'app-server','--listen','stdio://'],env,app='codex')
   self.proc=await asyncio.create_subprocess_exec(*argv,stdin=-1,stdout=-1,stderr=self.err or asyncio.subprocess.DEVNULL,env=env,limit=32*1024*1024)
   self.reader=asyncio.create_task(self.read())
-  try:self.info=await self.call('initialize',{'clientInfo':{'name':'fire','title':'Fire','version':'0.1.0'},'capabilities':{'experimentalApi':True}},wait)
+  try:self.info=await self.call('initialize',{'clientInfo':{'name':'fire','title':'Fire','version':'0.1.0'},'capabilities':{'experimentalApi':True,'extensions':FORMS}},wait)
   except Exception:
    if not quiet:say_start_failed((STATE/'native.log').read_bytes()[before:].decode('utf-8','replace'))
    raise
@@ -88,8 +91,10 @@ class RPC:
      q=d.get('params',{});tid=q.get('threadId') or q.get('thread',{}).get('id')
      if 'id' not in d and self.observe is not None:self.observe(d.get('method'),q)
      if d.get('method') == 'account/login/completed':self.login_events.put_nowait(q)
-     if tid in self.queues:self.queues[tid].put_nowait(d)
-     elif 'id'in d:await self.send({'id':d['id'],'error':{'code':-32601,'message':'No handler for this request'}})
+     if self.hand_in(tid,d):continue
+     if 'id' not in d:
+      if tid in self.queues:self.queues[tid].put_nowait(d)
+     else:await self.send({'id':d['id'],'error':{'code':-32601,'message':'No handler for this request'}})
   finally:
    for f in self.pending.values():
     if not f.done():f.set_exception(RuntimeError(GONE))

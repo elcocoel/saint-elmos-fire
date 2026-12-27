@@ -6,7 +6,8 @@
 //   - The one thing communicated: the voice works. The pill says so once the voice the person picked can hear and speak,
 //     by the engine's one answer (voice-ready.ts), never by a file that has arrived.
 //   - A failed row has Retry, and under it why, with Copy (FailedLine.tsx); nothing else has a control. An app's install
-//     that failed says its own reason.
+//     that stopped says its tile's reason and Try again, and the pill never calls it a download: the installer may have
+//     stopped, or the person said no to what it asked.
 'use client';
 
 import { CornerClose } from '@elmo/ui/SurfaceHead';
@@ -16,6 +17,7 @@ import { useDismiss } from '@elmo/ui/dismiss';
 import { CaretDown } from '@phosphor-icons/react';
 import { failureOf, pressFailure, startDownload, watchDownloads, type Download, type Failure } from './downloads';
 import { FailedLine } from './FailedLine';
+import { useClearPlace } from './label-place';
 import { endVoiceMoment, voiceNews, type VoiceReady } from './voice-ready';
 import type { Fetch } from './voice-set';
 
@@ -26,8 +28,12 @@ export const DOWNLOADS_COPY = {
   settingUp: 'Setting up',
   installing: 'Installing',
   ready: 'Ready',
+  installed: 'Installed',
   failed: 'Failed',
   retry: 'Retry',
+  /** An app's button, as on its tile. */
+  again: 'Try again',
+  appAgain: (name: string) => `${name} · Try again`,
   downloading: (percent: number) => `Downloading · ${percent}%`,
   voiceReady: 'Voice ready',
   downloadFailed: 'Download failed',
@@ -43,14 +49,15 @@ export function sizeWords(bytes: number): string {
   return `${(bytes / 1e9).toFixed(1)} GB`;
 }
 
-/** A row's state, in one word or a percent. */
+/** A row's state, in one word or a percent. An app whose installer is through is installed: whether it is ready is its own
+ *  row's to say (it may still ask for its sign-in). */
 export function stateWords(row: Download): string {
   switch (row.state) {
     case 'queued': return DOWNLOADS_COPY.waiting;
     case 'verifying': return DOWNLOADS_COPY.checking;
     case 'setting-up': return DOWNLOADS_COPY.settingUp;
     case 'installing': return DOWNLOADS_COPY.installing;
-    case 'ready': return DOWNLOADS_COPY.ready;
+    case 'ready': return row.kind === 'app' ? DOWNLOADS_COPY.installed : DOWNLOADS_COPY.ready;
     case 'failed': return DOWNLOADS_COPY.failed;
     default: {
       const total = Math.max(0, row.bytesTotal);
@@ -60,7 +67,8 @@ export function stateWords(row: Download): string {
 }
 
 /** The pill's words. The voice's are the engine's answer: how far everything it needs is, the step after, that it stopped,
- *  and "Voice ready" once it is. An app's install (kind `app`) has no percent: it counts when the voice is through. */
+ *  and "Voice ready" once it is. An app's install (kind `app`) has no percent: it counts when the voice is through. Its
+ *  words follow its tile: one that stopped has Try again, and one whose tile asks for a step is not "Installed". */
 export function pillWords(rows: readonly Download[], voice: VoiceReady | null): string | null {
   const news = voiceNews(voice);
   const apps = rows.filter((row) => row.kind === 'app');
@@ -68,7 +76,8 @@ export function pillWords(rows: readonly Download[], voice: VoiceReady | null): 
   if (news?.state === 'checking' && news.percent === null) return DOWNLOADS_COPY.checking;
   if (news?.state === 'setting-up' && news.percent === null) return DOWNLOADS_COPY.settingUp;
   if (news && news.state !== 'ready') return DOWNLOADS_COPY.downloading(news.percent ?? 0);
-  if (apps.some((row) => row.state === 'failed')) return DOWNLOADS_COPY.downloadFailed;
+  const stopped = apps.find((row) => row.state === 'failed');
+  if (stopped) return DOWNLOADS_COPY.appAgain(stopped.label ?? stopped.id);
   if (apps.some(flying)) return DOWNLOADS_COPY.installing;
   const others = rows.filter((row) => row.kind !== 'app');
   if (others.some(flying)) {
@@ -84,7 +93,7 @@ export function pillWords(rows: readonly Download[], voice: VoiceReady | null): 
   }
   if (others.some((row) => row.state === 'failed')) return DOWNLOADS_COPY.downloadFailed;
   if (voice?.state === 'ready' && (news || others.length)) return DOWNLOADS_COPY.voiceReady;
-  return apps.length ? DOWNLOADS_COPY.ready : null;
+  return apps.length && !apps.some((row) => row.asks) ? stateWords(apps[0]) : null; // every one of them is through
 }
 
 /** The rows in their groups, as they come (a group is a run of rows with the same group). */
@@ -132,7 +141,7 @@ export function DownloadsList({ rows, onRetry }: { rows: readonly Download[]; on
                 <span className="fr-download-size">{sizeWords(row.bytesTotal)}</span>
                 {row.state === 'failed' ? (
                   <button type="button" className="fr-download-retry" title={why || undefined} onClick={() => onRetry(row.id)}>
-                    {DOWNLOADS_COPY.retry}
+                    {row.kind === 'app' ? DOWNLOADS_COPY.again : DOWNLOADS_COPY.retry}
                   </button>
                 ) : (
                   <span className="fr-download-state" aria-live={flying(row) ? 'polite' : undefined}>{stateWords(row)}</span>
@@ -148,7 +157,8 @@ export function DownloadsList({ rows, onRetry }: { rows: readonly Download[]; on
   );
 }
 
-/** Setup's pill at the top right: its words, and the list when opened. Nothing when the engine downloads nothing. */
+/** The downloads label: its words, and the list when opened. At the window's top right, clear of what is pressed there
+ *  (label-place.ts); in setup, in its title bar (FirstRunPanel.tsx). Nothing when the engine downloads nothing. */
 export function DownloadsPill({ rows, voice, setup, onRetry }: { rows: readonly Download[]; voice: VoiceReady | null; setup?: boolean; onRetry: (id: string) => void }) {
   // A pop-over once open: Escape, a press outside or its summary close it (the shared dismiss).
   const [open, setOpen] = useState(false);
@@ -161,6 +171,7 @@ export function DownloadsPill({ rows, voice, setup, onRetry }: { rows: readonly 
     else if (seen.current) { seen.current = false; endVoiceMoment(); }
   }, [open]);
   const words = pillWords(rows, voice);
+  useClearPlace(root, !!words && !setup && !open);
   if (!words) return null;
   return (
     <details ref={root} open={open} onToggle={(event) => setOpen((event.currentTarget as HTMLDetailsElement).open)}

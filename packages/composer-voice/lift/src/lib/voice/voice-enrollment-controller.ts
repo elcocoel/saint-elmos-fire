@@ -1,6 +1,11 @@
 // Lifted from: Saint Elmo Systems
-// Mode: verbatim
-// Modifications: none
+// Mode: verbatim-partial
+// Modifications:
+//   1. Only speech counts: the engine says how much it has heard, the countdown is what is left of it and waits when
+//      nobody speaks. After QUIET_SECONDS without any more, the recording ends with what there is.
+//   2. The recording proves itself: one more sentence goes through the gate that will guard the microphone (`proving`),
+//      and only then is Voice ID on. Refused, it is `unrecognised`: record again, or leave it.
+//   3. What went wrong is said in two or three words; the words it came with go to the console.
 import type { VoiceIdStatus } from './audio-session';
 
 export type VoiceEnrollmentPhase =
@@ -9,6 +14,8 @@ export type VoiceEnrollmentPhase =
   | 'ready'
   | 'recording'
   | 'saving'
+  | 'proving'
+  | 'unrecognised'
   | 'clearing'
   | 'success'
   | 'unsupported'
@@ -59,6 +66,9 @@ type VoiceEnrollmentDependencies = {
   clock?: VoiceEnrollmentClock;
 };
 
+/** A recording nobody goes on speaking in ends by itself (a microphone that gives nothing, too). */
+const QUIET_SECONDS = 20;
+
 const IDLE_STATE: VoiceEnrollmentState = {
   phase: 'idle',
   status: null,
@@ -67,9 +77,11 @@ const IDLE_STATE: VoiceEnrollmentState = {
   error: null,
 };
 
-function messageFrom(error: unknown): string {
-  if (error instanceof Error && error.message) return error.message;
-  return 'Voice ID setup could not start.';
+/** What the session said went wrong, in the user's words. */
+function inWords(message: string): string {
+  console.warn('[voice-id]', message);
+  if (!/^Microphone/.test(message)) return 'Connection lost';
+  return /denied|not allowed/i.test(message) ? 'Allow the microphone' : 'No microphone';
 }
 
 /**
@@ -89,6 +101,7 @@ export function createVoiceEnrollmentController(
   let state = IDLE_STATE;
   let session: VoiceEnrollmentSession | null = null;
   let timer: number | null = null;
+  let quiet = 0;
   let generation = 0;
 
   function publish(next: VoiceEnrollmentState): void {
@@ -142,13 +155,28 @@ export function createVoiceEnrollmentController(
       return;
     }
     if (state.phase === 'recording' && status.enrolling) {
-      publish({ ...state, status });
+      const heard = status.heard ?? 0;
+      if (heard > (state.status?.heard ?? 0)) quiet = 0;
+      const remaining = (status.asked ?? seconds) - heard;
+      publish({ ...state, status, secondsRemaining: Math.max(remaining, 0) });
+      if (remaining <= 0) finishRecording();
       return;
     }
-    if (state.phase === 'saving' && status.enrolled) {
+    if (state.phase === 'saving' && status.setup === 'prove') {
+      publish({ ...state, phase: 'proving', status });
+      session.attachMic();
+      return;
+    }
+    if (state.phase === 'proving' && status.setup === 'refused') {
+      session.detachMic();
+      publish({ ...state, phase: 'unrecognised', status });
+      return;
+    }
+    if (state.phase === 'proving' && status.setup === 'done') {
       complete(status, 'enrolled');
       return;
     }
+    if (status.setup === 'record') return; // said as the recording ended
     if (state.phase === 'clearing' && !status.enrolled) {
       complete(status, 'cleared');
       return;
@@ -164,7 +192,7 @@ export function createVoiceEnrollmentController(
 
   function close(): void {
     const owned = session;
-    const wasRecording = state.phase === 'recording';
+    const wasRecording = state.phase === 'recording' || state.phase === 'proving';
     generation += 1;
     session = null;
     stopTimer();
@@ -192,7 +220,7 @@ export function createVoiceEnrollmentController(
         onError: (message) => {
           if (owner !== generation) return;
           stopTimer();
-          publish({ ...state, phase: 'error', secondsRemaining: null, outcome: null, error: message });
+          publish({ ...state, phase: 'error', secondsRemaining: null, outcome: null, error: inWords(message) });
         },
         onClose: () => {
           if (owner !== generation) return;
@@ -203,7 +231,7 @@ export function createVoiceEnrollmentController(
             phase: 'error',
             secondsRemaining: null,
             outcome: null,
-            error: state.error ?? 'The Voice ID session ended before setup finished.',
+            error: state.error ?? 'Connection lost',
           });
         },
       });
@@ -215,6 +243,7 @@ export function createVoiceEnrollmentController(
       }
     } catch (error) {
       if (owner !== generation) return;
+      const said = state.error; // the microphone's trouble was named before this
       generation += 1;
       session = null;
       stopTimer();
@@ -224,20 +253,27 @@ export function createVoiceEnrollmentController(
         status: null,
         secondsRemaining: null,
         outcome: null,
-        error: messageFrom(error),
+        error: said ?? inWords(String(error)),
       });
     }
   }
 
+  function finishRecording(): void {
+    stopTimer();
+    publish({ ...state, phase: 'saving', secondsRemaining: null });
+    session?.detachMic();
+    session?.enrollFinish();
+  }
+
   function beginEnrollment(): void {
-    if (!session || state.phase !== 'ready' || !state.status?.encoder) return;
+    if (!session || (state.phase !== 'ready' && state.phase !== 'unrecognised') || !state.status?.encoder) return;
     session.enrollStart();
     session.attachMic();
-    let remaining = seconds;
+    quiet = 0;
     publish({
       phase: 'recording',
-      status: state.status,
-      secondsRemaining: remaining,
+      status: { ...state.status, setup: 'record', heard: 0 },
+      secondsRemaining: seconds,
       outcome: null,
       error: null,
     });
@@ -247,15 +283,8 @@ export function createVoiceEnrollmentController(
         stopTimer();
         return;
       }
-      remaining -= 1;
-      if (remaining > 0) {
-        publish({ ...state, secondsRemaining: remaining });
-        return;
-      }
-      stopTimer();
-      publish({ ...state, phase: 'saving', secondsRemaining: null });
-      session.detachMic();
-      session.enrollFinish();
+      quiet += 1;
+      if (quiet >= QUIET_SECONDS) finishRecording();
     });
   }
 

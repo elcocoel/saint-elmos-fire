@@ -16,8 +16,8 @@ export const VOICE_COPY = {
   nothing: 'No download',
   size: (size: string) => `${size} download`,
   memory: (size: string) => `${size} RAM`,
-  cantRun: 'Likely too heavy for this machine',
-  slow: 'Will run slower than a normal conversation',
+  cantRun: 'May be too heavy here',
+  slow: 'Slow on this computer',
   noExtra: 'No extra download',
   noLanguage: (name: string) => `Doesn’t speak ${name}`,
 } as const;

@@ -32,7 +32,7 @@ const DELETE = 'orcaChatHistory.deleteOld';
 async function engine<T>(response: Response): Promise<T> {
   const value = await response.json().catch(() => null) as (T & { error?: unknown }) | null;
   if (!response.ok || !value || typeof value !== 'object') {
-    throw new Error(typeof value?.error === 'string' ? value.error : 'Orca did not answer.');
+    throw new Error(typeof value?.error === 'string' ? value.error : 'Orca didn’t answer');
   }
   return value;
 }
@@ -50,7 +50,7 @@ export async function readOldChats(): Promise<OldOrcaChatsPreview | null> {
 async function post<T>(path: string, body: unknown): Promise<T> {
   const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const value = await response.json().catch(() => null) as ({ ok?: boolean; error?: unknown } & T) | null;
-  if (!response.ok || !value?.ok) throw new Error(typeof value?.error === 'string' ? value.error : 'Orca did not answer.');
+  if (!response.ok || !value?.ok) throw new Error(typeof value?.error === 'string' ? value.error : 'Orca didn’t answer');
   return value;
 }
 

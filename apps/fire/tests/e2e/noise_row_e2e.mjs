@@ -117,9 +117,9 @@ try {
   check('no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   // Send, refused: a refused send's row, as any (the route answers 502 here: nothing reaches the chat).
   await page.route('**/api/turn', (route) => route.fulfill({ status: 502, contentType: 'application/json',
-    body: JSON.stringify({ ok: false, error: 'Orca is not reachable (runtime socket).' }) }));
+    body: JSON.stringify({ ok: false, error: 'Orca isn’t answering' }) }));
   await row.getByRole('button', { name: 'Send', exact: true }).click();
-  const refused = await waitFor(async () => (await row.locator('.fm-heard-reason').innerText().catch(() => '')) === 'Orca is not reachable (runtime socket).', 5000);
+  const refused = await waitFor(async () => (await row.locator('.fm-heard-reason').innerText().catch(() => '')) === 'Orca isn’t answering', 5000);
   check('Send refused: the row stays Not sent and says why', refused);
   const after = await labels();
   check('Send refused: the same two buttons', JSON.stringify(after) === JSON.stringify(['Send', 'Discard']), JSON.stringify(after));

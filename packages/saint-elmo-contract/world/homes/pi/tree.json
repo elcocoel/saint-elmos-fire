@@ -38,10 +38,10 @@
       "command": "chats.previewSessionBranch", "target": "root", "arguments": {"entry": {"field": "entryId"}}}
   ],
   "open": {"action": "preview", "placement": "center", "title": "Branch preview",
-    "collection": "entries", "text": "text", "type": "role", "empty": "No messages on this branch."},
+    "collection": "entries", "text": "text", "type": "role", "empty": "No messages"},
   "states": {
     "loading": "Loading session entries…", "empty": "No entries to show.", "emptyBranch": "No entries in this branch.",
-    "noMatches": "No entries match this search.", "unavailable": "Pi session entries are unavailable.",
+    "noMatches": "No entries match this search.", "unavailable": "Didn’t load",
     "noRoot": "No Pi sessions are available.", "actionFailed": "{app} could not preview this branch."
   }
 }

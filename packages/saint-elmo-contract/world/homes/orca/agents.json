@@ -199,7 +199,7 @@
     "loading": "Loading session history…",
     "empty": "No agent sessions found.",
     "noMatches": "No sessions match this search.",
-    "unavailable": "Session history is unavailable.",
+    "unavailable": "Didn’t load",
     "previewEmpty": "No conversation preview is available.",
     "actionFailed": "The action could not be completed."
   }

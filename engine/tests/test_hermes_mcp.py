@@ -46,7 +46,7 @@ def test_hermes_first_confirmation_and_every_removal_are_bound_to_the_profile(tm
         add = {"app": "hermes", "source": source, "registrationScope": scope}
         confirmation = await storage.change(add, ("notes", config), native)
         assert not writes and not storage.path.exists()
-        with pytest.raises(ValueError, match="confirmation changed"):
+        with pytest.raises(ValueError, match="Server changed"):
             await storage.change({**add, "registrationScope": other_scope, **confirmation}, ("notes", config), native)
         confirmation = await storage.change(add, ("notes", config), native)
         assert await storage.change({**add, **confirmation}, ("notes", config), native) == {"registered": True}

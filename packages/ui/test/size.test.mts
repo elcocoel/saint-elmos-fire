@@ -11,5 +11,6 @@ test('what an app’s Get adds: what comes along by name, and one size; the size
   assert.equal(said({ bytes: 126e6 }), '126 MB');
   assert.equal(said({ with: ['Node.js'] }), 'With Node.js', 'a size nobody measured is left out');
   assert.equal(takesLine({}), undefined);
-  assert.match(takesLine({ with: ['Git Bash'], bytes: 446e6 })!, /Git\u00a0Bash\u00a0· 446\u00a0MB/, 'no name or size breaks in two');
+  assert.match(takesLine({ with: ['Git Bash'], bytes: 446e6 })!, /Git\u00a0Bash\u00a0· 446\u00a0MB/, 'no short name or size breaks in two');
+  assert.equal(takesLine({ with: ['Microsoft Visual C++'] }), 'With Microsoft Visual\u00a0C++');
 });

@@ -12,7 +12,7 @@
   "resetLabel": "Use default",
   "groups": [
     {"id": "appearance", "label": "Appearance", "fields": [
-      {"id": "theme", "kind": "choice", "label": "Theme", "help": "Color theme for the Copilot CLI.", "default": "github", "options": [{"value": "default", "label": "Default"}, {"value": "github", "label": "GitHub"}, {"value": "dim", "label": "Dim"}, {"value": "high-contrast", "label": "High contrast"}, {"value": "colorblind", "label": "Colorblind"}]}
+      {"id": "theme", "kind": "choice", "label": "Theme", "help": "", "default": "github", "options": [{"value": "default", "label": "Default"}, {"value": "github", "label": "GitHub"}, {"value": "dim", "label": "Dim"}, {"value": "high-contrast", "label": "High contrast"}, {"value": "colorblind", "label": "Colorblind"}]}
     ]},
     {"id": "timeline", "label": "Timeline", "fields": [
       {"id": "renderMarkdown", "kind": "toggle", "label": "Render Markdown", "help": ""},
@@ -65,13 +65,13 @@
       {"id": "streamerMode", "kind": "toggle", "label": "Streamer mode", "help": "", "default": false}
     ]},
     {"id": "model", "label": "Model", "fields": [
-      {"id": "model", "kind": "choice", "label": "Default model", "help": "", "optionsFromReading": true, "unsetLabel": "Default"},
+      {"id": "model", "presentation": "model", "effortField": "effortLevel", "kind": "choice", "label": "Default model", "help": "", "optionsFromReading": true, "unsetLabel": "Default"},
       {"id": "autoTier", "kind": "choice", "label": "Auto routing profile", "help": "", "options": [{"value": "efficiency", "label": "Efficiency"}, {"value": "balance", "label": "Balance"}, {"value": "intelligence", "label": "Intelligence"}], "unsetLabel": "Default"},
       {"id": "effortLevel", "kind": "choice", "label": "Reasoning effort", "help": "", "options": [{"value": "none", "label": "None"}, {"value": "minimal", "label": "Minimal"}, {"value": "low", "label": "Low"}, {"value": "medium", "label": "Medium"}, {"value": "high", "label": "High"}, {"value": "xhigh", "label": "Extra high"}, {"value": "max", "label": "Max"}], "unsetLabel": "Default"},
       {"id": "contextTier", "kind": "choice", "label": "Context tier", "help": "", "options": [{"value": "default", "label": "Default"}, {"value": "long_context", "label": "Long context"}], "unsetLabel": "Default"}
     ]},
     {"id": "plan", "label": "Plan mode", "fields": [
-      {"id": "planModel", "kind": "choice", "label": "Plan model", "help": "", "optionsFromReading": true, "unsetLabel": "Default"},
+      {"id": "planModel", "presentation": "model", "effortField": "planEffortLevel", "kind": "choice", "label": "Plan model", "help": "", "optionsFromReading": true, "unsetLabel": "Default"},
       {"id": "planEffortLevel", "kind": "choice", "label": "Plan reasoning effort", "help": "", "options": [{"value": "none", "label": "None"}, {"value": "minimal", "label": "Minimal"}, {"value": "low", "label": "Low"}, {"value": "medium", "label": "Medium"}, {"value": "high", "label": "High"}, {"value": "xhigh", "label": "Extra high"}, {"value": "max", "label": "Max"}], "unsetLabel": "Default"},
       {"id": "planContextTier", "kind": "choice", "label": "Plan context tier", "help": "", "options": [{"value": "default", "label": "Default"}, {"value": "long_context", "label": "Long context"}], "unsetLabel": "Default"}
     ]},
@@ -112,7 +112,7 @@
       {"id": "mergeStrategy", "kind": "choice", "label": "Merge strategy", "help": "", "options": [{"value": "rebase", "label": "Rebase"}, {"value": "merge", "label": "Merge"}], "unsetLabel": "Default"},
       {"id": "respectGitignore", "kind": "toggle", "label": "Respect .gitignore", "help": ""},
       {"id": "worktreeBaseRef", "kind": "choice", "label": "Worktree base ref", "help": "", "options": [{"value": "head", "label": "HEAD"}, {"value": "defaultBranch", "label": "Default branch"}]},
-      {"id": "worktreePathTemplate", "kind": "text", "label": "Worktree path template", "help": "Where new worktrees go: a full path or one from ~/ that names {branch} or {branchSlug}.", "mark": true, "pattern": "(~/|/|[A-Za-z]:|\\{repoPath\\}).*\\{(branch|branchSlug)\\}.*"}
+      {"id": "worktreePathTemplate", "kind": "text", "label": "Worktree path template", "help": "A path with {branch} or {branchSlug} in it", "mark": true, "pattern": "(~/|/|[A-Za-z]:|\\{repoPath\\}).*\\{(branch|branchSlug)\\}.*"}
     ]},
     {"id": "shell", "label": "Shell", "fields": [
       {"id": "keepAlive", "kind": "choice", "label": "Keep alive", "help": "", "options": [{"value": "on", "label": "On"}, {"value": "off", "label": "Off"}, {"value": "busy", "label": "While busy"}]}
@@ -125,7 +125,7 @@
       {"id": "autoUpdatesChannel", "kind": "choice", "label": "Update channel", "help": "", "options": [{"value": "stable", "label": "Stable"}, {"value": "prerelease", "label": "Prerelease"}], "default": "stable"}
     ]},
     {"id": "telemetry", "label": "Telemetry", "fields": [
-      {"id": "telemetry", "kind": "toggle", "label": "Telemetry", "help": "", "access": "read-only", "lockReason": "Your organization sets this one."}
+      {"id": "telemetry", "kind": "toggle", "label": "Telemetry", "help": "", "access": "read-only", "lockReason": "Set by your organization"}
     ]}
   ]
 }

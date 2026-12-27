@@ -458,19 +458,9 @@
 }
 .fm-new-bot .fm-new-bot-menu { inset: calc(100% + var(--space-1)) auto auto 0; min-inline-size: 100%; }
 .fm-new-bot .fm-new-bot-menu--up { inset: auto 0 calc(100% + var(--space-1)) auto; min-inline-size: var(--overlay-width-menu); }
-.fm-new-bot .fm-new-bot-agent-menu { inset: auto 0 calc(100% + var(--space-1)) auto; inline-size: var(--overlay-width-window); }
-.fm-new-bot .fm-new-bot-picker { inset: calc(100% + var(--space-2)) auto auto 0; inline-size: calc(var(--overlay-width-window) - 2 * var(--overlay-panel-padding)); gap: var(--rhythm-item); }
-.fm-new-bot-agent-grid {
-  display: grid;
-  grid-template-columns: auto minmax(0, 3fr) minmax(0, 2fr);
-  gap: var(--space-2);
-  max-block-size: calc(var(--size-row) * 8);
-}
-.fm-new-bot-rail, .fm-new-bot-models, .fm-new-bot-options { display: flex; flex-direction: column; gap: var(--space-1); min-block-size: 0; overflow: auto; }
-.fm-new-bot-rail-item { justify-content: center; }
-.fm-new-bot-rail-item[aria-checked='true'], .fm-new-bot-chat-default[aria-checked='true'] { background: var(--overlay-item-selected); }
-.fm-new-bot-efforts { display: flex; flex-direction: column; gap: var(--space-1); }
-.fm-new-bot-fast { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2); border-block-start: var(--overlay-divider); }
+.fm-new-bot .fm-new-bot-agent-menu { inset: auto 0 calc(100% + var(--space-1)) auto; inline-size: min(var(--overlay-width-window), calc(100vw - 2 * var(--space-4) - var(--overlay-panel-padding))); } /* ui-gate-ok: the screen's own width, which the menu stays in */
+.fm-new-bot .fm-new-bot-picker { inset: calc(100% + var(--space-2)) auto auto 0; inline-size: calc(min(var(--overlay-width-window), 100vw - 2 * var(--space-4)) - 2 * var(--overlay-panel-padding)); gap: var(--rhythm-item); } /* ui-gate-ok: as the menu above */
+.fm-new-bot-chat-default[aria-checked='true'] { background: var(--overlay-item-selected); }
 .fm-new-bot-permissions { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-block-start: var(--space-2); border-block-start: var(--overlay-divider); }
 .fm-new-bot-badge {
   padding-inline: var(--space-1);

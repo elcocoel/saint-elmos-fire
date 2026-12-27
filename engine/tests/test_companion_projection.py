@@ -44,6 +44,29 @@ def test_two_doors_share_one_snapshot_and_receive_home_deltas():
     run(scenario())
 
 
+def test_a_page_that_leaves_during_the_first_reading_leaves_the_next_one_a_whole_snapshot():
+    """A page reloaded just after the engine started: its socket went away in the middle of the first reading, and the
+    page that came next got a snapshot without trees or errors, and stayed white."""
+    state = {"trees": {"echo": {"projects": []}}, "crew": {}, "errors": {}}
+    reading = asyncio.Event()
+
+    async def read(previous):
+        reading.set()
+        await asyncio.sleep(0)
+        return state
+
+    async def scenario():
+        projection = Projection(read)
+        left = asyncio.create_task(projection.snapshot())
+        await reading.wait()
+        left.cancel()
+        await asyncio.gather(left, return_exceptions=True)
+        assert await projection.snapshot() == {"type": "snapshot", "revision": 1, **state}
+        await projection.close()
+
+    run(scenario())
+
+
 def test_reader_overflow_signals_a_gap_and_a_new_snapshot_has_current_data():
     state = {"trees": {}, "crew": {}, "errors": {}}
 

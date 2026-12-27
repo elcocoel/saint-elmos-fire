@@ -551,37 +551,46 @@ async def open_link(url):
         return
     code = await (_open_on_mac(url) if sys.platform == "darwin" else open_outside("xdg-open", url))
     if code:
-        raise OSError("The system could not open the link.")
+        raise OSError("The link didn’t open")
 
 
-async def open_app(name, app, *, by_path=False):
+async def open_app(name, app, *, by_path=False, page=None):
     """Start the user's app ``name`` so it outlives Fire's quit, update and restart. ``app``: registered_app's answer;
-    ``by_path``: the Mac opens this one by its bundle's path, not its id. RuntimeError when it can't."""
+    ``by_path``: the Mac opens this one by its bundle's path, not its id; ``page``: the app's own link to one of its pages,
+    left out where the app doesn't take it. RuntimeError when it can't."""
     import asyncio
     refuse_opening("an app")
     if sys.platform == "darwin":
-        code = await (_open_on_mac(app) if by_path and app else _open_on_mac("-b", APP_IDS[name]))
+        code = await _open_on_mac("-a", app, page) if app and page else 1
+        if code:
+            code = await (_open_on_mac(app) if by_path and app else _open_on_mac("-b", APP_IDS[name]))
     elif sys.platform == "win32":
+        if app and page:
+            try:
+                await asyncio.to_thread(launch_outside, page)
+                return
+            except OSError:
+                pass  # no program is registered for the link
         if app and app.is_file():
             await asyncio.to_thread(launch_outside, app)
             return
         if not app:
-            raise RuntimeError("The app is unavailable.")
+            raise RuntimeError("The app isn’t available")
         import xml.etree.ElementTree as ET
         manifest = ET.parse(app / "AppxManifest.xml")
         executable = manifest.find(".//{*}Applications/{*}Application")
         if executable is None:
-            raise RuntimeError("The app is unavailable.")
+            raise RuntimeError("The app isn’t available")
         await asyncio.to_thread(launch_outside, app / executable.attrib["Executable"])
         return
     elif (entry := desktop_entry(name)) and shutil.which("gio"):
-        code = await open_outside("gio", "launch", entry)
+        code = await open_outside("gio", "launch", entry, *([page] if page else []))
     elif app and app.is_file():
-        code = await open_outside(app)
+        code = await open_outside(app, *([page] if page and not entry else []))  # an entry's command may be another program
     else:
-        raise RuntimeError("The app is unavailable.")
+        raise RuntimeError("The app isn’t available")
     if code:
-        raise RuntimeError("The app didn’t open.")
+        raise RuntimeError("The app didn’t open")
 
 
 def interpreter(folder, windows=None):
@@ -875,6 +884,52 @@ def unpack_itself(archive, folder, timeout):
         raise RuntimeError(f"{Path(archive).name} ended with {done.returncode}")
 
 
+def in_the_system(files):
+    """Whether Windows has these files of its own or of another maker's (a program's libraries, in its system folder)."""
+    folder = Path(os.environ.get("SystemRoot") or r"C:\Windows") / "System32"
+    return all((folder / name).is_file() for name in files)
+
+
+def signed_by(program, maker):
+    """Whether Windows finds a program unchanged since ``maker`` (a company, as its certificate names it) signed it."""
+    asks = ("$s = Get-AuthenticodeSignature -LiteralPath $env:FIRE_SIGNED_FILE; if ($s.Status -ne 'Valid' -or "
+            "$s.SignerCertificate.Subject -notlike ('*O=' + $env:FIRE_SIGNED_BY + ',*')) { exit 1 }")
+    done = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", asks], timeout=120,
+                          env={**os.environ, "FIRE_SIGNED_FILE": str(program), "FIRE_SIGNED_BY": maker}, stdin=subprocess.DEVNULL,
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
+    return done.returncode == 0
+
+
+def run_as_administrator(program, arguments, timeout):
+    """A program that changes Windows for everyone on it: Windows asks the user first. Its exit code; None: they said no,
+    or never answered. Over the window in front, so that the question opens there and not in the taskbar."""
+    import ctypes
+
+    class Asks(ctypes.Structure):
+        _fields_ = [("cbSize", ctypes.c_uint32), ("fMask", ctypes.c_uint32), ("hwnd", ctypes.c_void_p), ("lpVerb", ctypes.c_wchar_p),
+                    ("lpFile", ctypes.c_wchar_p), ("lpParameters", ctypes.c_wchar_p), ("lpDirectory", ctypes.c_wchar_p),
+                    ("nShow", ctypes.c_int), ("hInstApp", ctypes.c_void_p), ("lpIDList", ctypes.c_void_p), ("lpClass", ctypes.c_wchar_p),
+                    ("hkeyClass", ctypes.c_void_p), ("dwHotKey", ctypes.c_uint32), ("hIcon", ctypes.c_void_p), ("hProcess", ctypes.c_void_p)]
+
+    shell, kernel, user = (ctypes.WinDLL(name, use_last_error=True) for name in ("shell32", "kernel32", "user32"))
+    user.GetForegroundWindow.restype = ctypes.c_void_p
+    asks = Asks(lpVerb="runas", lpFile=str(program), lpParameters=arguments, nShow=0,
+                             fMask=0x00000040 | 0x00000100, hwnd=user.GetForegroundWindow())  # keep the process, wait for it to start
+    asks.cbSize = ctypes.sizeof(asks)
+    if not shell.ShellExecuteExW(ctypes.byref(asks)):
+        if (error := ctypes.get_last_error()) == 1223:  # ERROR_CANCELLED
+            return None
+        raise OSError(f"{Path(program).name} did not start ({error})")
+    handle, code = ctypes.c_void_p(asks.hProcess), ctypes.c_uint32()
+    try:
+        if kernel.WaitForSingleObject(handle, int(timeout * 1000)):
+            raise TimeoutError(f"{Path(program).name} did not finish")
+        kernel.GetExitCodeProcess(handle, ctypes.byref(code))
+    finally:
+        kernel.CloseHandle(handle)
+    return code.value
+
+
 def desktop_entry(app):
     names = {"hermes": ("hermes.desktop", "com.nousresearch.hermes.desktop"),
              "cursor": ("cursor.desktop", "cursor-url-handler.desktop"),
@@ -902,6 +957,40 @@ def desktop_entry(app):
 
 STORE_PACKAGES = (r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel"
                   r"\Repository\Packages")
+
+
+def behind_alias(path):
+    """The program a Windows app alias starts: ``...\\Microsoft\\WindowsApps\\hermes.exe`` is an empty file whose link only
+    Windows follows. Any other file, and every other system's: ``path`` itself."""
+    if sys.platform != "win32":
+        return Path(path)
+    import ctypes
+    from ctypes import wintypes as w
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateFileW.restype = w.HANDLE
+    kernel.CreateFileW.argtypes = (w.LPCWSTR, w.DWORD, w.DWORD, w.LPVOID, w.DWORD, w.DWORD, w.HANDLE)
+    kernel.DeviceIoControl.argtypes = (w.HANDLE, w.DWORD, w.LPVOID, w.DWORD, w.LPVOID, w.DWORD, w.LPVOID, w.LPVOID)
+    kernel.CloseHandle.argtypes = (w.HANDLE,)
+    # Shared with everyone, an existing file, the link itself (FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS).
+    handle = kernel.CreateFileW(str(path), 0, 7, None, 3, 0x02200000, None)
+    if handle == w.HANDLE(-1).value:
+        return Path(path)
+    try:
+        data, size = ctypes.create_string_buffer(16384), w.DWORD()
+        if not kernel.DeviceIoControl(handle, 0x000900A8, None, 0, data, len(data), ctypes.byref(size), None):  # FSCTL_GET_REPARSE_POINT
+            return Path(path)
+    finally:
+        kernel.CloseHandle(handle)
+    return alias_program(data.raw[:size.value]) or Path(path)
+
+
+def alias_program(link):
+    """The program in an app alias's link (IO_REPARSE_TAG_APPEXECLINK): after the header and a version come the package, the
+    app in it, the program and its kind, each ending in a zero. None: another kind of link."""
+    if int.from_bytes(link[:4], "little") != 0x8000001B:
+        return None
+    words = link[12:].decode("utf-16-le", "replace").split("\0")
+    return Path(words[2]) if len(words) > 2 and words[2] else None
 
 
 def store_package(name):
@@ -949,7 +1038,7 @@ def _registered_app(app, system, _period):
         value = _query("/usr/bin/osascript", "-l", "JavaScript", "-e", script)
         if value and Path(value).is_dir():
             return Path(value)
-        names = {"hermes": ("Hermes.app", "Hermes Desktop.app"), "cursor": ("Grok Build.app", "Cursor.app"),
+        names = {"hermes": ("Hermes Agent.app", "Hermes.app", "Hermes Desktop.app"), "cursor": ("Grok Build.app", "Cursor.app"),
                  "opencode": ("OpenCode.app", "OpenCode Desktop.app"), "goose": ("Goose.app",), "pi": ("Pi Roam.app",)}
         return next((root / name for root in (Path("/Applications"), Path.home() / "Applications")
                      for name in names.get(app, ()) if (root / name).is_dir()), None)
@@ -981,9 +1070,11 @@ def _registered_app(app, system, _period):
                 for exe in programs:
                     if (path := root / folder / exe).is_file():
                         return path
-        names = {"hermes": "NousResearch.Hermes", "cursor": "Cursor", "opencode": "OpenCode",
-                 "claude": "Claude", "orca": "Orca", "codex": "OpenAI.Codex", "chatgpt": "OpenAI.ChatGPT-Desktop"}
-        if app in names and (package := store_package(names[app])):
+        # Hermes has two: from its maker's page and from the Microsoft Store (apps/desktop/product-identity.cjs in Hermes).
+        names = {"hermes": ("NousResearch.HermesBundled", "NousResearchInc.HermesAgent"), "cursor": ("Cursor",),
+                 "opencode": ("OpenCode",), "claude": ("Claude",), "orca": ("Orca",), "codex": ("OpenAI.Codex",),
+                 "chatgpt": ("OpenAI.ChatGPT-Desktop",)}
+        if package := next(filter(None, map(store_package, names.get(app, ()))), None):
             return package
         if app == "claude":
             classic = local / "AnthropicClaude"
@@ -1023,6 +1114,17 @@ def _registered_app(app, system, _period):
             return Path(path)
         folder = app_data("Fire") / "installers"
         return next((p for p in folder.glob("orca-linux*.AppImage") if p.is_file() and os.access(p, os.X_OK)), None)
+    if app == "hermes":
+        # Its AppImage adds no entry to the menu, and writes down where it is beside what it unpacks.
+        import json
+        def written(record):
+            try:
+                return Path(json.loads(record.read_text(encoding="utf-8"))["appImagePath"])
+            except (OSError, ValueError, KeyError, TypeError):
+                return Path()
+        bundles = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share") / "hermes/bundles"
+        images = map(written, sorted(bundles.glob("*/complete.json"), key=lambda record: record.stat().st_mtime, reverse=True))
+        return next((path for path in images if path.is_file() and os.access(path, os.X_OK)), None)
     if app == "codex":
         for command in (("dpkg-query", "-L", "chatgpt"), ("rpm", "-ql", "chatgpt")):
             for row in _query(*command).splitlines():
@@ -1244,11 +1346,11 @@ async def open_orca_window():
     import asyncio
     from fire_engine import connection_setup
     if not await asyncio.to_thread(registered_app, "orca"):
-        raise OrcaNotInstalled("Orca isn't installed on this computer.")
+        raise OrcaNotInstalled("Orca isn’t installed")
     try:
         await connection_setup.open_app("orca")
     except (OSError, RuntimeError) as exc:  # installed, so a refusal or an unreadable package is a failed launch
-        raise OrcaLaunchFailed("Orca couldn't be opened.") from exc
+        raise OrcaLaunchFailed("Orca didn’t open") from exc
 
 
 def computer_name():
@@ -1271,8 +1373,8 @@ class PickerFailed(Exception):
 
 
 #: Said in the dialog, over its folder field.
-NO_PICKER = "The folder window didn’t open. Type the folder’s path instead."
-HOME_NOT_PICKED = "No folder was chosen. For your whole home folder, type its path."
+NO_PICKER = "Type the folder’s path"
+HOME_NOT_PICKED = "To use your home folder, type its path"
 
 
 #: The Mac's folder picker. AppleScript's "choose folder" opens greyed since macOS 14, where its "activate" no longer
@@ -1315,7 +1417,7 @@ async def pick_folder(start, prompt, timeout):
         return None  # as a cancel
     out, err = out.decode(errors="replace"), err.decode(errors="replace")
     if process.returncode:
-        raise PickerFailed(err.strip() or "The folder picker didn't open.")
+        raise PickerFailed(err.strip() or "The folder window didn’t open")
     return out.strip() or None
 
 
@@ -1341,7 +1443,7 @@ async def open_terminal(argv, *, env, cwd, exports, run):
         try:
             code, _, _ = await run("/usr/bin/open", "-a", "Terminal", str(script))
             if code:
-                raise OSError("The terminal could not open.")
+                raise OSError("The terminal didn’t open")
         except BaseException:
             shutil.rmtree(folder)
             raise
@@ -1352,7 +1454,7 @@ async def open_terminal(argv, *, env, cwd, exports, run):
         if terminal := shutil.which(name, path=env.get("PATH")):
             await open_outside(terminal, *flags, *argv, wait=0, env=env, cwd=cwd)
             return
-    raise OSError("No desktop terminal is available.")
+    raise OSError("No terminal app found")
 
 
 #: What a Linux dialog program prints when it could not open its window at all (a cancel prints none of these).

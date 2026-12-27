@@ -6,7 +6,7 @@
   "detail":{"fields":[{"field":"calls","label":"Recorded calls","format":"count"}],
             "blocks":[{"id":"name","label":"Tool","kind":"text","field":"name","mark":true}]},
   "actions":[],
-  "states":{"empty":"No tool calls recorded for this session.","noMatches":"No matching tools.","loading":"Loading recorded tools…",
-    "unavailable":"Gemini CLI tool recordings are unavailable.","previewEmpty":"No tool details.",
+  "states":{"empty":"No tool calls yet","noMatches":"No matching tools.","loading":"Loading recorded tools…",
+    "unavailable":"Didn’t load","previewEmpty":"No tool details.",
     "actionFailed":"Gemini CLI could not complete the action."}
 }

@@ -80,7 +80,7 @@ try {
   const want = pendingQuestionNotificationBody(event?.question, event?.agent);
   check("the page's notification body is Orca's for that question", !!shown && shown.body === want && !!want,
     JSON.stringify({ shown: shown?.body, want }));
-  check("its title is Fire's own line", shown?.title === 'An agent needs your input.', shown?.title);
+  check("its title is Fire's own line", shown?.title === 'Needs you', shown?.title);
 } finally {
   await post('/api/cancel', { conversationId: chat, turnId: '' }).catch(() => null);
   await browser.close();

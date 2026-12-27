@@ -129,7 +129,7 @@ def test_a_spoken_yes_answers_the_approval_of_the_socket_s_own_chat():
 
 def test_the_selected_chat_s_approval_never_swallows_words_meant_for_the_origin_pane():
     # The pane clicked since waits on an approval; the pane the user was talking to does not. The words are a message
-    # for the origin pane, not "Please answer yes or no." for the other one.
+    # for the origin pane, not "Say yes or no" for the other one.
     async def scenario():
         async with Origin({THROWAWAY: _approval_page()}) as o:
             await o.say("please also update the readme")
@@ -235,7 +235,7 @@ def test_typed_words_that_answer_nothing_while_an_approval_waits_come_back(serve
     client.post("/api/chats/select", json={"sessionId": THROWAWAY}, headers=ORIGIN)
     refused = client.post("/api/turn", json={"text": "also add a test"}, headers=ORIGIN)
     assert refused.status_code == 409
-    assert refused.json()["error"] == "Please answer yes or no."
+    assert refused.json()["error"] == "Say yes or no"
     assert chat.sent == [] and chat.approvals == []
     assert lane.pending_approval() is not None
 

@@ -226,7 +226,7 @@ def test_unlimited_on_a_big_mac_means_fish(engine):
             assert "fish" not in fr.chooser(mac(128), need=need, mode="standard", budget_gb=budget, inventory=False)["picked"]
         assert "fish" in fr.chooser(mac(128), need=need, mode="premium", inventory=False)["picked"]
     options = {o["id"]: o for o in fr.chooser(mac(16), need=["EN"], nice=[])["options"]}
-    assert options["fish"]["fits"] is False and "more than the 8 GB you chose" in options["fish"]["fitLine"]
+    assert options["fish"]["fits"] is False and "over your 8 GB" in options["fish"]["fitLine"]
     assert options["fish"]["licenceLine"] == "Free under USD 500k revenue."
 
 

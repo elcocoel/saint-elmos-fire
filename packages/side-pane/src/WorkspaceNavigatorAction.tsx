@@ -24,7 +24,7 @@ export function WorkspaceNavigatorAction({ description, onCreated, onClose }: {
 }) {
   const { home, create } = description;
   return <ListCommandForm home={home} form={create.form} label={create.label} caption={create.caption}
-    unavailable="No projects available" failure="Could not create the folder workspace." onClose={onClose} onSubmit={async args => {
+    unavailable="No projects available" failure="Not created" onClose={onClose} onSubmit={async args => {
       const result = await invokeViewCommand(create.command, undefined, args);
       const id = readField(result, create.resultWorkspace);
       if (typeof id !== 'string' || !id) throw new Error('Missing workspace');

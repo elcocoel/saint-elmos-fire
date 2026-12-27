@@ -19,7 +19,7 @@ from fire_engine.orca_rpc import OrcaUnavailable
 COMMAND = "settings.orca.apply"
 TARGET = {"home": "orca", "kind": "settingsScope", "id": "orca-global"}
 WRITER = Path(__file__).with_name("orca_profile_settings.cjs")
-MISSING = "Fire can’t find Orca’s settings writer in this version of Orca."
+MISSING = "This Orca’s settings can’t be changed here"
 logger = logging.getLogger(__name__)
 
 TOGGLES = {
@@ -84,7 +84,7 @@ def invalid(message: str) -> orca_world.CallFailed:
 
 
 def stale() -> orca_world.CallFailed:
-    return orca_world.CallFailed("Orca settings changed. Review the current values and apply again.", code="stale", status=409)
+    return orca_world.CallFailed("Settings changed. Apply again", code="stale", status=409)
 
 
 def clean(key: str, value):
@@ -99,7 +99,7 @@ def clean(key: str, value):
         and len(item) <= 4096 and "\0" not in item for item in value
     ):
         if key == "nativeChatShellEnvironmentVariables" and not all(form.ENV_NAME.fullmatch(item) for item in value):
-            raise invalid("Enter each environment variable by its name.")
+            raise invalid("Enter variable names only")
         if key.endswith(".launchPreferences.options"):
             form.model_options(value)
         return list(dict.fromkeys(value)) if key == "nativeChatShellEnvironmentVariables" else value
@@ -117,7 +117,7 @@ def clean(key: str, value):
         return value
     if key in TEXT and isinstance(value, str) and len(value) <= 4096 and "\0" not in value:
         if key.endswith(".model") and len(value.strip()) > 512:
-            raise invalid("Enter a model ID of up to 512 characters.")
+            raise invalid("Enter a model ID, up to 512 characters")
         if key == form.WORKTREE or key == "terminalDefaultShell" or key.endswith((".model", ".effort")):
             return value.strip()
         if key == "workspaceDir" and not Path(value).is_absolute():
@@ -135,7 +135,7 @@ def clean(key: str, value):
             except ValueError:
                 valid = False
             if not valid:
-                raise invalid("Enter an HTTP or HTTPS download mirror without credentials.")
+                raise invalid("Enter a web address without a password")
         return value
     raise invalid("Enter a valid value for each pending Orca setting.")
 
@@ -167,13 +167,13 @@ async def native(app: Path, root: Path, action: str, payload: dict) -> dict:
                 raise ValueError
             reply = json.loads(stdout)
             if action == "apply" and reply == {"status": "backup_failed"}:
-                raise OrcaUnavailable("Orca could not back up your profile. Your settings were left unchanged.")
+                raise OrcaUnavailable("No backup made. Nothing changed")
             if not isinstance(reply, dict) or reply.get("status") not in {"ok", "stale"}:
                 raise ValueError
             return reply
     except (OSError, ValueError, TimeoutError) as exc:
         raise OrcaUnavailable("Orca could not verify the settings document." if action == "read" else
-                              "Orca could not confirm saving the settings. Review the current values before trying again.") from exc
+                              "Maybe not saved. Check the values") from exc
     finally:
         if proc is not None and proc.returncode is None:
             try:
@@ -243,7 +243,7 @@ async def apply(app, target: dict | None, args: dict) -> dict:
         await home.refresh()
     keeper = keeper_for(rpc)
     if keeper is None:
-        raise orca_world.CallFailed("Apply requires Orca’s headless server running through Fire.",
+        raise orca_world.CallFailed("Only when Fire runs Orca",
                                     code="not_supported", status=503)
     installed = keeper.app_for() if keeper.app_for is not None else None
     if not isinstance(installed, Path):

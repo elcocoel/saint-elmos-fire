@@ -3,7 +3,7 @@
 set -euo pipefail
 : "${FIRE_UV:?The app is missing its setup helper.}" "${FIRE_DIR:?}"
 # One plain line for the splash; a share at the end of it drives the bar (older apps show it as written).
-setup='Setting up on this machine. This happens once.'
+setup='First-time setup…'
 # Why it stopped, when that is this machine's or its network's doing: one line the splash shows with its buttons. The same
 # words as fire_engine/boxes/said.py, which needs the Python this script is still fetching (test_setup_stopped.py
 # compares them). Anything else is the release's own, and says nothing here.
@@ -13,30 +13,30 @@ stopped() {
     host="$(/usr/bin/grep -oE 'https?://[^ /`)]+' <<<"$words" | /usr/bin/head -1 | /usr/bin/sed -E 's#^https?://([^@]*@)?##; s#:.*##' || true)"
     said() { /usr/bin/grep -qiE "$1" <<<"$words"; }
     if said 'no space left|os error 28\b|quota exceeded' || [[ "$free" =~ ^[0-9]+$ && "$free" -lt 20480 ]]; then
-        line="This computer ran out of room for Fire. Free up some space, then press Try again."
+        line="Disk full. Free up space"
     elif said 'invalid peer certificate: (expired|notvalidyet|certificate (has )?(expired|not valid))'; then
-        line="This computer’s date is wrong, so the download can’t be verified. Set the date, then press Try again."
+        line="Set this computer’s date"
     elif said 'invalid peer certificate|certificate verify failed|unknownissuer'; then
-        line="Fire can’t make a safe connection to ${host:-the server}, so it stopped the download. Try another network, then press Try again."
+        line="Not secure. Try another network"
     elif said '\b(401|403|407|451) (unauthorized|forbidden|proxy|unavailable)|status client error \((401|403|407|451)'; then
-        line="${host:-The server} refused the download, or this network blocks it. Try another network, then press Try again."
+        line="Refused. Try another network"
     elif said 'status client error \((404|410)|hash mismatch|invalid (zip|gzip|deflate)|failed to extract'; then
         line=
     elif said 'status client error \((408|429)|status server error'; then
-        line="${host:-The server} can’t send the download right now. Wait a few minutes, then press Try again."
+        line="Server busy. Try again later"
     elif said '\btimed? ?out\b'; then
-        line="The download stopped because nothing arrived for a while. Check your connection, then press Try again."
+        line="Download stalled"
     elif said 'dns error|failed to lookup|tcp connect error|connection refused|network is unreachable|no route to host'; then
-        line="Fire can’t reach the internet. Check your connection, then press Try again."
+        line="No internet"
     elif said 'connection (reset|closed|aborted)|unexpected eof|incompletemessage|error sending request'; then
-        line="The connection dropped before the download was done. Check your connection, then press Try again."
+        line="Connection lost"
     elif said 'permission denied|read-only file system|os error (5|13|30)\b'; then
-        line="Fire isn’t allowed to save files in its folder on this computer. Check the folder’s permissions, then press Try again."
+        line="Can’t save. Check Fire’s folder"
     fi
     [[ -n "$line" ]] || return 0
     echo "stopped: $line"
     # The connection's doing, not this machine's: an update can wait for it (engine/start goes back meanwhile).
-    case "$line" in *"ran out of room"*|*"isn’t allowed to save"*) ;; *) connection=1 ;; esac
+    case "$line" in *"Disk full"*|*"Can’t save"*) ;; *) connection=1 ;; esac
 }
 connection=
 # An update whose environment is still the last release's, whole, with that release's stamp.

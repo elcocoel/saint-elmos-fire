@@ -206,7 +206,7 @@ export function Hud({ admission, profiles }: { admission?: HudAdmissionAdapter; 
           onClick={() => vm.isListening ? vm.stopListening() : void vm.startListening()}><Waveform aria-hidden="true" /></button>, controls)}
       {vm.selectedView ? <ActiveFoot vm={{...vm,
         sendMessage: hudSubmit(vm.sendMessage, vm.selectedOrcaChatId, admission),
-        steerMessage: hudSubmit(vm.steerMessage, vm.selectedOrcaChatId, admission)}} live /> : <p>{routeError || 'Select a chat.'}</p>}
+        steerMessage: hudSubmit(vm.steerMessage, vm.selectedOrcaChatId, admission)}} live /> : <p>{routeError || 'Choose a chat'}</p>}
     </div>
     <div className="hud-band" onPointerDown={e => {
       if (e.button === 0 && e.target instanceof Element && !e.target.closest('a,button,input,textarea,select,[contenteditable],[role=button],[role=link]')) {

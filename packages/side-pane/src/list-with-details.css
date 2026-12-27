@@ -281,9 +281,10 @@
 .fm-list-form :is(form, fieldset) { display: grid; gap: var(--space-3); }
 .fm-list-form fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
 .fm-list-form :is(h3, p) { margin: 0; }
-.fm-list-form :is(label, .fm-list-form-field) { display: grid; gap: var(--space-1); font: var(--type-item-secondary); }
+/* Only what stands in the form: a popover its rows open keeps its own look. */
+.fm-list-form > :where(form) :is(label, .fm-list-form-field) { display: grid; gap: var(--space-1); font: var(--type-item-secondary); }
 .fm-list-form :is(label, .fm-list-form-field)[data-kind="checkbox"] { display: flex; flex-direction: row-reverse; justify-content: start; align-items: center; }
-.fm-list-form :is(input:not([type="checkbox"]), select) {
+.fm-list-form > :where(form) :is(input:not([type="checkbox"]), select) {
   border: var(--stroke) solid var(--hairline);
   border-radius: var(--radius-row);
   padding: var(--space-2);

@@ -25,7 +25,7 @@ async function request<T>(path: string, data?: object, signal?: AbortSignal): Pr
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), signal,
   } : { signal });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.detail || 'The report is unavailable.');
+  if (!response.ok) throw new Error(result.detail || 'The report didn’t load');
   return result;
 }
 function download(name: string, contents: string) {
@@ -48,7 +48,7 @@ async function loadText(file: File): Promise<TextAttachment> {
   } catch {
     // A malformed sequence cannot round-trip through the JSON payload.
   }
-  throw new Error('Choose UTF-8 text files.');
+  throw new Error('Choose plain text files');
 }
 
 function loadImage(file: File): Promise<ImageAttachment> {
@@ -57,9 +57,9 @@ function loadImage(file: File): Promise<ImageAttachment> {
     reader.onload = () => {
       const data = typeof reader.result === 'string' ? reader.result.split(',', 2)[1] : undefined;
       if (data) resolve({ name: file.name, mediaType: file.type, base64: data });
-      else reject(new Error('Could not read the image.'));
+      else reject(new Error('This image can’t be read'));
     };
-    reader.onerror = () => reject(new Error('Could not read the image.'));
+    reader.onerror = () => reject(new Error('This image can’t be read'));
     reader.readAsDataURL(file);
   });
 }
@@ -119,14 +119,14 @@ export default function SupportSettings({ leave }: { leave: () => void }) {
   }
   useEffect(() => {
     const abort = new AbortController();
-    void refresh(abort.signal).catch(() => { if (!abort.signal.aborted) setNotice('Could not read diagnostic files.'); });
+    void refresh(abort.signal).catch(() => { if (!abort.signal.aborted) setNotice('Files didn’t load'); });
     return () => abort.abort();
   }, []);
   async function run(job: () => Promise<void>) {
     setBusy(true);
     setNotice('');
     try { await job(); }
-    catch (error) { setNotice(error instanceof Error ? error.message : 'The report is unavailable.'); }
+    catch (error) { setNotice(error instanceof Error ? error.message : 'The report didn’t load'); }
     finally { setBusy(false); }
   }
   function diagnosticAction(action: string, label: string, trigger: HTMLElement) {
@@ -146,14 +146,14 @@ export default function SupportSettings({ leave }: { leave: () => void }) {
   }
   async function pickFiles(selection: File[]) {
     try {
-      if (selection.length > 2) throw new Error('Choose up to two attachments.');
+      if (selection.length > 2) throw new Error('Two attachments at most');
       const next = await Promise.all(selection.map(async file => {
         if (imageTypes.includes(file.type)) {
-          if (file.size > 256 * 1024) throw new Error('Image attachments must be under 256 KB.');
+          if (file.size > 256 * 1024) throw new Error('Images up to 256 KB');
           return loadImage(file);
         }
         if (!/\.(txt|json|log|md)$/i.test(file.name) || file.size > 32 * 1024)
-          throw new Error('Choose a text file under 32 KB or a PNG, JPEG or WebP image.');
+          throw new Error('Choose text up to 32 KB, or a picture');
         return loadText(file);
       }));
       setFiles(next);
@@ -216,10 +216,10 @@ export default function SupportSettings({ leave }: { leave: () => void }) {
   };
   return <SettingsPage title="Help" humanOnly card>
     <SettingsRows rows={[
-      { kind: 'action', name: 'Setup', help: 'Voices, apps and permissions, from the start.', ...act('Open', false, () => { leave(); openSetup(); }) },
+      { kind: 'action', name: 'Setup', ...act('Open', false, () => { leave(); openSetup(); }) },
       { kind: 'actions', name: 'Diagnostic file', help: ready ? <><code>{report.name}</code> · {new TextEncoder().encode(report.contents).length} B</>
         : sent ? `Diagnostics sent${reference ? ` · ${reference}` : ''}`
-        : 'A file of Fire’s state for support. You review it before it is sent.', actions: [
+        : 'For support. You see it before it’s sent', actions: [
           !report && act('Create', busy || report === undefined, trigger => diagnosticAction('create', 'Create diagnostic file', trigger)),
           ready && act('Open review file', busy, () => setOpened(report.revision)),
           ready && (destination ? act('Send to support', unread, trigger => {
@@ -230,16 +230,16 @@ export default function SupportSettings({ leave }: { leave: () => void }) {
           }))),
           ready && act('Discard', busy, trigger => diagnosticAction('discard', 'Discard diagnostic file', trigger)),
           sent && !!reference && act('Copy reference ID', busy || !navigator.clipboard, () =>
-            void run(async () => { await navigator.clipboard.writeText(reference); setNotice('Reference copied.'); })),
+            void run(async () => { await navigator.clipboard.writeText(reference); setNotice('Copied'); })),
           sent && (reference && destination === report.destination
             ? act('Delete sent file', busy, trigger => diagnosticAction('delete', 'Delete sent file', trigger))
             : act('Delete local file', busy, trigger => diagnosticAction('deleteLocal', 'Delete local file', trigger))),
         ] },
       ready && opened === report.revision && { kind: 'own', id: 'file', piece: <SettingsCode>{report.contents}</SettingsCode> },
-      { kind: 'actions', name: 'Feedback', help: receipt ? (receipt.reference ? `Sent · ${receipt.reference}` : 'Sent.') : 'A note, or what happened before a crash.',
+      { kind: 'actions', name: 'Feedback', help: receipt ? (receipt.reference ? `Sent · ${receipt.reference}` : 'Sent') : undefined,
         actions: [act('Send feedback', busy || active, trigger => begin('feedback', trigger)), act('Report crash', busy || active, trigger => begin('crash', trigger))] },
       !active && !!notice && { kind: 'own', id: 'notice', piece: <SettingsNote live>{notice}</SettingsNote> },
-      { kind: 'control', name: 'Changelog', help: 'What changed in each release.',
+      { kind: 'control', name: 'Changelog',
         control: <SettingsLinkButton href={changelog} label="Changelog">Open<ArrowSquareOut aria-hidden /></SettingsLinkButton> },
     ]} />
     {active && <SettingsDialog title={kind ? titles[kind] : 'Review report'} hold onClose={() => { if (!busy) closeReport(); }}
@@ -265,7 +265,7 @@ export default function SupportSettings({ leave }: { leave: () => void }) {
         </SettingsRow>)}
       </SettingsForm>}
       {review && <section ref={reviewPanel} tabIndex={-1} aria-label="Review report">
-        <SettingsNote>{review.destination || 'Feedback destination unavailable.'}</SettingsNote>
+        <SettingsNote>{review.destination || 'Can’t be sent from here'}</SettingsNote>
         <SettingsCode label="Report text">{review.payload.message}</SettingsCode>
         {review.payload.reference && <SettingsNote>Reference ID · {review.payload.reference}</SettingsNote>}
         {review.payload.attachments.map((file, index) => <SettingsFold key={index} open label={file.name} description={`${attachmentBytes(file)} B`}>
@@ -274,8 +274,8 @@ export default function SupportSettings({ leave }: { leave: () => void }) {
             : <img className="fm-support-attachment" hidden={!previewReady} src={`data:${file.mediaType};base64,${file.base64}`} alt={file.name} />}
         </SettingsFold>)}
         {images > 0 && !previewReady && <SettingsNote live>{imagePreview
-          ? 'Image preview failed. Go back and remove or replace the image.'
-          : 'Loading image preview…'}</SettingsNote>}
+          ? 'No preview. Choose another image'
+          : 'Loading picture…'}</SettingsNote>}
         <SettingsControls>
           <SettingsButton trusted disabled={busy} onClick={() => kind === 'diagnostics' ? closeReport() : setReview(undefined)}>Back</SettingsButton>
           {review.destination
@@ -284,7 +284,7 @@ export default function SupportSettings({ leave }: { leave: () => void }) {
               work: async () => download('fire-feedback.json', JSON.stringify(review.payload, null, 2) + '\n') })}>Download report</SettingsButton>}
         </SettingsControls>
       </section>}
-      {!review && kind === 'diagnostics' && busy && <SettingsNote live>Preparing review…</SettingsNote>}
+      {!review && kind === 'diagnostics' && busy && <SettingsNote live>Loading…</SettingsNote>}
       {notice && <SettingsNote live>{notice}</SettingsNote>}
     </SettingsDialog>}
     {confirm && !active && <ActionConfirm {...confirm} />}

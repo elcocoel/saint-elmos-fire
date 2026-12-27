@@ -120,7 +120,7 @@ export default function TerminalPane({ target, dismiss, stepTab, chrome = 'windo
       const answer = await invokeViewCommand(binding.stop, commandTarget, {});
       if (readField(answer, 'close.ptyKilled') !== true) throw new Error('Stop was not acknowledged');
       stopNotice(active, false);
-    } catch (refused) { setError(refusal(refused, 'Could not stop the terminal.')); }
+    } catch (refused) { setError(refusal(refused, 'Not stopped')); }
     finally { setBusy(false); }
   }
 
@@ -134,7 +134,7 @@ export default function TerminalPane({ target, dismiss, stepTab, chrome = 'windo
       if (typeof created !== 'string' || !created) throw new Error('Missing terminal handle');
       changeLayout(current => ({ ...current, direction: nextDirection, expanded: undefined, active: created,
         handles: [...new Set([...current.handles, created])] }));
-    } catch (refused) { setError(refusal(refused, 'Could not split the terminal.')); }
+    } catch (refused) { setError(refusal(refused, 'Didn’t split')); }
     finally { setBusy(false); }
   }
 

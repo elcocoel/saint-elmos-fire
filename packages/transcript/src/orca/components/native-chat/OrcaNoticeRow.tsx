@@ -29,6 +29,7 @@
 //     MarkdownView, say); Orca renders them as markdown.
 'use client';
 
+import { RequestNote } from './prompts/RequestCard';
 import { TranscriptBox } from './TranscriptBox';
 
 import type { ReactNode } from 'react';
@@ -47,6 +48,7 @@ import {
   Wrench,
   Info,
   PaperPlaneTilt,
+  Prohibit,
   Pulse,
   Question,
   Robot,
@@ -73,12 +75,14 @@ import {
 /** An event row's mark, by what it records (Orca draws a sent request's plane, an automation's clock, a wait's
  *  hourglass, a run that couldn't start, a tool, an item). */
 const EVENT_ICONS: Record<OrcaEventIcon, Icon> = {
+  refused: Prohibit,
   sent: PaperPlaneTilt,
   automation: Clock,
   wait: Hourglass,
   failed: WarningCircle,
   tool: Wrench,
   item: ListChecks,
+  done: CheckCircle,
 };
 
 const TONE_ICONS: Record<NonNullable<OrcaNotice['tone']>, Icon> = {
@@ -128,6 +132,7 @@ export function OrcaNoticeRow(props: NoticeProps) {
     case 'aside':
     case 'background-task':
     case 'request':
+    case 'answer':
     case 'compaction':
     case 'memory':
     case 'tidy':
@@ -201,6 +206,13 @@ function NoticeBody({ notice, renderBody = plainBody, actions, actionError, onDi
           ))}
         </>
       ) : <NoticeLine notice={{ ...notice, look: 'line' }} />;
+    case 'answer':
+      return (
+        <div className="fm-notice-answer">
+          {notice.request ? <RequestRow request={notice.request} tone={notice.tone} /> : null}
+          <p className="fm-notice-answer-words">{notice.said}</p>
+        </div>
+      );
     case 'line':
       return <NoticeLine notice={notice} actions={actions} actionError={actionError} onDismiss={onDismiss} onCopy={onCopy} />;
   }
@@ -265,7 +277,7 @@ function NoticeLine({ notice, actions, actionError, onDismiss, onCopy }: NoticeP
         {onDismiss && <button type="button" className="fm-transcript-action" title="Dismiss notice" aria-label="Dismiss notice" onClick={onDismiss}><X aria-hidden /></button>}
       </div>
       <NoticeDetails detail={notice.detail} format={notice.detailFormat} />
-      {actionError && <p role="alert" className="fm-approval-note">{actionError}</p>}
+      {actionError && <RequestNote alert>{actionError}</RequestNote>}
     </div>
   );
 }
@@ -333,9 +345,11 @@ function RequestRow({ request, tone }: { request: OrcaEventLine; tone: OrcaNotic
       <div className="fm-notice-task-head">
         <EventIcon aria-hidden="true" className="fm-notice-task-kind" />
         <span className="fm-notice-request-heading">{request.heading}</span>
-        <span className="fm-notice-task-label fm-notice-request-share" title={request.recipient}>
-          {request.recipient}
-        </span>
+        {request.recipient ? (
+          <span className="fm-notice-task-label fm-notice-request-share" title={request.recipient}>
+            {request.recipient}
+          </span>
+        ) : null}
         {request.subject ? (
           <span className="fm-notice-request-share fm-notice-request-subject" title={request.subject}>
             · {request.subject}

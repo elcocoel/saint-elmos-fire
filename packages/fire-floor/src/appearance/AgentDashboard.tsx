@@ -19,7 +19,7 @@ export default function AgentDashboard() {
   })).filter(home => home.chats.length > 0);
   return <section className="fm-window-agent-dashboard" aria-label="Agent Dashboard">
     <h2>Agent Dashboard</h2>
-    {!sections.length && <p role="status">{trees ? 'No active agents.' : 'Reading connected apps…'}</p>}
+    {!sections.length && <p role="status">{trees ? 'No active agents' : 'Loading…'}</p>}
     {sections.map(home => <section key={home.id} aria-label={home.label}>
       <h3>{home.label}</h3>
       <ul>{home.chats.map(chat => <li key={chat.sessionId}>
@@ -38,7 +38,7 @@ const dashboardUrl = '/?view=agent-dashboard';
 export async function popOutAgentDashboard() {
   if (windowCapability('window.action')) {
     if (await windowCall('window.action', { action: 'agentDashboard', confirmed: true }) !== true)
-      throw new Error('Could not open Agent Dashboard.');
+      throw new Error('It didn’t open');
   } else window.open(dashboardUrl, '_blank', 'popup,noopener,noreferrer');
 }
 

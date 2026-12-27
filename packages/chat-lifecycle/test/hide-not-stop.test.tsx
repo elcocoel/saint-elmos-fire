@@ -168,8 +168,8 @@ test('the "closed" fold names Orca for Orca\'s own chats only', () => {
     });
     return renderer.root.findByType('button').props.title;
   };
-  assert.equal(tip('codex_shut'), 'Chats closed in Orca; their history is kept. Click one to reopen it.');
-  assert.equal(tip('someapp~shut'), 'Chats closed; their history is kept. Click one to reopen it.');
+  assert.equal(tip('codex_shut'), 'Closed in Orca. Click to reopen');
+  assert.equal(tip('someapp~shut'), 'Closed. Click to reopen');
 });
 
 test('a pane tab: its x says Hide and calls the host; right-click goes to the host too', () => {

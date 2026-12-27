@@ -23,7 +23,7 @@ from fire_engine.orca_rpc import OrcaUnavailable
 logger = logging.getLogger(__name__)
 
 STEER_PHRASES = frozenset({"steer", "steer it", "steer that"})
-NOT_QUEUED = "That message is no longer queued."
+NOT_QUEUED = "No longer queued"
 
 
 def is_steer(text: str) -> bool:

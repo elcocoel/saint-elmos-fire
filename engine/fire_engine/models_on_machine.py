@@ -274,13 +274,13 @@ def _plain(label: str, exc: BaseException) -> str:
         if exc.code in (401, 403):
             return f"{label} didn't accept Fire's key."
         said = getattr(exc, "said", None) or _server_said(exc)
-        return f"{label} said: {said}" if said else f"{label} answered with error {exc.code}."
+        return f"{label} said: {said}" if said else f"{label} gave an error"
     reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc
     if isinstance(reason, (TimeoutError, subprocess.TimeoutExpired)) or "timed out" in str(reason):
-        return f"{label} didn't answer in time."
+        return f"{label} didn’t answer"
     if isinstance(reason, ConnectionRefusedError):
-        return f"{label} isn't running."
-    return f"{label} couldn't be reached ({reason})."
+        return f"{label} isn’t running"
+    return f"{label} can’t be reached"
 
 
 class OmlxSource:
@@ -452,7 +452,7 @@ class LmStudioSource:
         done = self.run([self.lms, "unload", row.extra["identifier"]], capture_output=True, text=True, timeout=30)
         if done.returncode:  # lms printed why; without this a failed unload was reported as done
             said = " ".join(str(done.stderr or done.stdout or "").split())[:200]
-            raise UnloadFailed(f"LM Studio said: {said}" if said else "LM Studio couldn't unload it.")
+            raise UnloadFailed(f"LM Studio said: {said}" if said else "LM Studio couldn’t unload it")
 
 
 SERVERS = (OmlxSource, OllamaSource, LmStudioSource)
@@ -726,7 +726,7 @@ class Models:
             self._close_fire(found.extra["key"])
         elif found.source == "process":
             if found.pid in (os.getpid(), os.getppid(), 1):
-                raise PermissionError("That process is Fire itself.")
+                raise PermissionError("That is Fire itself")
             self.kill(found.pid, signal.SIGTERM)
         else:
             server = next(s for s in self.servers if s.id == found.source)
@@ -772,7 +772,7 @@ class Models:
             self._unload_errors[found.id] = str(exc)
         except Exception:
             logger.exception("models: unloading %s after its load failed", found.name)
-            self._unload_errors[found.id] = f"Couldn't unload it after it loaded. {server.label} may still hold it."
+            self._unload_errors[found.id] = f"{server.label} may still have it loaded"
         else:
             if done:
                 self._unloaded(found, "after it loaded")
@@ -793,7 +793,7 @@ class Models:
                 misses += 1
                 if misses >= LOAD_MISSES:
                     logger.info("models: %s stopped answering while %s loaded (%s)", server.label, found.name, exc)
-                    raise UnloadFailed(f"{server.label} stopped answering while it loaded, so it may still be loaded.") \
+                    raise UnloadFailed(f"{server.label} stopped. It may still be loaded") \
                         from exc
                 continue
             misses = 0
@@ -803,7 +803,7 @@ class Models:
                 return True
             if self.now() >= deadline:
                 minutes = max(1, round(self.load_wait_s / 60))
-                raise UnloadFailed(f"Still loading after {minutes} min, so Fire stopped waiting. Press Unload again.")
+                raise UnloadFailed(f"Still loading. Unload again")
 
     def _announce(self) -> None:
         if not self.feeds:
@@ -909,14 +909,14 @@ def mount(app, resources, state_root: Callable[[], Path] | Path | None, *, model
         try:
             done = await run(models.unload, str(body.get("id") or ""))
         except KeyError:
-            return JSONResponse({"ok": False, "error": "That model isn't loaded any more."}, status_code=404)
+            return JSONResponse({"ok": False, "error": "Already unloaded"}, status_code=404)
         except PermissionError as exc:
             return JSONResponse({"ok": False, "error": str(exc)}, status_code=409)
         except UnloadFailed as exc:  # a model server refused or didn't answer: why, in plain words
             return JSONResponse({"ok": False, "error": str(exc)}, status_code=502)
         except Exception as exc:  # the process is gone
             logger.info("models: unload failed (%s)", exc)
-            return JSONResponse({"ok": False, "error": f"Couldn't unload it: {exc}"}, status_code=502)
+            return JSONResponse({"ok": False, "error": "Couldn’t unload it"}, status_code=502)
         view = await run(models.snapshot, fresh=True)
         if changes is not None:
             changes.publish("models", value=view)

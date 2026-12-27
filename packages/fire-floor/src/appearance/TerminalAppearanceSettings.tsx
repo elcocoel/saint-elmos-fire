@@ -40,7 +40,7 @@ export function ClaudeCodeThemeSyncRow() {
   const [prefs, setPrefs] = useState(() => loadTerminalPreferences(platform));
   useEffect(() => watchTerminalPreferences(platform, setPrefs), [platform]);
   return <SettingsSwitchRow label="Match Claude Code to terminal theme"
-    description="Claude Code on this computer uses your terminal colors and follows theme changes live, including outside Fire. Turning this off restores your previous Claude Code theme. Picking a theme in Claude Code stops the sync."
+    description="Also outside Fire. Off brings its old theme back"
     checked={prefs.claudeCodeThemeSync}
     onToggle={() => setPrefs(setTerminalPreferences({ claudeCodeThemeSync: !prefs.claudeCodeThemeSync }, platform))} />;
 }
@@ -84,20 +84,20 @@ export default function TerminalAppearanceSettings({ before = [], rows = [] }: {
     if (!input) return;
     setError('');
     try {
-      if (file.size > terminalImportLimit) throw new Error('File exceeds 128 KB.');
+      if (file.size > terminalImportLimit) throw new Error('File up to 128 KB');
       const draft = parseTerminalImport(await file.text(), file.name, input.format);
       const changes = Object.keys(draft.settings).length;
       const colors = Object.keys(draft.colors).length;
       setPending({ label: 'Import', title: draft.label, trigger: input.trigger, preview: `${colors} colors · ${changes} settings`, apply: () => {
         const current = readTerminalAppearance().imported;
-        if (colors && current.length >= 80) { setError('Remove an imported theme first.'); return; }
+        if (colors && current.length >= 80) { setError('Remove one first'); return; }
         const theme = colors && { id: 'imported:' + crypto.randomUUID(), label: draft.label, colors: draft.colors };
         change({ ...draft.settings, ...(theme && { imported: [...current, theme], [`${slot}Theme`]: theme.id }) });
       } });
-    } catch (problem) { setError(problem instanceof Error ? problem.message : 'Could not read theme.'); }
+    } catch (problem) { setError(problem instanceof Error ? problem.message : 'This theme can’t be read'); }
   }
 
-  const imports = (name: string, help: string, choices: [TerminalImportFormat, string][]): SettingRow => ({ kind: 'actions', name, help,
+  const imports = (name: string, choices: [TerminalImportFormat, string][]): SettingRow => ({ kind: 'actions', name,
     actions: choices.map(([format, verb]) => ({ verb, trusted: true, run: event => importFile(format, event.currentTarget) })) });
   const number = (name: TerminalNumber, help?: string) => numberRow(look, change, name, help);
   const removeTheme = (theme: TerminalAppearance['imported'][number], trigger: HTMLElement) => setPending({
@@ -127,28 +127,28 @@ export default function TerminalAppearanceSettings({ before = [], rows = [] }: {
       { title: 'Terminal', userOnly: true, rows: [
         ...before,
         error && { kind: 'own', id: 'error', piece: <SettingsNote tone="error">{error}</SettingsNote> },
-        { kind: 'text', name: 'Font family', help: 'The terminal’s font. Empty follows the theme.', value: look.fontFamily, max: 100, empty: 'Theme default',
+        { kind: 'text', name: 'Font family', value: look.fontFamily, max: 100, empty: 'Theme default',
           set: fontFamily => change({ fontFamily }) },
         number('fontSize'),
         ...rows,
-        imports('Import settings', 'Font and colours from a Ghostty or Kitty config.', [['ghostty', 'Ghostty'], ['kitty', 'Kitty']]),
-        { kind: 'fold', name: 'Advanced', help: 'Weight, spacing, cursor and panes.', open: advanced, onOpen: setAdvanced, rows: [
+        imports('Import settings', [['ghostty', 'Ghostty'], ['kitty', 'Kitty']]),
+        { kind: 'fold', name: 'Advanced', open: advanced, onOpen: setAdvanced, rows: [
           number('fontWeight'), number('fontWeightBold'), number('lineHeight'),
-          { kind: 'choice', name: 'Font ligatures', help: 'Join character pairs such as -> into one glyph.', options: ligatureOptions, value: look.ligatures,
+          { kind: 'choice', name: 'Font ligatures', options: ligatureOptions, value: look.ligatures,
             set: value => change({ ligatures: value as TerminalAppearance['ligatures'] }) },
-          number('backgroundOpacity', '0 is clear, 1 is solid.'), number('paddingX'), number('paddingY'),
+          number('backgroundOpacity', '0 clear, 1 solid'), number('paddingX'), number('paddingY'),
           { kind: 'switch', name: 'Hide pointer while typing', on: look.hidePointer, set: hidePointer => change({ hidePointer }) },
           { kind: 'choice', name: 'Cursor shape', options: cursorOptions, value: look.cursorShape,
             set: value => change({ cursorShape: value as TerminalAppearance['cursorShape'] }) },
           { kind: 'switch', name: 'Cursor blinking', on: look.cursorBlink, set: cursorBlink => change({ cursorBlink }) },
-          number('cursorOpacity'), number('inactivePaneOpacity', 'Panes without focus fade to this.'),
-          number('dividerThickness', 'The line between terminal panes.'),
+          number('cursorOpacity'), number('inactivePaneOpacity'),
+          number('dividerThickness'),
         ] },
       ] },
       { title: 'Terminal theme', userOnly: true, rows: [
-        { kind: 'choice', name: 'Editing', help: 'The theme the rows below change. The window’s mode picks the one shown.', options: slots, value: target,
+        { kind: 'choice', name: 'Editing', options: slots, value: target,
           set: value => setTarget(value === 'light' ? 'light' : 'dark') },
-        target === 'light' && { kind: 'switch', name: 'Match dark mode', help: 'Light mode uses the dark theme.',
+        target === 'light' && { kind: 'switch', name: 'Match dark mode',
           on: !look.separateLightTheme, set: value => change({ separateLightTheme: !value }) },
         { kind: 'control', name: `${label} theme`, control: <SettingsControls>
           <SettingsPicker label={`${label} theme`} searchLabel="Search themes" display={choices.find(theme => theme.id === selection)?.label ?? 'Theme'}
@@ -156,10 +156,10 @@ export default function TerminalAppearanceSettings({ before = [], rows = [] }: {
           {active && <SettingsButton onClick={event => removeTheme(active, event.currentTarget)}>Delete</SettingsButton>}
         </SettingsControls> },
         undo && { kind: 'action', id: 'undo', name: undo.text, help: 'Changed.', verb: 'Undo', run: () => { undo.apply(); setUndo(undefined); } },
-        colorRow({ name: `${label} divider color`, help: 'The line between panes in this mode.', value: look[`${slot}Divider`],
+        colorRow({ name: `${label} divider color`, value: look[`${slot}Divider`],
           fallback: slot === 'light' ? '#d4d4d8' : '#3f3f46', change: color => change({ [`${slot}Divider`]: color }) }), // ui-gate-ok: Orca's own defaults for the terminal
-        imports('Import a theme', 'Colours from a Warp theme or a YAML file.', [['warp', 'Warp'], ['yaml', 'YAML']]),
-        { kind: 'fold', name: 'Color overrides', help: `Single colours over the ${lower} theme.`, rows: [
+        imports('Import a theme', [['warp', 'Warp'], ['yaml', 'YAML']]),
+        { kind: 'fold', name: 'Color overrides', rows: [
           ...terminalColorRows.map(([key, name]) => colorRow({ name, value: colorOverrides[key] ?? '',
             fallback: terminalHex(activeColors[key]) || (slot === 'light' ? '#111111' : '#ffffff'),
             change: color => change({ [`${slot}Colors`]: { ...colorOverrides, [key]: color } }) })),

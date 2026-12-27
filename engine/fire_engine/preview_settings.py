@@ -21,6 +21,7 @@ from pathlib import Path
 import sys
 import tempfile
 
+from fire_engine.boxes.said import why
 from fire_engine import preview_mode
 
 ENGINE = Path(__file__).resolve().parents[1]
@@ -222,7 +223,7 @@ async def rows(home: str, kinds: set[str]) -> tuple[list[dict], str | None]:
         if home == "hermes":
             return await hermes_rows(kinds), None
     except (RuntimeError, OSError, ValueError) as exc:
-        return [], str(exc)
+        return [], why(exc, "The app didn’t answer")
     return [], None
 
 

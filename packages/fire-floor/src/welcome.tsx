@@ -18,7 +18,7 @@ import { actionLabel, actOnHome, ORCA_HOME, useHomes, usePickedHome } from '@elm
 import { homeOfId } from '@elmo/orca-client/offers';
 import type { OrcaTree, TreeStart } from '@elmo/orca-client/orca-tree';
 import { reasonForPeople } from '@elmo/orca-client/request-error';
-import { takesLine } from '@elmo/ui/size';
+import { getLines } from '@elmo/ui/size';
 import { browseWorkspaces } from '@elmo/side-pane/workspace-sidebar';
 import './welcome.css';
 
@@ -108,20 +108,20 @@ export function Welcome({ workspace }: { workspace?: string | null }) {
     const mine = press.current;
     if (!pressed || !mine || began.current === mine || at === undefined || !launch) return;
     began.current = mine;
-    if (at === null) { stop({ reason: 'A chat needs a folder to work in.', solve: 'folder', lacks: 'folder' }); return; }
+    if (at === null) { stop({ reason: 'Choose a folder first', solve: 'folder', lacks: 'folder' }); return; }
     const failed = (reason: string) => {
-      if (press.current === mine) stop({ reason: reasonForPeople(reason) ?? 'The chat didn’t start.', solve: 'again' });
+      if (press.current === mine) stop({ reason: reasonForPeople(reason) ?? 'The chat didn’t start', solve: 'again' });
     };
     workspaceAgentChoices(at.worktreeId).then(({ agents, defaultAgent }) => {
       if (press.current !== mine) return;
       const agent = defaultAgent ?? agents[0];
       if (agent) launch({ ...at, app }, agent, { opened: writeInBox, failed });
-      else stop({ reason: 'No chat agents are installed for this workspace.', solve: 'folder', lacks: 'agent' });
+      else stop({ reason: 'No agents installed here', solve: 'folder', lacks: 'agent' });
     }, (error: unknown) => failed(error instanceof Error ? error.message : ''));
   }, [pressed, placeId, app, launch, stop]);
 
   if (!loaded) return null;
-  if (!home) return <p className="font-body text-sm text-[var(--text-secondary)]">Select a chat.</p>;
+  if (!home) return <p className="font-body text-sm text-[var(--text-secondary)]">Choose a chat</p>;
   const step = !ready && home.action ? actionLabel(home.action, home.name, home.step) : undefined;
   const addFolder = () => lifecycle?.startIn({ worktreeId: '', name: '', path: null, app });
   const said = ready ? trouble?.reason : home.reason || (home.state === 'starting' ? 'Connecting…' : undefined);
@@ -134,8 +134,7 @@ export function Welcome({ workspace }: { workspace?: string | null }) {
     <section className="fm-line fm-welcome" role="status" aria-busy={pressed || undefined} data-welcome={app}>
       <div className="fm-welcome-words">
         <h2 className="fm-welcome-title">{!ready ? home.name : welcomes ? `Welcome to ${home.name} in Fire.` : ASK}</h2>
-        {sentence && <p className="fm-welcome-sentence">{sentence}</p>}
-        {step && home.with && <p className="fm-welcome-sentence">{takesLine(home)}</p>}
+        {(step ? getLines({ ...home, reason: sentence }) : [sentence]).map((line) => line && <p key={line} className="fm-welcome-sentence">{line}</p>)}
       </div>
       <div className="fm-window-actions fm-welcome-actions">
         {!ready ? step && <button type="button" className={PRIMARY} data-welcome-step=""

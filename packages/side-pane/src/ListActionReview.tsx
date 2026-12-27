@@ -50,7 +50,7 @@ export function ListActionReview({ review, onClose, onContinue }: {
         {review.files.map(file => <details key={file.name}>
           <summary>{file.name}</summary>
           {file.text && <pre>{file.text}</pre>}
-          {file.truncated && <p>Preview shortened. View the full file at the source.</p>}
+          {file.truncated && <p>Shortened. See the source</p>}
         </details>)}
       </details>}
       <div className="fm-list-action-buttons">

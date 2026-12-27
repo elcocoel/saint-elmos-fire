@@ -242,7 +242,7 @@ export function createLayoutStore(options: StoreOptions) {
     const response = await doFetch(path(name));
     if (response.status === 404) return null;
     const body = (await response.json().catch(() => ({}))) as Partial<FileAnswer> & { error?: string };
-    if (!response.ok || typeof body.text !== 'string') throw new Error(body.error || `The engine answered ${response.status}.`);
+    if (!response.ok || typeof body.text !== 'string') throw new Error(body.error || 'That didn’t work');
     return { name, text: body.text, version: String(body.version ?? ''), file: String(body.file ?? '') };
   }
   async function reportError(name: string, reason: string | null) {
@@ -288,7 +288,7 @@ export function createLayoutStore(options: StoreOptions) {
     if (shown !== now) return; // something else changed it meanwhile
     if (!file) {
       showShipped(home, homeLayout!);
-      notify(`Your layout “${now.name}” is gone, so ${label} shows its own again.`);
+      notify(`Your layout “${now.name}” is gone`);
       return;
     }
     if (file.version === now.version && !now.error) return;
@@ -302,7 +302,7 @@ export function createLayoutStore(options: StoreOptions) {
     const reason = reasonLine(checked);
     set({ ...now, error: reason });
     void reportError(now.name, reason);
-    notify(`Your layout “${now.name}” has a problem, so ${label} kept the last good one: ${reason}`);
+    notify(`“${now.name}” has an error: ${reason}`);
   }
 
   /** Show a layout by name: a shipped one, or a personal file read now and checked. A broken file is refused. */
@@ -374,7 +374,7 @@ export function createLayoutStore(options: StoreOptions) {
       return { ok: false, code: 'layout_not_saved', reason: `The copy wasn't saved: ${error instanceof Error ? error.message : String(error)}` };
     }
     if (status === 409) return { ok: false, code: 'layout_exists', reason: `There is already a layout called “${target}”; pick another name with "as".` };
-    if (status >= 400 || answer.ok === false) return { ok: false, code: 'layout_not_saved', reason: answer.error || `The engine answered ${status}.` };
+    if (status >= 400 || answer.ok === false) return { ok: false, code: 'layout_not_saved', reason: answer.error || 'That didn’t work' };
     const made = String(answer.version ?? '');
     showPersonal(target, checked.layout, made);
     return { ok: true, name: target, file: String(answer.file ?? ''), version: made };
@@ -402,7 +402,7 @@ export function createLayoutStore(options: StoreOptions) {
     } catch (error) {
       return { ok: false, code: 'layout_not_saved', reason: `It wasn't saved: ${error instanceof Error ? error.message : String(error)}` };
     }
-    if (status >= 400 || answer.ok === false) return { ok: false, code: 'layout_not_saved', reason: answer.error || `The engine answered ${status}.` };
+    if (status >= 400 || answer.ok === false) return { ok: false, code: 'layout_not_saved', reason: answer.error || 'That didn’t work' };
     return { ok: true, file: String(answer.file ?? ''), version: String(answer.version ?? '') };
   }
   /** Where saving writes: the shown layout's own file, or <name>-mine for a shipped one. */
@@ -419,7 +419,7 @@ export function createLayoutStore(options: StoreOptions) {
     const checked = checkLayout(body);
     keepEdits(name, []);
     if (checked.ok) showPersonal(name, checked.layout, written.version);
-    notify(`Saved as “${name}”.`);
+    notify(`Saved as “${name}”`);
     return { ok: true, name, file: written.file, version: written.version, was };
   }
 
@@ -429,7 +429,7 @@ export function createLayoutStore(options: StoreOptions) {
     const body = arrangedFile();
     const written = await writeFile(name, body);
     if (!written.ok) return written;
-    notify(`Exported to ${written.file || name}.`);
+    notify(`Exported to ${written.file || name}`);
     return { ok: true, name, file: written.file, layout: body };
   }
 

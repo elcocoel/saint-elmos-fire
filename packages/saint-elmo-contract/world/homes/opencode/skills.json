@@ -10,5 +10,5 @@
       {"id":"source","label":"SKILL.md","kind":"text","field":"content","mark":true}]},
   "actions":[],
   "states":{"empty":"No skills found.","noMatches":"No matching skills.","loading":"Loading skills…",
-    "unavailable":"OpenCode could not load skills.","previewEmpty":"No skill details.","actionFailed":"OpenCode could not load this skill."}
+    "unavailable":"Didn’t load","previewEmpty":"No skill details.","actionFailed":"OpenCode could not load this skill."}
 }

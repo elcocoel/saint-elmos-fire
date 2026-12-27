@@ -145,17 +145,17 @@ function AppMark({ app, members, picks, tool, busy, change, source, conflict, pr
   const needsProject = Boolean(app.registrationProjects && !project && (missing || copy) && !tool);
   const incompatible = source?.copyUnavailableIn?.includes(app.id);
   const reason = needsProject && (copy || source && !incompatible)
-    ? app.registrationProjects?.length ? 'Choose a local project above.' : 'No local projects are available.'
-    : !writable ? 'Manage this in ' + app.name + '. Fire has read-only access.'
+    ? app.registrationProjects?.length ? 'Choose a project first' : 'No local projects'
+    : !writable ? 'Manage this in ' + app.name + '. Read-only here'
     : copy ? ''
-    : missing ? tool ? 'This server is missing from the app.'
-      : conflict ? 'This app already has a different server with this name.'
-      : !source ? 'There’s no compatible configuration to copy.'
-      : incompatible ? app.copyUnavailableReason ?? 'There’s no compatible configuration to copy.' : ''
+    : missing ? tool ? 'Not in this app'
+      : conflict ? 'Another server has this name'
+      : !source ? 'Can’t be copied here'
+      : incompatible ? app.copyUnavailableReason ?? 'Can’t be copied here' : ''
     : !eligible.length ? tool && members.some(server => server.enabled)
-      ? 'Unavailable or disabled in this app.'
-      : 'Disabled or awaiting approval in the app’s configuration.'
-    : !target ? 'Fire has no writable declaration for this entry.' : '';
+      ? 'Off in this app'
+      : 'Off, or awaiting approval in the app'
+    : !target ? 'Read-only here' : '';
   const hint = reason || (copy ? 'Click to remove from ' + app.name
     : missing ? 'Click to add to ' + app.name : on ? 'Click to turn off' : 'Click to turn on');
   const label = [app.name, missing ? 'Missing' : on ? 'On' : 'Off',
@@ -217,7 +217,7 @@ function ServerRow({ group, apps, filter, appNames, projects, managedApps, prefe
   const { tools, incomplete, tokens, counted, partialCost } = metrics(visible, server => effective.get(server.home) ?? null);
   const sources = [...new Set(visible.map(server => server.origin + (server.scopeLabel ? ' · ' + server.scopeLabel : '')))];
   const cost = counted ? '≈ ' + number.format(tokens) + (partialCost ? '+' : '') + ' tokens' : partialCost ? '—' : '0 tokens';
-  const costHint = partialCost ? 'Some enabled tool definitions are unavailable.' : 'Estimate for enabled tool definitions.';
+  const costHint = partialCost ? 'Some tools are missing' : 'An estimate';
   const name = preferences.default.mode === 'all' ? 'All tools' : preferences.default.name;
 
   function marks(tool?: Tool) {
@@ -249,9 +249,9 @@ function ServerRow({ group, apps, filter, appNames, projects, managedApps, prefe
       </button>
       {!tools.length && incomplete
         // No app has listed this server's tools: they are known once it runs in its app, so say that, not two dashes.
-        ? <Tooltip label="An app lists a server's tools once the server runs."><span className="fm-mcp-number fm-mcp-unlisted">Listed once it runs</span></Tooltip>
+        ? <Tooltip label="Listed once it runs"><span className="fm-mcp-number fm-mcp-unlisted">Listed once it runs</span></Tooltip>
         : <>
-          <Tooltip label={incomplete ? 'Count of known tools. Some apps have incomplete inventories.' : undefined}>
+          <Tooltip label={incomplete ? 'Known tools. There may be more' : undefined}>
             <span className="fm-mcp-number">{tools.length ? number.format(tools.length) + (incomplete ? '+' : '') : '0'}</span>
           </Tooltip>
           <Tooltip label={costHint}><span className="fm-mcp-number fm-mcp-context">{cost}</span></Tooltip>
@@ -269,7 +269,7 @@ function ServerRow({ group, apps, filter, appNames, projects, managedApps, prefe
         </li>)}
       </ul>}
       {(incomplete || !tools.length) && <p className="fm-mcp-server-note">
-        {incomplete ? tools.length ? 'Showing known tools.' : 'Tool list unavailable.' : 'No tools exposed.'}
+        {incomplete ? tools.length ? 'Known tools' : 'Tools didn’t load' : 'No tools'}
       </p>}
     </div>}
   </article>;
@@ -307,10 +307,10 @@ export function McpSettings({ registrationApp, onCodexToolsVisibility }: {
       setPreferences(saved);
       const listing = probe ? result.unavailable.find(row => row.source === 'mcpServerStatus/list') : undefined;
       // A refusal says its own words (a read-only preview); otherwise Codex couldn't answer.
-      if (listing) setError(listing.status === 403 && listing.reason ? listing.reason : 'Codex couldn’t list its MCP tools.');
+      if (listing) setError(listing.status === 403 && listing.reason ? listing.reason : 'Tools didn’t load');
       return true;
     } catch {
-      if (!signal?.aborted) setError('Fire couldn’t load the MCP inventory.');
+      if (!signal?.aborted) setError('Servers didn’t load');
       return false;
     }
   }
@@ -331,7 +331,7 @@ export function McpSettings({ registrationApp, onCodexToolsVisibility }: {
       if ('default' in value) setName(null);
       setNotice('Saved');
     } catch (refused) {
-      setError(refusal(refused, 'Fire couldn’t save this tool selection.'));
+      setError(refusal(refused, 'Not saved'));
     } finally {
       setBusy(false);
     }
@@ -362,14 +362,14 @@ export function McpSettings({ registrationApp, onCodexToolsVisibility }: {
       });
       const answer = await response.json();
       if (!response.ok || answer.ok !== true) {
-        setError(reasonForPeople(answer.message) ?? 'Fire couldn’t verify the MCP configuration.');
+        setError(reasonForPeople(answer.message) ?? 'Maybe not saved. Look again');
         return;
       }
       const view = answer.result.view;
       if (typeof view.confirmation === 'string') {
         const details: { title: string; path: string; tracked: boolean } | undefined = view.preview;
         const previewHint = details && (details.tracked
-          ? 'Tracked by Git · Appears in Source Control. ' + details.path
+          ? 'Tracked by Git ' + details.path
           : details.path);
         setPending({ registration, confirmation: view.confirmation, trigger, action: { label },
           question, preview: details?.title ?? preview, previewHint });
@@ -378,7 +378,7 @@ export function McpSettings({ registrationApp, onCodexToolsVisibility }: {
         setNotice(registration.remove ? 'Server removed' : apps.find(app => app.id === registration.app)?.addedNotice ?? 'Server added');
       }
     } catch {
-      setError('Fire couldn’t verify the MCP configuration.');
+      setError('Maybe not saved. Look again');
     } finally {
       setBusy(false);
     }
@@ -394,9 +394,9 @@ export function McpSettings({ registrationApp, onCodexToolsVisibility }: {
 
   if (!preferences) return error
     ? <SettingsNote tone="error">{error}</SettingsNote>
-    : <SettingsNote live>Loading connected apps…</SettingsNote>;
+    : <SettingsNote live>Loading apps…</SettingsNote>;
 
-  if (registrationApp && !app) return <SettingsNote live>MCP configuration is unavailable.</SettingsNote>;
+  if (registrationApp && !app) return <SettingsNote live>Servers didn’t load</SettingsNote>;
   const managedApps = new Set(apps.filter(row => row.editable).map(row => row.id));
   const projects = new Map(apps.flatMap(app => {
     const project = app.registrationProjects?.find(row => row.id === projectChoices[app.id]);
@@ -437,9 +437,9 @@ export function McpSettings({ registrationApp, onCodexToolsVisibility }: {
   const chosen = app && preferences.apps[app.id]?.mode;
   const named = preferences.default.mode === 'set';
   const filters: (SettingRow | false | undefined)[] = [
-    !registrationApp && { kind: 'picker', name: 'App', called: 'Filter by app', help: 'Show one app’s servers, or all of them.', value: app?.id ?? '',
+    !registrationApp && { kind: 'picker', name: 'App', called: 'Filter by app', value: app?.id ?? '',
       options: [{ value: '', label: 'All apps' }, ...apps.map(row => ({ value: row.id, label: row.name }))], set: id => { setFilter(id); setNotice(''); } },
-    inspectionProjects.length > 0 && { kind: 'picker', name: 'Project config', called: 'Orca project', help: 'Also show the servers a project’s own MCP config adds.',
+    inspectionProjects.length > 0 && { kind: 'picker', name: 'Project config', called: 'Orca project', help: 'Its own servers too',
       value: inspectedProject?.id ?? '', options: [{ value: '', label: 'None' }, ...inspectionProjects.map(project => ({ value: project.id, label: branch(project) }))], set: setWorkspaceChoice },
     ...(registrationApp ? visibleApps.filter(row => row.registrationProjects?.length) : []).map((row): SettingRow => {
       const project = projects.get(row.id);
@@ -448,7 +448,7 @@ export function McpSettings({ registrationApp, onCodexToolsVisibility }: {
         options: [{ value: '', label: 'None' }, ...(row.registrationProjects ?? []).map(option => ({ value: option.id, label: branch(option) }))],
         set: id => { setProjectChoices({ ...projectChoices, [row.id]: id }); setNotice(''); setError(''); } };
     }),
-    showCodexTools && { kind: 'action', name: 'Codex tools', help: 'Starts Codex’s configured MCP servers to list their tools.', verb: 'List', off: busy, run: async () => {
+    showCodexTools && { kind: 'action', name: 'Codex tools', help: 'Starts Codex’s servers to list them', verb: 'List', off: busy, run: async () => {
       setBusy(true); setError(''); setNotice('');
       try { await load(true); } finally { setBusy(false); }
     } },
@@ -460,12 +460,11 @@ export function McpSettings({ registrationApp, onCodexToolsVisibility }: {
   ];
   return <>
     <SettingsGroups groups={[!registrationApp && { title: 'Default tool selection', userOnly: true, rows: [
-      { kind: 'actions', name: 'Default tools', help: `What an app uses when it has no selection of its own. Now: ${defaultLabel}.`, actions: [
+      { kind: 'actions', name: 'Default tools', help: `Now: ${defaultLabel}`, actions: [
         named && { verb: 'Use all tools', off: busy, run: () => void save({ default: { mode: 'all' } }) },
         { verb: named ? 'Update named set' : 'Save a named set', off: busy, run: () => setName(name === null ? named ? defaultLabel : '' : null) },
       ] },
-      name !== null && { kind: 'own', id: 'name', piece: <SettingsRow label="Set name" htmlFor="fm-mcp-set-name"
-        description="Saves the current selections in apps Fire can manage." onSubmit={event => {
+      name !== null && { kind: 'own', id: 'name', piece: <SettingsRow label="Set name" htmlFor="fm-mcp-set-name" onSubmit={event => {
           event.preventDefault();
           if (!busy && name.trim()) void save({ default: { mode: 'set', name: name.trim(), tools: defaultSnapshot(servers, apps, preferences) } });
         }}><SettingsControls>
@@ -473,12 +472,12 @@ export function McpSettings({ registrationApp, onCodexToolsVisibility }: {
         <SettingsButton type="submit" disabled={busy || !name.trim()}>Save</SettingsButton>
       </SettingsControls></SettingsRow> },
     ] }]} />
-    <SettingsPage title={registrationApp ? 'Server registrations' : 'MCP servers'} description="Most used first in transcripts loaded by Fire." humanOnly card>
+    <SettingsPage title={registrationApp ? 'Server registrations' : 'MCP servers'} description="Most used first" humanOnly card>
       <SettingsRows rows={filters} />
       {inspectedProject && <McpProjectConfigs key={`${inspectedProject.id}:${inspectionApps}`} workspace={inspectedProject.id}
         apps={inspectionApps} revision={configRevision} />}
       {visibleApps.some(row => row.incomplete) && <SettingsNote>{visibleApps.filter(row => row.incomplete)
-        .map(row => row.incompleteReason ? `${row.name}: ${row.incompleteReason}.` : `${row.name}: some configurations or workspaces couldn’t be read.`).join(' ')}</SettingsNote>}
+        .map(row => row.incompleteReason ? `${row.name}: ${row.incompleteReason}.` : `${row.name}: some settings didn’t load`).join(' ')}</SettingsNote>}
       {error && <SettingsNote tone="error">{error}</SettingsNote>}
       {rows.length ? <div className="fm-mcp-servers" data-registration={!!registrationApp || undefined}
         style={{ '--mcp-app-count': registrationApp ? visibleApps.length : apps.length } as CSSProperties}>
@@ -492,7 +491,7 @@ export function McpSettings({ registrationApp, onCodexToolsVisibility }: {
             if (next.has(group.id)) next.delete(group.id); else next.add(group.id);
             return next;
           })} />)}
-      </div> : <SettingsNote>{app ? 'No MCP servers found for ' + app.name + '.' : 'No MCP servers found.'}</SettingsNote>}
+      </div> : <SettingsNote>{app ? 'No servers for ' + app.name + '.' : 'No servers'}</SettingsNote>}
     </SettingsPage>
     {pending && <ActionConfirm pending={pending} destructive={pending.registration.remove === true}
       portal={pending.trigger.closest('dialog') ?? undefined} onClose={() => setPending(null)} onConfirm={() => {

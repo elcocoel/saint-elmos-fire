@@ -9,7 +9,7 @@
   "history": "chats.copilotTimeline",
   "states": {
     "select": "Select a session to view its timeline.",
-    "empty": "No messages in this session.",
+    "empty": "No messages",
     "loading": "Loading timeline…",
     "disconnected": "Timeline is unavailable. Check the Copilot connection.",
     "earlierFailed": "Couldn’t load earlier messages.",

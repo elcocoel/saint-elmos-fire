@@ -44,6 +44,9 @@ export type StatusBarCopy = Readonly<{
   dictationInstruction: string;
   dictationReviewInstruction: string;
   voiceIdentityDockLabel: string;
+  /** Voice ID heard speech and refused it all; and the way to turn it off right there. */
+  voiceIdentityRefused: string;
+  voiceIdentityOffAction: string;
 }>;
 
 export type StatusBarCopyKey = keyof StatusBarCopy;
@@ -78,6 +81,8 @@ const STATUS_BAR_COPY_LABELS: Readonly<Record<StatusBarCopyKey, string>> = Objec
   dictationInstruction: 'Input instruction · dictation',
   dictationReviewInstruction: 'Input instruction · dictation review',
   voiceIdentityDockLabel: 'Voice identity · dock label',
+  voiceIdentityRefused: 'Voice identity · refused',
+  voiceIdentityOffAction: 'Voice identity · turn off action',
 });
 
 export const LEGACY_STATUS_BAR_COPY: StatusBarCopy = Object.freeze({
@@ -110,6 +115,8 @@ export const LEGACY_STATUS_BAR_COPY: StatusBarCopy = Object.freeze({
   dictationInstruction: 'Speak to dictate',
   dictationReviewInstruction: 'Review and send',
   voiceIdentityDockLabel: 'ID',
+  voiceIdentityRefused: 'Unknown voice',
+  voiceIdentityOffAction: 'Turn off ID',
 });
 
 export const CANDIDATE_V2_STATUS_BAR_COPY: StatusBarCopy = Object.freeze({
@@ -273,6 +280,7 @@ export type OperatingStatusCopyInput = Readonly<{
   dictationPreview: string | null;
   pushToTalkPresentation: PushToTalkPresentationState;
   voiceIdentityActive: boolean;
+  voiceIdentityRefused?: boolean;
   /** Actual playback owns speaking presentation; this fact owns only Stop audio. */
   audioInterruptible?: boolean;
   floorActive: boolean;
@@ -329,6 +337,9 @@ export function resolveOperatingStatusCopy(
   }
   if (awaitingAnnouncement) {
     return Object.freeze({ announcement: awaitingAnnouncement, instruction: '', action: '' });
+  }
+  if (input.voiceIdentityRefused && (input.voiceMode !== 'push-to-talk' || input.pushToTalkPresentation === 'ready')) {
+    return Object.freeze({ announcement: copy.voiceIdentityRefused, instruction: '', action: copy.voiceIdentityOffAction });
   }
   if (input.voiceMode === 'push-to-talk') {
     switch (input.pushToTalkPresentation) {

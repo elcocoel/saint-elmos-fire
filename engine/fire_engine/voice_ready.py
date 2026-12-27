@@ -131,7 +131,7 @@ def answer(pipeline: str | None, language: str | None = None, *, manager=None,
     if out["state"] == "ready":
         ok, reason = opens(ears, voice)
         if not ok:  # its files and checks are here, and this machine won't start it (yet): never "ready" on files alone
-            checking = bool(reason) and reason.endswith("is being checked on this machine.")
+            checking = bool(reason) and reason.endswith("is being checked")
             out.update(state="checking" if checking else "failed", error=None if checking else reason)
     if out["state"] == "ready":
         others = [row for row in listed if row["id"] not in needed and row["state"] != "ready" and not here(row["id"])]

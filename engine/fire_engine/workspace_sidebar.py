@@ -269,7 +269,7 @@ class WorkspaceSidebar:
         row = await self._worktree(workspace)
         if not row:
             # Keep the selector validation narrow, including for hosts with older folder listings.
-            raise LookupError("This workspace is no longer available.")
+            raise LookupError("This workspace is gone")
         if folder := _folder_id(row):
             if field == "name":
                 if not str(value).strip():
@@ -286,7 +286,7 @@ class WorkspaceSidebar:
     async def activate(self, workspace: str, allowed: set[str] | None) -> dict:
         row = await self._worktree(workspace)
         if not row:
-            raise LookupError("This workspace is no longer available.")
+            raise LookupError("This workspace is gone")
         selector = _selector(row)
         snapshot = await self.result("session.tabs.list", {"worktree": selector})
         chats = [tab for tab in snapshot.get("tabs") or [] if tab.get("type") == "agent-session"
@@ -312,7 +312,7 @@ class WorkspaceSidebar:
         rows = (await self.result("worktree.list", {})).get("worktrees") or []
         known = {row["id"]: row for row in rows}
         if len(set(ordered)) != len(ordered) or any(key not in known for key in ordered):
-            raise ValueError("The workspace order has changed. Try again.")
+            raise ValueError("The order changed. Try again")
         await self.result("worktree.persistSortOrder",
                           {"orderedIds": ordered, "hostIds": [known[key].get("hostId") or "local" for key in ordered]})
         return {"ok": True}
@@ -378,14 +378,14 @@ def mount(app) -> None:
         """What Fire's organizer reads to draw Orca's sidebar as Orca orders it (OrcaChat.organizer_reads): reads only.
         Each answer carries its ``version``; asked again with it, an unchanged answer is only ``{version, same}``."""
         if orca_live.hub() is None:
-            return JSONResponse({"error": "The workspace connection is unavailable."}, status_code=503)
+            return JSONResponse({"error": "Orca isn’t connected"}, status_code=503)
         lane = app.state.lane
         if lane.allowed is not None:
             return JSONResponse({"error": "This door shows its own chats, not Orca's sidebar."}, status_code=403)
         try:
             reads = await lane._chat.organizer_reads()
         except (OrcaUnavailable, OrcaCallError) as exc:
-            return JSONResponse({"error": str(exc) or "Orca could not answer."}, status_code=503)
+            return JSONResponse({"error": str(exc) or "Orca didn’t answer"}, status_code=503)
         body = json.dumps(reads, sort_keys=True, separators=(",", ":"), default=str)
         current = hashlib.sha256(body.encode()).hexdigest()[:20]
         if version == current:
@@ -395,7 +395,7 @@ def mount(app) -> None:
     @app.post("/api/orca/sidebar/{action}")
     async def sidebar(action: str, request: Request):
         if orca_live.hub() is None:
-            return JSONResponse({"error": "The workspace connection is unavailable."}, status_code=503)
+            return JSONResponse({"error": "Orca isn’t connected"}, status_code=503)
         if "authorization" in request.headers:
             return JSONResponse({"error": "Workspace writes require the Fire window."}, status_code=403)
         lane = app.state.lane
@@ -438,7 +438,7 @@ def mount(app) -> None:
         except ValueError as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
         except (OrcaUnavailable, OrcaCallError):
-            return JSONResponse({"error": "Orca could not apply the workspace change."}, status_code=503)
+            return JSONResponse({"error": "Not changed"}, status_code=503)
         finally:
             if action in ("activate", "workspace", "read", "reorder", "project", "agent-activity"):
                 invalidate()

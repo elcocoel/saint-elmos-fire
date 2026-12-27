@@ -9,5 +9,5 @@
     {"id":"path","label":"Source file","kind":"text","field":"path","mark":true}]},
   "actions":[],
   "states":{"empty":"No skills found.","noMatches":"No matching skills.","loading":"Loading skills…",
-    "unavailable":"Claude Code skills are unavailable.","previewEmpty":"No additional skill details.","actionFailed":"The skill action failed."}
+    "unavailable":"Didn’t load","previewEmpty":"No additional skill details.","actionFailed":"The skill action failed."}
 }

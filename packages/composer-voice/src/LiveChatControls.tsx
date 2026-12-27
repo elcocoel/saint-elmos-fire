@@ -14,10 +14,11 @@ import { appNameOf } from '@elmo/orca-client/homes';
 import type { LiveJournal, LiveSlashCommand, LiveStatus } from '@elmo/orca-client/orca-live';
 import { OrcaQuestionCard } from '@elmo/transcript/orca/components/native-chat/prompts/OrcaQuestionCard';
 import { OrcaNoticeRow } from '@elmo/transcript/orca/components/native-chat/OrcaNoticeRow';
-import { TranscriptBox } from '@elmo/transcript/orca/components/native-chat/TranscriptBox';
+import { RequestActions, RequestButton, RequestNote, RequestText, TranscriptRequestCard } from '@elmo/transcript/orca/components/native-chat/prompts/RequestCard';
 import { NoticeLine } from '@elmo/ui/NoticeLine';
 import { useDismiss } from '@elmo/ui/dismiss';
-import { Popover, usePopover } from '@elmo/ui/orca/components/native-chat/NativeChatPopover';
+import { COMPOSER_MENU_WIDTH, ComposerMenu } from '@elmo/ui/ComposerMenu';
+import { usePopover } from '@elmo/ui/orca/components/native-chat/NativeChatPopover';
 import type { FloorViewModel } from './ChatFloor';
 import { useSelectedDraft } from './draft-store';
 import { interactionSend } from '@elmo/orca-chat/generated/chat.js';
@@ -26,7 +27,7 @@ export function cancelRequest(chat: string, request: LiveRequest) {
   return async () => {
     const result = await chatAction<{ cancelled: boolean }>(chat,
       `requests/${encodeURIComponent(request.itemId)}/cancel`, { expectedRevision: request.revision });
-    if (!result.cancelled) throw new Error(`${appNameOf(chat)} did not cancel this request.`);
+    if (!result.cancelled) throw new Error(`${appNameOf(chat)} didn’t cancel this`);
   };
 }
 
@@ -61,10 +62,10 @@ export function ChatConfirmation({ title, children, action, pending, disabled, c
     onCancel={(event) => { event.preventDefault(); if (!pending) close(); }}>
     <h2>{title}</h2>
     <div>{children}</div>
-    <div className="fm-approval-actions">
-      <button type="button" className="fm-approval-button" disabled={pending} onClick={close}>Cancel</button>
-      <button type="button" className="fm-approval-button" data-primary="true" disabled={pending || disabled} onClick={confirm}>{action}</button>
-    </div>
+    <RequestActions>
+      <RequestButton disabled={pending} onClick={close}>Cancel</RequestButton>
+      <RequestButton primary disabled={pending || disabled} onClick={confirm}>{action}</RequestButton>
+    </RequestActions>
   </dialog>;
 }
 
@@ -82,10 +83,13 @@ const LOCAL_COMMANDS: readonly LiveSlashCommand[] = [
   { name: 'goal', kind: 'command', description: 'Set a goal for this conversation', argumentHint: '<objective>' },
 ];
 
-/** A draft that is a slash command being typed (`/`, `/pla`): the only words the slash menu acts on. */
-const SLASH_TYPED = /^\/[\w-]*$/;
-const PROMPT_TYPED = /^\/[^\s/]*$/u;
+/** A draft that is a slash command being typed (`/`, `/pla`, `/plugin:ski`): the only words the slash menu acts on. A space
+ *  closes it, as in Orca (LEADING_SLASH_TRIGGER, native-chat-picker-triggers.ts), also in a name of several words. */
+const SLASH_TYPED = /^\/\S*$/u;
+/** In an Orca chat `/skill:` opens the workspace's skills instead (files' FileMentions.tsx). */
+const ORCA_TYPED = /^\/(?!skill:)\S*$/u;
 
+/** The one matching rule, for every chat: the letters in their order, in any case (ranked below: whole, start, middle, scattered). */
 function matchesPrompt(name: string, query: string) {
   let position = 0;
   const lower = name.toLowerCase();
@@ -113,12 +117,12 @@ export function LiveComposer({ chat, journal, promptHome, vm, options, render, o
   const [error, setError] = useState<string | null>(null);
   const [clear, setClear] = useState<((confirmed: boolean) => void) | null>(null);
   const anchor = useRef<HTMLElement | null>(null);
-  const popover = usePopover(anchor, 'start', 360, { refocus: false });
+  const popover = usePopover(anchor, 'start', COMPOSER_MENU_WIDTH, { refocus: false });
   const marker = useRef<HTMLSpanElement>(null);
   const confirmClear = useRef<((confirmed: boolean) => void) | null>(null);
   useEffect(() => () => confirmClear.current?.(false), []);
   // The slash menu reads the words only while they are a command being typed, so other keystrokes don't render it.
-  const pattern = promptHome ? PROMPT_TYPED : SLASH_TYPED;
+  const pattern = promptHome ? SLASH_TYPED : ORCA_TYPED;
   const value = useSelectedDraft(vm, (draft) => pattern.test(draft.value) ? draft.value : '');
   const prefix = value.startsWith('/') ? value.slice(1).toLowerCase() : undefined;
   const source = journal?.commands ?? commands;
@@ -130,9 +134,9 @@ export function LiveComposer({ chat, journal, promptHome, vm, options, render, o
   const local = LOCAL_COMMANDS.filter((entry) => entry.name === 'goal' ? options?.threadGoal !== undefined
     : options?.conversationCommands?.includes(entry.name as 'clear' | 'compact'));
   const entries = prefix === undefined || closedFor === value ? [] : [...modes, ...local, ...source]
-    .filter((entry, i, rows) => (promptHome ? matchesPrompt(entry.name, prefix) : entry.name.startsWith(prefix))
+    .filter((entry, i, rows) => matchesPrompt(entry.name, prefix)
       && rows.findIndex((row) => row.name === entry.name) === i);
-  if (promptHome && prefix) {
+  if (prefix) {
     const rank = (name: string) => name === prefix ? 0 : name.startsWith(prefix) ? 1 : name.includes(prefix) ? 2 : 3;
     entries.sort((a, b) => rank(a.name.toLowerCase()) - rank(b.name.toLowerCase()));
   }
@@ -144,7 +148,7 @@ export function LiveComposer({ chat, journal, promptHome, vm, options, render, o
     const read = chatAction<{ commands?: LiveSlashCommand[] }>(chat, 'commands', undefined, controller.signal);
     if (promptHome) { setCommands([]); setError(null); }
     read.then((data) => { if (!controller.signal.aborted) setCommands(data.commands ?? []); }, () => {
-      if (promptHome && !controller.signal.aborted) setError('Could not load prompts for this chat.');
+      if (promptHome && !controller.signal.aborted) setError('Prompts didn’t load');
     });
     return () => controller.abort();
   }, [chat, promptHome, prefix !== undefined, journal?.commands]);
@@ -152,6 +156,9 @@ export function LiveComposer({ chat, journal, promptHome, vm, options, render, o
   useEffect(() => {
     anchor.current = marker.current?.parentElement?.querySelector<HTMLElement>('.se-text-composer-widget') ?? null;
   }, []);
+
+  // Other words, another list: the first row, the best match, is the chosen one.
+  useEffect(() => setSelection(0), [value]);
 
   useEffect(() => {
     popover.setOpen(active !== undefined);
@@ -161,7 +168,7 @@ export function LiveComposer({ chat, journal, promptHome, vm, options, render, o
     if (settings.pending) return false;
     setError(null);
     const accepted = await settings.set('interactionMode', mode);
-    if (!accepted) setError(`${appNameOf(chat)} did not change the interaction mode.`);
+    if (!accepted) setError(`${appNameOf(chat)} didn’t change the mode`);
     return accepted;
   }
 
@@ -210,7 +217,7 @@ export function LiveComposer({ chat, journal, promptHome, vm, options, render, o
     // confirmed, then sends the prompt with its attachments. A command alone sends no message, so attachments refuse.
     const interaction = interactionSend(agent, text, supportsPlan);
     if (interaction?.prompt === null && attachments?.length) {
-      setError('Remove attachments before using a chat-session command.');
+      setError('Remove the attachments first');
       return false;
     }
     if (interaction) {
@@ -220,7 +227,7 @@ export function LiveComposer({ chat, journal, promptHome, vm, options, render, o
     const command = !attachments?.length ? localCommand(text) : null;
     if (!command || !local.some((entry) => entry.name === command.name)) return send(text, attachments);
     if (command.name === 'compact' && command.argument && !options?.compactInstructions) {
-      setError('This chat does not take instructions for /compact.');
+      setError('/compact takes no words here');
       return false;
     }
     setError(null);
@@ -233,7 +240,7 @@ export function LiveComposer({ chat, journal, promptHome, vm, options, render, o
       }
       if (command.name === 'goal') {
         if (!command.argument) {
-          setError('Enter an objective after /goal.');
+          setError('Add the goal after /goal');
           return false;
         }
         const action = command.argument.toLowerCase();
@@ -252,7 +259,7 @@ export function LiveComposer({ chat, journal, promptHome, vm, options, render, o
       }
       return true;
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Orca did not complete the command.');
+      setError(error instanceof Error ? error.message : 'That didn’t work');
       return false;
     }
   };
@@ -261,13 +268,10 @@ export function LiveComposer({ chat, journal, promptHome, vm, options, render, o
     {error && <NoticeLine tone="error" className="fm-attention-line" onClose={() => setError(null)}>{error}</NoticeLine>}
     {render({ ...vm, sendMessage: wrap(vm.sendMessage), steerMessage: wrap(vm.steerMessage) })}
     <span hidden ref={marker} />
-    {popover.open && entries.length > 0 && <Popover place={popover.place} panel={popover.panel}
-      label="Slash commands" className="fm-chat-commands">
-      {entries.map((entry) => <button type="button" key={entry.name} aria-current={entry === active || undefined}
-        onMouseDown={(event) => event.preventDefault()} onClick={() => choose(entry)}>
-        <code>/{entry.name}</code><span>{entry.sourceTag && `[${entry.sourceTag}] `}{entry.description}</span>
-      </button>)}
-    </Popover>}
+    {popover.open && entries.length > 0 && <ComposerMenu place={popover.place} panel={popover.panel} label="Slash commands"
+      field={anchor.current?.querySelector('textarea') ?? null} chosen={entries.indexOf(active!)} onChoose={(index) => choose(entries[index]!)}
+      rows={entries.map((entry) => ({ key: entry.name, name: `/${entry.name}`,
+        detail: [entry.sourceTag && `[${entry.sourceTag}]`, entry.description].filter(Boolean).join(' ') }))} />}
     {clear && <ChatConfirmation title="Clear conversation?" action="Clear" pending={false}
       close={() => clear(false)} confirm={() => clear(true)}>Clear this conversation’s context?</ChatConfirmation>}
   </>;
@@ -286,26 +290,21 @@ export function LiveGoal({ chat, items, options }: { chat: string; items: readon
     setPending(true);
     setError(null);
     try { await chatAction(chat, 'goal', { change }); }
-    catch { setError('Orca did not change the goal.'); }
+    catch { setError('Goal not changed'); }
     finally { setPending(false); }
   }
   const canPause = goal.status === 'active';
   const canResume = goal.status === 'paused' || goal.status === 'blocked' || goal.status === 'usageLimited';
-  return <TranscriptBox>
-    <div className="fm-agent-card fm-approval-card" aria-label="Thread goal">
-      <div className="fm-agent-card-head"><p className="fm-approval-title">Goal</p></div>
-      <div className="fm-agent-card-body fm-approval-body">
-        <p className="fm-approval-title">{goal.objective}</p>
-        {error && <p className="fm-approval-note" role="alert">{error}</p>}
-        <div className="fm-approval-actions">
-          {options?.threadGoal && (canPause || canResume) && <button type="button" className="fm-approval-button" disabled={pending}
-            onClick={() => void change({ kind: 'status', status: canPause ? 'paused' : 'active' })}>{canPause ? 'Pause' : 'Resume'}</button>}
-          {options?.threadGoal && <button type="button" className="fm-approval-button" disabled={pending}
-            onClick={() => void change({ kind: 'clear' })}>Clear goal</button>}
-        </div>
-      </div>
-    </div>
-  </TranscriptBox>;
+  return <TranscriptRequestCard title="Goal" aria-label="Thread goal" answers={<>
+    {error && <RequestNote alert>{error}</RequestNote>}
+    <RequestActions>
+      {options?.threadGoal && (canPause || canResume) && <RequestButton disabled={pending}
+        onClick={() => void change({ kind: 'status', status: canPause ? 'paused' : 'active' })}>{canPause ? 'Pause' : 'Resume'}</RequestButton>}
+      {options?.threadGoal && <RequestButton disabled={pending} onClick={() => void change({ kind: 'clear' })}>Clear goal</RequestButton>}
+    </RequestActions>
+  </>}>
+    <RequestText>{goal.objective}</RequestText>
+  </TranscriptRequestCard>;
 }
 
 export function LiveRecovery({ chat, usage }: { chat: string; usage?: LiveStatus['usageLimitContinue'] }) {
@@ -314,20 +313,20 @@ export function LiveRecovery({ chat, usage }: { chat: string; usage?: LiveStatus
   if (!usage || usage.state === 'off') return null;
   const scheduled = usage.state === 'scheduled';
   return <OrcaNoticeRow notice={{ look: 'line', tone: null, text: scheduled
-    ? `Orca will continue at ${new Date(usage.resetsAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`
-    : usage.state === 'cancelled' ? 'Scheduled continuation cancelled.' : 'Orca could not continue after the usage limit.' }}
-    actions={scheduled ? <button type="button" className="fm-approval-button" disabled={pending}
+    ? `Continues at ${new Date(usage.resetsAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+    : usage.state === 'cancelled' ? 'Won’t continue' : 'Didn’t continue after the usage limit' }}
+    actions={scheduled ? <RequestButton disabled={pending}
       onClick={async () => {
         setPending(true);
         setError(null);
         try {
           await chatAction(chat, 'cancel-usage-continuation', { turnItemId: usage.turnItemId, resetsAt: usage.resetsAt });
         } catch {
-          setError('Orca did not cancel the continuation.');
+          setError('Not cancelled');
         } finally {
           setPending(false);
         }
-      }}>Don’t continue</button> : null}
+      }}>Don’t continue</RequestButton> : null}
     actionError={error} />;
 }
 
@@ -362,11 +361,11 @@ export function LiveRestartOffer({ connected, runtimeId }: { connected: boolean;
       setShown(false);
       if (action === 'continue') {
         const continued = value.continued?.filter((row) => row.outcome === 'continued').length ?? 0;
-        notify?.(continued === ids.length ? 'Chats continued.'
-          : continued ? `${continued} of ${ids.length} chats continued.` : 'Orca could not confirm that the selected chats continued.');
+        notify?.(continued === ids.length ? 'Chats continued'
+          : continued ? `${continued} of ${ids.length} chats continued` : 'The chats may not have continued');
       }
     } catch {
-      notify?.('Orca did not complete the restart action.');
+      notify?.('That didn’t work');
     } finally {
       setPending(false);
     }
@@ -396,7 +395,7 @@ export function LiveRestartOffer({ connected, runtimeId }: { connected: boolean;
             }} />
           <span>{row.latestPrompt || 'Interrupted chat'}</span>
         </label>)}
-        <button type="button" className="fm-approval-button" disabled={pending} onClick={() => void act('dismiss')}>Dismiss all</button>
+        <RequestButton disabled={pending} onClick={() => void act('dismiss')}>Dismiss all</RequestButton>
       </div>
     </ChatConfirmation>}
   </>;

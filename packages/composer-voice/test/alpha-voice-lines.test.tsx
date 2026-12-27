@@ -52,8 +52,8 @@ test('each card has its name, its memory, and its state or its download; the mem
 });
 
 test('a machine with memory to spare has no note, and a running download has its progress and Cancel', async () => {
-  assert.doesNotMatch((await render(data(), [], 'well')).said[1]!, /slower/, 'the engine’s rating decides, not its memory note');
-  assert.match((await render(data({ memoryNote: null }))).said[1]!, /slower/, '12 to 14 GB: rated slowly, and without that note');
+  assert.doesNotMatch((await render(data(), [], 'well')).said[1]!, /Slow on this computer/, 'the engine’s rating decides, not its memory note');
+  assert.match((await render(data({ memoryNote: null }))).said[1]!, /Slow on this computer/, '12 to 14 GB: rated slowly, and without that note');
   const going = await render(data(), [{ id: 'chatterbox', state: 'downloading', bytesDone: 1, bytesTotal: 2 }]);
   assert.match(going.said[1]!, /Downloading, 1 of 3100 MB \(0%\)\|Cancel$/);
   act(() => going.buttons(going.cards[1]!)[1]!.props.onClick());
@@ -62,7 +62,7 @@ test('a machine with memory to spare has no note, and a running download has its
 
 test('a failed download says why in the card, with Copy, and no button stands in a button', async () => {
   const view = await render(data(), [{ id: 'chatterbox', state: 'failed', bytesDone: 0, bytesTotal: 2,
-    error: 'Fire can’t reach the internet. Check your connection, then press Retry.', errorDetails: 'gaierror', errorShort: 'No internet. Check your connection.' }]);
+    error: 'No internet', errorDetails: 'gaierror', errorShort: 'No internet. Check your connection.' }]);
   assert.match(view.said[1]!, /RAM\|No internet\. Check your connection\.\|Download · 3\.1 GB$/);
   const buttons = view.buttons(view.cards[1]!);
   assert.deepEqual(buttons.map((b) => b.props['aria-label'] ?? b.children.join('')), ['Better, 7.5 GB RAM', 'Copy error', 'Download · 3.1 GB']);
@@ -70,7 +70,7 @@ test('a failed download says why in the card, with Copy, and no button stands in
   const copied: string[] = [];
   Object.defineProperty(globalThis.navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => { copied.push(text); } } });
   await act(async () => { buttons[1]!.props.onClick(); });
-  assert.deepEqual(copied, ['Fire can’t reach the internet. Check your connection, then press Download.\n\ngaierror'], 'Copy takes the whole sentence');
+  assert.deepEqual(copied, ['No internet\n\ngaierror'], 'Copy takes the whole sentence');
 });
 
 test('where setup greys Better out, Voice settings does too, in setup’s words: it can’t be picked, and still be downloaded', async () => {

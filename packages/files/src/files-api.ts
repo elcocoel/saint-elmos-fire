@@ -46,7 +46,7 @@ function readQuery(owner: string, path: string) {
   return { base: workspace ? workspaceBase : readBase(owner), query };
 }
 /** What an action says with no chat to act through (no door-neutral open route yet). */
-export const NO_CHAT_ACTION = 'Only a file opened from a chat can be opened outside the viewer for now.';
+export const NO_CHAT_ACTION = 'Open it from a chat first';
 
 /** The engine's URL for a file's bytes; `version` makes a changed file a new URL (the browser's cache never serves an
  *  old one; the engine answers with no-cache anyway). `via`: the markdown file whose image this is, which names it
@@ -74,7 +74,7 @@ export async function statFile(sessionId: string, path: string, fetchImpl: typeo
   try {
     reply = await fetchImpl(`${base}/stat?${query}`);
   } catch {
-    return { error: 'Fire can’t reach its engine.', missing: false, status: 0 };
+    return { error: 'Fire isn’t answering', missing: false, status: 0 };
   }
   const body = (await reply.json().catch(() => ({}))) as Partial<FileFacts> & { ok?: boolean; error?: string };
   if (!reply.ok || !body.ok || typeof body.path !== 'string') {
@@ -105,7 +105,7 @@ export type FileAction = 'reveal' | 'default' | 'orca';
 export async function fileAction(sessionId: string, path: string, how: FileAction, line?: number | null, fetchImpl: typeof fetch = fetch): Promise<string | null> {
   if (!sessionId) return NO_CHAT_ACTION;
   const workspace = workspaceOfFileOwner(sessionId);
-  if (workspace && how === 'orca') return 'Open the workspace in Orca to use its editor.';
+  if (workspace && how === 'orca') return 'Open the workspace in Orca first';
   try {
     const endpoint = workspace ? `${workspaceBase}/open?${new URLSearchParams({workspace})}` : `${chatBase(sessionId)}/open`;
     const reply = await fetchImpl(endpoint, {
@@ -116,6 +116,6 @@ export async function fileAction(sessionId: string, path: string, how: FileActio
     const body = (await reply.json().catch(() => ({}))) as { ok?: boolean; error?: string };
     return reply.ok && body.ok ? null : body.error || `Couldn't open ${path}`;
   } catch {
-    return 'Fire can’t reach its engine.';
+    return 'Fire isn’t answering';
   }
 }

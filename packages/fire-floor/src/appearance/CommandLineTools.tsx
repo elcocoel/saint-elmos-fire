@@ -30,7 +30,7 @@ const commandStatus: Record<Command['state'], string> = {
 async function read<T>(url: string, options?: RequestInit): Promise<T> {
   const response = await fetch(url, options);
   const data = await response.json().catch(() => null);
-  if (!response.ok || !data) throw new Error(data?.message ?? data?.detail ?? 'Command-line tools unavailable');
+  if (!response.ok || !data) throw new Error(data?.message ?? data?.detail ?? 'Tools didn’t load');
   return data;
 }
 
@@ -87,7 +87,7 @@ export default function CommandLineTools({ app, setup }: { app: string; setup: (
     setError('');
     setNotice('');
     try { await operation(); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : 'Action unavailable'); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'That didn’t work'); }
     finally { setBusy(false); }
   }
 
@@ -124,7 +124,7 @@ export default function CommandLineTools({ app, setup }: { app: string; setup: (
           try {
             const result = await orca<SkillResult>('skills.executeBundledOrca', { request, planDigest: next.planDigest });
             if (result.skills.some(skill => skill.status !== 'ran' || skill.ops.some(op => ['changed', 'failed'].includes(op.status)))) {
-              throw new Error('CLI skill needs attention');
+              throw new Error('The skill needs attention');
             }
           } finally { await refreshSkill(); }
         } });
@@ -146,7 +146,7 @@ export default function CommandLineTools({ app, setup }: { app: string; setup: (
         (command.canRegister || command.managed) && { verb: commandAction, off: busy, run: event => register(event, command, removeCommand) },
       ] },
       command.id === 'orca' && { kind: 'actions', name: 'Agent skills',
-        help: `The CLI skill agents read · ${ops.length ? attention ? 'Needs attention' : changes.length ? 'Changes available' : 'Installed' : 'Unavailable'}`, actions: [
+        help: ops.length ? attention ? 'Needs attention' : changes.length ? 'Changes available' : 'Installed' : 'Not found', actions: [
           !!skillCommand && { verb: 'Copy command', off: busy, run: () => void run(() => copy(skillCommand)) },
           { verb: 'Re-check', off: busy, run: () => void run(() => refreshSkill()) },
           !!label && { verb: label, off: busy, run: event => void install(event) },

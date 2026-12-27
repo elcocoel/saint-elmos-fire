@@ -16,7 +16,7 @@ export function DevelopmentFolders({ paths, enabled, edit }: {
         destructive: false, onClose: () => setAdding(undefined),
         onConfirm: () => { if (enabled) edit(adding.paths, adding.trigger); setAdding(undefined); },
       }}>
-      <SettingsNote>Later code edits run without asking.</SettingsNote>
+      <SettingsNote>Later code changes run without asking.</SettingsNote>
       <SettingsList label="development folders" items={paths} enabled={enabled} empty="Path to a plugin folder" edit={(next, trigger) => {
         if (next.length > paths.length) setAdding({ paths: next, path: next.at(-1)!, trigger });
         else edit(next, trigger);

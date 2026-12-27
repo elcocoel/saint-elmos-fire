@@ -178,7 +178,7 @@ def main(shots: Path) -> int:
             page("fill", sel="[data-new-bot-purpose]", value="Runs the work and says what it needs.", blur=False)
             until(lambda: (page("text", sel="[data-new-bot-agent]") or "").strip() == LABELS["bots.new.chatDefault"], "Orca's agents are read")
             page("click", sel="[data-new-bot-agent]")
-            page("click", sel="[data-new-bot-agent-choice=codex]")
+            page("click", sel="[data-new-bot-agent-menu] .fm-agent-rail-tab[aria-label=Codex]")
             page("click", sel="[data-new-bot-agent]")
             page("click", sel="[data-new-bot-create]")
         bot = until(the_bot, "the bot and its Home Chat", 90)
@@ -310,7 +310,7 @@ def main(shots: Path) -> int:
             page("slow", url=reads, status=503)
             try:
                 page("click", sel=link)
-                until(lambda: "Couldn't read this item" in (page("text", sel=f"{group} {box}") or ""), "an item that can't be read says so")
+                until(lambda: "This didn’t load" in (page("text", sel=f"{group} {box}") or ""), "an item that can't be read says so")
                 page("shot", name="6-failed.png")
             finally:
                 page("slow", url=reads)

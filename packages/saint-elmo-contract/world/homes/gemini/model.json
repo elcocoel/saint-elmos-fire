@@ -10,6 +10,6 @@
   "actions": [{"id":"select","label":"Select model","command":"chats.setOption","slot":"choice",
     "target":{"kind":"reference","entity":"chat","field":"chat"},"when":[{"field":"editable","in":[true]}],
     "arguments":{"key":{"literal":"model"},"value":{"field":"model"}},"onResult":"refresh"}],
-  "states": {"empty":"No model reported for this session.","noMatches":"No matching models.","loading":"Loading models…",
-    "unavailable":"Gemini CLI could not load the model.","previewEmpty":"No model details.","actionFailed":"Gemini CLI could not change the model."}
+  "states": {"empty":"No model yet","noMatches":"No matching models.","loading":"Loading models…",
+    "unavailable":"Didn’t load","previewEmpty":"No model details.","actionFailed":"Gemini CLI could not change the model."}
 }

@@ -25,6 +25,7 @@ const raw = publicKey.export({format: 'der', type: 'spki'}).subarray(-32).toStri
 fs.mkdirSync(path.join(work, 'code'));
 fs.mkdirSync(path.join(work, 'node_modules'));
 fs.symlinkSync(path.dirname(require.resolve('tar/package.json')), path.join(work, 'node_modules/tar'));
+fs.copyFileSync(path.join(shell, 'said.cjs'), path.join(work, 'code/said.cjs'));
 fs.writeFileSync(path.join(work, 'code/payload.cjs'), fs.readFileSync(path.join(shell, 'payload.cjs'), 'utf8').replace(/'BzHR[^']+'/, `'${raw}'`));
 fs.copyFileSync(path.join(shell, 'app-update.cjs'), path.join(work, 'code/app-update.cjs'));
 const {AppUpdate, finish, Door, knock, readAnnouncement, installedAs, outsideAppImage, newer, GUID, LINE} = require(path.join(work, 'code/app-update.cjs'));
@@ -187,7 +188,7 @@ test('a press that can\'t go through leaves the old app, says why, and twice for
 });
 
 test('a password window the user closed is told apart from a refused password and from a system that can\'t ask', async () => {
-  const {update} = await installed();
+  const {update, logs} = await installed();
   const bin = path.join(work, 'polkit'), path_ = process.env.PATH;
   fs.mkdirSync(bin);
   const answers = (code: number, said: string) => fs.writeFileSync(path.join(bin, 'pkexec'), `#!/bin/sh\necho 'Error executing command as another user: ${said}' >&2\nexit ${code}\n`, {mode: 0o755});
@@ -202,6 +203,7 @@ test('a password window the user closed is told apart from a refused password an
     answers(127, 'No authentication agent found.'); assert.deepEqual(await press(), [LINE.noPassword, false]);
   } finally { process.env.PATH = path_; }
   assert.deepEqual(update.state.failures ?? {}, {}, 'none of them counts against the version');
+  assert.equal(logs.at(-1), 'App update: pkexec ended with 127: Error executing command as another user: No authentication agent found.');
 });
 
 test('a package that went in opens only once the new app answers here; otherwise the open one stays and the press opens the download', async () => {
@@ -270,7 +272,30 @@ test('the old app opening after an update means it didn\'t go through: counted a
   await fs.promises.writeFile(update.packageLog, '(Reading database ... 5%\r(Reading database ... done.\ndpkg: error processing');
   await update.save({updating: {from: '0.2.9', to: '0.3.0'}});
   await update.opened();
-  assert.match(String(logs), /the package manager said: \(Reading database \.\.\. done\.\ndpkg: error processing/);
+  assert.match(String(logs), /App update: 0\.3\.0 went in, but did not open, so 0\.2\.9 was put back\.,App update: the package manager said: \(Reading database \.\.\. done\.\ndpkg: error processing/, 'why, then the short end');
+  // The helper's own line is Fire's, wherever it stands in that log; without another's there is nothing the package manager said.
+  const own = 'App update: The new Fire showed no window: the old one goes back in.', why = 'App update: 0.3.0 went in, but did not open, so 0.2.9 was put back.';
+  for (const [text, lines] of [[`${own}\n`, [why, own]], [`Unpacking\n${own}\ndpkg: warning\n`, [why, own, 'App update: the package manager said: Unpacking\ndpkg: warning']]] as [string, string[]][]) {
+    logs.length = 0;
+    await fs.promises.writeFile(update.packageLog, text);
+    await update.save({updating: {from: '0.2.9', to: '0.3.0'}});
+    await update.opened();
+    assert.deepEqual(logs, lines);
+  }
+});
+
+test('the log keeps only the end of what another program said, where the reason is, and so does Copy', () => {
+  const {ending, details} = require(path.join(shell, 'said.cjs'));
+  // What rpm 6.1 says about the walk's broken file: six lines, 4,000 times over, then dnf's reason.
+  const noise = ['This', 'is', 'not', 'an', 'app.', 'Fire-arm64.rpm'].map(word => `error: open of ${word} failed: No such file or directory\n`).join('').repeat(4000);
+  const reason = 'Failed to load RPM "/opt/x.rpm": not a rpm';
+  const kept = ending(noise + reason + '\n');
+  assert.deepEqual([kept.split('\n').length, kept.split('\n').at(-1)], [7, reason], 'each line once, the reason last');
+  assert.equal(ending('10%\r20%\rdone\r\nE: broken\n'), 'done\nE: broken', 'a counting line is what it ended on, Windows line ends too');
+  assert.ok(ending(('x'.repeat(900) + '\n').repeat(3) + 'y'.repeat(5000)).length <= 2000);
+  assert.equal(ending(undefined), '');
+  const copied = details('', `App update: pkexec ended with 1: ${kept}`, 'Fire 0.2.0', '/home/zoe');
+  assert.ok(copied.length < 1000 && copied.includes(reason));
 });
 
 test('how Fire was installed: another AppImage\'s variables don\'t count, and an unknown copy is left alone', async () => {
@@ -312,10 +337,15 @@ async function windows(installer: string, opens = true, guard = STANDS, limit?: 
   fs.writeFileSync(registry, '0.2.9');
   fs.writeFileSync(path.join(root, 'new.exe'), exe('0.3.0', opens), {mode: 0o755});
   fs.writeFileSync(path.join(bin, 'reg'), `#!/bin/sh
+case "$1$2" in
+query*RunOnce) [ -e '${once}' ]; exit ;;
+esac
 case "$1" in
 query) [ -s '${registry}' ] && echo "    DisplayVersion    REG_SZ    $(cat '${registry}')" ;;
 add) echo "$6" > '${once}' ;; delete) rm -f '${once}' ;; export) cp '${registry}' "$3" ;; import) cp "$2" '${registry}' ;;
 esac\n`, {mode: 0o755});
+  // Which Fires run from the program's file: none, unless a test says so.
+  fs.writeFileSync(path.join(bin, 'powershell'), `#!/bin/sh\necho "$FIRE_PROGRAM" >> '${root}/ended'; [ ! -e '${root}/open' ] || { rm '${root}/open'; echo 4242; }\n`, {mode: 0o755});
   const path_ = process.env.PATH, logs: string[] = [];
   process.env.PATH = `${bin}:${path_}`;
   // 'not an app': the system refuses to start it.
@@ -408,7 +438,7 @@ test('Windows: the open app goes on until the installing window stands, however 
     ['no window ever comes', 'exec sleep 30', 1000, /no window within 1 seconds/],
   ] as [string, string, number | undefined, RegExp][]) {
     const {update, refused, once, logs, took} = await windows(INSTALLS, true, guard, limit) as unknown as {update: any, refused: any, once: string | null, logs: string[], took: number};
-    assert.equal(refused?.message, 'The update didn’t go through. Fire is as it was.', name);
+    assert.equal(refused?.message, 'The update didn’t go through', name);
     assert.equal(refused.stopped, true, name);
     assert.match(String(logs), log, name);
     assert.ok(took < 10000, name);
@@ -517,9 +547,92 @@ test('Windows: a Fire started during the update finds the installing window and 
     await asked.hold();
     assert.equal(await knock(cut.data), true);
     await cut.finish(true, asked);
-    await new Promise(next => setTimeout(next, 300));
     assert.deepEqual([cut.now(), cut.launched()], [OLD_BACK, ['0.2.9']]);
   } finally { cut.end(); }
+});
+
+test('Windows: a Fire that runs from the half-made files during the recovery is ended, and Fire opens at the end', async () => {
+  for (const [name, code, tries, open, launched] of [
+    ['it stays: it is ended', 'EPERM', 12, true, ['0.2.9']], ['it closes by itself', 'EPERM', 3, false, []],
+    ['it has just closed, the file is still held', 'EBUSY', 3, false, ['0.2.9']], ['something else than Fire', 'EPERM', 12, false, []],
+  ] as [string, string, number, boolean, string[]][]) {
+    const fire = await windows(INSTALLS), root = path.dirname(fire.data), copy = fs.promises.copyFile;
+    if (open) fs.writeFileSync(path.join(root, 'open'), '');
+    let held = tries;
+    fs.promises.copyFile = async (...args: Parameters<typeof copy>) => { if (held-- > 0) throw Object.assign(Error(code + ': copyfile'), {code}); return copy(...args); };
+    try {
+      await fire.finish(true);
+      assert.deepEqual([fire.now(), fire.launched()], [OLD_BACK, launched], `${name}: ${fire.logs}`);
+      const ended = path.join(root, 'ended');
+      if (tries < 10) assert.equal(fs.existsSync(ended), false, 'PowerShell takes half a minute on a slow machine');
+      else assert.equal(fs.readFileSync(ended, 'utf8').split('\n')[0], fire.update.program, 'only what runs from this file');
+    } finally { fs.promises.copyFile = copy; fire.end(); }
+  }
+});
+
+test('Windows: a Fire started after a power cut before the installing copy starts that copy, or waits for the one Windows started', async () => {
+  const guard = `echo "$@" >> ../../../guards; ${STANDS}`;
+  const again = (fire: any, version: string, program = fire.update.program) => new AppUpdate({data: fire.data, target: 'win-x64', version, resources: '/r', program, env: {}, args: [], platform: 'win32', feeds});
+  const guards = (fire: any) => fs.readFileSync(path.join(path.dirname(fire.data), 'guards'), 'utf8').trim().split('\n');
+  for (const windowsStarted of [false, true]) {
+    const fire = await windows(INSTALLS, true, guard), door = new Door(fire.data), once = path.join(path.dirname(fire.data), 'runonce');
+    try {
+      if (windowsStarted) fs.rmSync(once);
+      setTimeout(() => door.hold(), 700);  // the copy takes a moment
+      assert.equal(await again(fire, '0.3.0').recovers(), true, 'this Fire closes');
+      assert.deepEqual([door.asked, fs.existsSync(once)], [true, false]);
+      assert.deepEqual(guards(fire), windowsStarted ? ['--finish-update'] : ['--finish-update', '--finish-update --signed-in'], 'one copy, never two');
+      await fire.finish(true, door);
+      assert.deepEqual([fire.now(), fire.launched()], [OLD_BACK, ['0.2.9']], String(fire.logs));
+      assert.equal(await again(fire, '0.2.9').recovers(), false, 'the old app is back: Fire opens');
+    } finally { await door.close(); fire.end(); }
+  }
+  // Windows' own copy never came, or was stopped too: this Fire starts one after its wait.
+  const alone = await windows(INSTALLS, true, guard), door = new Door(alone.data);
+  try {
+    fs.rmSync(path.join(path.dirname(alone.data), 'runonce'));
+    setTimeout(() => door.hold(), 1200);
+    assert.equal(await again(alone, '0.2.9').recovers(300), true);
+    assert.equal(guards(alone).length, 2);
+  } finally { await door.close(); alone.end(); }
+  // Nothing to put right: the installing copy opens a whole new app itself; no update; another Fire on the same data.
+  const whole = await windows(INSTALLS, true, guard);
+  try {
+    fs.writeFileSync(path.join(path.dirname(whole.data), 'registry'), '0.3.0');
+    assert.equal(await again(whole, '0.3.0').recovers(), false);
+    assert.equal(await again(whole, '0.2.9', '/elsewhere/Fire.exe').recovers(), false);
+    const linux = again(whole, '0.2.9');
+    linux.platform = 'linux';
+    assert.equal(await linux.recovers(), false);
+    assert.equal(guards(whole).length, 1);
+  } finally { whole.end(); }
+});
+
+test('Windows: after a failed update the updating window stands until the old Fire\'s is up; a Fire that closes before is opened once more', async () => {
+  const slow = await windows('exit 2');
+  try {
+    const previous = path.join(slow.update.dir, 'previous/FireUpdate.exe');
+    fs.writeFileSync(previous, fs.readFileSync(previous, 'utf8').replace(/^touch /m, 'sleep 2; touch '));
+    const from = Date.now();
+    await slow.finish();
+    assert.ok(Date.now() - from >= 2000 && fs.existsSync(path.join(slow.update.dir, 'opened')), 'it waited for the window');
+  } finally { slow.end(); }
+  // What the real old Fire does as its window is up, on both systems.
+  for (const platform of ['win32', 'linux']) {
+    const {update} = await installed();
+    update.platform = platform;
+    update.state = {updating: {from: update.version, to: '0.3.0'}};
+    fs.rmSync(update.marker, {force: true});
+    assert.equal(await update.opened(), LINE.stopped);
+    assert.ok(fs.existsSync(update.marker), platform);
+  }
+  const closes = await windows('exit 2');
+  try {
+    const previous = path.join(closes.update.dir, 'previous/FireUpdate.exe'), once = path.join(path.dirname(closes.data), 'closed-once');
+    fs.writeFileSync(previous, fs.readFileSync(previous, 'utf8').replace(/^touch /m, `[ -e '${once}' ] || { : > '${once}'; exit 1; }; touch `));
+    await closes.finish();
+    assert.deepEqual(closes.launched(), ['0.2.9', '0.2.9']);
+  } finally { closes.end(); }
 });
 
 // update-package.sh in Debian's own shell where there is one, on stand-in folders and stand-in package managers. The new
@@ -557,8 +670,9 @@ async function packaged({kind = 'deb', install = NEW_IN, dpkg = install, back = 
   fs.writeFileSync(own, 'a package');
   const sh = fs.existsSync('/bin/dash') ? '/bin/dash' : '/bin/sh', from = Date.now();
   let waited = false, stood = '';
+  let said = '';
   const code = await new Promise(done => {
-    const helper = execFile(sh, [script, kind, own, sha(Buffer.from('a package')), '0.3.0', opened], error => done(error ? error.code : 0));
+    const helper = execFile(sh, [script, kind, own, sha(Buffer.from('a package')), '0.3.0', opened], (error, _, log) => { said = log; done(error ? error.code : 0); });
     helper.stdout!.on('data', async word => {
       stood += word;
       await new Promise(next => setTimeout(next, 700));
@@ -567,7 +681,7 @@ async function packaged({kind = 'deb', install = NEW_IN, dpkg = install, back = 
     });
   });
   const read = (at: string) => fs.existsSync(at) ? fs.readFileSync(at, 'utf8') : '';
-  return {code, seconds: (Date.now() - from) / 1000, opt, root, waited, stood, version: () => read(version), listed: () => read(db).trim(), read: (name: string) => read(path.join(root, name)),
+  return {code, said, seconds: (Date.now() - from) / 1000, opt, root, waited, stood, version: () => read(version), listed: () => read(db).trim(), read: (name: string) => read(path.join(root, name)),
     outside: () => [read(outside), fs.existsSync(outside + '.only-new')], sandbox: () => fs.statSync(path.join(opt, 'Fire/chrome-sandbox')).mode & 0o7777};
 }
 /** What the helper leaves: the app's folder alone. */
@@ -600,6 +714,7 @@ test('a package that doesn\'t install, or whose Fire shows no window, leaves the
   for (const [name, how, told] of cases) {
     const at = await packaged(how);
     assert.deepEqual([at.code, at.version(), at.stood], [1, '0.2.9', told ? 'installed\n' : ''], name);
+    assert.equal(/^App update: The new Fire showed no window: the old one goes back in\.$/m.test(at.said), told, `${name}: said as Fire's own`);
     assert.deepEqual(left(at), CLEAN, name);
     assert.deepEqual(at.outside(), ['old menu entry', false], name);
     assert.equal(at.sandbox(), 0o4755, `${name}: Chromium's sandbox may still start as root`);
@@ -664,7 +779,10 @@ test('while the new app takes the old one\'s place: one window like the page\'s,
       const [w] = seen.windows;
       assert.equal(w.file, path.join(data, 'app-update/updating.html'), 'not the splash');
       assert.deepEqual([w.bar, w.bounds, w.title, w.shown, w.maximized], [null, Object.values(bounds), 'Fire', true, maximized]);
+      const place = maximized ? ['maximized'] : [], told = system === 'linux' ? ', told' : '';  // that mark is there from the start
+      assert.deepEqual(w.steps, (system === 'win32' ? ['drawn with its font', 'opacity 0', ...place, 'shown', 'opacity 1'] : ['drawn with its font', ...place, 'shown']).map(step => step + told), 'never without its words');
       assert.equal(seen.exited, true, system);
+      assert(seen.stood >= 295, `${system}: it goes 0.3 s after the next window stands, not at once (${seen.stood} ms)`);
       assert.equal(seen.menu, null, 'no menu bar, as on Fire\'s own window');
       assert(fs.existsSync(path.join(data, 'app-update/standing')), 'the app closes only now');
     } finally { fs.rmSync(root, {recursive: true, force: true}); }
@@ -678,9 +796,10 @@ test('a started Fire closes at once while an update is being installed; the old 
     const data = path.join(root, 'local/Fire');
     fs.mkdirSync(path.join(data, 'app-update'), {recursive: true});
     fs.mkdirSync(path.join(data, 'logs'));
-    const state = path.join(data, 'app-update/state.json'), updating = JSON.stringify({updating: {from: '0.2.0', to: '0.3.0'}});
+    const at = '2026-12-27T11:07:33.617Z', state = path.join(data, 'app-update/state.json'), updating = JSON.stringify({updating: {from: '0.2.0', to: '0.3.0'}});
     fs.writeFileSync(state, updating);
-    fs.writeFileSync(path.join(data, 'logs/engine.log'), 'App update: Putting the old app back\n');
+    fs.writeFileSync(path.join(data, 'logs/engine.log'), [`${at} App update: 0.2.5 did not go in or did not open, so 0.2.0 was put back.`, `${at} App update: The update didn’t go through`,
+      `${at} App update: the package manager said: one\n  two`, 'INFO:     127.0.0.1:1 - "GET /api/usage HTTP/1.1" 200 OK', '  File "x.py", line 1', ''].join('\n'));
     const start = (platform: string, env = {}) => new Promise<any>((done, fail) => execFile(process.execPath, [path.join(here, 'shell-fixture.cjs')], {encoding: 'utf8', timeout: 30000,
       env: {PATH: process.env.PATH!, HOME: root, SHELL_FIXTURE: platform, SHELL_ROOT: root, LOCALAPPDATA: path.join(root, 'local'), ...env}},
       (error, out) => error ? fail(error) : done(JSON.parse(out.trim().split('\n').at(-1)!))));
@@ -692,17 +811,53 @@ test('a started Fire closes at once while an update is being installed; the old 
     assert.deepEqual([second.exited, second.windows.length, forward], [true, 0, 1]);
     assert.equal(fs.readFileSync(state, 'utf8'), updating, 'the update goes on untouched');
     await door.close();
-    const line = 'The update didn’t go through. Fire is as it was.';
+    const line = 'The update didn’t go through';
     for (const [platform, env] of [['win32', {}], ['linux', {XDG_DATA_HOME: path.join(root, 'local'), XDG_STATE_HOME: path.join(root, 'state')}]] as [string, object][]) {
       fs.writeFileSync(state, updating);
       const {failed} = await start(platform, env);
       assert.deepEqual(failed.map((one: {error: string} | null) => one?.error ?? null), [line, line, null, null], platform);
-      assert.match(failed[0].errorDetails, /App update: The update didn’t go through[^]*Fire 0\.2\.0 with v1, /, platform);
-      if (platform === 'win32') assert.match(failed[0].errorDetails, /^App update: Putting the old app back/, 'the log only, without the sentence twice');
+      const lines = failed[0].errorDetails.split('\n').map((text: string) => text.replace(/^\S+Z /, ''));
+      assert.deepEqual(lines, [...(platform === 'win32' ? ['App update: the package manager said: one', '  two'] : []),
+        `App update: 0.3.0 ${platform === 'win32' ? 'did not go in or did not open' : 'went in, but did not open'}, so 0.2.0 was put back.`,
+        'App update: ' + line, lines.at(-1)], 'this update\'s own lines, not the engine\'s nor an earlier update\'s');
+      assert.match(lines.at(-1), /^Fire 0\.2\.0 with v1, /, platform);
     }
   } finally {
     if (before === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = before;
     fs.rmSync(root, {recursive: true, force: true});
+  }
+});
+
+test('Linux: the opened Fire says its window is up once the splash is drawn, not when it is only loaded', () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'fire-over-')));
+  try {
+    const data = path.join(root, 'local/Fire');
+    for (const folder of ['app-update', 'logs']) fs.mkdirSync(path.join(data, folder), {recursive: true});
+    fs.writeFileSync(path.join(data, 'app-update/state.json'), JSON.stringify({updating: {from: '0.1.0', to: '0.2.0'}}));
+    const out = execFileSync(process.execPath, [path.join(here, 'shell-fixture.cjs')], {encoding: 'utf8', timeout: 30000,
+      env: {PATH: process.env.PATH!, HOME: root, SHELL_FIXTURE: 'linux', SHELL_ROOT: root, SHELL_WAIT: '1000', XDG_DATA_HOME: path.join(root, 'local'), XDG_STATE_HOME: path.join(root, 'state')}});
+    const [w] = JSON.parse(out.trim().split('\n').at(-1)!).windows;
+    assert.deepEqual(w.steps, ['shown', 'drawn'], 'nothing told yet at either');
+    assert(fs.existsSync(path.join(data, 'app-update/opened')), 'told then');
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+});
+
+test('Windows: the updating window stays until the opened Fire has something drawn, and that one is at its place at once', () => {
+  for (const [standing, maximized] of [[true, false], [true, true], [false, false]]) {
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'fire-over-')));
+    try {
+      const data = path.join(root, 'local/Fire'), place = {bounds: {x: 120, y: 60, width: 1000, height: 700}, maximized};
+      for (const folder of ['app-update', 'shell', 'logs']) fs.mkdirSync(path.join(data, folder), {recursive: true});
+      fs.writeFileSync(path.join(data, 'app-update/state.json'), JSON.stringify({updating: {from: '0.2.0', to: '0.3.0'}}));
+      fs.writeFileSync(path.join(data, 'shell/windows.json'), JSON.stringify({version: 1, main: place, windows: []}));
+      if (standing) fs.writeFileSync(path.join(data, 'app-update/standing'), '');
+      const out = execFileSync(process.execPath, [path.join(here, 'shell-fixture.cjs')], {encoding: 'utf8', timeout: 30000,
+        env: {PATH: process.env.PATH!, HOME: root, SHELL_FIXTURE: 'win32', SHELL_ROOT: root, SHELL_WAIT: '1000', LOCALAPPDATA: path.join(root, 'local')}});
+      const [splash] = JSON.parse(out.trim().split('\n').at(-1)!).windows;
+      assert.equal(splash.show, !standing, 'any other start shows its window at once');
+      assert.deepEqual(splash.steps, standing ? ['opacity 0', ...(maximized ? ['maximized'] : []), 'shown', 'opacity 1'] : []);
+      assert(fs.existsSync(path.join(data, 'app-update/opened')), 'and then the updating window goes');
+    } finally { fs.rmSync(root, {recursive: true, force: true}); }
   }
 });
 

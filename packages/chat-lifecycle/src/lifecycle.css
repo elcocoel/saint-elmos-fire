@@ -163,10 +163,6 @@
   font: var(--type-item);
   resize: vertical;
 }
-/* the model list in the dialog: the composer popover's list (ModelChoiceList), framed by a hairline */
-.fm-newchat-models { overflow: visible; }
-.fm-newchat-models .fm-model-list { max-height: 12rem; }
-.fm-newchat-effort .fm-segmented { justify-content: flex-start; }
 .fm-newchat-prompt:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
 
 /* The hidden fold. Its chats keep running: drawn as the closed fold (quieter rows), the live dot

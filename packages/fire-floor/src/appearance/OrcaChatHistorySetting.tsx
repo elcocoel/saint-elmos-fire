@@ -66,7 +66,7 @@ export function OrcaChatHistorySetting() {
     }
   }
 
-  const description = supported ? CHAT_HISTORY_COPY.description : `Update Orca on ${host} to use this setting there.`;
+  const description = supported ? CHAT_HISTORY_COPY.description : `Update Orca on ${host} first`;
 
   return <SettingsPage title="" card>
     <SettingsRows rows={[{ kind: 'switch', name: CHAT_HISTORY_COPY.title, userOnly: true,

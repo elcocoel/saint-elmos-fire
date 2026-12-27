@@ -1,6 +1,6 @@
 // Rename by hand, the traditional way, as Orca does it. Orca @ ccd4592 renames a chat on its tab:
 // the tab menu's "Change Title" (a pencil) or a double-click opens the title as a field, text selected; Enter or a click
-// away keeps the name, Escape drops it; a blank name says "A chat name can't be empty" and sends nothing; a failure
+// away keeps the name, Escape drops it; a blank name says "Enter a name" and sends nothing; a failure
 // says "Couldn't rename this chat". Fire: the same row in the one chat menu (a pane tab's and a panel row's), the
 // field opening where the menu was asked for, the new name drawn at once and the app's own words when it says no.
 import assert from 'node:assert/strict';
@@ -186,7 +186,7 @@ test('a blank name says Orca\'s words and sends nothing; a refusal brings the ol
     open();
     act(() => field().props.onChange({ target: { value: '   ' } }));
     key(field(), 'Enter');
-    assert.deepEqual(toast(r), ["A chat name can't be empty"]);
+    assert.deepEqual(toast(r), ["Enter a name"]);
     assert.equal(textOf(r.root.findAll((n) => n.props['data-title-for'] === 'codex~t9')[0]), 'Kept');
     open();
     act(() => field().props.onChange({ target: { value: 'Wanted' } }));

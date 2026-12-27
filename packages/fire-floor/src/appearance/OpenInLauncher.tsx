@@ -22,6 +22,6 @@ export default function OpenInLauncher({ request, close }: {
   })) ?? [];
   return <PopupMenu key={config?.revision ?? 'loading'} anchor={request.anchor} point="bottom-end" label="Open In Apps"
     close={close} items={apps.length ? apps
-      : [{ label: config ? (config.revision ? 'No apps enabled' : 'Open In Apps unavailable') : 'Loading…',
+      : [{ label: config ? (config.revision ? 'No apps enabled' : 'Apps didn’t load') : 'Loading…',
         disabled: true, action: () => {} }]} />;
 }

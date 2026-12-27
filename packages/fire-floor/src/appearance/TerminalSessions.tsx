@@ -17,7 +17,7 @@ import {
 import { goToTerminal } from '../terminal-tabs';
 
 const LIMIT_LABEL = 'Maximum running terminals';
-const LIMIT_DESCRIPTION = 'Limits Orca terminals across projects on this host.';
+const LIMIT_DESCRIPTION = 'For all projects on this host';
 
 /** Orca's terminal limit field: the saved limit, typed and committed on Enter or leaving the field. */
 function TerminalLimitRow() {
@@ -44,18 +44,18 @@ function TerminalLimitRow() {
     setFailed(true);
     readTerminalLimit().then(setStatus, () => {});
   };
-  const unavailable = status === null ? 'This host’s terminal service does not support changing this limit yet.'
+  const unavailable = status === null ? 'Update Orca on this host first'
     : status?.editable === false && status.source !== 'environment' ? 'Unavailable'
       : status?.source === 'environment'
-        ? 'This Orca instance has a terminal limit set by its environment. Remove the override on this host to edit it here.'
+        ? 'Set by this host’s environment'
         : null;
   const system = status === undefined && !failed ? '…' : (status?.systemPtyLimit?.toLocaleString() ?? 'Unavailable');
-  const lines = [LIMIT_DESCRIPTION, `System PTY limit: ${system}`, 'Shared with other terminal apps. This is total capacity, not free slots.', unavailable];
+  const lines = [LIMIT_DESCRIPTION, `System PTY limit: ${system}`, 'Shared with other terminal apps', unavailable];
   return <SettingsRow label={LIMIT_LABEL} humanOnly description={<>
     {lines.map(line => line && <SettingsLine key={line}>{line}</SettingsLine>)}
     {status?.savedUnreadable && !failed && <SettingsLine live>
-      {`Couldn’t read this host’s saved terminal limit. Using ${status.maxTerminals.toLocaleString()}. Enter a value and press Enter to replace it.`}</SettingsLine>}
-    {failed && <SettingsLine live>Couldn’t confirm the terminal limit. Try again.</SettingsLine>}
+      {`Saved limit can’t be read. Using ${status.maxTerminals.toLocaleString()}`}</SettingsLine>}
+    {failed && <SettingsLine live>The limit didn’t load</SettingsLine>}
     {failed && status === undefined && <SettingsTextButton onClick={() => setRetry(value => value + 1)}>Retry</SettingsTextButton>}
   </>}>{({ labelId }) =>
     <SettingsNumber labelledBy={labelId} min={1} max={maximum} step={1} unit="terminals" disabled={!status?.editable || busy}
@@ -97,7 +97,7 @@ export function ManageSessions({ closeSettings }: { closeSettings?: () => void }
       setRows(sessions);
       setSevered(daemon);
     } catch {
-      if (mounted.current) { setRows(current => current ?? []); say('Couldn’t load sessions.'); }
+      if (mounted.current) { setRows(current => current ?? []); say('Sessions didn’t load'); }
     } finally {
       if (mounted.current) setRefreshing(false);
     }
@@ -118,13 +118,13 @@ export function ManageSessions({ closeSettings }: { closeSettings?: () => void }
     if (!mounted.current) return;
     setBusy(false);
     const said = (answer.result as { said?: string } | undefined)?.said;
-    say(answer.ok ? said ?? '' : asked.kind === 'kill' ? 'Couldn’t kill session — it may already be gone.'
-      : asked.kind === 'killAll' ? 'Couldn’t finish terminal cleanup.' : 'Couldn’t restart the terminal service.');
+    say(answer.ok ? said ?? '' : asked.kind === 'kill' ? 'Not stopped. It may be gone already'
+      : asked.kind === 'killAll' ? 'Some sessions still run' : 'Terminal service didn’t restart');
     void refresh();
   };
   const copy = pending ? (pending.kind === 'kill' ? COPY.kill(pending.row) : COPY[pending.kind]()) : null;
   const count = rows?.length ?? 0;
-  return <SettingsFold label="Manage sessions" description="Set the terminal limit, end sessions or restart the terminal service." data-terminal-sessions="">
+  return <SettingsFold label="Manage sessions" data-terminal-sessions="">
     <TerminalLimitRow />
     <SettingsRow label={rows ? `Sessions (${count})` : 'Sessions'} humanOnly><SettingsControls>
       <SettingsButton icon={<ArrowClockwise aria-hidden />} label="Refresh" disabled={busy || refreshing} onClick={() => void refresh()} />
@@ -132,7 +132,7 @@ export function ManageSessions({ closeSettings }: { closeSettings?: () => void }
       {severed && <SettingsButton icon={<ArrowCounterClockwise aria-hidden />} label="Restart daemon" disabled={busy} onClick={event => ask('restart', event)} />}
     </SettingsControls></SettingsRow>
     {said && <SettingsNote live>{said}</SettingsNote>}
-    {!rows ? <SettingsNote live>Loading…</SettingsNote> : !rows.length ? <SettingsNote>No sessions.</SettingsNote>
+    {!rows ? <SettingsNote live>Loading…</SettingsNote> : !rows.length ? <SettingsNote>No sessions</SettingsNote>
       : rows.map(row => <SettingsRow key={row.sessionId} data-session-handle={row.handle} label={row.workspace}
         description={<><code title={row.sessionId}>{row.sessionId}</code> · {row.state}</>}>
         <SettingsControls>

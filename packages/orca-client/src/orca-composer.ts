@@ -23,7 +23,7 @@ const route = '/api/orca/composer';
 
 async function answer<T>(response: Response): Promise<T> {
   const body = await response.json().catch(() => null);
-  if (!response.ok || !body) throw new Error(body?.error ?? 'Orca’s composer is unavailable.');
+  if (!response.ok || !body) throw new Error(body?.error ?? 'Orca isn’t answering');
   return body as T;
 }
 

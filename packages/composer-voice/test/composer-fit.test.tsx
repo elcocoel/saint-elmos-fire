@@ -97,3 +97,10 @@ test("a trimmed label's box is never wider than its words, a name that fits is w
   assert.deepEqual(fit.trimmedLabel([...'Custom endpoint'], 150, 80, ten), { width: 80, text: 'Custom …' });
   assert.deepEqual(fit.trimmedLabel([...'Sonnet'], 60, 50, ten), { width: 50, text: 'Sonn…' }, 'four letters stay');
 });
+
+test('what a short name leaves goes to the longer ones: none is cut while the row has room for all', () => {
+  assert.equal(fit.sharedWidth([40, 240, 60], 340), 240, 'all whole');
+  assert.equal(fit.sharedWidth([40, 240, 60], 300), 200, 'only the longest is cut, and only by what is missing');
+  assert.equal(fit.sharedWidth([200, 240, 60], 300), 120, 'two long ones are cut together, at one width');
+  assert.equal(fit.sharedWidth([200, 240, 220], 300), 100);
+});

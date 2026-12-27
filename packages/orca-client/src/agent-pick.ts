@@ -50,7 +50,7 @@ type Answer = Partial<AgentSwitchChoices> & { ok?: boolean; error?: string };
 
 async function answer(response: Response): Promise<Answer> {
   const value = await response.json().catch(() => null) as Answer | null;
-  if (!response.ok || !value || value.ok === false) throw new Error(value?.error ?? 'Orca did not take the pick.');
+  if (!response.ok || !value || value.ok === false) throw new Error(value?.error ?? 'Not changed');
   return value;
 }
 

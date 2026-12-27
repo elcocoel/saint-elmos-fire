@@ -41,7 +41,7 @@ test('A trading desk: a sash at every split the two sides can change: desk|panes
   const store = make('trading', 'trading');
   const html = draw(store.get().layout, store);
   assert.deepEqual(sashes(html).sort(), ['chart ticket', 'desk panes', 'market below', 'positions cli']);
-  assert.match(html, /<span class="fm-sash" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize Chart and Ticket" title="Drag to resize; double-click for the usual sizes" data-sash-axis="row" data-sash-side="start" data-sash-size="split" data-layout-sash="chart ticket" style="grid-column:1 \/ span 1;grid-row:1 \/ -1"><span class="fm-sash-line"><\/span><\/span>/);
+  assert.match(html, /<span class="fm-sash" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize Chart and Ticket" title="Drag to resize" data-sash-axis="row" data-sash-side="start" data-sash-size="split" data-layout-sash="chart ticket" style="grid-column:1 \/ span 1;grid-row:1 \/ -1"><span class="fm-sash-line"><\/span><\/span>/);
   assert.match(html, /aria-orientation="horizontal" aria-label="Resize Market and Below"[^>]*data-sash-axis="column"[^>]*style="grid-column:1 \/ -1;grid-row:1 \/ span 1"/);
   assert.match(html, /<span data-panel-sash=""><\/span>/, 'the panel keeps its own edge');
 });

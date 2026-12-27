@@ -19,6 +19,6 @@
     "target": {"kind": "reference", "entity": "chat", "field": "chat"}, "arguments": {"limit": {"literal": 1}},
     "onResult": "open-chat", "closeSection": true}],
   "states": {"loading": "Indexing recent session artifacts", "empty": "No artifacts found",
-    "noMatches": "No artifacts found", "unavailable": "Artifacts failed to load", "previewEmpty": "Select an artifact.",
+    "noMatches": "No artifacts found", "unavailable": "Didn’t load", "previewEmpty": "Select an artifact.",
     "actionFailed": "Open failed"}
 }

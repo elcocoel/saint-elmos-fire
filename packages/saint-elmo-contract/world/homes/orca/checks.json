@@ -63,21 +63,21 @@
     "operations": {"merge": "Merge in progress", "rebase": "Rebase in progress", "cherry-pick": "Cherry-pick in progress", "revert": "Revert in progress"}
   },
   "states": {
-    "selectScope": {"title": "No workspace selected", "text": "Select a workspace to view checks."},
+    "selectScope": {"title": "No workspace selected", "text": "Choose a workspace"},
     "noTarget": {"title": "Checks unavailable", "text": "Checks require a Git branch and hosted review context."},
     "empty": {"title": "No checks configured"},
     "refreshing": {"title": "Refreshing checks…"},
     "failed": {"title": "Refresh failed", "text": "Try refreshing again."},
-    "stale": {"title": "Checks may be out of date"},
+    "stale": {"title": "May be out of date"},
     "unavailable": {"title": "Checks unavailable", "text": "The hosted review provider is unavailable for this branch."},
     "noReview": {"title": "No pull request found", "text": "This branch has no pull request."},
     "noReview.MR": {"title": "No merge request found", "text": "This branch has no merge request."},
     "unpublished": {"title": "Branch needs an upstream", "text": "Publish this branch to set its upstream before creating a review."},
-    "commandUncertain": {"title": "The result is unknown. Check the current state before trying again."},
+    "commandUncertain": {"title": "Maybe done. Look before trying again"},
     "detailLoading": {"title": "Loading check details…"},
     "detailEmpty": {"title": "No inline details available"},
-    "commandFailed": {"title": "The provider could not complete this action."},
-    "detailFailed": {"title": "Could not load check details"}
+    "commandFailed": {"title": "That didn’t work"},
+    "detailFailed": {"title": "Details didn’t load"}
   },
   "presentation": {
     "updatedLabel": "{kind} updated",

@@ -137,15 +137,15 @@ def mount(app: FastAPI, lane: ChatLane, *, orca: bool = True) -> None:
     """Answering a question, in any app's chat; the rest is Orca's own and comes only with Orca (``orca``)."""
     async def read(method: str, fields: dict, *, timeout_s: float = 8.0):
         if orca_live.hub() is None:
-            return refusal(404, "Live chat controls are unavailable.")
+            return refusal(404, "Not available now")
         try:
             return await lane._chat._result(method, fields, timeout_s=timeout_s)
         except (OrcaUnavailable, OrcaCallError):
-            return refusal(502, "Orca did not complete the action.")
+            return refusal(502, "That didn’t work")
 
     def access(request: Request, chat: str | None = None, *, home: bool = False):
         if orca_live.hub() is None and not home:
-            return refusal(404, "Live chat controls are unavailable.")
+            return refusal(404, "Not available now")
         if request.method != "GET" and ("authorization" in request.headers or agent_request.get()):
             return refusal(403, "This action is available from Fire's window.")
         if chat is not None:
@@ -171,9 +171,9 @@ def mount(app: FastAPI, lane: ChatLane, *, orca: bool = True) -> None:
             # The host fences the action again even if the snapshot still holds this revision.
             if "prompt" in fields:
                 return refusal(409, STALE_REQUEST, "stale_request")
-            return refusal(409, "Orca declined the action.")
+            return refusal(409, "Orca refused")
         except OrcaUnavailable:
-            return refusal(502, "Orca did not answer.")
+            return refusal(502, "Orca didn’t answer")
 
     def seen_request(chat: str, item_id: str, revision: int, kind: str | None = None) -> bool:
         live = orca_live.hub()
@@ -190,7 +190,7 @@ def mount(app: FastAPI, lane: ChatLane, *, orca: bool = True) -> None:
         except OrcaCallError as exc:
             return refusal(409, str(exc))
         except OrcaUnavailable:
-            return refusal(502, "The app did not answer.")
+            return refusal(502, "The app didn’t answer")
 
     @app.post("/api/chats/{chat}/requests/{item_id}/answer")
     async def answer(chat: str, item_id: str, body: Answer, request: Request):
@@ -228,7 +228,7 @@ def mount(app: FastAPI, lane: ChatLane, *, orca: bool = True) -> None:
             if "authorization" in request.headers:  # a list may start the app: Pi runs its extensions for it
                 return refusal(403, "This action is available from Fire's window.")
             if lane.layers is None:
-                return refusal(404, "The app is not connected.")
+                return refusal(404, "The app isn’t connected")
             try:
                 return await lane.layers.commands(chat)
             except OrcaCallError as exc:
@@ -276,10 +276,10 @@ def mount(app: FastAPI, lane: ChatLane, *, orca: bool = True) -> None:
             frame = await orca_live.hub().person_write(method, fields) if person \
                 else await lane._chat.rpc.call(method, fields, timeout_s=timeout_s)
         except OrcaUnavailable:
-            return refusal(502, "Orca did not answer.")
+            return refusal(502, "Orca didn’t answer")
         error = frame.get("error") if isinstance(frame.get("error"), dict) else {}
         if not frame.get("ok"):
-            return refusal(409, str(error.get("message") or "Orca declined the action."), error.get("code"))
+            return refusal(409, str(error.get("message") or "Orca refused"), error.get("code"))
         result = frame.get("result")
         return {"ok": True, "value": result if result is not None else {}}
 
@@ -364,7 +364,7 @@ def mount(app: FastAPI, lane: ChatLane, *, orca: bool = True) -> None:
         except OrcaCallError as exc:
             return refusal(409, str(exc), "switch_unavailable")
         except OrcaUnavailable:
-            return refusal(502, "Orca did not answer.")
+            return refusal(502, "Orca didn’t answer")
         return await pick_state(chat, active, picked, with_agents=False)
 
     # The CLI update section in the model popover (Orca 1.4.309 NativeChatModelCliUpdatePrompt.tsx, agent-cli-updates.ts:
@@ -390,10 +390,10 @@ def mount(app: FastAPI, lane: ChatLane, *, orca: bool = True) -> None:
         try:
             frame = await lane._chat.rpc.call("agentCliUpdate.run", {"agent": body.agent}, timeout_s=CLI_UPDATE_RUN_S)
         except (OrcaUnavailable, OrcaCallError):
-            return refusal(502, "Orca did not complete the action.")
+            return refusal(502, "That didn’t work")
         result = frame.get("result") if frame.get("ok") else None
         if not isinstance(result, dict) or not isinstance(result.get("ok"), bool):
-            return refusal(502, "Orca did not complete the action.")
+            return refusal(502, "That didn’t work")
         return result
 
     @app.get("/api/chats/{chat}/recovery-options")

@@ -46,7 +46,7 @@ def test_the_app_opens_the_systems_way(bridge, monkeypatch, system, argv, detach
     monkeypatch.setattr(sys, "platform", system)
     monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
     answer = asyncio.run(bridge.ClaudeCodeHome.x_reveal(object(), None, {}))
-    assert answer == {"ok": True, "action": "show", "selected": None, "hint": "Claude is in front."}
+    assert answer == {"ok": True, "action": "show", "selected": None, "hint": "Claude is open"}
     (args, kwargs), = spawned
     assert args == argv
     assert kwargs.get("start_new_session", False) is detached  # Linux: its own session, so Fire's quit spares it
@@ -58,7 +58,7 @@ def test_a_refused_open_says_so(bridge, monkeypatch):
 
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
-    with pytest.raises(Exception, match="could not be opened on this Mac"):
+    with pytest.raises(Exception, match="The Claude app didn’t open"):
         asyncio.run(bridge.ClaudeCodeHome.x_reveal(object(), None, {}))
 
 

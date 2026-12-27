@@ -1,6 +1,8 @@
 // Lifted from: Saint Elmo Systems
 // Mode: verbatim-partial
-// Modifications: Voice ID's descriptions as states, the strictness explanation dropped.
+// Modifications: Voice ID's row in a word or two: the switch and the button say the state, a description only why it
+//   can't be used; the strictness explanation dropped; with nothing recorded the switch reads Off, and a voice just
+//   recorded and proven reads On.
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -131,7 +133,8 @@ export function VoiceSettingsSectionPresenter({
       })
       .catch((error: unknown) => {
         if (active) {
-          setVoiceIdError(error instanceof Error ? error.message : String(error));
+          console.warn('[voice-id]', error);
+          setVoiceIdError('Didn’t load');
         }
       });
     return () => { active = false; };
@@ -150,7 +153,8 @@ export function VoiceSettingsSectionPresenter({
       onPrepareEnrollment();
       setKnownVoiceIdStatus(await binding.setVoiceIdEnabled(next));
     } catch (error) {
-      setVoiceIdError(error instanceof Error ? error.message : String(error));
+      console.warn('[voice-id]', error);
+      setVoiceIdError('Didn’t save');
     } finally {
       setVoiceIdBusy(false);
     }
@@ -163,7 +167,8 @@ export function VoiceSettingsSectionPresenter({
       onPrepareEnrollment();
       setKnownVoiceIdStatus(await binding.setVoiceIdThreshold(next));
     } catch (error) {
-      setVoiceIdError(error instanceof Error ? error.message : String(error));
+      console.warn('[voice-id]', error);
+      setVoiceIdError('Didn’t save');
     } finally {
       setVoiceIdBusy(false);
     }
@@ -206,7 +211,7 @@ export function VoiceSettingsSectionPresenter({
           endpoint={voiceEndpoint}
           onStatusChange={(status) => setKnownVoiceIdStatus((current) => ({
             ...status,
-            enabled: current?.enabled ?? status.active,
+            enabled: status.setup === 'done' || (current?.enabled ?? status.active),
             threshold: current?.threshold ?? 0.4,
           }))}
           onDismiss={() => setEnrollmentOpen(false)}
@@ -319,29 +324,26 @@ function VoiceIdentitySettings({
 }) {
   const unavailable = status?.encoder === false;
   const enrolled = status?.enrolled === true;
+  const on = enrolled && status.enabled;
   const description = !available
-    ? 'Voice runtime unreachable'
+    ? 'Voice unavailable'
     : unavailable
-      ? 'Not available on this voice service'
-      : enrolled
-        ? status.enabled
-          ? 'On'
-          : 'Off · enrollment saved'
-        : 'Not set up';
+      ? 'Not available here'
+      : undefined;
 
   return (
     <SettingsCard title="Voice ID" className="se-voice-settings-section se-voice-id-settings">
       <SettingsField label="Voice ID" description={description}>
         <ConnectorToggle
-          on={status?.enabled === true}
+          on={on}
           disabled={!available || !enrolled || busy}
-          ariaLabel={busy ? 'Saving Voice ID setting' : status?.enabled ? 'Turn Voice ID off' : 'Turn Voice ID on'}
+          ariaLabel={busy ? 'Saving Voice ID setting' : on ? 'Turn Voice ID off' : 'Turn Voice ID on'}
           onToggle={onToggle}
         />
       </SettingsField>
       {showThreshold ? (
         <SettingsField
-          label="Voice-match strictness"
+          label="Strictness"
         >
           <input
             type="range"
@@ -350,7 +352,7 @@ function VoiceIdentitySettings({
             step={0.01}
             value={threshold}
             disabled={!available || !enrolled || busy}
-            aria-label="Voice-match strictness"
+            aria-label="Voice ID strictness"
             onChange={(event) => onThresholdChange(Number(event.currentTarget.value))}
             onPointerUp={(event) => onThresholdCommit(Number(event.currentTarget.value))}
             onKeyUp={(event) => {
@@ -363,14 +365,15 @@ function VoiceIdentitySettings({
         </SettingsField>
       ) : null}
       {error ? <p role="alert" className="settings-popup-state settings-popup-state--error">{error}</p> : null}
-      <SettingsField label={enrolled ? 'Enrollment' : 'Set up Voice ID'}>
+      <SettingsField label="Your voice">
         <button
           type="button"
           disabled={!available || unavailable}
           onClick={onOpen}
+          aria-label={enrolled ? 'Manage Voice ID' : 'Set up Voice ID'}
           className="settings-popup-action settings-popup-action--primary"
         >
-          {unavailable ? 'Unavailable' : enrolled ? 'Manage Voice ID' : 'Begin setup'}
+          {enrolled ? 'Manage' : 'Set up'}
         </button>
       </SettingsField>
     </SettingsCard>

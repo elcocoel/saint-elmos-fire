@@ -174,8 +174,27 @@ def test_fires_dialog_enrols_over_its_own_setup_socket(served, voices):
         assert _until(ws, "voice_id", frames)["enrolling"] is True
         _Stream(ws).send(voices["enrol"], answered=False)  # diverted: no state, no turn
         ws.send_json({"event": "enroll_finish"})
+        while (asked := _until(ws, "voice_id", frames)).get("setup") == "record":
+            pass
+        assert asked["setup"] == "prove" and asked["enrolled"] is False, asked
+        assert not (root / "voice_id" / "speaker_embedding_ecapa.npy").exists()
+        # One more sentence: somebody else's is refused by the gate that will guard the microphone, ...
+        quiet = np.zeros(int(SAMPLE_RATE * 1.5), dtype=np.float32)
+        _Stream(ws).send(np.concatenate([voices["B"], quiet]), answered=False)
+        refused = _until(ws, "voice_id", frames)
+        assert refused["setup"] == "refused" and refused["enrolled"] is False
+        # ... and the person's own turns it on.
+        ws.send_json({"event": "enroll_start"})
+        _Stream(ws).send(voices["enrol"], answered=False)
+        ws.send_json({"event": "enroll_finish"})
+        while (asked := _until(ws, "voice_id", frames)).get("setup") == "record":
+            pass
+        assert asked["setup"] == "prove"
+        _Stream(ws).send(np.concatenate([voices["A"], quiet]), answered=False)
         done = _until(ws, "voice_id", frames)
-    assert done["enrolled"] is True and "error" not in done
+    assert done["setup"] == "done" and done["enrolled"] is True and "error" not in done
+    heard = [f["heard"] for f in frames if f.get("setup") == "record"]
+    assert heard[-1] >= 8 and heard[-1] < 15, "the passage is about twelve seconds: the silence after it doesn't count"
     assert done["active"] is True and done["strategy"] == "voice_id"  # the dialog's recipe re-installs its own gate
     path = root / "voice_id" / "speaker_embedding_ecapa.npy"
     stored = np.load(path)

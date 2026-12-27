@@ -65,7 +65,7 @@
     "empty": "No recipes saved.",
     "noMatches": "No matching recipes.",
     "loading": "Loading recipes…",
-    "unavailable": "Goose could not load its recipes.",
+    "unavailable": "Didn’t load",
     "previewEmpty": "No recipe details.",
     "actionFailed": "Goose could not load this recipe."
   }

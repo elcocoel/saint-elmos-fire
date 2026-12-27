@@ -115,7 +115,7 @@ test('the client: a working chat needs a confirmed stop; open-in-Orca answers it
     sent.push({ url, body });
     if (url.endsWith('/close') && !body.stop) return new Response(JSON.stringify({ ok: false, needsConfirm: true, error: 'working' }), { status: 409 });
     if (url.endsWith('/close')) return new Response(JSON.stringify({ ok: true, stopped: true }));
-    if (url === '/api/orca/open') return new Response(JSON.stringify({ ok: true, hint: 'Opening Orca: Settings is in its menu (⌘,).' }));
+    if (url === '/api/orca/open') return new Response(JSON.stringify({ ok: true, hint: 'Opening Orca. Settings: ⌘,' }));
     if (url === '/api/workspaces/start') return new Response(JSON.stringify({ ok: true, sessionId: 'opencode_new' }));
     return new Response('{}', { status: 404 });
   };

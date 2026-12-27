@@ -5,8 +5,8 @@
     "items":"metrics","fields":{"title":"title","state":"state"},
     "row":{"id":["id"],"title":"name","display":"display","machineValue":"machineValue","value":{"field":"value","unit":"","unitField":"unit","total":"total"}}}],
   "vocabulary":{"statuses":{},"totals":[]},
-  "states":{"noTarget":{"title":"No chat open."},"empty":{"title":"No context recorded for this chat."},
-    "refreshing":{"title":"Loading context…"},"failed":{"title":"Pi could not refresh context."},
-    "stale":{"title":"These measurements may be out of date."},"unavailable":{"title":"Context and Compaction is unavailable."},
+  "states":{"noTarget":{"title":"No chat open."},"empty":{"title":"No context yet"},
+    "refreshing":{"title":"Loading context…"},"failed":{"title":"Didn’t refresh"},
+    "stale":{"title":"May be out of date"},"unavailable":{"title":"Context and Compaction is unavailable."},
     "detailLoading":{"title":"Loading details…"},"detailEmpty":{"title":"No details."},"detailFailed":{"title":"Details are unavailable."}}
 }

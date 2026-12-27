@@ -11,6 +11,6 @@
       {"id":"tools","label":"Tools","kind":"text","field":"tools","mark":true}]},
   "actions":[],
   "states":{"empty":"No MCP servers configured.","noMatches":"No matching servers.","loading":"Loading MCP servers…",
-    "unavailable":"Claude Code MCP servers are unavailable.","previewEmpty":"No additional server details.",
+    "unavailable":"Didn’t load","previewEmpty":"No additional server details.",
     "actionFailed":"The server action failed."}
 }

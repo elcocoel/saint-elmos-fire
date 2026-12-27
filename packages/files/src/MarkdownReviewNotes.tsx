@@ -11,7 +11,7 @@ type ReviewNote = {
 type Worktree = { worktree?: { diffComments?: ReviewNote[] } };
 async function readNotes(workspace: string, signal?: AbortSignal) {
   const result = await workspaceEditCall<Worktree>(workspace, 'reviewNotes.list', {}, signal);
-  if (!result?.worktree) throw new Error('Review notes are unavailable.');
+  if (!result?.worktree) throw new Error('Notes didn’t load');
   return result.worktree.diffComments ?? [];
 }
 
@@ -43,19 +43,19 @@ export default function MarkdownReviewNotes({ workspace, path, line, spellcheck 
         diffCommentsBase: existing, diffComments: [...existing, note],
       });
       const readback = await readNotes(workspace);
-      if (!readback.some(row => row.id === note.id && row.body === note.body)) throw new Error('Orca could not confirm the review note.');
+      if (!readback.some(row => row.id === note.id && row.body === note.body)) throw new Error('Maybe not saved. Look again');
       setNotes(readback);
       setBody('');
       noteId.current = undefined;
-    } catch (error) { setFeedback(error instanceof Error ? error.message : 'Could not save the review note.'); }
+    } catch (error) { setFeedback(error instanceof Error ? error.message : 'Not saved'); }
     finally { setBusy(false); }
   }
 
   const visible = notes?.filter(note => note.filePath === path && note.source === 'markdown');
   return <section className="fm-markdown-review-notes" aria-label="Review notes">
     <h3>Review notes</h3>
-    {!notes && !feedback && <p role="status">Reading review notes…</p>}
-    {visible?.length === 0 && <p>No review notes.</p>}
+    {!notes && !feedback && <p role="status">Loading…</p>}
+    {visible?.length === 0 && <p>No notes</p>}
     {visible?.map(note => <p key={note.id}><strong>Line {note.lineNumber}</strong> {note.body}</p>)}
     {notes && !folder && <div className="fm-markdown-review-form" data-surface-human-only="">
       <label>Line <input type="number" min={1} step={1} aria-label="Review line" disabled={busy}
@@ -70,7 +70,7 @@ export default function MarkdownReviewNotes({ workspace, path, line, spellcheck 
             source: 'markdown', lineNumber: number, body: body.trim(), side: 'modified', createdAt: Date.now() } });
         }}>Add note</button>
     </div>}
-    {folder && <p>Adding notes requires a Git worktree.</p>}
+    {folder && <p>Only in a Git worktree</p>}
     {feedback && <p role="alert">{feedback}</p>}
     {pending && <ActionConfirm pending={{ action: { label: 'Add note' }, trigger: pending.trigger,
       title: `Line ${pending.note.lineNumber}`, preview: pending.note.body, cancelLabel: 'Cancel' }} destructive={false}

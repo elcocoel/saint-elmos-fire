@@ -21,14 +21,11 @@
   padding: var(--space-2);
 }
 .fm-agent-default-list, .fm-agent-default-model { max-block-size: min(32vh, 18rem); } /* ui-gate-ok: a popover list keeps to a third of the window, unchanged */
-.fm-agent-default-list, .fm-agent-default-model-list { overflow: auto; }
+.fm-agent-default-list { overflow: auto; }
 .fm-agent-default-model { display: flex; flex-direction: column; min-inline-size: 0; }
-.fm-agent-default-model-list { min-block-size: 0; }
-.fm-agent-default-effort { flex: none; }
 .fm-agent-default > .fm-agent-default-popover[data-above] {
   inset-block: auto calc(100% + var(--space-1));
 }
-.fm-agent-default-effort { padding: var(--space-2); font: var(--type-item-secondary); }
 .fm-agent-default-actions {
   grid-column: 1 / -1;
   display: flex;

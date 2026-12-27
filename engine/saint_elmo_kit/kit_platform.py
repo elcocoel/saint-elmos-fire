@@ -65,11 +65,21 @@ def pid_alive(pid: int) -> bool:
         return True  # alive, but not ours: the engine refuses it on its owner check
     except (TypeError, ValueError):
         return False
-    return True
+    return not _ended(pid)
+
+
+def _ended(pid) -> bool:
+    """Linux: a process that has ended, whose parent hasn't collected it yet. It still answers a signal, for ever under a
+    parent that never collects it (a container's first program). The Mac's own launchd always does."""
+    try:
+        stat = Path(f"/proc/{int(pid)}/stat").read_text()
+    except (OSError, UnicodeDecodeError):
+        return False
+    return stat[stat.rfind(")") + 2:][:1] in ("Z", "X")
 
 
 def lock_exclusive(handle) -> None:
-    """Hold an open file as this process's alone, without waiting: OSError when another process holds it (msvcrt's
+    """Hold an open file (or, on POSIX, a folder's descriptor) as this process's alone, without waiting: OSError when another process holds it (msvcrt's
     byte lock on Windows, flock elsewhere). The lock goes with the file's close."""
     if os.name == "nt":
         import msvcrt

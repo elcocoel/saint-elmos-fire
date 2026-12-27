@@ -292,7 +292,7 @@ function ItemsSection({ bot, groups, seen, onOpen, onOpenInOrca }: {
       <div className="fm-bot-empty">
         <ListChecks aria-hidden="true" className="fm-bot-empty-icon" />
         <b>No items yet</b>
-        <span>When {bot.name} takes on something for you, it shows up here with what it is doing and what it needs from you.</span>
+        <span>When {bot.name} takes on work, it shows here.</span>
       </div>
     );
   }
@@ -347,7 +347,7 @@ function AutomationsSection({ bot, rows }: { bot: TreeBot; rows: readonly BotPag
         </div>
       ))}
       {op.said ? <p className="fm-bot-note" role="alert">{op.said}</p> : null}
-      <p className="fm-bot-note">Ask {bot.name} in chat to run something on a schedule or when something happens.</p>
+      <p className="fm-bot-note">Ask {bot.name} in chat to run something on a schedule.</p>
     </div>
   );
 }
@@ -437,7 +437,7 @@ function ConnectorsTab({ bot, page, onAdd }: { bot: TreeBot; page: BotPage; onAd
           <div className="fm-bot-logos" aria-hidden="true">
             {page.emptyConnectorLogos.map((logo) => <ConnectorLogo key={logo} kind={logo} title={CONNECTOR_TITLES[logo] ?? logo} />)}
           </div>
-          <span>Let people reach {bot.name} in Slack, GitHub and Linear, and let it work in your Google and other apps.</span>
+          <span>Let people reach {bot.name} in Slack, GitHub and Linear, or let it use your Google apps.</span>
           <button type="button" className="fm-bot-button" onClick={onAdd}><Plus aria-hidden="true" />Add a connector</button>
         </div>
       </div>
@@ -639,7 +639,7 @@ function ChatsTab({ bot, page, current, now, onPress, onOpenWorker, stopWorker }
         </div>
       </> : null}
       {view.noMatch ? <p className="fm-bot-note">{label('bots.chats.noMatch')}</p> : null}
-      {view.onlyHome ? <p className="fm-bot-note">Side chats, Slack and Linear threads and automation runs show up here, each with the workers it starts.</p> : null}
+      {view.onlyHome ? <p className="fm-bot-note">Its other chats and runs show here.</p> : null}
       {view.older > 0 || steps > 0 ? (
         <div className="fm-bot-paging">
           {view.older > 0 ? <button type="button" className="fm-bot-link" onClick={() => setSteps(steps + 1)}>{olderLabel(view.older)}</button> : null}
@@ -698,7 +698,7 @@ export function BotPagePanel(props: BotPagePanelProps) {
   else if (tab === 'files') body = files;
   else {
     const unread = failed
-      ? <p className="fm-bot-note">Couldn't read this bot's {tab === 'chats' ? 'chats' : 'page'}. <button type="button" className="fm-bot-link" onClick={retry}>Try again</button></p>
+      ? <p className="fm-bot-note">{tab === 'chats' ? 'Chats' : 'This page'} didn’t load. <button type="button" className="fm-bot-link" onClick={retry}>Try again</button></p>
       : <p className="fm-bot-note" role="status">Loading…</p>;
     if (tab === 'home') body = <HomeTab bot={bot} page={page} unread={unread} line={line} onSettings={props.onSettings}
       onOpenInOrca={props.onOpenInOrca} onOpenChat={props.onOpenChat} />;

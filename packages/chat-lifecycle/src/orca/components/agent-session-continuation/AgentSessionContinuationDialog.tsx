@@ -24,8 +24,8 @@ import { fetchHandoffModels, type HandoffModels, type HandoffOptions } from '@el
 import { useAskAgain } from '@elmo/orca-client/ask-again';
 import { workspaceAgentChoices } from '@elmo/orca-client/chat-lifecycle-api';
 import { useOffers } from '@elmo/orca-client/offers';
-import { EffortSegments, OptionSelect } from '@elmo/ui/orca/components/native-chat/ModelChoiceList';
-import { NATIVE_CHAT_SESSION_OPTION_COPY as COPY, nativeChatLevelLabel } from '@elmo/ui/orca/shared/native-chat-session-option-labels';
+import { ChoiceCard } from '@elmo/first-run/ChoiceCard';
+import { ModelPicker } from '@elmo/transcript/orca/components/native-chat/ModelPicker';
 import { Chats, CircleNotch, Folder, GitBranch } from '@phosphor-icons/react';
 import {
   buildAgentSessionContinuationPrompt,
@@ -201,13 +201,15 @@ export function AgentSessionContinuationDialog({
   const sourceName = request?.source.sourceTitle?.trim();
   const sourceAgentLabel = request?.source.sourceAgent ? getAgentLabel(request.source.sourceAgent) : null;
   const startDisabled = controlsDisabled || agents.length === 0 || !selectedAgent || draftUnavailable;
-  const contextHelp = !hasFullContext
-    ? request?.source.sourceKind === 'chat'
-      ? 'Uses recent messages currently loaded in this chat and the current workspace.'
-      : 'Uses captured text and the current workspace.'
-    : contextMode === 'focused'
+  const contexts = [
+    { mode: 'focused', label: 'Focused handoff (Recommended)', detail: hasFullContext
       ? 'Uses the latest status and current workspace, reading older transcript details only when needed.'
-      : 'Asks the new agent to read the complete saved session before continuing. This can take longer and use significant context, plan usage, or API credits.';
+      : request?.source.sourceKind === 'chat'
+        ? 'Uses recent messages currently loaded in this chat and the current workspace.'
+        : 'Uses captured text and the current workspace.' },
+    { mode: 'full', label: 'Full session transcript',
+      detail: 'Asks the new agent to read the complete saved session before continuing. This can take longer and use significant context, plan usage, or API credits.' },
+  ] as const;
 
   return (
     <HandOffFrame titleId={titleId} startButton={startButton} homeHeight={homeHeight} close={() => onOpenChange(false)}>
@@ -237,18 +239,12 @@ export function AgentSessionContinuationDialog({
                   <span className="fm-handoff-agent-name">{getAgentLabel(agent)}</span>
                 </button>
                 {agent === selectedAgent && current?.catalog?.models.length ? (
-                  <span className="fm-model-controls">
-                    <OptionSelect title={COPY.model} value={selection.model?.id ?? selection.unlisted}
-                      choices={selection.rows.map(({ id, label }) => ({ value: id, label: label || id }))}
-                      disabled={controlsDisabled} onChoose={(model) => {
-                        if (model !== selection.unlisted) choose({ model, effort: draft.effort });
-                      }} />
-                    {selection.model?.efforts.length ? (
-                      <OptionSelect title={COPY.effort} value={selection.effort}
-                        choices={selection.model.efforts.map(({ value, label }) => ({ value, label: nativeChatLevelLabel(value, label) }))}
-                        disabled={controlsDisabled} onChoose={(effort) => choose({ ...draft, effort })} />
-                    ) : null}
-                  </span>
+                  <ModelPicker models={selection.rows} current={selection.model?.id ?? selection.unlisted} editable={!controlsDisabled}
+                    onChoose={(model) => {
+                      if (model !== selection.unlisted) choose({ model, effort: draft.effort });
+                    }}
+                    effort={selection.model && { levels: selection.model.efforts, value: selection.effort,
+                      onChoose: (effort) => choose({ ...draft, effort }) }} />
                 ) : null}
               </div>
             ))}
@@ -261,17 +257,10 @@ export function AgentSessionContinuationDialog({
 
         <div className="fm-handoff-field">
           <span className="fm-handoff-label" id={`${titleId}-context`}>Context</span>
-          <EffortSegments
-            efforts={[{ value: 'focused', label: 'Focused handoff (Recommended)' }, { value: 'full', label: 'Full session transcript' }]}
-            unavailable={hasFullContext ? [] : ['full']}
-            current={contextMode}
-            labelledBy={`${titleId}-context`}
-            disabled={controlsDisabled}
-            onChoose={(value) => {
-              if (value === 'focused' || value === 'full') setContextPick({ request, mode: value });
-            }}
-          />
-          {request && <p className="fm-handoff-note">{contextHelp}</p>}
+          <div className="fr-tiles" role="radiogroup" aria-labelledby={`${titleId}-context`}>
+            {contexts.map(({ mode, label, detail }) => <ChoiceCard key={mode} label={label} detail={detail} chosen={mode === contextMode}
+              disabled={controlsDisabled || (mode === 'full' && !hasFullContext)} onPick={() => setContextPick({ request, mode })} />)}
+          </div>
         </div>
 
         {destination && <div className="fm-handoff-field">

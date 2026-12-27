@@ -144,21 +144,21 @@
     }
   },
   "states": {
-    "noTarget": {"title": "Select a folder workspace", "text": "Select a workspace with attached worktrees."},
+    "noTarget": {"title": "Select a folder workspace", "text": "Choose one with worktrees"},
     "empty": {"title": "No checks configured"},
-    "emptyScope": {"title": "No attached worktrees yet", "text": "PR checks will appear here after worktrees are attached to this folder workspace."},
+    "emptyScope": {"title": "No attached worktrees yet", "text": "Attach a worktree to see its checks"},
     "refreshing": {"title": "Checking review status…"},
     "failed": {"title": "Refresh failed", "text": "Try refreshing again."},
-    "stale": {"title": "Checks may be out of date"},
+    "stale": {"title": "May be out of date"},
     "unavailable": {"title": "Review status unavailable", "text": "The hosted review provider is unavailable for this branch."},
     "noReview": {"title": "No PR linked", "text": "This branch has no pull request."},
     "noReview.MR": {"title": "No MR linked", "text": "This branch has no merge request."},
     "unpublished": {"title": "Branch needs an upstream", "text": "Publish this branch to set its upstream before creating a review."},
-    "commandUncertain": {"title": "The result is unknown. Check the current state before trying again."},
+    "commandUncertain": {"title": "Maybe done. Look before trying again"},
     "detailLoading": {"title": "Loading check details…"},
     "detailEmpty": {"title": "No inline details available"},
-    "commandFailed": {"title": "The provider could not complete this action."},
-    "detailFailed": {"title": "Could not load check details"}
+    "commandFailed": {"title": "That didn’t work"},
+    "detailFailed": {"title": "Details didn’t load"}
   },
   "presentation": {
     "updatedLabel": "{kind} updated",

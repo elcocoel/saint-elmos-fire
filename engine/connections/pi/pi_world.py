@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import re
 
-from saint_elmo_kit import usage as shape
+from saint_elmo_kit import approval_words, usage as shape
 from saint_elmo_kit.chat_files import listing
 from saint_elmo_kit.usage_days import day_of
 from saint_elmo_kit.tool_facts import asks_meta, changes_meta, output, patch_change, steered_part, text_change
@@ -513,7 +513,7 @@ def dialog_options(event):
     if method == "select":
         choices = [(text, {"value": text}, "approve") for text in event["options"]]
     elif method == "confirm":
-        choices = [("Confirm", {"confirmed": True}, "approve"), ("Decline", {"confirmed": False}, "deny")]
+        choices = [(approval_words.YES, {"confirmed": True}, "approve"), (approval_words.NO, {"confirmed": False}, "deny")]
     else:
         return [], {}
     options = [{"id": str(index), "label": label, "kind": kind}

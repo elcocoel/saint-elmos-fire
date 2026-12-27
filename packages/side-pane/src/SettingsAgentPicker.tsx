@@ -1,11 +1,11 @@
 'use client';
 
 import { CaretDown, Check } from '@phosphor-icons/react';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useDismiss } from '@elmo/ui/dismiss';
 import { SettingsButton } from '@elmo/ui/settings/parts';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
-import { EffortSegments, ModelChoiceList } from '@elmo/ui/orca/components/native-chat/ModelChoiceList';
+import { ModelBody } from '@elmo/transcript/orca/components/native-chat/ModelPicker';
 import type { SettingReading } from './settings-form';
 
 export function SettingsAgentPicker({ label, id, current, catalog, enabled, onSave }: {
@@ -16,7 +16,6 @@ export function SettingsAgentPicker({ label, id, current, catalog, enabled, onSa
   const panel = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<string[]>();
   const [above, setAbove] = useState(false);
-  const effortLabel = useId();
   const options = catalog?.agents ?? [];
   const getAgent = (agent: string) => options.find(option => option.id === (agent === 'default' ? catalog?.defaultAgent : agent));
   const savedAgent = getAgent(current[0]);
@@ -60,18 +59,12 @@ export function SettingsAgentPicker({ label, id, current, catalog, enabled, onSa
             <span className="fm-overlay-item-name">{option.label}</span>{draft[0] === option.id && <Check aria-hidden />}
           </button>)}
       </div>
-      <div className="fm-agent-default-model">
-        {agent && agent.models.length > 0 && <div className="fm-agent-default-model-list">
-          <ModelChoiceList current={draft[1]} models={[
-            { id: '', label: 'Agent default' }, ...agent.models.map(item => ({ id: item.value, label: item.label })),
-          ]} onChoose={value => setDraft([draft[0], value, ''])} />
-        </div>}
-        {!!model?.efforts.length && <div className="fm-agent-default-effort">
-          <span id={effortLabel}>Reasoning effort</span>
-          <EffortSegments labelledBy={effortLabel} current={draft[2]} efforts={[
-            { value: '', label: 'Default' }, ...model.efforts,
-          ]} onChoose={value => setDraft([draft[0], draft[1], value])} />
-        </div>}
+      <div className="fm-agent-default-model fm-model-picker">
+        {agent && agent.models.length > 0 && <ModelBody key={draft[0]} current={draft[1]} models={[
+          { id: '', label: 'Agent default' }, ...agent.models.map(item => ({ id: item.value, label: item.label })),
+        ]} onChoose={value => { if (value !== draft[1]) setDraft([draft[0], value, '']); }}
+          effort={model?.efforts.length ? { levels: [{ value: '', label: 'Default' }, ...model.efforts], value: draft[2],
+            onChoose: value => setDraft([draft[0], draft[1], value]) } : null} />}
       </div>
       <footer className="fm-agent-default-actions">
         <SettingsButton onClick={close}>Cancel</SettingsButton>

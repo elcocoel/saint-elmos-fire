@@ -53,6 +53,7 @@ from fire_engine.chat_lifecycle import ChatLifecycle, LifecycleRefused
 from fire_engine.hidden_chats import HiddenChats
 from fire_engine.user_turns import UserTurns
 from fire_engine.orca_bots import BOT_ID
+from saint_elmo_kit.approval_words import orca_words
 from fire_engine import navigator, orca_connection, orca_live, terminal_agents
 
 logger = logging.getLogger(__name__)
@@ -67,13 +68,17 @@ FAST_AFTER_SUBMIT_S = 5.0
 HISTORY_LIMIT = 30
 BASELINE_LIMIT = 50
 SYNTHETIC_TURN_QUIET_S = 1.5
-UNREACHABLE_TEXT = "Orca is not reachable (runtime socket)."
+UNREACHABLE_TEXT = "Orca isn’t answering"
 #: What a message without a chat to go to is told, whichever apps this machine has.
-NO_CHAT = "No chat is selected."
+NO_CHAT = "No chat selected"
 #: What a typed message, or its stop, for a chat that isn't the one in view is told.
 ANOTHER_CHAT = "That chat is not the selected chat."
 APPROVAL_IS_THE_USERS = "Only the user answers an approval. Ask the user to answer it in Fire."
 ASKING_IS_THE_USERS = "Only the user changes what a chat may do without asking. Ask the user to change it in Fire."
+
+
+class WordsNotSent(Exception):
+    """A request was answered; the user's words, sent after it, did not reach the chat."""
 
 
 def _users_alone(words: str) -> None:
@@ -874,10 +879,8 @@ class ChatLane:
         self._emit(ChatSelected(chat=chat, items=self.snapshot_items()))
         self._emit(ChatState(chat.session_id, sel.working, sel.actionable, self.current_turn_item_id()))
         self._emit(QueueChanged(chat.session_id, sel.queue))
-        for item_id in sel.actionable:
-            view = self._approval_view(sel, item_id)
-            if view is not None:
-                self._emit(ApprovalPending(chat.session_id, view))
+        if (approval := self.pending_approval()) is not None:
+            self._emit(ApprovalPending(chat.session_id, approval))
 
     @property
     def queue(self) -> dict:
@@ -1152,11 +1155,12 @@ class ChatLane:
         return sorted(views, key=lambda v: v.sequence)
 
     def pending_approval(self) -> ApprovalView | None:
+        """The one on the card, and the one a spoken answer is for: the oldest."""
         views = self.pending_approvals()
         return views[0] if views else None
 
-    async def answer_approval(self, item_id: str, option_id: str) -> bool:
-        """Answer one parked approval with the item's current revision.
+    async def answer_approval(self, item_id: str, option_id: str, words: str = "") -> bool:
+        """Answer one parked approval with the item's current revision; ``words`` as ``_answer`` sends them.
 
         False when the request is no longer actionable here; OrcaCallError /
         OrcaUnavailable propagate so the caller can say what went wrong.
@@ -1166,17 +1170,35 @@ class ChatLane:
         sel = self._sel
         if sel is None or item_id not in sel.actionable or item_id not in sel.items:
             return False
-        revision = sel.items[item_id].get("revision")
-        await self._chat.respond_approval(sel.chat.session_id, item_id, revision, option_id)
-        self._last_submit = time.monotonic()
-        self._wake.set()
+        try:
+            await self._answer(sel.chat.session_id, sel.items[item_id], item_id, option_id, words)
+        finally:
+            self._last_submit = time.monotonic()
+            self._wake.set()
         return True
 
-    async def answer_approval_in(self, session_id: str, item_id: str, option_id: str) -> bool:
+    async def _answer(self, session_id: str, item: dict, item_id: str, option_id: str, words: str) -> None:
+        """One answer, with the user's own ``words`` when they wrote any (what the agent should do instead). They go in the
+        answer of a request that takes them (``declineFeedback``) and as the chat's next message after any other, as Orca's
+        own card sends them. ValueError for words with another choice than the one refusing just this request."""
+        body = item.get("body") or {}
+        if words and not any(o.get("id") == option_id and o.get("intent") == "reject_once" for o in body.get("options") or [] if isinstance(o, dict)):
+            raise ValueError("Words go with the choice that says no to this request.")
+        inside = words and body.get("declineFeedback") is True
+        await self._chat.respond_approval(session_id, item_id, item.get("revision"), option_id, **({"words": words} if inside else {}))
+        if words and not inside:
+            try:
+                receipt = await self.submit_to(session_id, words, origin="typed")
+            except (OrcaCallError, OrcaUnavailable) as exc:
+                raise WordsNotSent(str(exc)) from exc
+            if not receipt.ok:
+                raise WordsNotSent(receipt.error or "Not sent")
+
+    async def answer_approval_in(self, session_id: str, item_id: str, option_id: str, words: str = "") -> bool:
         """Answer one chat's parked approval, the selected chat's or one a pane shows beside it, with the
-        item's current revision. False when it is no longer waiting; ValueError when ``option_id`` is not one of its
-        choices; ChatNotAllowed outside the allowlist; HomeWriteRefused for an agent's call; OrcaCallError /
-        OrcaUnavailable propagate."""
+        item's current revision and the user's ``words`` (``_answer``). False when it is no longer waiting; ValueError when
+        ``option_id`` is not one of its choices; ChatNotAllowed outside the allowlist; HomeWriteRefused for an agent's call;
+        WordsNotSent when the answer went and its words didn't; OrcaCallError / OrcaUnavailable propagate."""
         _users_alone(APPROVAL_IS_THE_USERS)
         self._require_allowed(session_id)
         if self._is_selected(session_id):
@@ -1184,7 +1206,7 @@ class ChatLane:
             if pending is not None:
                 if option_id not in {o["id"] for o in pending.options}:
                     raise ValueError(f"{option_id!r} is not one of this request's options.")
-                return await self.answer_approval(item_id, option_id)
+                return await self.answer_approval(item_id, option_id, words)
             if "~" not in session_id:
                 return False
             # A home's event stream can see the approval before this door's poller does.
@@ -1195,7 +1217,7 @@ class ChatLane:
             return False
         if option_id not in {o.get("id") for o in body.get("options") or [] if isinstance(o, dict)}:
             raise ValueError(f"{option_id!r} is not one of this request's options.")
-        await self._chat.respond_approval(session_id, item_id, raw.get("revision"), option_id)
+        await self._answer(session_id, raw, item_id, option_id, words)
         return True
 
     async def close(self) -> None:
@@ -1357,7 +1379,7 @@ class ChatLane:
         now = time.monotonic() if now is None else now
         sid = sel.chat.session_id
         live_requests = bool(page.get("liveRequests"))
-        previous_approvals = self.pending_approvals() if live_requests else []
+        previous_approval = self.pending_approval()
         sel.live_requests = live_requests
         items = sorted(
             (i for i in page.get("items") or [] if i.get("itemId")),
@@ -1444,20 +1466,15 @@ class ChatLane:
             sel.working = working
             sel.actionable = actionable
             self._emit(ChatState(sid, working, actionable, self.current_turn_item_id()))
-            for item_id in actionable:
-                if not live_requests and item_id not in previous:
-                    view = self._approval_view(sel, item_id)
-                    if view is not None:
-                        self._emit(ApprovalPending(sid, view))
             for item_id in previous:
                 if item_id not in actionable:
                     raw = sel.items.get(item_id) or {}
                     resolution = (raw.get("body") or {}).get("resolution") or {}
                     self._emit(ApprovalCleared(sid, item_id, resolution.get("selectedOptionId")))
-        if live_requests:
-            approvals = self.pending_approvals()
-            if approvals and approvals != previous_approvals:
-                self._emit(ApprovalPending(sid, approvals[-1]))
+        # The card is the one a spoken yes answers; the next one waiting comes when it is answered.
+        approval = self.pending_approval()
+        if approval is not None and approval != previous_approval:
+            self._emit(ApprovalPending(sid, approval))
 
     # ── origin of this lane's user items ────────────────────────────────────
 
@@ -1576,7 +1593,7 @@ class ChatLane:
             return None
         if sel.live_requests and (body.get("resolution") or {}).get("state") != "pending":
             return None
-        scope = raw.get("turnScope") or {}
+        body, scope = orca_words(body), raw.get("turnScope") or {}
         return ApprovalView(
             item_id=item_id,
             revision=raw.get("revision"),

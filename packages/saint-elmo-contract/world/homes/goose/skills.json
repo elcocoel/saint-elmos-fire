@@ -74,7 +74,7 @@
     "empty": "No skills found.",
     "noMatches": "No matching skills.",
     "loading": "Loading skills…",
-    "unavailable": "Goose could not load its skills.",
+    "unavailable": "Didn’t load",
     "previewEmpty": "No skill details.",
     "actionFailed": "Goose could not load this skill."
   }

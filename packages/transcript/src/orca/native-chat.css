@@ -37,7 +37,7 @@
 .fm-composer-pickers-centre { display: inline-flex; min-width: 0; align-items: center; gap: var(--space-2); }
 
 /* Fire's trigger (globals.css .sovereign-model-selector-trigger), now a button that opens Orca's popover. */
-.fm-model-trigger { min-width: 0; cursor: pointer; }
+.fm-model-trigger { --composer-chrome-letter-spacing: var(--letter-spacing-label); min-width: 0; cursor: pointer; } /* as in the message box, wherever it stands */
 .fm-model-trigger:hover,
 .fm-model-trigger[aria-expanded='true'] { color: var(--text-primary); }
 
@@ -299,42 +299,42 @@
 .fm-switch-cancel:hover:not(:disabled) { background: var(--overlay-item-hover); color: var(--text-primary); }
 .fm-switch-cancel:disabled { opacity: var(--opacity-disabled); cursor: progress; }
 
-/* The model popover's layout (approved 20 Dec): a 32px row rhythm for the rail's tabs, the search and the rows; the
+/* The model picker's layout (approved 20 Dec), wherever ModelPicker.tsx draws it: a 32px row rhythm for the rail's tabs, the search and the rows; the
    list nine rows high, scrolling inside itself, and the switcher's body as tall whichever agent it shows; the check slot
    leads each row, a long name wraps; the current model's row tinted, its own settings after its name as compact selects
    (OptionSelect), under the name where they don't fit beside it whole. */
 .fm-popover--model { overflow: auto; }
-.fm-popover--model .fm-agent-rail { gap: var(--space-1); padding: 0 var(--space-2) 0 0; }
-.fm-popover--model .fm-agent-rail-tab { width: var(--space-8); height: var(--space-8); }
-.fm-popover--model .fm-agent-pane { padding-left: var(--space-3); }
-.fm-popover--model .fm-agent-switcher-body {
+.fm-model-picker .fm-agent-rail { gap: var(--space-1); padding: 0 var(--space-2) 0 0; }
+.fm-model-picker .fm-agent-rail-tab { width: var(--space-8); height: var(--space-8); }
+.fm-model-picker .fm-agent-pane { padding-left: var(--space-3); }
+.fm-model-picker .fm-agent-switcher-body {
   height: calc(var(--space-8) * 10 + var(--space-3));
   min-height: min(calc(var(--space-8) * 6 + var(--space-2)), 38dvh);
 }
-.fm-popover--model .fm-model-choice { min-height: 0; }
-.fm-popover--model .fm-model-search { height: calc(var(--space-8) + var(--space-1)); padding: 0 var(--space-2); }
-.fm-popover--model .fm-model-list {
+.fm-model-picker .fm-model-choice { min-height: 0; }
+.fm-model-picker .fm-model-search { height: calc(var(--space-8) + var(--space-1)); padding: 0 var(--space-2); }
+.fm-model-picker .fm-model-list {
   max-height: calc(var(--space-8) * 9);
   grid-auto-rows: max-content;
   padding: 0;
   overscroll-behavior: contain;
 }
-.fm-popover--model .fm-model-row { min-width: 0; min-height: var(--space-8); gap: var(--space-1); }
-.fm-popover--model .fm-model-row .fm-model-item {
+.fm-model-picker .fm-model-row { min-width: 0; min-height: var(--space-8); gap: var(--space-1); }
+.fm-model-picker .fm-model-row .fm-model-item {
   align-self: stretch;
   gap: var(--space-1);
   padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
 }
-.fm-popover--model .fm-model-item-check { order: -1; }
-.fm-popover--model .fm-model-item-label { line-height: var(--line-height-snug); overflow-wrap: anywhere; white-space: normal; }
-.fm-popover--model .fm-model-row[data-current] { padding-right: var(--space-1); background: var(--overlay-item-hover); }
-.fm-popover--model .fm-model-row[data-current] .fm-model-item { min-height: var(--space-8); font-weight: var(--font-weight-semibold); }
+.fm-model-picker .fm-model-item-check { order: -1; }
+.fm-model-picker .fm-model-item-label { line-height: var(--line-height-snug); overflow-wrap: anywhere; white-space: normal; }
+.fm-model-picker .fm-model-row[data-current] { padding-right: var(--space-1); background: var(--overlay-item-hover); }
+.fm-model-picker .fm-model-row[data-current] .fm-model-item { min-height: var(--space-8); font-weight: var(--font-weight-semibold); }
 .fm-model-controls { display: flex; flex: none; align-items: center; gap: var(--space-1); }
 /* In little room the settings go below the name: a name keeps its own width before
    anything stands beside it, and the pin keeps its column at the row's end. */
-.fm-popover--model .fm-model-row[data-current] { flex-wrap: wrap; justify-content: flex-end; }
-.fm-popover--model .fm-model-row[data-current] .fm-model-item { flex: 1 1 max-content; }
-.fm-popover--model .fm-model-row .fm-model-controls { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; min-height: var(--space-8); max-width: calc(100% - var(--space-8)); padding-block: calc(var(--space-1) / 2); }
+.fm-model-picker .fm-model-row[data-current] { flex-wrap: wrap; justify-content: flex-end; }
+.fm-model-picker .fm-model-row[data-current] .fm-model-item { flex: 1 1 max-content; }
+.fm-model-picker .fm-model-row .fm-model-controls { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; min-height: var(--space-8); max-width: calc(100% - var(--space-8)); padding-block: calc(var(--space-1) / 2); }
 .fm-option-row.fm-model-controls { justify-content: flex-end; }
 .fm-model-option {
   position: relative;
@@ -371,16 +371,16 @@
   transform: translateY(-50%);
 }
 @media (min-width: 375px) and (max-width: 413px) {
-  .fm-popover--model .fm-agent-pane { padding-left: var(--space-2); }
-  .fm-popover--model .fm-model-option { padding-inline: var(--space-1); }
-  .fm-popover--model .fm-model-option svg { right: var(--space-1); }
-  .fm-popover--model .fm-model-row[data-current] .fm-model-item { padding-inline-end: 0; }
+  .fm-model-picker .fm-agent-pane { padding-left: var(--space-2); }
+  .fm-model-picker .fm-model-option { padding-inline: var(--space-1); }
+  .fm-model-picker .fm-model-option svg { right: var(--space-1); }
+  .fm-model-picker .fm-model-row[data-current] .fm-model-item { padding-inline-end: 0; }
 }
 @media (max-width: 374px) {
-  .fm-popover--model .fm-agent-pane { padding-left: var(--space-2); }
-  .fm-popover--model .fm-model-row[data-current] { flex-wrap: wrap; gap: 0; }
-  .fm-popover--model .fm-model-row[data-current] .fm-model-item { flex-basis: 100%; }
-  .fm-popover--model .fm-model-row .fm-model-controls { flex-wrap: wrap; padding: 0 0 var(--space-1) var(--space-5); }
+  .fm-model-picker .fm-agent-pane { padding-left: var(--space-2); }
+  .fm-model-picker .fm-model-row[data-current] { flex-wrap: wrap; gap: 0; }
+  .fm-model-picker .fm-model-row[data-current] .fm-model-item { flex-basis: 100%; }
+  .fm-model-picker .fm-model-row .fm-model-controls { flex-wrap: wrap; padding: 0 0 var(--space-1) var(--space-5); }
 }
 
 /* The CLI update section at the top of a model list (NativeChatModelCliUpdatePrompt): one heading line with its
@@ -649,7 +649,8 @@ html[data-chat-width='full'] .compact-transcript-content { max-width: none; }
    The scroller itself (OrcaConversationTranscript.tsx) never moves sideways, whatever a later row brings. */
 .compact-transcript-content { overflow-wrap: anywhere; }
 .compact-transcript-content table { overflow-wrap: normal; }
-.fm-transcript-viewport { overflow-x: hidden; overscroll-behavior-x: none; }
+/* A size container: a card in the chat can know how much of it shows (cqh). */
+.fm-transcript-viewport { container-type: size; overflow-x: hidden; overscroll-behavior-x: none; }
 
 /* A checklist in another app's reply: its boxes stand where the bullets would, not after them. Orca's chats keep Orca's. */
 [data-other-app] ul.list-disc:has(> li > input[type='checkbox']) { list-style: none; padding-inline-start: 0; }

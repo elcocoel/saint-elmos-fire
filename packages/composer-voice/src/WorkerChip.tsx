@@ -152,7 +152,7 @@ function useDockWrites(sessionId: string, plan: DockPlan, notify?: (text: string
   const stopAll = useCallback(() => {
     setStoppingAll(true);
     workerWrite('chats.stopAllTasks', sessionId, {})
-      .catch(() => notify?.('Orca did not stop the background work.'))
+      .catch(() => notify?.('Not stopped'))
       .finally(() => setStoppingAll(false));
   }, [sessionId, notify]);
   return { pending, failure, dismiss: () => setFailure(null), action, clearAll, stopAll, stoppingAll };

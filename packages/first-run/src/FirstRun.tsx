@@ -29,7 +29,7 @@ import { SetupSurface } from './SetupSurface';
 import { usePlainVoice } from './plain-voice';
 import { cancelDownload, pressFailure, removeBox, startDownload, type Download, type Failure } from './downloads';
 import { useVoiceNews, useVoiceReady, useVoiceReadyFeed } from './voice-ready';
-import { engineFetch, engineRequest, failedRequest, plainReason, RequestError, requestLine } from '@elmo/orca-client/request-error';
+import { engineFetch, engineRequest, failedRequest, plainReason, reasonFromStatus, RequestError, requestLine } from '@elmo/orca-client/request-error';
 import { fetchChooser, isPreset, languageAdvice, selectLanguages, pickedBoxes, saveLanguages, turnLanguageAddOn, type ChooserAnswer, type Mode, type Preset } from './chooser';
 import { askedInAddress, closeSetup, followHere, followingHere, forgetAddressFlag, openSetup, useOutside, useSetupOpen } from './setup-store';
 import { RunSetupInVoiceSettings } from './RunSetupInVoiceSettings';
@@ -73,6 +73,9 @@ function withHeld(answer: ChooserAnswer, advice?: ReadonlyMap<string, string>): 
 }
 
 /** An app's press that failed: the engine's own words, else what is known, with the short sentence for its tile. */
+/** The first read failed: said once, with the engine's reason when it gave one. */
+const setupFailed = (reason: string) => [PLAIN_COPY.failed, ...(reason === reasonFromStatus(500) ? [] : [plainReason(reason)])].join(' ');
+
 export function appFailure(name: string, failed: unknown): Failure {
   const failure = pressFailure(failed, PLAIN_COPY.unanswered, PLAIN_COPY.timedOut(name));
   const short = failure.error === PLAIN_COPY.unanswered ? PLAIN_COPY.unansweredShort : failure.error === PLAIN_COPY.timedOut(name) ? PLAIN_COPY.timedOutShort : undefined;
@@ -113,9 +116,11 @@ export function appInstalls(requested: ReadonlyMap<string, AppDownload>, homes: 
   errors: Readonly<Record<string, string>>): Download[] {
   return [...requested.values()].map((app): Download => {
     const state = installState(app.id, homes, errors);
-    const error = errors[app.id] || (state === 'failed' ? homes.find((h) => h.id === app.id)?.reason : undefined);
+    const home = homes.find((h) => h.id === app.id);
+    const error = errors[app.id] || (state === 'failed' ? home?.reason : undefined);
+    const asks = state === 'ready' && !!home?.action && home.action !== 'connect';
     return { id: APP_ROW + app.id, label: app.name, kind: 'app', group: 'apps', state, bytesDone: 0,
-      bytesTotal: app.bytes ?? 0, ...(error ? { error } : {}) };
+      bytesTotal: app.bytes ?? 0, ...(error ? { error } : {}), ...(asks ? { asks } : {}) };
   });
 }
 
@@ -486,10 +491,10 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
   const [waitingFor, setWaitingFor] = useState<string | null>(null);
   /** Alpha: the apps whose button was pressed, until each has connected (or failed). */
   const [pressed, setPressed] = useState<ReadonlySet<string>>(() => new Set());
-  const installing = [...requested.keys()].some((id) => installState(id, homes ?? [], appErrors) === 'installing');
-  const followingHomes = open || installing;
+  const pending = [...requested.keys()].some((id) => installState(id, homes ?? [], appErrors) !== 'ready');
+  const followingHomes = open || pending;
   // The engine's homes as they change, read afresh (a rescan) when setup opens or moves to another step; an app still
-  // installing when setup closes keeps its row in the downloads list following the engine until it is through.
+  // installing, or stopped, when setup closes keeps its row in the downloads list following the engine until it is through.
   useEffect(() => {
     if (!followingHomes) return;
     const off = watchHomes((next) => {
@@ -796,7 +801,7 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
           setRetry((attempt) => attempt + 1);
         }}>{PLAIN_COPY.again}</button>}
       </>}>
-        <p className="fr-line" role={failed ? 'alert' : 'status'}>{failed ? `${PLAIN_COPY.failed} ${plainReason(failed)}` : PLAIN_COPY.looking}</p>
+        <p className="fr-line" role={failed ? 'alert' : 'status'}>{failed ? setupFailed(failed) : PLAIN_COPY.looking}</p>
       </FirstRunPanel>
     );
   } else if (plain) {
@@ -823,7 +828,7 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
           }} />}
         </>}>
         <p className="fr-setup-status" role={failed ? 'alert' : 'status'}>
-          {failed ? `Couldn’t load your languages and downloads. ${plainReason(failed)}` : 'Finding languages and downloads for your machine…'}
+          {failed ? setupFailed(failed) : 'Checking this computer…'}
         </p>
       </FirstRunPanel>
     );
@@ -856,7 +861,7 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
   return (
     <>
       {voiceSettings}
-      <FirstRunOverlay windowKind="setup" onOutside={later}>{plain && !desktopWindows() ? <SetupSurface label={PLAIN_COPY.title}>{frame}</SetupSurface> : frame}{downloadPanel}</FirstRunOverlay>
+      <FirstRunOverlay windowKind="setup" onOutside={later} downloads={downloadPanel}>{plain && !desktopWindows() ? <SetupSurface label={PLAIN_COPY.title}>{frame}</SetupSurface> : frame}</FirstRunOverlay>
     </>
   );
 }

@@ -13,7 +13,7 @@ async function call(path: string, body?: unknown): Promise<Away & { ok?: boolean
   const response = await fetch(`/api/notifications/away${path}`, body === undefined ? undefined
     : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'Fire couldn’t reach its notification settings.');
+  if (!response.ok) throw new Error(data.error || 'Settings didn’t load');
   return data;
 }
 
@@ -33,17 +33,17 @@ export function AwaySettings({ notifications }: { notifications: Notifications }
     setBusy(true);
     setSaid('');
     try { setSaid((await action()) || ''); }
-    catch (error) { setSaid(error instanceof Error ? error.message : 'Fire couldn’t save that.'); }
+    catch (error) { setSaid(error instanceof Error ? error.message : 'Not saved'); }
     finally { setBusy(false); }
   }
 
   if (!away || !settings) return null;
   const set = away.telegram.set;
   const off = busy || !settings.enabled;
-  return <SettingsGroups groups={[{ title: 'When you’re away', userOnly: true, help: 'Alerts that reach you on Telegram, through your own bot.', rows: [
+  return <SettingsGroups groups={[{ title: 'When you’re away', userOnly: true, help: 'Through your own Telegram bot', rows: [
     { kind: 'action', name: 'Telegram', off: busy, verb: editing ? 'Cancel' : set ? 'Change' : 'Set up',
       help: said || (set ? `To chat ${away.telegram.chat}` + (away.last && !away.last.ok ? ` · last send failed: ${away.last.error}` : '')
-        : 'Make a bot with @BotFather, start a chat with it, then add its token and your chat id.'),
+        : 'Make a bot with @BotFather and write to it. Add its token and your chat ID'),
       run: () => { setEditing(!editing); setChat(away.telegram.chat ?? ''); setToken(''); } },
     editing && { kind: 'own', id: 'telegram', piece: <SettingsForm submit="Save" busy={busy} disabled={!chat || (!set && !token)} onSubmit={() => void run(async () => {
       setAway(await call('', { telegram: { token, chat } }));
@@ -52,17 +52,17 @@ export function AwaySettings({ notifications }: { notifications: Notifications }
       return 'Saved.';
     })}>
       <SettingsFormField label="Bot token"><SettingsField type="password" autoComplete="off" spellCheck={false} value={token} maxLength={120}
-        placeholder={set ? 'Token (kept as it is if empty)' : 'Bot token'} onChange={event => setToken(event.target.value)} /></SettingsFormField>
+        placeholder={set ? 'New token' : 'Bot token'} onChange={event => setToken(event.target.value)} /></SettingsFormField>
       <SettingsFormField label="Chat id"><SettingsField autoComplete="off" spellCheck={false} value={chat} maxLength={40} placeholder="Your chat id"
         onChange={event => setChat(event.target.value)} /></SettingsFormField>
     </SettingsForm> },
-    set && { kind: 'action', name: 'Test message', help: 'Sends one message to the chat.', verb: 'Send', off: busy, run: () => void run(async () => {
+    set && { kind: 'action', name: 'Test message', verb: 'Send', off: busy, run: () => void run(async () => {
       const result = await call('/test', { confirmed: true });
-      return result.ok ? 'Telegram took the test message.' : `Telegram refused it: ${result.error}`;
+      return result.ok ? 'Sent' : `Telegram refused it: ${result.error}`;
     }) },
-    set && { kind: 'action', name: 'Remove Telegram', help: 'Nothing more is sent.', verb: 'Remove', off: busy,
+    set && { kind: 'action', name: 'Remove Telegram', verb: 'Remove', off: busy,
       run: () => void run(async () => { setAway(await call('', { telegram: null })); return 'Removed.'; }) },
-    away.kinds.length === 0 && { kind: 'own', id: 'none', piece: <SettingsNote>No open door says alerts yet.</SettingsNote> },
+    away.kinds.length === 0 && { kind: 'own', id: 'none', piece: <SettingsNote>No app sends alerts yet</SettingsNote> },
     ...away.kinds.map((kind): SettingRow => ({ kind: 'switch', id: kind.key, name: kind.label, help: kind.door, on: kind.on, off: off || !set,
       set: on => void run(async () => { await update({ away: { [kind.key]: on } }); await read(); }) })),
   ] }]} />;

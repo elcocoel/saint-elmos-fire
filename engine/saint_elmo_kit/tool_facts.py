@@ -101,10 +101,18 @@ def output(text: str) -> tuple[list[dict], dict]:
 
 #: Beside a call that waits for the user's yes: why the app asks, in its own words. The card shows it over the call.
 ASKED_BECAUSE = "saint-elmo/reason"
+#: Beside it as well: all the call was given, whole, as the app holds it (its arguments by name). The card shows it so that
+#: the user sees everything they allow; a call that shows its change as a diff, or whose ``toolInput`` is all of it, has none.
+GIVEN = "saint-elmo/given"
 
 #: On a call that waits for the user's yes to a plan: its ``toolInput`` is the plan, whole, as Markdown. The card draws it
 #: as it draws an answer; any other call's words stay in the card's code box.
 PLAN = "saint-elmo/plan"
+
+#: On the one choice of a call that waits for the user's yes which the user's own words can go with (``reasonMessage`` of the
+#: answer), where the app's program takes words with a no: "optional", or "wanted" when the choice says little without them.
+#: The card has a line for them, and they stay in the chat.
+WORDS = "saint-elmo/words"
 
 
 #: On a call that only asks the user something: its questions' words, from its own arguments. The page shows it as the
@@ -144,4 +152,4 @@ def steered_id(message: str) -> str:
     return f"{message}-steer"
 
 
-__all__ = ["ASKED_BECAUSE", "ASKS", "CHANGES", "OUTPUT_CUT", "OUTPUT_MAX", "PLAN", "asks_meta", "changes_meta", "output", "patch_change", "steered_id", "steered_part", "text_change"]
+__all__ = ["ASKED_BECAUSE", "ASKS", "CHANGES", "GIVEN", "OUTPUT_CUT", "OUTPUT_MAX", "PLAN", "asks_meta", "changes_meta", "output", "patch_change", "steered_id", "steered_part", "text_change"]

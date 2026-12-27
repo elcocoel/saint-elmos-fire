@@ -1,9 +1,12 @@
 // Orca's NativeChatMentionMenu and skill picker, anchored to the active Fire composer's field.
 import { flushSync } from 'react-dom';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { COMPOSER_MENU_WIDTH, ComposerMenu } from '@elmo/ui/ComposerMenu';
 import { useDismiss } from '@elmo/ui/dismiss';
-import { MatchLabel } from './FilePicker';
+import { usePopoverPlace } from '@elmo/ui/orca/components/native-chat/NativeChatPopover';
+import { FileTypeIcon } from './orca/components/FileTypeIcon';
 import { useFileSearch, type FileMatch } from './file-search';
+import './files.css';
 
 export function fileReference(path: string) {
   if (!/[\s@]/.test(path)) return '@' + path;
@@ -43,7 +46,8 @@ function Suggestions({chat, agent, current, replace, onOpen, close}: Props & {cu
   const panel = useRef<HTMLDivElement>(null);
   const results = useFileSearch(chat, current.skill ? 'skills' : 'paths', current.query);
   const [index, setIndex] = useState(0);
-  const id = useId();
+  const card = useMemo(() => ({ current: current.field.closest<HTMLElement>('.se-text-composer-widget') }), [current.field]);
+  const place = usePopoverPlace(true, card, panel, 'start', COMPOSER_MENU_WIDTH, 4, 'top');
   const rows = results?.items ?? [];
   const selected = Math.min(index, rows.length - 1);
   const complete = (item: FileMatch) => {
@@ -70,23 +74,15 @@ function Suggestions({chat, agent, current, replace, onOpen, close}: Props & {cu
       e.stopImmediatePropagation(); e.preventDefault();
     };
     const field = current.field;
-    field.setAttribute('aria-controls',id);
-    if (selected >= 0) field.setAttribute('aria-activedescendant',id + selected);
     field.addEventListener('keydown',key,true);
-    return () => { field.removeEventListener('keydown',key,true); field.removeAttribute('aria-controls'); field.removeAttribute('aria-activedescendant'); };
+    return () => field.removeEventListener('keydown',key,true);
   });
-  useEffect(() => { panel.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({block:'nearest'}); }, [selected]);
-  const rect = current.field.getBoundingClientRect();
-  return <div ref={panel} className="fm-overlay fm-overlay--panel fm-file-mentions" style={{left: Math.min(rect.left, window.innerWidth - Math.min(rect.width,384)), bottom: window.innerHeight - rect.top, maxWidth: rect.width}}
-    onMouseDown={e => e.preventDefault()}>
-    <div role="listbox" id={id} aria-label={current.skill ? 'Skills' : 'Files'}>
-      {rows.map((item,i) => <div key={item.path} className="fm-file-hit-path">
-        <button role="option" id={id + i} aria-selected={i === selected} type="button" className="fm-overlay-item" onClick={() => complete(item)}>
-          <MatchLabel item={item}/>
-        </button>
-        {item.skill && <button type="button" className="fm-file-button" onClick={() => { close(); onOpen(item); }}>Open</button>}
-      </div>)}
-      {!rows.length && <span className="fm-overlay-label">{results?.error || (!results ? 'Searching…' : current.skill ? 'No matching skills.' : 'No matching files.')}</span>}
-    </div>
-  </div>;
+  // Other words, another list: the first row, the best match, is the chosen one.
+  useEffect(() => setIndex(0), [current.query]);
+  return <ComposerMenu place={place} panel={panel} field={current.field} label={current.skill ? 'Skills' : 'Files'} chosen={selected}
+    onChoose={(at) => complete(rows[at]!)}
+    empty={results?.error || (!results ? 'Searching…' : current.skill ? 'No matching skills' : 'No matching files')}
+    rows={rows.map((item) => ({ key: item.path, name: item.name, icon: <FileTypeIcon filePath={item.path}/>,
+      ...(item.skill ? { action: <button type="button" className="fm-file-button" onClick={() => { close(); onOpen(item); }}>Open</button> }
+        : { detail: item.path.slice(0, item.path.lastIndexOf('/') + 1) }) }))}/>;
 }

@@ -29,11 +29,13 @@ from fire_engine.homes.client import HomeRpcError
 from fire_engine.homes.supervisor import Homes, chat_id, short_title, split_chat_id, tree_state, _folder, _ms
 from fire_engine.orca_chat import ChatInfo, OptionRefused, OrcaCallError, SendReceipt, _context_view, payload_fingerprint
 from fire_engine.orca_rpc import OrcaUnavailable
+from saint_elmo_kit import approval_words
+from saint_elmo_kit.extension import PAGE_FINISHED
 from saint_elmo_kit.helper_chats import is_helper
 from saint_elmo_kit.host import FOR_ROW, NO_ANSWER, OWN_MODELS
 from saint_elmo_kit.plain_error import NO_REASON, plain_error
 from saint_elmo_kit.retry import RETRY
-from saint_elmo_kit.tool_facts import ACP_KIND, ASKED_BECAUSE, ASKS, CHANGES, FILES_MAX, OUTPUT_CUT, PLAN
+from saint_elmo_kit.tool_facts import ACP_KIND, ASKED_BECAUSE, ASKS, CHANGES, FILES_MAX, GIVEN, OUTPUT_CUT, PLAN, WORDS
 
 logger = logging.getLogger(__name__)
 
@@ -60,9 +62,12 @@ ASKING_KEYS = (*PERMISSION_KEYS, MODE_KEY)
 MODEL_KEYS = ("model", "effort")
 #: How much of one file's patch travels with its row; the rest is read when the user asks for it (home_tool_detail).
 PATCH_HEAD = 16_000
-STALE_QUESTION = "That request has changed. Review the current request."
+STALE_QUESTION = "This question changed. Look again"
+#: A page a server asked for: Orca's two choices for one, and AHP's answer for each.
+PAGE_CHOICES = ({"id": "open", "label": approval_words.OPEN, "kind": "approve"}, {"id": "decline", "label": approval_words.DENY, "kind": "deny"})
+PAGE_ANSWERS = {"open": "accept", "decline": "decline"}
 #: A yes-or-no question's two answers, as the question card's options.
-YES_NO = ({"id": "true", "label": "Yes"}, {"id": "false", "label": "No"})
+YES_NO = ({"id": "true", "label": approval_words.YES}, {"id": "false", "label": approval_words.NO})
 
 
 class NoAnswerYet(OrcaCallError):
@@ -207,9 +212,27 @@ def _call_items(call: dict, item_id: str, *, tool_details: bool) -> list[dict]:
 
 
 def _approval_choice(option: dict) -> dict:
-    """One choice of an approval, with what the app itself says it is (ACP's kind) where its bridge passes that on."""
-    said = (option.get("_meta") or {}).get(ACP_KIND)
-    return {"id": option.get("id"), "label": option.get("label"), "kind": option.get("kind"), **({"acpKind": said} if said else {})}
+    """One choice of an approval, with what the app itself says it is (ACP's kind) where its bridge passes that on, and
+    marked as Orca's journal marks it where the user's words can go with it."""
+    meta = option.get("_meta") or {}
+    said, words = meta.get(ACP_KIND), meta.get(WORDS)
+    return {"id": option.get("id"), "label": option.get("label"), "kind": option.get("kind"), **({"acpKind": said} if said else {}),
+            **({"intent": "reject_once", "words": words} if words else {})}
+
+
+def _asked_words(call: dict) -> dict:
+    """What an approval says: its title (the bridge's own, or the shared words for what the tool does), all the call was given,
+    whole, and why the app asks. What the app's own title says beside that stays, under the title."""
+    meta, changes = call.get("_meta") or {}, _call_changes(call)
+    own, said = _text(call.get("confirmationTitle")), _text(call.get("invocationMessage"))
+    given = meta.get(GIVEN)
+    detail = approval_words.arguments(given) if isinstance(given, dict) else call.get("toolInput")
+    title = approval_words.PLAN_TITLE if meta.get(PLAN) else own or approval_words.title(call.get("toolName"), said, changes)
+    left = approval_words.about(said, detail, changes) if not own and not meta.get(PLAN) and title != said else ""
+    if left and not detail and not changes:
+        detail, left = said, ""
+    return {"title": title, "detail": detail or None, **({"description": left} if left else {}),
+            **({"decisionReason": meta[ASKED_BECAUSE]} if meta.get(ASKED_BECAUSE) else {})}
 
 
 def _question_id(turn_id, request: dict) -> str:
@@ -223,13 +246,17 @@ def _question_body(request: dict, *, pending: bool) -> dict:
     for question in asked:
         kind = question.get("kind")
         words = question.get("message") or question.get("title") or request.get("message") or "Question"
+        before = str(request.get("message") or "")  # a form's own words, joined to its first question (acp_dialect.py)
+        before = before if before and not questions and words.startswith(before + "\n\n") else ""
         options = [{"id": o["id"], "label": o.get("label") or o["id"], **({"description": o["description"]} if o.get("description") else {})}
                    for o in (YES_NO if kind == "boolean" else question.get("options") or []) if isinstance(o, dict) and o.get("id")]
         typed = kind in ("text", "number", "integer") or question.get("allowFreeformInput") is True or not options
         given = question.get("defaultValue")
         questions.append({
-            "id": question["id"], "question": words, "multiSelect": kind == "multi-select", "options": options,
+            "id": question["id"], "question": words[len(before) + 2:] if before else words, "multiSelect": kind == "multi-select", "options": options,
+            **({"introduction": before} if before else {}),
             **({"header": question["title"]} if question.get("title") else {}),
+            **({"optional": True} if question.get("required") is False else {}),
             **({"freeTextQuestionId": question["id"],
                 "freeTextInput": {"allowEmpty": question.get("required") is False,
                                   **({"multiline": True} if question.get("multiline") is True else {}),
@@ -239,6 +266,37 @@ def _question_body(request: dict, *, pending: bool) -> dict:
     if not questions:  # only words (a page to visit, say): it can be read and dismissed
         questions = [{"id": str(request.get("id")), "question": request.get("message") or "Question", "multiSelect": False, "options": []}]
     return {"kind": "question", "questions": questions, "resolution": {"state": "pending" if pending else "resolved"}}
+
+
+def asks_page(request: dict) -> bool:
+    """Is this a page a server wants the user to visit (a sign-in), with nothing else to answer?"""
+    return str(request.get("url") or "").startswith(("https://", "http://")) and not request.get("questions")
+
+
+def _page_body(part: dict, *, running: bool) -> dict:
+    """A page a server asked for as Orca's own item for one, so its card opens it where the user presses and its row says
+    when they are through with it."""
+    request, response = part["request"], part.get("response")
+    chosen = next((choice for choice, answer in PAGE_ANSWERS.items() if answer == response), None)
+    done = (request.get("_meta") or {}).get(PAGE_FINISHED)
+    return {"kind": "approval", "title": approval_words.PAGE_TITLE, "description": request.get("message") or "", "detail": None,
+            "subject": {"kind": "url", "url": request["url"], **({"completedAt": done} if done else {})},
+            "options": [dict(choice) for choice in PAGE_CHOICES],
+            "resolution": {"state": "resolved", "selectedOptionId": chosen} if chosen else
+                          {"state": "pending" if running and not response else "cancelled"}}
+
+
+def _request_body(part: dict, *, running: bool) -> dict:
+    if asks_page(part["request"]):
+        return _page_body(part, running=running)
+    return _question_body(part["request"], pending=running and not part.get("response"))
+
+
+def _waiting_request(state: dict, item_id: str) -> dict | None:
+    """The input request part the user hasn't answered yet that this item is of."""
+    active = state.get("activeTurn") or {}
+    return next((p for p in active.get("responseParts") or [] if p.get("kind") == "inputRequest"
+                 and not p.get("response") and _question_id(active.get("id"), p["request"]) == item_id), None)
 
 
 def _given_answers(request: dict, answers: list[dict]) -> dict:
@@ -339,7 +397,7 @@ class HomesChat:
                 await client.subscribe(channel, **({"_meta": {FOR_ROW: True}} if for_row else {}))
         except (HomeRpcError, TimeoutError) as exc:
             if isinstance(exc, TimeoutError) or exc.message == NO_ANSWER:
-                raise NoAnswerYet(f"{home.name} didn't answer in time.") from exc
+                raise NoAnswerYet(f"{home.name} didn’t answer") from exc
             # The app couldn't open the chat (an ACP agent refusing session/load, say): its words, never a crash.
             raise OrcaCallError(f"The app couldn't open this chat: {exc.message or exc}") from exc
         except ConnectionError as exc:
@@ -357,7 +415,7 @@ class HomesChat:
         """A chat its app marks read-only (``interactivity: "read-only"``), and nothing else. Zero rules: Fire
         decides nothing about who may write a chat; the app says, and it's shown as it says."""
         if state.get("interactivity") == "read-only":
-            return "This chat is read-only: its app marks it so."
+            return "Read-only here"
         return None
 
     # ── reads ────────────────────────────────────────────────────────────────
@@ -435,7 +493,7 @@ class HomesChat:
             try:
                 detail = await home.link.client.request("x-saint-elmo/toolDetail", {"session": session, "toolCallId": call["toolCallId"]})
             except (HomeRpcError, ConnectionError, TimeoutError) as exc:
-                raise OrcaCallError("The app did not return this tool’s detail.") from exc
+                raise OrcaCallError("No details from the app") from exc
             if not isinstance(detail, dict) or not isinstance(detail.get("text"), str):
                 return None
             return {"text": detail["text"], "partial": detail.get("partial") is True}
@@ -763,10 +821,10 @@ class HomesChat:
         await _confirm_write(client, seq, "stopping the turn", 18, stopped)
         return {"value": {"cancelled": True}}
 
-    async def respond_approval(self, session_id: str, item_id: str, expected_revision: int, option_id: str) -> dict:
+    async def respond_approval(self, session_id: str, item_id: str, expected_revision: int, option_id: str, *, words: str = "") -> dict:
         home_id, home, session = self._home(session_id)
         if home is None:
-            return await self._orca.respond_approval(session_id, item_id, expected_revision, option_id)
+            return await self._orca.respond_approval(session_id, item_id, expected_revision, option_id, words=words)
         refusal = self._refuse(home_id, "answer")
         if refusal:
             raise OrcaCallError(refusal)
@@ -774,6 +832,14 @@ class HomesChat:
         refusal = self._read_only(home, session, state)
         if refusal:
             raise OrcaCallError(refusal)
+        client = home.link.client
+        if (part := _waiting_request(state, item_id)) and asks_page(part["request"]):
+            if option_id not in PAGE_ANSWERS:
+                raise OrcaCallError("That approval choice is no longer available.")
+            seq = await client.dispatch(channel, {"type": "chat/inputCompleted", "requestId": part["request"]["id"],
+                                                  "response": PAGE_ANSWERS[option_id]})
+            await _confirm_write(client, seq, "the approval answer", SETTING_ECHO_S)
+            return {"value": {"ok": True}}
         active = state.get("activeTurn") or {}
         call = next((p.get("toolCall") for p in active.get("responseParts") or []
                      if p.get("kind") == "toolCall" and f"{active.get('id')}:{(p.get('toolCall') or {}).get('toolCallId')}:approval" == item_id), None)
@@ -782,10 +848,10 @@ class HomesChat:
         option = next((o for o in call.get("options") or [] if o.get("id") == option_id), None)
         if option is None:
             raise OrcaCallError("That approval choice is no longer available.")
-        client = home.link.client
         seq = await client.dispatch(channel, {"type": "chat/toolCallConfirmed", "turnId": active["id"],
                                                "toolCallId": call["toolCallId"], "approved": option.get("kind", "approve") == "approve",
-                                               "confirmed": "user-action", "selectedOptionId": option_id})
+                                               "confirmed": "user-action", "selectedOptionId": option_id,
+                                               **({"reasonMessage": words} if words else {})})
         await _confirm_write(client, seq, "the approval answer", SETTING_ECHO_S)
         return {"value": {"ok": True}}
 
@@ -802,11 +868,10 @@ class HomesChat:
         refusal = self._read_only(home, session, state)
         if refusal:
             raise OrcaCallError(refusal)
-        active = state.get("activeTurn") or {}
-        request = next((p["request"] for p in active.get("responseParts") or [] if p.get("kind") == "inputRequest"
-                        and not p.get("response") and _question_id(active.get("id"), p["request"]) == item_id), None)
-        if request is None or _revision(_question_body(request, pending=True)) != expected_revision:
+        part = _waiting_request(state, item_id)
+        if part is None or _revision(_request_body(part, running=True)) != expected_revision:
             raise StaleQuestion(STALE_QUESTION)
+        request = part["request"]
         given = _given_answers(request, answers) if answers is not None else None
         client = home.link.client
         seq = await client.dispatch(channel, {"type": "chat/inputCompleted", "requestId": request["id"],
@@ -1029,15 +1094,19 @@ def page_of(state: dict, limit: int = 30, *, tool_details: bool = False, app: st
                 # A call's further files sit between its first row and the next one, so later rows keep their place.
                 items.extend({**row, "turnScope": scope, "observedAt": started, **({"between": n / (FILES_MAX + 1)} if n else {})}
                              for n, row in enumerate(rows))
-                if call.get("options") and (status == "pending-confirmation" or call.get("confirmed") == "user-action"):
+                said = _text(call.get("reasonMessage")) if status == "cancelled" else ""  # the user's own words with their no
+                options = call.get("options") or ([call["selectedOption"]] if said and call.get("selectedOption") else [])
+                if options and (status == "pending-confirmation" or call.get("confirmed") == "user-action" or said):
                     approval_id = f"{turn_id}:{call.get('toolCallId')}:approval"
                     pending = status == "pending-confirmation" and running
                     chosen = (call.get("selectedOption") or {}).get("id")
                     items.append({"itemId": approval_id, "turnScope": scope, "observedAt": started, "body": {
-                        "kind": "approval", "title": _text(call.get("confirmationTitle")) or _text(call.get("invocationMessage")),
-                        "detail": "\n\n".join(filter(None, ((call.get("_meta") or {}).get(ASKED_BECAUSE), call.get("toolInput")))) or call.get("toolInput"),
-                        "options": [_approval_choice(o) for o in call.get("options") or []],
-                        "resolution": {"state": "pending"} if pending else {"state": "resolved", "selectedOptionId": chosen},
+                        "kind": "approval", **_asked_words(call),
+                        "options": (choices := [_approval_choice(o) for o in options]),
+                        **({"declineFeedback": True} if any("words" in choice for choice in choices) else {}),
+                        "toolName": call.get("toolName") or call.get("displayName"),
+                        "resolution": {"state": "pending"} if pending else {
+                            "state": "resolved", "selectedOptionId": chosen, **({"feedback": said} if said else {})},
                         # a plan, as Orca's journal names one: the card draws its Markdown
                         **({"subject": {"kind": "plan", "text": call["toolInput"]}}
                            if (call.get("_meta") or {}).get(PLAN) and call.get("toolInput") else {}),
@@ -1051,10 +1120,10 @@ def page_of(state: dict, limit: int = 30, *, tool_details: bool = False, app: st
             elif kind == "inputRequest" and isinstance(part.get("request"), dict):
                 pending = running and not part.get("response")
                 items.append({"itemId": _question_id(turn_id, part["request"]), "turnScope": scope, "observedAt": started,
-                              "body": _question_body(part["request"], pending=pending)})
+                              "body": _request_body(part, running=running)})
                 if pending:
                     actionable.append(items[-1]["itemId"])
-                elif part.get("response") == "accept":  # the card goes; the row Orca's chats leave for it says what was asked
+                elif part.get("response") == "accept" and not asks_page(part["request"]):  # the card goes; the row Orca's chats leave for it says what was asked
                     questions = [q["question"] for q in items[-1]["body"]["questions"]]
                     if not all(any(words in question for words in asked) for question in questions):
                         items.append({"itemId": items[-1]["itemId"] + ":asked", "turnScope": scope, "observedAt": started,

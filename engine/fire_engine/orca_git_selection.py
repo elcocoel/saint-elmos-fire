@@ -29,7 +29,7 @@ def invalid(message: str) -> CallFailed:
 
 
 def stale() -> CallFailed:
-    return CallFailed("The changes moved. Reopen the diff and try again.", code="refused", status=409)
+    return CallFailed("The diff changed. Reopen it", code="refused", status=409)
 
 
 def diff_version(diff: dict) -> str | None:
@@ -108,7 +108,7 @@ async def run_git(rpc, worktree: str, script: str, env: dict[str, str]) -> dict:
             if receipt is not None:
                 if receipt == marker + ":0":
                     return {"ok": True}
-                raise CallFailed("Git refused the change. Refresh Source Control and try again.", code="refused", status=409)
+                raise CallFailed("Git refused it. Refresh", code="refused", status=409)
             await asyncio.sleep(0.15)
         raise CallFailed("Orca did not return the result of the Git operation.", code="outcome_unknown", status=504)
     finally:
@@ -152,7 +152,7 @@ async def invoke(rpc, name: str, worktree: str, arguments: dict) -> dict:
     remove = not result and (status in {"added", "untracked"} if reverse else status == "deleted")
     patch = selection_patch(path, source, result, create=create, remove=remove)
     if not patch or len(patch.encode()) > 60_000:
-        raise invalid("Select fewer lines to apply this change.")
+        raise invalid("Select fewer lines")
     data = source.encode()
     blob = f"blob {len(data)}\0".encode() + data
     if create:

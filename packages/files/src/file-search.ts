@@ -22,7 +22,7 @@ export function useFileSearch(chat: string, mode: SearchMode, query: string, fil
         const result: Results = await reply.json();
         if (!abort.signal.aborted) setResponse({url, result});
       } catch {
-        if (!abort.signal.aborted) setResponse({url, result: {items: [], error: 'Workspace search is unavailable.'}});
+        if (!abort.signal.aborted) setResponse({url, result: {items: [], error: 'Search didn’t work'}});
       }
     }, 100);
     return () => { clearTimeout(timer); abort.abort(); };

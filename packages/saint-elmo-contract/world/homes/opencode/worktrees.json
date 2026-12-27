@@ -11,6 +11,6 @@
     "target":"workspace","form":{"submitLabel":"Create worktree","fields":[
       {"id":"name","label":"Worktree name","kind":"text","required":true}]}}],
   "states":{"empty":"No worktrees.","emptyBranch":"No worktrees for this project.","noMatches":"No matching worktrees.",
-    "unavailable":"OpenCode could not load worktrees.","loading":"Loading worktrees…","noRoot":"No project selected.",
+    "unavailable":"Didn’t load","loading":"Loading worktrees…","noRoot":"No project selected.",
     "actionFailed":"{app} could not complete this action."}
 }

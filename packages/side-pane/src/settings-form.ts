@@ -21,7 +21,9 @@ export type SettingField = {
   | { kind: 'list'; presentation?: 'shell-arguments' | 'development-folders' | 'host-locations'; optionsFromReading?: true; optionSearch?: string }
   | { kind: 'text' | 'path'; pattern?: string }
   | { kind: 'number'; minimum?: number; maximum?: number; integer?: boolean; /** A fraction shown as a percent. */ percent?: true }
-  | ({ kind: 'choice'; allowCustom?: true; optionSearch?: string; presentation?: 'segments' | 'picker' } & (
+  | ({ kind: 'choice'; allowCustom?: true; optionSearch?: string; presentation?: 'segments' | 'picker' | 'model';
+    /** A model's effort: the field chosen in its picker (`modelRows`), not on a row of its own. */
+    effortField?: string } & (
     { options: SettingOption[]; optionsFromReading?: never } |
     { options?: never; optionsFromReading: true }
   ))
@@ -109,7 +111,7 @@ export function inputValue(field: SettingField, raw: string): { value: SettingVa
   if (field.kind === 'color' && !/^#[0-9a-f]{6}$/i.test(raw)) return { error: 'Choose a color.' };
   if ((!raw.trim() && !field.allowEmpty) || raw.length > 4096 || raw.includes('\0')) return { error: 'Enter a value.' };
   if ((field.kind === 'text' || field.kind === 'path') && field.pattern && !new RegExp(field.pattern).test(raw))
-    return { error: 'Use the format shown in the description.' };
+    return { error: 'Check the format' };
   return { value: raw };
 }
 
@@ -119,6 +121,23 @@ export function matchingSettings(groups: SettingsGroup[], category: string, quer
   return groups.flatMap(group => {
     const fields = group.fields.filter(field =>
       [group.label, field.label, field.help, field.id].some(text => text?.toLowerCase().includes(needle)));
+    return fields.length ? [{ ...group, fields }] : [];
+  });
+}
+
+/** A model's effort is on its model's row: the effort's own row gives way to that one, wherever a search or a page shows it. */
+export function modelRows(groups: SettingsGroup[], all: SettingsGroup[]) {
+  const models = new Map(all.flatMap(group => group.fields.flatMap(field =>
+    field.kind === 'choice' && field.effortField ? [[field.effortField, field] as const] : [])));
+  const shown = new Set(groups.flatMap(group => group.fields.map(field => field.id)));
+  return groups.flatMap(group => {
+    const fields = group.fields.flatMap(field => {
+      const model = models.get(field.id);
+      if (!model) return [field];
+      if (shown.has(model.id)) return [];
+      shown.add(model.id);
+      return [model];
+    });
     return fields.length ? [{ ...group, fields }] : [];
   });
 }

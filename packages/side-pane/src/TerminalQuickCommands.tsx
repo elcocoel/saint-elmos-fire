@@ -31,7 +31,7 @@ export function TerminalQuickCommands({ home, workspace, handle, binding, close 
     const abort = new AbortController();
     void invokeViewCommand('terminals.quickCommands', undefined, {}, abort.signal)
       .then(result => { if (!abort.signal.aborted) setRows(commandsIn(result, workspace)); },
-        () => { if (!abort.signal.aborted) setError('Quick commands unavailable.'); });
+        () => { if (!abort.signal.aborted) setError('Commands didn’t load'); });
     return () => abort.abort();
   }, [workspace]);
   async function run(command: QuickCommand) {
@@ -47,7 +47,7 @@ export function TerminalQuickCommands({ home, workspace, handle, binding, close 
     <div className="fm-terminal-quick-command-results">
       {rows?.filter(row => row.label.toLowerCase().includes(query.trim().toLowerCase())).map(row =>
         <button type="button" className="fm-overlay-control" key={row.id} onClick={event => setPending({ command: row, trigger: event.currentTarget })}>{row.label}</button>)}
-      {!rows?.length && !error && <p role="status">{rows ? 'No terminal commands.' : 'Reading quick commands…'}</p>}
+      {!rows?.length && !error && <p role="status">{rows ? 'No commands' : 'Loading…'}</p>}
       {error && <p role="alert">{error}</p>}
     </div>
     {pending && <ActionConfirm portal={pending.trigger.closest('dialog') ?? undefined} destructive={false}
@@ -56,7 +56,7 @@ export function TerminalQuickCommands({ home, workspace, handle, binding, close 
       onConfirm={event => {
         if (!event.nativeEvent.isTrusted) return;
         setPending(undefined);
-        void run(pending.command).catch(error => setError(error instanceof Error ? error.message : 'Could not send the command.'));
+        void run(pending.command).catch(error => setError(error instanceof Error ? error.message : 'Not sent'));
       }} />}
   </div>;
 }

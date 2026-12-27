@@ -156,12 +156,11 @@ class HermesHome(GatewayChats):
 
     async def native_call(self, api, operation, profile, native, args, *, timeout=15, home=None):
         try:
-            program = await self.native_program()
-            script = Path(__file__).with_name(f"{api}_api.py")
-            environment = {**os.environ, "HERMES_HOME": str(home or self.data_root)}
+            command, given = native_python.call(await self.native_program(), Path(__file__).with_name(f"{api}_api.py"))
+            environment = {**os.environ, "HERMES_HOME": str(home or self.data_root), **given}
             if api in {"mcp", "desktop"}:
                 environment["HERMES_DISABLE_LAZY_INSTALLS"] = "1"
-            proc = await asyncio.create_subprocess_exec(*program, str(script),
+            proc = await asyncio.create_subprocess_exec(*command,
                 env=environment, stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
             query = {"operation": operation, "profile": profile, "native": native, "arguments": args}

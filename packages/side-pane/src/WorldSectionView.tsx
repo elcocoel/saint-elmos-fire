@@ -256,7 +256,7 @@ export function WorldSectionView(props: HomeSectionViewProps & { spec: WorldSect
       setMessage('Done');
       refresh((before) => before + 1);
     } catch (refused) {
-      setMessage(refusal(refused, home.id === 'orca' ? 'Orca could not complete that action.' : `${home.name} could not complete that action.`));
+      setMessage(refusal(refused, 'That didn’t work'));
     } finally {
       setBusy(false);
     }
@@ -299,12 +299,12 @@ export function WorldSectionView(props: HomeSectionViewProps & { spec: WorldSect
             onClick={(event) => requestAction(action, event.currentTarget)}><span>{label}</span></button>
           : <div className="fm-world-row" key={command.name}><span>{label}</span>
             <small>{command.support.state === 'supported' ? 'Needs a control' : 'Unavailable'}</small></div>;
-      }) : <p className="fm-world-note">No commands for this scope.</p>}
+      }) : <p className="fm-world-note">No commands</p>}
     </div> : null}
     {missingScope ? <p className="fm-world-note">Select a {missingScope} to see {section.label.toLowerCase()}.</p>
       : !state ? <p className="fm-world-note" role="status">Loading…</p>
       : !state.value || state.value.unavailable.length > 0
-        ? <p className="fm-world-note" role="status">{spec.unavailable ?? (home.id === 'orca' ? 'Some data is unavailable on this Orca host.' : `Some data is unavailable in ${home.name}.`)}</p>
+        ? <p className="fm-world-note" role="status">{spec.unavailable ?? 'Some of this didn’t load'}</p>
         : null}
     {state?.value && !missingScope && !rows.length && !state.value.unavailable.length
       ? <p className="fm-world-note">{spec.empty}</p> : null}

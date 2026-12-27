@@ -7,7 +7,7 @@ import { FileTypeIcon } from './orca/components/FileTypeIcon';
 import { recentFiles, useFileSearch, type FileMatch, type SearchMode, type SearchFilters } from './file-search';
 import './files.css';
 
-export function MatchLabel({item}: {item: FileMatch}) {
+function MatchLabel({item}: {item: FileMatch}) {
   const dir = item.path.slice(0, item.path.lastIndexOf('/') + 1);
   return <>
     <FileTypeIcon filePath={item.path}/>
@@ -44,7 +44,7 @@ export function FilePicker({chat, workspace, initialMode, onPick, onClose}: {
   const pick = async (item: FileMatch) => {
     const version = ++epoch.current;
     const current = () => epoch.current === version;
-    try { await onPick(item, current); } catch { if (current()) setError('Unable to open this file.'); }
+    try { await onPick(item, current); } catch { if (current()) setError('This file didn’t open'); }
   };
   const change = (next: string) => { setQuery(next); setIndex(0); setError(''); };
   return <div ref={panel} role="dialog" aria-label="Go to file" className="fm-overlay fm-file-picker">
@@ -83,7 +83,7 @@ export function FilePicker({chat, workspace, initialMode, onPick, onClose}: {
       </button>)}
     </div>
     {(!items.length || error || results?.truncated) && <div role="status" className="fm-overlay-label">
-      {error || results?.error || (!results ? 'Searching…' : results.truncated ? 'Refine your search for more matches.' : !query && mode === 'content' ? 'Enter a search term.' : 'No matching files.')}
+      {error || results?.error || (!results ? 'Searching…' : results.truncated ? 'Keep typing to find more' : !query && mode === 'content' ? 'Type to search' : 'No matching files')}
     </div>}
     <div className="fm-file-picker-footer" data-key-hint=""><kbd>Enter</kbd> Open <kbd>Esc</kbd> Close <kbd>↑↓</kbd> Move</div>
   </div>;

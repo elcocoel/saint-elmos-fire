@@ -686,14 +686,14 @@ def test_a_load_that_never_ends_or_a_server_that_goes_quiet_is_said_plainly(tmp_
     models.unload(row_id)
     assert wait_for(lambda: row_id not in models._after_load)
     assert rows(models.snapshot(fresh=True))[row_id]["unloadError"] == (
-        "Still loading after 1 min, so Fire stopped waiting. Press Unload again.")
+        "Still loading. Unload again")
 
     models.load_wait_s = 60
     models.unload(row_id)
     assert rows(models.snapshot(fresh=True))[row_id]["unloadError"] is None  # a new press clears the old reason
     fake.close()  # oMLX quits while it loads
     assert wait_for(lambda: row_id not in models._after_load)
-    assert models._unload_errors[row_id] == "oMLX stopped answering while it loaded, so it may still be loaded."
+    assert models._unload_errors[row_id] == "oMLX stopped. It may still be loaded"
 
 
 def test_a_refused_unload_says_why_in_plain_words(tmp_path, omlx):
@@ -705,7 +705,7 @@ def test_a_refused_unload_says_why_in_plain_words(tmp_path, omlx):
     with pytest.raises(mm.UnloadFailed, match=r"^oMLX said: Failed to unload: Metal device busy$"):
         models.unload(row_id)
     fake.close()
-    with pytest.raises(mm.UnloadFailed, match=r"^oMLX isn't running\.$"):
+    with pytest.raises(mm.UnloadFailed, match=r"^oMLX isn’t running$"):
         models.unload(row_id)
 
 
@@ -757,7 +757,7 @@ def test_ollama_and_lm_studio_failures_are_said_plainly(tmp_path):
     models, *_ = make(tmp_path, servers=[ollama], table={})
     models._last = (0.0, {}, {"ollama:llama3": mm.Row(id="ollama:llama3", source="ollama", name="llama3",
                                                        extra={"model": "llama3"})})
-    with pytest.raises(mm.UnloadFailed, match=r"^Ollama didn't answer in time\.$"):
+    with pytest.raises(mm.UnloadFailed, match=r"^Ollama didn’t answer$"):
         models.unload("ollama:llama3")
 
 

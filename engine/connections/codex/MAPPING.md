@@ -50,11 +50,48 @@ parts/deltas. Reasoning becomes reasoning parts/deltas, one per native item: the
 model's own words where Codex sends those (the kind that comes first), its sections a paragraph apart. An old chat reads
 the same from its recording. A model that sends neither shows none. Transcript rows mirror those actual AHP events.
 
-Command/file approval IDs: accept, acceptForSession, decline, cancel, with approve/deny and group 0/1.
+Command/file approval IDs: accept, acceptForSession, decline, cancel, with approve/deny and group 0/1. Their words: Allow,
+Allow for session (Codex keeps that yes to the same command, the same files, the host or the added permissions), Deny, and
+Deny and stop: `cancel` ends the turn. A helper's no is always Deny.
 Native permission grants retain turn/session scope. Unknown native server requests fail closed; auth proof,
-attestation, and device-verification requests are not proxied or fabricated. Third-party MCP elicitation
-variants are not mapped by this version. Native structured questions map to inputRequested / draft /
+attestation, and device-verification requests are not proxied or fabricated. Native structured questions map to inputRequested / draft /
 completed answers. Codex's question tool is available in Plan mode.
+
+What a connected server (MCP) asks comes as `mcpServer/elicitation/request` and is answered `{action, content, _meta}`
+(source rust-v0.179.0: app-server-protocol, codex-mcp/src/elicitation.rs; each case run with Codex 0.179.0):
+
+| Codex sends | Fire shows | Codex hears |
+|---|---|---|
+| `mode: form` | the question card | the user's answer, their no, or a cancel |
+| `mode: url` | the "Open this page?" card | the same |
+| `_meta.codex_approval_kind: mcp_tool_call` (may it run a server's tool) | the approval on the call's own row, with the lasting yes that `_meta.persist` offers | the choice, `_meta.persist` with a lasting one |
+| `tool_suggestion`, the OpenAI form modes, a field the card can't draw | nothing | a cancel, and a line in the log |
+
+A helper agent's requests come on the helper's own thread: its command, file and permission approvals
+(`item/commandExecution/requestApproval`, `item/fileChange/requestApproval`, `item/permissions/requestApproval`) and what
+its servers ask. They show in the chat that started it, on the cards of the chat's own requests, and the helper hears the
+choice (asks.py). Codex's terminal app shows them in the open thread too (tui/src/app/thread_routing.rs,
+`interactive_request_for_thread_request`), and so does Orca 1.4.324 (codex-journal-turn-scopes.ts). Codex names the helper
+in `collabAgentToolCall` (`receiverThreadIds`) or, with `multi_agent_v2`, in `subAgentActivity`; a helper's own helper goes
+to the same chat. Run with Codex 0.179.0 and both kinds of helpers:
+- The chat's turn runs: the card stands in it and the turn goes on beside it.
+- The turn ends first: Fire keeps it open until the user has answered.
+- The chat is idle: Fire opens a turn without a message for the request, over with the answer. A message sent meanwhile goes next.
+- The user's no is a `decline`, also for a command, where Codex lists only `cancel`: the helper goes on and tells the chat.
+  A `cancel` ends the helper's turn without a word to the chat, whose `wait_agent` then waits on (seen: up to an hour).
+- Stop, or the helper's end: the card goes. On Stop Codex hears `cancel` where it offers it, which ends the helper's turn.
+
+Codex's terminal app writes "Thread: <helper>" over such a request. Fire's card has no place for the helper's name, nor has
+Orca's.
+
+Fire says `capabilities.extensions["openai/standard-form-input"]` at the start and `threadSource: "user"` for a new
+chat: without both, Codex declines every form itself in Full access. What Codex keeps to itself:
+- In Full access it declines every page, and accepts a form without fields.
+- A chat switched to Full access after it started, or started before Fire said `threadSource`, has its forms declined.
+- It doesn't say when the user is through with a page (rmcp-client/src/logging_client_handler.rs), so no "Sign-in finished".
+- It doesn't say when a server takes its question back. The card closes when the server's call ends.
+- A tool that fails with "a page must be opened first" (-32042) only fails: no request comes.
+- A form's fields come in alphabetical order, not the server's.
 
 Mutable settings: model (native model/list), effort, untrusted/on-request/never approval policy,
 default/plan mode, standard/fast speed. Changes call thread/settings/update and are carried into turn/start.
@@ -146,6 +183,8 @@ Fire follows it live from Codex's own record (its rollout file, as Orca follows 
 continues that very thread: `thread/resume` (which also reloads every turn the other program wrote), the turn
 (streamed, approvals, stop, as any chat here), then `thread/unsubscribe` so the other program can write again.
 Fire's own turns stream live and are skipped when they reappear in the rollout. Its settings are the thread's own.
+A rollout can be hundreds of megabytes: it is read (journal.py) when its chat is shown or continued, in a thread and from
+where the last reading ended; the list, who runs whom and where a chat is read none.
 
 Codex's real limit, measured on this machine (0.169.1): one process writes a thread at a time ("thread ... already
 has an active writer", a lock in `~/.codex/thread-writer-locks`). A process holds a thread while subscribed and

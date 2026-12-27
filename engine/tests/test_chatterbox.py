@@ -397,7 +397,7 @@ def test_a_stopped_phrase_is_withheld_and_a_failed_render_is_a_tts_fault(voices_
     tts.fail = True
     assert run(session.speak("Broken.", generation=3, send_media=sent.send_media, cancelled=lambda: False)) is False
     assert sent.json[-1] == {"event": "pipeline_fault", "stage": "tts", "recoverable": True,
-                             "detail": "Chatterbox returned no audio; response was text-only"}
+                             "detail": "Couldn’t speak this reply"}
 
 
 def test_opening_a_session_shares_parakeets_worker_and_warms_chatterbox(voices_dir, fake_tts):

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { describeError } from '../lift/src/shared/voice-web/errors.ts';
-import { copyOf, microphoneFailure, MICROPHONE } from '../src/microphone-failure.ts';
+import { copyOf } from '../src/failure-details.ts';
+import { microphoneFailure, MICROPHONE } from '../src/microphone-failure.ts';
 
 globalThis.fetch = (async () => ({ json: async () => ({ about: 'Fire 1, mac 27, arm64' }) })) as never;
 const failed = (name: string, message: string) => `Microphone setup failed: ${describeError(Object.assign(new Error(message), { name }))}`;
@@ -30,13 +31,13 @@ test('Copy takes the line, the browser’s own words and which Fire it is', asyn
   const line = microphoneFailure(failed('NotFoundError', 'Requested device not found'))!;
   await new Promise((done) => setTimeout(done, 0));
   assert.equal(copyOf(line), `${line}\n\nMicrophone setup failed: NotFoundError: Requested device not found\nFire 1, mac 27, arm64`);
-  assert.equal(copyOf('The message was not sent.'), 'The message was not sent.');
+  assert.equal(copyOf('Not sent'), 'Not sent');
 });
 
 test('the window shows it: the session’s words go through here, and the start’s own error doesn’t replace them', async () => {
   const vm = await readFile(new URL('../lift/src/viewmodels/useSwitchBoardVM.ts', import.meta.url), 'utf8');
   assert.match(vm, /const microphone = microphoneFailure\(msg\);/);
-  assert.match(vm, /microphoneSaidRef\.current\.get\(session\) \?\? `Voice: /);
+  assert.match(vm, /microphoneSaidRef\.current\.get\(session\) \?\? failureLine\(err, /);
   const session = await readFile(new URL('../lift/src/shared/voice-web/conversation-session.ts', import.meta.url), 'utf8');
   assert.match(session, /`Microphone setup failed: \$\{describeError\(/);
 });

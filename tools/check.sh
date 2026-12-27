@@ -38,8 +38,10 @@ step platform-boundary && "$PY" -I -B tools/release/check_platform_boundary.py "
 step tokens &&           node packages/tokens/src/emit.ts --check
 step literals &&         node tools/ui-gate/check-literals.mjs --diff --base "$base"
 step spacing &&          node tools/check-spacing.mjs
+step composer-menu &&     node tools/check-composer-menu.mjs
 step waste &&            node tools/check-waste.mjs
 step settings &&         node tools/check-settings.mjs
+step one-choice &&       node tools/check-one-choice.mjs
 # What Fire does for Orca's chats alone, against its record (an export may leave it out).
 if [[ -f tools/check-orca-only.mjs ]] && step orca-only; then node tools/check-orca-only.mjs; fi
 # An app's own version of something Fire has a shared part for, against the record of the known ones, which only gets

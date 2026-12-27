@@ -528,6 +528,8 @@
             "required": {"type": "boolean"}, "placeholder": {"$ref": "#/$defs/label"},
             "when": {"$ref": "#/$defs/condition"},
             "source": {"$ref": "#/$defs/optionSource"}, "menu": {"type": "boolean"},
+            "presentation": {"const": "model", "description": "A model: drawn as the message box's model picker."},
+            "effortField": {"$ref": "#/$defs/field"},
             "options": {"type": "array", "minItems": 1, "items": {
               "type": "object", "additionalProperties": false, "required": ["label", "value"],
               "properties": {"label": {"$ref": "#/$defs/label"}, "value": {"type": "string"}}

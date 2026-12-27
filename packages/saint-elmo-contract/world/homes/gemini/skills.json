@@ -16,5 +16,5 @@
   },
   "actions": [],
   "states": {"empty":"No skills available.","noMatches":"No matching skills.","loading":"Loading skills…",
-    "unavailable":"Gemini CLI could not load skills.","previewEmpty":"No skill description.","actionFailed":"Gemini CLI could not complete the action."}
+    "unavailable":"Didn’t load","previewEmpty":"No skill description.","actionFailed":"Gemini CLI could not complete the action."}
 }

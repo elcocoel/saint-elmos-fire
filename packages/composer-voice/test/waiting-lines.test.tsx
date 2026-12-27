@@ -43,7 +43,7 @@ const { chatPaneTab } = await import('../src/ChatTabGroup.tsx');
 
 const ORCA_CHAT = 'codex_11111111_2222_3333_4444_555555555555';
 const HERMES_CHAT = 'hermes~s-1';
-const FIRST = /Send the first message when you are ready\./;
+const FIRST = /No messages yet/;
 const noop = () => {};
 
 function vm(selected: string | null): FloorViewModel {

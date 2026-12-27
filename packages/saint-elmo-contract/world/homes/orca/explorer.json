@@ -70,11 +70,11 @@
     {"id": "delete", "label": "Delete", "slots": ["branch", "leaf"], "command": "files.delete", "target": "workspace"}
   ],
   "states": {
-    "empty": "No files in this folder",
+    "empty": "No files",
     "emptyBranch": "Empty folder",
     "unavailableBranch": "Could not open this folder.",
     "noMatches": "No files match this filter",
-    "unavailable": "Could not load this folder.",
+    "unavailable": "Didn’t load",
     "loading": "Loading files…",
     "noRoot": "Select a workspace to browse files."
   }

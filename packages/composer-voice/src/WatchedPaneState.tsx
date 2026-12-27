@@ -28,17 +28,18 @@ import { useMemo, useRef } from 'react';
 import { queueAction, type ChatQueue, type ItemView } from '@elmo/orca-client/companion-api';
 import type { ConsentApprovalRequest } from '@/shared/conversation-widgets/ConsentApprovalWidget';
 import { OrcaApprovalCard } from '@elmo/transcript/orca/components/native-chat/prompts/OrcaApprovalCard';
-import { pendingPlan, plannedChanges } from '@elmo/transcript/orca/shared/native-chat-edit-diff';
+import { approvalRequest } from '@elmo/transcript/orca/shared/native-chat-approval-request';
+import { declineWords, pendingPlan, plannedChanges } from '@elmo/transcript/orca/shared/native-chat-edit-diff';
 import { OrcaQueuedMessageList } from '@elmo/transcript/orca/components/native-chat/queue/OrcaQueuedMessageList';
 import { useOrcaQueuedMessages } from '@elmo/transcript/orca/components/native-chat/queue/use-orca-queued-messages';
 
 /** The live pane's words for a queue write that failed (useSwitchBoardVM's QUEUE_WRITE_FAILED). */
 export const WATCHED_QUEUE_FAILED = {
-  send: 'The message was not sent.',
-  delete: 'The message was not deleted.',
-  resume: 'The queue did not resume.',
+  send: 'Not sent',
+  delete: 'Not deleted',
+  resume: 'Still paused',
 } as const;
-const APPROVAL_FAILED = 'The answer did not reach the chat.';
+const APPROVAL_FAILED = 'Answer not sent';
 
 /** The oldest approval Orca still waits on in this chat (its actionable prompts), as Fire's consent request. */
 export function watchedApproval(items: readonly ItemView[], actionable: readonly string[]): ConsentApprovalRequest | null {
@@ -57,22 +58,24 @@ export function watchedApproval(items: readonly ItemView[], actionable: readonly
   };
 }
 
-export type WatchedAnswer = Readonly<{ ok: true }> | Readonly<{ ok: false; error: string }>;
+/** `unsent`: the answer went, and the words that should follow it didn't; why. */
+export type WatchedAnswer = Readonly<{ ok: true; unsent?: string }> | Readonly<{ ok: false; error: string }>;
 
 async function said(response: Response, fallback: string): Promise<WatchedAnswer> {
   const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
-  if (response.ok && body?.ok !== false) return { ok: true };
+  if (response.ok && body?.ok !== false) return typeof body?.unsent === 'string' ? { ok: true, unsent: body.unsent } : { ok: true };
   const error = typeof body?.error === 'string' && body.error.trim() ? body.error : fallback;
   return { ok: false, error };
 }
 
-/** An approval's choice for this chat: the engine's approval route (Orca's respondToApproval, the item's revision). */
-export async function answerWatchedApproval(chat: string, itemId: string, optionId: string): Promise<WatchedAnswer> {
+/** An approval's choice for this chat, with the user's `words` when they wrote any: the engine's approval route (Orca's
+ *  respondToApproval, the item's revision). */
+export async function answerWatchedApproval(chat: string, itemId: string, optionId: string, words?: string): Promise<WatchedAnswer> {
   try {
     const response = await fetch(`/api/chats/${encodeURIComponent(chat)}/approvals/${encodeURIComponent(itemId)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ optionId }),
+      body: JSON.stringify({ optionId, ...(words ? { words } : {}) }),
     });
     return await said(response, APPROVAL_FAILED);
   } catch {
@@ -124,13 +127,15 @@ function WatchedQueue({ sessionId, queue, working, onError }: {
  * ChatFloor.tsx LivePane). The queue's live region stays mounted while nothing waits, as the live pane's does, so the
  * first card is announced.
  */
-export function WatchedPaneFoot({ sessionId, queue, working, items, actionable, requests, onError }: {
+export function WatchedPaneFoot({ sessionId, queue, working, items, actionable, requests, onWords, onError }: {
   sessionId: string;
   queue: ChatQueue;
   working: boolean;
   items: readonly ItemView[];
   actionable: readonly string[];
   requests?: readonly LiveRequest[];
+  /** The way for the words beside a no (ChatFloor's, the live pane's too). */
+  onWords?: (itemId: string, optionId: string, words: string) => Promise<void>;
   onError: (error: string | null) => void;
 }) {
   const approval = useMemo(() => watchedApproval(items, actionable), [items, actionable]);
@@ -141,8 +146,11 @@ export function WatchedPaneFoot({ sessionId, queue, working, items, actionable, 
         <OrcaApprovalCard
           key={approval.requestId}
           consent={approval}
+          request={approvalRequest(items, approval.requestId)}
           changes={plannedChanges(items, approval.requestId)}
           plan={pendingPlan(items, approval.requestId)}
+          words={declineWords(items, approval.requestId)}
+          onWords={onWords && ((choice, words) => onWords(approval.requestId, choice, words))}
           onCancel={pending ? async () => {
             try { await cancelRequest(sessionId, pending)(); }
             catch (error) { onError(error instanceof Error ? error.message : APPROVAL_FAILED); throw error; }

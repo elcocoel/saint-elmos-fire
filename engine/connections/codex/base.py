@@ -40,7 +40,7 @@ _find_kit()
 
 from saint_elmo_kit import registry  # noqa: E402
 from saint_elmo_kit.host import ROOT, Conn, Host  # noqa: E402
-from saint_elmo_kit.tool_facts import ASKED_BECAUSE, changes_meta, output  # noqa: E402
+from saint_elmo_kit.tool_facts import ASKED_BECAUSE, GIVEN, changes_meta, output  # noqa: E402
 
 logger = logging.getLogger("bridge")
 
@@ -236,7 +236,7 @@ class Bridge:
         for key in [key for key in self.input_waiting if key[0] == live.channel]:  # a question ends with its turn
             self.input_waiting.pop(key).cancel()
 
-    async def _follow(self, live: Live, turn_id: str, message: dict) -> None:
+    async def _follow(self, live: Live, turn_id: str, message: dict, events=None) -> None:
         """Your app's events for one turn, as AHP actions on the chat channel."""
         emit = lambda action: self.host.emit(live.channel, {**action, "turnId": turn_id})  # noqa: E731
         part = None
@@ -247,9 +247,10 @@ class Bridge:
         async def ask(tool: dict):
             future = asyncio.get_running_loop().create_future()
             live.waiting[tool["tool"]] = future
-            meta = {**changes_meta(tool.get("changes") or []), **({ASKED_BECAUSE: tool["reason"]} if tool.get("reason") else {})}
+            meta = {**changes_meta(tool.get("changes") or []), **({ASKED_BECAUSE: tool["reason"]} if tool.get("reason") else {}),
+                    **({GIVEN: tool["given"]} if tool.get("given") is not None else {})}
             emit({"type": "chat/toolCallReady", "toolCallId": tool["tool"], "invocationMessage": tool["input"],
-                  **({"_meta": meta} if meta else {}), "toolInput": tool["input"], "confirmationTitle": tool.get("title") or f"Run {tool['input']}?",
+                  **({"_meta": meta} if meta else {}), "toolInput": tool["input"], "confirmationTitle": tool["title"],
                   "options": tool.get("options",self.app.approval_choices)})
             self._status(live)
             try:
@@ -258,7 +259,7 @@ class Bridge:
                 live.waiting.pop(tool["tool"], None)
 
         try:
-            async for event in self.app.turn(live.chat, message, ask):
+            async for event in (events or self.app.turn)(live.chat, message, ask):
                 if 'question' in event:
                     p=event['question'];req={'id':p['itemId'],'questions':[]}
                     for q in p['questions']:
@@ -268,6 +269,14 @@ class Bridge:
                         req['questions'].append(question)
                     self.input_waiting[(live.channel,req['id'])]=event['answer']
                     emit({'type':'chat/inputRequested','request':req});self._status(live)
+                elif "asks" in event:  # a connected server's form or page: the shared cards take it as it is
+                    self.input_waiting[(live.channel, event["asks"]["id"])] = event["answer"]
+                    emit({"type": "chat/inputRequested", "request": event["asks"]})
+                    self._status(live)
+                elif "withdrawn" in event:
+                    self.input_waiting.pop((live.channel, event["withdrawn"])).cancel()
+                    emit({"type": "chat/inputCompleted", "requestId": event["withdrawn"], "response": "cancel"})
+                    self._status(live)
                 elif "usage" in event:
                     u=event["usage"];told=event.get("usageMeta",{})
                     # what fills the window and how large it is, in the shared names (homes/chat.py _context_of)

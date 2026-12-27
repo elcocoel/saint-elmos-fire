@@ -64,7 +64,7 @@
     "empty": "No environments available.",
     "noMatches": "No matching environments.",
     "loading": "Loading environments…",
-    "unavailable": "Remote environments are unavailable.",
+    "unavailable": "Didn’t load",
     "previewEmpty": "No environment details.",
     "actionFailed": "Couldn’t load environments."
   }

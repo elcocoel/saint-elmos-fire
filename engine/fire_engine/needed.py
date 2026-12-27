@@ -1,9 +1,13 @@
-"""What a maker's installer needs on the machine first, brought as that installer brings it itself.
+"""What an app needs on the machine first, brought as its maker's installer brings it itself, or as the system's maker does.
 
 Pi's installer adds Node.js, and on Windows Git Bash, only after a question in a terminal, and Fire runs it without one.
 The app's cell in ``platform_data.json`` lists them (``needs``): the program that tells whether it is here, where its maker
 publishes it, and the folder the app's own installer keeps it in, for this person only. What is there already stays as it
 is: a program of the person's own that will do is used, and one that is too old is left alone.
+
+An app may also need a part of the system its maker leaves to the person (Goose: Microsoft's C++ runtime, without which
+Windows ends it at once). Those stand once in ``installers.needs`` and a cell names them. Fire runs that part's own
+installer, signed by its maker, and Windows asks the person before it changes anything.
 """
 from __future__ import annotations
 
@@ -21,6 +25,7 @@ import zipfile
 from pathlib import Path
 
 from fire_engine import desktop_platform as desktop
+from fire_engine import platform_data
 from fire_engine.cli_launch import launch
 from fire_engine.connections import find_programs, program_env
 from fire_engine.release_app import UNVERIFIED, fetched, latest
@@ -31,6 +36,25 @@ MOST_BYTES = 300_000_000
 UNPACK_S = 600
 #: How long Windows may hold a new folder while its virus scanner reads it.
 SCANNED_S = 120
+
+
+class NotAdded(RuntimeError):
+    """A part of the system that isn't there after its installer: the person said no (``refused``), or it stopped."""
+
+    def __init__(self, need, details, refused=False):
+        super().__init__(f"{need['name']} didn’t install.")
+        self.name, self.details, self.refused = need["name"], details, refused
+
+
+def parts(cell) -> list[dict]:
+    """What a cell's app needs, each with all that is known of it."""
+    shared = platform_data.data()["installers"]["needs"]
+    return [shared[need] if isinstance(need, str) else need for need in cell.get("needs", ())]
+
+
+def asks(needs) -> bool:
+    """Whether Windows asks the person something while these are brought."""
+    return any("libraries" in need for need in needs)
 
 
 @functools.lru_cache(maxsize=32)
@@ -77,6 +101,8 @@ def _chosen(need):
 
 def here(need) -> dict | None:
     """The environment that has it, or None: it isn't on this machine, or not one that will do."""
+    if "libraries" in need:
+        return {} if desktop.in_the_system(need["libraries"]) else None
     if "setting" in need:
         if chosen := _chosen(need):
             return {} if Path(chosen).is_file() else None
@@ -92,8 +118,13 @@ def here(need) -> dict | None:
 
 
 def missing(cell) -> list[dict]:
-    """What the app's installer needs and this machine doesn't have."""
-    return [need for need in cell.get("needs", ()) if here(need) is None]
+    """What the app or its installer needs and this machine doesn't have."""
+    return [need for need in parts(cell) if here(need) is None]
+
+
+def lacking(cell) -> list[dict]:
+    """The parts of the system without which an app that is on this machine doesn't start."""
+    return [need for need in missing(cell) if "libraries" in need]
 
 
 def _published(need):
@@ -152,7 +183,21 @@ def _put(made: Path, target: Path):
     shutil.rmtree(old, ignore_errors=True)
 
 
+def _add(need):
+    """A part of the system, by its own maker's installer. Windows asks the person first."""
+    asset = {"browser_download_url": need["from"], "size": MOST_BYTES, "signed": lambda file: desktop.signed_by(file, need["maker"])}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as scratch, fetched(asset, Path(scratch)) as program:
+        program = program.rename(program.with_name(need["from"].rsplit("/", 1)[-1]))
+        code = desktop.run_as_administrator(program, need["run"], UNPACK_S)
+    if code is None:
+        raise NotAdded(need, "Windows asked, and the answer was no", refused=True)
+    if here(need) is None:
+        raise NotAdded(need, f"its installer ended with {code}")
+
+
 def _bring(need):
+    if "libraries" in need:
+        return _add(need)
     target = folder(need)
     target.parent.mkdir(parents=True, exist_ok=True)
     asset = _published(need)
@@ -186,8 +231,13 @@ def _choose(need):
 
 def ready(cell) -> dict:
     """The environment an app's installer runs in, with everything it needs: what isn't here is brought first."""
+    return bring(parts(cell))
+
+
+def bring(needs) -> dict:
+    """``ready`` for these alone."""
     env = {}
-    for need in cell.get("needs", ()):
+    for need in needs:
         found = here(need)
         if found is None:
             _bring(need)
@@ -199,5 +249,5 @@ def ready(cell) -> dict:
 
 def beside(cell, path: str) -> dict:
     """The environment with what was brought behind ``path``: for an app's own update, which calls its tools by name."""
-    own = [str(programs(need)) for need in cell.get("needs", ()) if "setting" not in need and programs(need).is_dir()]
+    own = [str(programs(need)) for need in parts(cell) if "folder" in need and "setting" not in need and programs(need).is_dir()]
     return {"PATH": os.pathsep.join([path, *own])} if own else {}

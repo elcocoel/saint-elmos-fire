@@ -101,7 +101,7 @@ export async function setChatOption(
     const [home] = sessionId.includes('~') ? sessionId.split('~', 1) : ['orca'];
     const answer = await runCommand('chats.setOption', { target: { home, kind: 'chat', id: sessionId }, key, value });
     const view = (answer.result as { view?: Record<string, unknown> } | undefined)?.view;
-    if (!answer.ok || !view || view.ok === false) throw new Error(typeof view?.error === 'string' ? view.error : answer.message || 'The option did not change.');
+    if (!answer.ok || !view || view.ok === false) throw new Error(typeof view?.error === 'string' ? view.error : answer.message || 'Not changed');
     return view.options as ChatSettingsOptions;
   }
   fetcher ??= fetch; // no engine list on this page (a test, a page without it): the route itself

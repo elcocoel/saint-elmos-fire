@@ -117,7 +117,7 @@ def bootstrap(engine, env):
         return python
     stamp.unlink(missing_ok=True)
     uv = env["FIRE_UV"]
-    print("progress: Setting up on this machine. This happens once.", flush=True)
+    print("progress: First-time setup…", flush=True)
     step([uv, "venv", "--clear", "--python", sys.executable, str(folder)], env)
     before = earlier(runtime)
     from .boxes import libraries

@@ -97,4 +97,4 @@ def test_a_card_gone_before_the_steer_says_so():
     h = run(scenario())
     assert h.chat.sent == []
     assert h.notices() == [{"type": "notice", "level": "info", "code": "steer", "delivered": False,
-                            "text": "That message is no longer queued."}]
+                            "text": "No longer queued"}]

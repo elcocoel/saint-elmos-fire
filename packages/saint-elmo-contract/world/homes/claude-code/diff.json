@@ -125,7 +125,7 @@
   "states": {
     "loading": "Loading changes…",
     "empty": "No changes.",
-    "unavailable": "Diff is unavailable for this workspace.",
+    "unavailable": "Didn’t load",
     "diffLoading": "Loading diff…",
     "noDiff": "No diff available for this file.",
     "actionFailed": "The action could not be completed."

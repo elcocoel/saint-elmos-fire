@@ -98,7 +98,7 @@ export function useUsage() {
       if (alive.current && request.current === sequence) setStatus({ view, error: null });
     } catch (error) {
       // Keep the last reading on screen, marked; with none, the meter says Orca isn't answering.
-      const message = error instanceof UsageUnavailable ? error.message : 'Usage could not be read.';
+      const message = error instanceof UsageUnavailable ? error.message : 'Usage didn’t load';
       if (alive.current && request.current === sequence) setStatus((was) => ({ view: was.view, error: message }));
     }
   }, []);
@@ -259,7 +259,7 @@ export function UsageMeter({ short = false, sessionId, onUsageDetails }: {
       <div className="fm-usage" data-usage-state="unreachable">
         <span className="fm-usage-unreachable" title={error}>
           <Warning aria-hidden="true" className="fm-usage-warn" />
-          Usage unavailable
+          Usage didn’t load
         </span>
       </div>
     ) : null;
@@ -273,7 +273,7 @@ export function UsageMeter({ short = false, sessionId, onUsageDetails }: {
     if (view?.orcaOff) return null;
     return (
       <div className="fm-usage" data-usage-state="empty">
-        <button type="button" className="fm-usage-trigger fm-usage-setup" data-command="usage.open" onClick={() => void runCommand('usage.open')} title="Sign in to an agent in Orca to see its usage">
+        <button type="button" className="fm-usage-trigger fm-usage-setup" data-command="usage.open" onClick={() => void runCommand('usage.open')} title="Sign in to an agent in Orca">
           Usage · set up in Orca
         </button>
       </div>
@@ -290,7 +290,7 @@ export function UsageMeter({ short = false, sessionId, onUsageDetails }: {
         aria-label="Usage"
         aria-haspopup="menu"
         aria-expanded={open}
-        title={error ? `${error} Showing the last reading.` : undefined}
+        title={error ? `${error.replace(/\.$/, '')}. Last known` : undefined}
         data-command="usage.open"
         onClick={() => void runCommand('usage.open')}
       >
@@ -307,7 +307,7 @@ export function UsageMeter({ short = false, sessionId, onUsageDetails }: {
             <ProviderSegment p={p} compact={short} display={display} mode={mode} now={now} />
           </span>
         ))}
-        {error ? <Warning className="fm-usage-warn" aria-label="Orca isn't answering: the last reading" /> : null}
+        {error ? <Warning className="fm-usage-warn" aria-label="Orca isn’t answering. Last known" /> : null}
       </button>
       {short ? null : <button
         type="button"

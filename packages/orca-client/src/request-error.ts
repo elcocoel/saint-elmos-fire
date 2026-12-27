@@ -1,20 +1,17 @@
-// One way for a page request to fail in words: what Fire was doing, and the reason when the engine gave one.
-//
-// "The companion answered 500." said neither what Fire was doing nor why. A failed request now reads
-// "<what Fire was doing>: <reason>" when the route said why, and names the request when nothing did:
-//   Setting up the app: The app couldn’t finish this step.
-//   Reading the setup plan (GET /api/first-run): the engine answered 500 and gave no reason. Its log has the details.
+// One way for a page request to fail in words: the reason when the engine gave one, else "That didn’t work". What Fire was
+// doing goes to the console: the line stands where the user did it.
 //
 // The reason, in order: the route's own `error` (the engine's JSON), FastAPI's `detail` (a string, or the 422 list as
-// "field: message"), then a plain line for an unexplained 5xx, else the status. Never shown: a traceback, the query string
-// (it may hold a token or a path), a header, or a body this file didn't understand. A route's own words stay as the
-// route wrote them.
+// "field: message"), else a plain line for what happened. What a person can't use (the route, the status, a code, an
+// exception's name, a traceback) goes to the window's console with the engine's log beside it, never on screen: the query
+// string (it may hold a token or a path), a header, or a body this file didn't understand go nowhere.
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
-/** A failed request. `status` is 0 when no answer came (offline, refused, timed out). `reason` is the part after the colon. */
+/** A failed request. `message` is the person's; `reason` is what the engine said, as it said it (a code a caller reads
+ *  too), or the plain line; `details` names the request and the status, for a line's Copy. `status` is 0 when no answer came (offline, refused, timed out). */
 export class RequestError extends Error {
-  constructor(message: string, readonly status: number, readonly reason: string) {
+  constructor(message: string, readonly status: number, readonly reason: string, readonly details: string = message) {
     super(message);
     this.name = 'RequestError';
   }
@@ -83,7 +80,7 @@ export function reasonForPeople(text: unknown): string | null {
 /** A reason a row or card shows that the engine wrote itself (a download's `error`): one plain line, or the log line
  *  when it is a traceback or a dump. */
 export function plainReason(text: string | null | undefined): string {
-  return (typeof text === 'string' ? oneLine(text) : null) ?? 'The engine has no short reason. Its log has the details.';
+  return (typeof text === 'string' ? oneLine(text) : null) ?? 'It didn’t finish';
 }
 
 /** The reason the engine gave in a parsed body, if any: `{error}`, then `{detail}`. */
@@ -102,34 +99,33 @@ export function reasonFromBody(body: unknown): string | null {
 
 /** The plain line for a status when the route gave no reason of its own. */
 export function reasonFromStatus(status: number): string {
-  if (status >= 500) return `the engine answered ${status} and gave no reason. Its log has the details.`;
-  return `the engine answered ${status}.`;
+  return status === 0 ? 'Fire isn’t answering' : 'That didn’t work';
 }
 
-function join(label: string, line: string, reason: string): string {
-  return `${label} (${line}): ${reason}`;
+/** The error, with the request it was in the console for whoever looks into it. */
+function failed(label: string, line: string, status: number, reason: string, words = reason): RequestError {
+  const details = `${label} (${line}): ${status || 'no answer'}: ${reason}`;
+  if (typeof window !== 'undefined') console.warn(details);
+  return new RequestError(words, status, reason, details);
 }
 
 /** The error for a response that wasn't ok (or whose body said no). Reads the body once; pass `body` if it is read already. */
 export async function failedRequest(label: string, line: string, response: Response, body?: unknown): Promise<RequestError> {
   const parsed = body !== undefined ? body : await response.json().catch(() => null);
   const said = reasonFromBody(parsed);
-  if (said) return new RequestError(`${label}: ${said}`, response.status, said);
-  const reason = response.ok ? 'the engine said no and gave no reason.' : reasonFromStatus(response.status);
-  return new RequestError(join(label, line, reason), response.status, reason);
+  const plain = reasonFromStatus(response.status);
+  return failed(label, line, response.status, said ?? plain, reasonForPeople(said) ?? plain);
 }
 
 /** The error for a request that got no answer. An abort the page asked for is not one: callers keep that signal. */
 export function unreachedRequest(label: string, line: string, cause: unknown): RequestError {
   const timedOut = !!cause && typeof cause === 'object' && (cause as { name?: unknown }).name === 'TimeoutError';
-  const reason = timedOut ? "the engine didn't answer in time." : "couldn't reach the engine.";
-  return new RequestError(join(label, line, reason), 0, reason);
+  return failed(label, line, 0, timedOut ? 'Fire didn’t answer' : reasonFromStatus(0));
 }
 
 /** The error for an answer the page couldn't read (a 200 that isn't the JSON the route promises). */
 export function unreadableAnswer(label: string, line: string, response: Response): RequestError {
-  const reason = `the engine's answer wasn't in a form Fire could read (${response.status}).`;
-  return new RequestError(join(label, line, reason), response.status, reason);
+  return failed(label, line, response.status, 'That didn’t work');
 }
 
 export function isAbort(cause: unknown): boolean {

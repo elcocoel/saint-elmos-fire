@@ -29,7 +29,7 @@ test('Remove asks first, in one line; Keep and a carried-over press remove nothi
   assert.deepEqual(buttons(root).map(text), ['Remove']);
   await press(root, 'Remove');
   assert.equal(text(root.findByType('p')), REMOVE_COPY.ask('Chatterbox', 'voice'));
-  assert.equal(REMOVE_COPY.ask('Chatterbox', 'voice'), 'Remove Chatterbox from this machine?');
+  assert.equal(REMOVE_COPY.ask('Chatterbox', 'voice'), 'Remove Chatterbox?');
   assert.deepEqual(buttons(root).filter((b) => b.props['aria-label'] !== 'Close').map(text), ['Remove']);
   await press(root, 'Remove'); // the same press again, at once: ignored
   assert.deepEqual(removed, []);

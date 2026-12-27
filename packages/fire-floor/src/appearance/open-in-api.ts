@@ -11,7 +11,7 @@ const path = '/api/settings/open-in';
 async function send<T>(suffix: string, options?: RequestInit): Promise<T> {
   const response = await fetch(path + suffix, options);
   const value = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(typeof value?.detail === 'string' ? value.detail : 'Open In Apps is unavailable.');
+  if (!response.ok) throw new Error(typeof value?.detail === 'string' ? value.detail : 'Apps didn’t load');
   return value;
 }
 

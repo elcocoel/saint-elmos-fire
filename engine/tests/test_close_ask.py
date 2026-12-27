@@ -61,7 +61,7 @@ def test_a_spoken_yes_stops_and_closes_the_chat_that_was_asked_about(tmp_path):
     lane, rpc = _lane(tmp_path)
     lane.close_ask.ask(THROWAWAY, title="Worker A")
     notice = run(consume_spoken_close(lane, "stop it"))
-    assert notice["text"] == "Stopped and closed Worker A."
+    assert notice["text"] == "Worker A is closed"
     assert CLOSES <= {m for m, _ in rpc.calls}
     assert lane.close_ask.pending() is None
     assert lane.close_ask.answered == {"sessionId": THROWAWAY, "outcome": "closed"}
@@ -71,7 +71,7 @@ def test_a_spoken_no_keeps_it_running(tmp_path):
     lane, rpc = _lane(tmp_path)
     lane.close_ask.ask(THROWAWAY, title="Worker A")
     notice = run(consume_spoken_close(lane, "no"))
-    assert notice["text"] == "Kept Worker A running."
+    assert notice["text"] == "Worker A stays open"
     assert not CLOSES & {m for m, _ in rpc.calls}
     assert lane.close_ask.answered == {"sessionId": THROWAWAY, "outcome": "kept"}
 
@@ -80,7 +80,7 @@ def test_other_words_while_asked_get_the_question_again(tmp_path):
     lane, rpc = _lane(tmp_path)
     lane.close_ask.ask(THROWAWAY, title="Worker A")
     notice = run(consume_spoken_close(lane, "what is it doing"))
-    assert notice["text"] == "Say yes to stop and close Worker A, or no to keep it."
+    assert notice["text"] == "Stop and close Worker A? Say yes or no"
     assert lane.close_ask.pending() is not None and not CLOSES & {m for m, _ in rpc.calls}
 
 
@@ -131,6 +131,6 @@ def test_on_the_mic_path_a_spoken_yes_answers_the_question_and_is_never_sent():
     assert closed == [(THROWAWAY, True)]
     assert h.chat.sent == []  # the answer is not a turn
     assert h.notices() == [{"type": "notice", "level": "info", "code": "close", "delivered": True,
-                            "text": "Stopped and closed Worker A."}]
+                            "text": "Worker A is closed"}]
     # The row resolves as the answer it was (never a stuck "sent" bubble).
     assert [f["outcome"] for f in h.events("utterance")] == ["answered"]

@@ -3,7 +3,7 @@
 The bridge was written on the Python Claude Agent SDK (``claude-agent-sdk`` 0.2.185, MIT licence, Anthropic). The SDK
 runs the user's ``claude`` CLI with ``--input-format stream-json --output-format stream-json`` and talks to it over
 stdin and stdout: user messages in, Claude Code's messages out, and control requests both ways (initialize, interrupt,
-set_model, set_permission_mode from here; can_use_tool and hook_callback from Claude Code). Its package also carries a
+set_model, set_permission_mode from here; can_use_tool, hook_callback and elicitation from Claude Code). Its package also carries a
 spare 338 MB ``claude`` binary and imports ``mcp`` at the top, and this bridge uses neither: it always names the user's
 own CLI. So this module speaks the same protocol itself, with the names the bridge calls (``ClaudeSDKClient``,
 ``ClaudeAgentOptions``, the message and permission types), ported from the SDK's ``_internal/transport/subprocess_cli.py``,
@@ -271,6 +271,9 @@ class ClaudeAgentOptions:
     session_id: str | None = None
     include_partial_messages: bool = False
     can_use_tool: Callable[[str, dict, ToolPermissionContext], Awaitable[Any]] | None = None
+    #: A connected server's question for the user (its form, or a page to open), as Claude Code sends it; the server's
+    #: answer comes back ({"action", "content"}). Without it Claude Code tells the server "cancel".
+    on_elicitation: Callable[[dict], Awaitable[dict]] | None = None
     hooks: dict[str, list[HookMatcher]] | None = None
     setting_sources: list[str] | None = None
     effort: str | None = None
@@ -651,7 +654,7 @@ class ClaudeSDKClient:
         self._messages.put_nowait(data)
 
     async def _answer(self, message: dict) -> None:
-        """A control request from Claude Code: a permission (can_use_tool) or a hook callback."""
+        """A control request from Claude Code: a permission (can_use_tool), a hook callback or a server's question."""
         request_id = message.get("request_id")
         request = message.get("request") or {}
         subtype = request.get("subtype")
@@ -687,6 +690,8 @@ class ClaudeSDKClient:
                     raise CLIError(f"No hook callback found for ID: {request.get('callback_id')}")
                 answer = _hook_output(await callback(request.get("input"), request.get("tool_use_id"),
                                                      {"signal": None}))
+            elif subtype == "elicitation" and self.options.on_elicitation is not None:
+                answer = await self.options.on_elicitation(request)
             else:
                 raise CLIError(f"Unsupported control request subtype: {subtype}")
             await self._write({"type": "control_response", "response": {

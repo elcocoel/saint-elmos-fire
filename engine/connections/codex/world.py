@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 import codex_usage
+from asks import FOR_THE_USER, RESOLVED, file_changes
 from fire_engine.mcp_inventory import tool_rows
 from saint_elmo_kit.helper_chats import is_helper
 from saint_elmo_kit.host import INVALID_PARAMS, RpcError
@@ -37,18 +38,13 @@ SECTIONS = [
 ]
 
 
-def approval_choices(options: list[dict], decisions: list | None) -> list[dict]:
-    if decisions is None:
-        return options
-    plain = {decision for decision in decisions if isinstance(decision, str)}
-    return [option for option in options if option["id"] in plain]
-
-
-
 class World:
     def __init__(self, bridge):
         self.bridge = bridge
         self.children: dict[str, dict] = {}
+        self.started_by: dict[str, str] = {}  # a helper's thread -> the thread that started it
+        self.helper_edits: dict[str, list] = {}  # a helper's running edit -> what it changes
+        self.helper_calls: dict[str, dict] = {}  # a helper's thread -> its running calls to servers
         self.persisted: dict[str, dict] = {}
         self.plugin_updates = asyncio.Lock()
         self.project_adds = asyncio.Lock()
@@ -80,14 +76,14 @@ class World:
                         "roots": [{"path": str(path)}],
                     }, wait=PROJECT_ADD_S)
                 except TimeoutError:
-                    raise RpcError(HOME_FAILED, "Codex didn’t answer in time. The project may still appear.",
+                    raise RpcError(HOME_FAILED, "Codex didn’t answer. It may still appear",
                                    {"status": 504}) from None
                 except RuntimeError as exc:
                     if "unknown variant" in str(exc):  # a Codex from before projects: a chat starts in the folder
-                        raise RpcError(HOME_FAILED, "This Codex keeps no projects. Update Codex to add one.",
+                        raise RpcError(HOME_FAILED, "Update Codex to add projects",
                                        {"status": 501}) from None
                     logger.warning("project/create: %s", exc)
-                    raise RpcError(HOME_FAILED, app_reason(exc, "Codex couldn’t add this folder.")) from None
+                    raise RpcError(HOME_FAILED, app_reason(exc, "Codex couldn’t add it")) from None
                 project = result["project"]
                 app.projects[project["id"]] = project
         return {"id": f"{self.bridge.home_id}~{PROJECT_SCHEME}{project['id']}", "path": str(path)}
@@ -120,6 +116,59 @@ class World:
         if detail != observed.get(child):
             observed[child] = detail
             self.publish_children(parent)
+
+    def note_helper(self, thread: str, item: dict, *, over: bool) -> None:
+        """Which thread a helper came from, by either item Codex tells it with, and what a helper is doing that it can ask
+        about: read before it can ask anything."""
+        kind = item.get("type")
+        named = {"collabAgentToolCall": item.get("receiverThreadIds"), "subAgentActivity": [item.get("agentThreadId")]}
+        for helper in named.get(kind) or []:
+            if helper and helper != thread:
+                self.started_by.setdefault(helper, thread)
+        if thread not in self.started_by or kind not in ("fileChange", "mcpToolCall"):
+            return
+        if over:
+            self.helper_edits.pop(item["id"], None)
+            self.helper_calls.get(thread, {}).pop(item["id"], None)
+        elif kind == "fileChange" and item.get("changes"):
+            self.helper_edits[item["id"]] = file_changes(item)
+        elif kind == "mcpToolCall":
+            self.helper_calls.setdefault(thread, {})[item["id"]] = item.get("server")
+
+    def forget_helpers(self, chat: str) -> None:
+        gone = {helper for helper, thread in self.started_by.items() if chat in (helper, thread)}
+        for helper in gone:
+            self.started_by.pop(helper)
+            self.helper_calls.pop(helper, None)
+
+    def chat_of(self, thread: str):
+        """The chat a request shows in: the thread's own while it works, else the one its helpers were started from."""
+        app = self.bridge.app
+        chats = {app.native.get(live.chat.id): live for live in self.bridge.live.values() if not live.chat.read_only}
+        found, seen = None, set()
+        while thread is not None and thread not in seen:
+            seen.add(thread)
+            if (live := chats.get(thread)) is not None:
+                found = live
+                if live.chat.id in app.reading:
+                    break
+            thread = self.started_by.get(thread)
+        return found
+
+    def hand_in(self, thread: str, message: dict) -> bool:
+        """Gives a request to the chat it shows in, and what ends a helper's request. False: not one of these."""
+        method, params = message.get("method"), message.get("params") or {}
+        asks = "id" in message
+        ends = method == RESOLVED or thread in self.started_by and (method == "turn/completed" or method == "item/completed" and (
+            params.get("item") or {}).get("type") == "mcpToolCall" and
+            params["item"].get("server") not in self.helper_calls.get(thread, {}).values())
+        if asks and method not in FOR_THE_USER or not asks and not ends or (live := self.chat_of(thread)) is None:
+            return False
+        if (queue := self.bridge.app.reading.get(live.chat.id)) is not None:
+            queue.put_nowait(message)
+        elif asks:
+            self.bridge.asked(live, message)
+        return True
 
     def children_of(self, parent: str) -> dict:
         app = self.bridge.app
@@ -215,21 +264,21 @@ class World:
                 rows.extend({"kind": "plugin", "id": ident, "fields": self.plugin_summary(market, plugin, rank)}
                             for ident, (market, plugin, rank) in plugins.items())
             except RuntimeError:
-                unavailable.append({"source": "plugin/list", "reason": "Unable to load plugins."})
+                unavailable.append({"source": "plugin/list", "reason": "Plugins didn’t load"})
         if "settingsScope" in kinds:
             try:
                 settings = self.bridge.section_settings
                 fields, _ = await settings.read()
                 rows.append({"kind": "settingsScope", "id": settings.target, "fields": fields})
             except RuntimeError:
-                unavailable.append({"source": "config/read", "reason": "Unable to read Codex configuration."})
+                unavailable.append({"source": "config/read", "reason": "Settings didn’t load"})
         if "mcpServer" in kinds:
             if params.get("probeMcp") is True:
                 try:
                     async with self.mcp_probe_lock:
                         self.mcp_seen = await asyncio.wait_for(self.mcp_status(), timeout=8)
                 except (RuntimeError, TimeoutError, ValueError):
-                    unavailable.append({"source": "mcpServerStatus/list", "reason": "Codex couldn’t list its MCP tools."})
+                    unavailable.append({"source": "mcpServerStatus/list", "reason": "Tools didn’t load"})
             rows.extend(self.mcp_seen)
         return {"rows": rows, "unavailable": unavailable}
 
@@ -340,7 +389,7 @@ class World:
         available, installed = await asyncio.gather(
             rpc.call("plugin/list", {}), rpc.call("plugin/installed", {}), return_exceptions=True)
         if isinstance(available, Exception) and isinstance(installed, Exception):
-            raise RuntimeError("Unable to load plugins.")
+            raise RuntimeError("Plugins didn’t load")
         ranks = {}
         if isinstance(available, dict):
             for index, ident in enumerate(available.get("featuredPluginIds") or [], 1):
@@ -426,7 +475,7 @@ class World:
         try:
             entry = (await self.plugin_catalogue()).get(target)
             if not entry:
-                raise RpcError(INVALID_PARAMS, "This plugin is no longer available.")
+                raise RpcError(INVALID_PARAMS, "This plugin is gone")
             market, plugin, _ = entry
             args = {"pluginName": plugin["name"]}
             if path := market.get("path"):
@@ -450,4 +499,4 @@ class World:
                 return {"installed": False}
             raise RpcError(INVALID_PARAMS, "This action is unavailable for the plugin.")
         except RuntimeError as exc:
-            raise RpcError(INVALID_PARAMS, app_reason(exc, "Codex couldn’t complete the plugin action.")) from exc
+            raise RpcError(INVALID_PARAMS, app_reason(exc, "Codex couldn’t do it")) from exc

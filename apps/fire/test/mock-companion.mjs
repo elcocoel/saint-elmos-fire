@@ -161,7 +161,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (url.pathname === '/api/turn' && req.method === 'POST') {
     const { text } = await readBody(req);
-    if (!state.selected) return json(res, 409, { ok: false, error: 'No chat is selected.' });
+    if (!state.selected) return json(res, 409, { ok: false, error: 'No chat selected' });
     if (state.working) {
       pushItem(item('message', { role: 'user', text, origin: 'typed' }));
       emit({ event: 'hermes', data: { type: 'notice', level: 'info', code: 'steer', text: `Sent to the running turn: ${text}` } });

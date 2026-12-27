@@ -15,7 +15,9 @@
 //   Windows    a copy of this app (previous\\FireUpdate.exe --finish-update) runs the installer, opens the new app and
 //              puts the copy back if either fails; after a power cut, Windows runs it at the next sign-in (RunOnce).
 //              The open app closes only once that copy's window is up. A Fire started meanwhile knocks at the copy's door
-//              (`Door`): the copy's window comes forward, and the started one closes again.
+//              (`Door`): the copy's window comes forward, and the started one closes again. After a power cut the copy
+//              shows no window and opens nothing by itself, but a Fire started meanwhile gets one: it waits for the copy,
+//              or starts it when it comes first (`recovers`), and the copy opens Fire once it is whole.
 // On Linux too the updating screen stands in between: the old app, started once more with --finish-update, shows it until
 // a Fire's window is up (`cover`). It only shows that window; what is installed and opened doesn't depend on it.
 // electron-updater isn't used: it deletes the old AppImage before the new one is in place, can't put a Windows install
@@ -28,6 +30,7 @@ const path = require('node:path');
 const {promisify} = require('node:util');
 const {setTimeout: wait} = require('node:timers/promises');
 const {openSigned, compatible, FEEDS} = require('./payload.cjs');
+const {ending, UPDATE} = require('./said.cjs');
 // Electron's fs reads app.asar as a folder; copying an install needs the file.
 const fs = (() => { try { return require('original-fs'); } catch { return require('node:fs'); } })();
 const fsp = fs.promises;
@@ -45,17 +48,17 @@ const REGISTRY = ['HKCU\\Software\\' + GUID, UNINSTALL_KEY];
 const RUN_ONCE = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce';
 const FORMATS = ['nsis', 'appimage', 'deb', 'rpm'];
 const LINE = {
-  unknown: 'This copy of Fire can’t replace itself.',
-  repeated: 'The update didn’t go through on this machine.',
-  moved: 'Fire’s own file was moved or deleted while it was open.',
-  folder: 'Fire can’t change files in the folder it is in.',
-  noPassword: 'This system can’t ask for the password from here.',
-  refused: 'The update needs the password.',
-  closed: 'The password window was closed.',
-  damaged: 'The downloaded update is damaged.',
-  space: 'There isn’t enough free space for the update.',
-  stopped: 'The update didn’t go through. Fire is as it was.',
-  busy: 'The update is already being applied.',
+  unknown: 'This copy can’t update itself',
+  repeated: 'The update didn’t go through',
+  moved: 'Fire’s file was moved',
+  folder: 'Fire’s folder is read-only',
+  noPassword: 'Can’t ask for the password here',
+  refused: 'The update needs your password',
+  closed: 'Password window closed',
+  damaged: 'The download was damaged',
+  space: 'Not enough free space',
+  stopped: 'The update didn’t go through',
+  busy: 'Already updating',
 };
 
 const newer = (a, b) => !compatible({minimumShell: a}, b);
@@ -88,9 +91,9 @@ async function answers(program, env = process.env, log = () => {}) {
   try {
     const {stdout} = await run(program, ['--update-check'], {env, timeout: 90000, windowsHide: true});
     const version = /^Fire (\S+)$/m.exec(stdout)?.[1];
-    if (!version) log('App update: the new app answered: ' + stdout.slice(0, 300));
+    if (!version) log('App update: the new app answered: ' + ending(stdout));
     return version ?? null;
-  } catch (error) { log(`App update: the new app didn't answer: ${error.code ?? error.signal}: ${error.stderr || error.message}`); return null; }
+  } catch (error) { log(`App update: the new app didn't answer: ${error.code ?? error.signal}: ${ending(error.stderr || error.message)}`); return null; }
 }
 
 /** How this copy was installed, asked of what installed it: the AppImage runtime, dpkg, rpm or the Windows installer.
@@ -126,6 +129,7 @@ class AppUpdate {
     // The page's updating screen (updating-screen.cjs), and the sign that the old app's copy shows it.
     this.screen = path.join(this.dir, 'updating.html');
     this.standing = path.join(this.dir, 'standing');
+    this.back = path.join(this.dir, 'back');  // Windows: the installing copy has put the old app back
     this.state = {};
     this.offer = null;  // {version, file, path} ready to install, or {version, file, manual: why}
     this.format = null;
@@ -133,7 +137,7 @@ class AppUpdate {
     this.busy = false;
     // Only for a copy whose window never comes and that doesn't end either. Without it Windows installs nothing; Linux goes on.
     this.limit = platform === 'win32' ? 180000 : 30000;
-    this.packageLog = path.join(this.dir, 'package.log');  // .deb and .rpm: what the package manager said
+    this.packageLog = path.join(this.dir, 'package.log');  // .deb and .rpm: what the package manager and update-package.sh said
   }
   async save(patch) {
     this.state = {...this.state, ...patch};
@@ -150,15 +154,17 @@ class AppUpdate {
    *  didn't go through, which is counted and told ('stopped'). */
   async opened() {
     const {updating, failures = {}} = this.state;
+    if (updating) await fsp.writeFile(this.marker, '');  // the updating window can go
     if (updating?.to === this.version) {
-      await fsp.writeFile(this.marker, '');
       await this.save({updating: null, failures: {}});
       if (this.platform === 'win32') await forgetRunOnce();
     } else if (updating) {
-      const said = await fsp.readFile(this.packageLog, 'utf8').catch(() => '');
-      if (said) this.log('App update: the package manager said: ' + said.replace(/[^\n]*\r/g, '').slice(-2000).trim());
+      const {own, others} = await this.heard();
+      // Why, before anything else: on Linux only a Fire that went in is ever opened, and Windows' own copy has said its part.
+      this.log(`App update: ${updating.to} ${this.platform === 'win32' ? 'did not go in or did not open' : 'went in, but did not open'}, so ${this.version} was put back.`);
+      for (const line of own) this.log(line);
+      if (others) this.log('App update: the package manager said: ' + others);
       await this.save({updating: null, failures: {...failures, [updating.to]: (failures[updating.to] || 0) + 1}});
-      if (this.platform !== 'win32') await fsp.writeFile(this.marker, '');  // the updating window can go
       return LINE.stopped;
     }
     return null;
@@ -293,7 +299,7 @@ class AppUpdate {
         this.offer = null;
         throw Error(LINE.damaged);
       }
-      for (const left of [this.marker, this.marker + '.closed', this.standing, this.previous]) await remove(left);
+      for (const left of [this.marker, this.marker + '.closed', this.standing, this.back, this.previous]) await remove(left);
       if (this.format === 'appimage') await this.replaceAppImage(offer);
       else if (this.format === 'nsis') await this.startGuard(offer);
       else await this.installPackage(offer);
@@ -344,7 +350,7 @@ class AppUpdate {
       await this.cover(this.previous, env);
       await this.reopen(own, env, this.previous);
     } catch (error) {
-      this.log('App update: the new app could not be opened: ' + error.message);
+      this.log('App update: the new app could not be opened: ' + ending(error.message));
       await fsp.writeFile(this.marker, '');
       await fsp.copyFile(this.previous, fresh);
       await fsp.rename(fresh, own);
@@ -353,12 +359,16 @@ class AppUpdate {
   }
   async installPackage({version, file, path: from}) {
     const {helper, code, ended} = await this.asRoot([this.format, from, file.sha256, version, this.marker]);
-    const said = code && await fsp.readFile(this.packageLog, 'utf8').catch(() => '');
-    if (code) this.log(`App update: pkexec ended with ${code}: ${said}`);
+    const {own, others} = await this.heard();
+    if (code && code !== 126 && code !== 127) this.log(`App update: ${version} did not go in, so ${this.version} stays.`);
+    if (code) {
+      for (const line of own) this.log(line);
+      this.log(`App update: pkexec ended with ${code}` + (others && ': ' + others));
+    }
     // 126: the user closed its window, which changes nothing. 127: refused, or nothing here can ask. KDE's window says
     // "not authorized" too when it is closed, as after three wrong passwords; the system still taking a password (pkcheck
     // answers 2) tells both from a system that refuses this user.
-    const refused = code === 127 && /not authorized/i.test(said);
+    const refused = code === 127 && /not authorized/i.test(others);
     if (code === 126 || (refused && await this.passwordTaken())) throw Object.assign(Error(LINE.closed), {closed: true});
     if (refused) throw Error(LINE.refused);
     if (code === 127) throw Error(LINE.noPassword);
@@ -370,12 +380,18 @@ class AppUpdate {
       await this.cover(path.join(path.sep, 'opt/.Fire-before/root', this.program), this.env);
       await this.reopen(this.program, this.env, String(helper.pid));
     } catch (error) {
-      this.log('App update: the new app could not be opened: ' + error.message);
+      this.log('App update: the new app could not be opened: ' + ending(error.message));
       await fsp.writeFile(this.marker + '.closed', '');  // the helper puts the old one back, and this one stays open
       await ended;
       await fsp.writeFile(this.marker, '');
       throw await this.failed(version);
     }
+  }
+  /** The helper's log: Fire's own lines, which update-package.sh begins with UPDATE, and the end of what the others said. */
+  async heard() {
+    const own = [], others = [];
+    for (const line of (await fsp.readFile(this.packageLog, 'utf8').catch(() => '')).split('\n')) (line.startsWith(UPDATE) ? own : others).push(line);
+    return {own, others: ending(others.join('\n'))};
   }
   /** Runs update-package.sh behind the system's password window. `code` 0: the new package is in, and the helper waits for
    *  the new app's window; anything else: it ended, and nothing changed. `ended` resolves when it has. */
@@ -433,6 +449,32 @@ class AppUpdate {
     } catch (error) { this.log('App update: the installing copy did not start: ' + error.message); }
     await forgetRunOnce();
     throw await this.failed(version);
+  }
+  /** Windows, as Fire starts: a power cut left an update half installed, and the installing copy hasn't put it right yet.
+   *  True once that copy has heard of this Fire: this one closes, as the copy replaces its files, and the copy opens
+   *  Fire at the end. Windows starts the copy itself soon after the sign-in; when it hasn't yet, this Fire does. */
+  async recovers(patience = 30000) {
+    if (this.platform !== 'win32') return false;
+    const guard = path.join(this.previous, GUARD);
+    let u;
+    try { u = JSON.parse(await fsp.readFile(path.join(this.dir, 'state.json'), 'utf8')).updating; } catch {}
+    if (!u?.folder || path.relative(u.folder, path.dirname(this.program)) || await exists(this.back) || !await exists(guard)) return false;
+    if (u.to === this.version && await listed() === u.to) return false;  // whole: the copy has opened it, or need not
+    const heard = async time => {
+      for (const end = Date.now() + time; Date.now() < end; await wait(100)) if (await knock(path.dirname(this.dir))) return true;
+      return false;
+    };
+    // Windows takes the note away as it starts the copy, so there is never a second one.
+    const waiting = await run('reg', ['query', RUN_ONCE, '/v', 'FireUpdate'], {windowsHide: true}).then(() => true, () => false);
+    if (!waiting && await heard(patience)) return true;
+    try {
+      // On a disk that can't take the copy's note this would start over with every Fire it opens.
+      await fsp.writeFile(this.back, '');
+      await fsp.rm(this.back);
+      await started(spawn(guard, ['--finish-update', '--signed-in'], {cwd: this.previous, detached: true, stdio: 'ignore'}));
+      await forgetRunOnce();
+      return await heard(60000);
+    } catch (error) { this.log('App update: the installing copy did not start: ' + error.message); return false; }
   }
 }
 
@@ -518,19 +560,39 @@ async function finish({data, signedIn = false, log = () => {}, limit = 600000, d
   const open = () => spawn(program, u.args || [], {cwd: u.folder, detached: true, stdio: 'ignore'});
   // Once an installer has run, or may have, its program and number can look whole while other files are gone.
   const seen = {touched: signedIn};
+  if (signedIn) await remove(path.join(dir, 'standing'));  // the updating window went with the power
+  const marker = path.join(dir, 'opened');
   let good = false;
-  try { good = await replace({u, seen, program, signedIn, log, limit, door, open, marker: path.join(dir, 'opened')}); }
+  try { good = await replace({u, seen, program, signedIn, log, limit, door, open, marker}); }
   catch (error) { log(error.message); }
   let whole = true;
   if (!good) {
     log('Putting the old app back');
     await door.hold().catch(error => log(error.message));
-    try { if (seen.touched || await listed() !== u.from || await answers(program) !== u.from) await putBack(u.folder, dir, log); }
+    try { if (seen.touched || await listed() !== u.from || await answers(program) !== u.from) await putBack(u.folder, dir, log, door); }
     catch (error) { whole = false; log('The old app is not back: ' + error.message); }
   }
   if (whole) await forgetRunOnce();  // else the next sign-in tries once more
+  if (!good) await fsp.writeFile(path.join(dir, 'back'), '').catch(error => log(error.message));
+  if (good && !signedIn) return door.close();
+  await remove(marker);
   await door.close();
-  if (good ? signedIn && door.asked : !signedIn || door.asked) await started(open());
+  if (signedIn && !door.asked) return;
+  // The updating window stands until this Fire's own is up. One that closes before that is opened once more.
+  for (let tries = 0; tries < 2; tries++) {
+    if (await windowUp(await started(open()), marker, limit, () => log('Fire showed no window'))) return;
+  }
+}
+/** Waits for the window of the Fire just opened; true when it is up. `late`: it is still open after the limit, without one. */
+async function windowUp(child, marker, limit, late) {
+  let closed = child.exitCode !== null;
+  child.once('error', () => { closed = true; });
+  child.once('exit', () => { closed = true; });
+  for (const end = Date.now() + limit; !closed && !await exists(marker); await wait(250))
+    if (Date.now() > end) { late(); break; }
+  // Closed at once can also mean another window of the same app was already opening.
+  for (const end = Date.now() + 15000; !await exists(marker) && Date.now() < end;) await wait(250);
+  return exists(marker);
 }
 /** True when the new app is in place and, unless `signedIn`, its window has been up. */
 async function replace({u, seen, program, signedIn, log, limit, door, open, marker}) {
@@ -546,17 +608,20 @@ async function replace({u, seen, program, signedIn, log, limit, door, open, mark
   if (signedIn) return true;
   await door.close();
   const child = open();
-  let closed = false;
-  child.once('error', () => { closed = true; });
-  child.once('exit', () => { closed = true; });
-  for (const end = Date.now() + limit; !closed && !await exists(marker); await wait(250))
-    if (Date.now() > end) { log('The new app showed no window'); child.kill(); break; }
-  // Closed at once can also mean another window of the new app was already opening.
-  for (const end = Date.now() + 15000; !await exists(marker) && Date.now() < end;) await wait(250);
+  const up = await windowUp(child, marker, limit, () => { log('The new app showed no window'); child.kill(); });
   child.unref();
-  return exists(marker);
+  return up;
 }
-async function putBack(folder, dir, log) {
+/** Windows: ends every Fire that runs from this very file, no other program of that name. True when there was one. */
+async function endFires(program, log) {
+  try {
+    const {stdout} = await run('powershell', ['-NoProfile', '-NonInteractive', '-Command',
+      "Get-Process Fire -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:FIRE_PROGRAM } | ForEach-Object { $_.Id; Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }"],
+      {windowsHide: true, timeout: 60000, env: {...process.env, FIRE_PROGRAM: program}});
+    return !!stdout.trim();
+  } catch (error) { log('Ending Fire: ' + ending(error.stderr || error.message)); return false; }
+}
+async function putBack(folder, dir, log, door) {
   const previous = path.join(dir, 'previous');
   for (let tries = 1; ; tries++) {
     try {
@@ -565,7 +630,13 @@ async function putBack(folder, dir, log) {
       break;
     } catch (error) {
       log('Putting it back: ' + error.message);
-      if (tries >= 30) throw error;
+      if (tries >= 40) throw error;
+      // A Fire the user started has these files open. One that knocked is closing by itself; PowerShell alone can take
+      // half a minute to start on a slow machine. One that stays runs from half of each app: it can't go on, and Fire opens
+      // in its place.
+      if (error.code === 'EBUSY') door.asked = true;
+      if (tries <= 10) { await wait(500); continue; }
+      if (await endFires(path.join(folder, EXE), log)) door.asked = true;
       await wait(1000);
     }
   }

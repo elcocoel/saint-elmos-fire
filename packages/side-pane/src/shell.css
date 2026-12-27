@@ -322,9 +322,6 @@
   padding-top: var(--space-2);
 }
 .fm-appearance .fm-themes-scroll { overflow: auto; overscroll-behavior: contain; }
-.fm-appearance .fm-themes-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.fm-appearance .fm-theme-face { gap: var(--space-2); }
-.fm-appearance .fr-choices { display: flex; align-items: center; gap: var(--space-1); }
 .fm-appearance .fm-themes + .fm-menu-head { border-top: var(--overlay-divider); padding-top: var(--space-3); }
 @media (max-width: 425px) {
   .fm-menu.fm-appearance > .fm-surface-head {
@@ -335,11 +332,8 @@
     gap: var(--space-1);
     padding-block: var(--space-1) var(--space-2);
   }
-  .fm-menu.fm-appearance .fr-choices { grid-area: 2 / 1 / 3 / 3; }
-  .fm-menu.fm-appearance .fr-choices button { flex: 1; }
-}
-@media (max-width: 376px) {
-  .fm-appearance .fm-themes-row { grid-template-columns: minmax(0, 1fr); }
+  .fm-menu.fm-appearance .fm-modes { grid-area: 2 / 1 / 3 / 3; }
+  .fm-menu.fm-appearance .fm-modes button { flex: 1; }
 }
 .fm-menu-head {
   padding: var(--overlay-item-padding);
@@ -893,8 +887,8 @@
   transition: transform var(--fm-settle-duration) var(--fm-settle-ease), visibility 0s;
 }
 :root[data-phone] .fm-shell[data-sheet-dragging] :is(.fm-rail, .fm-sidebar, .fm-phone-scrim) { transition: none; }
-/* a window opened from the sheet (New bot) stands in front of it, no wider than the screen */
-:root[data-phone] .fm-backdrop { z-index: calc(var(--layer-window) + 3); grid-template-columns: minmax(0, 1fr); }
+/* a window opened from the sheet (New bot) stands in front of it */
+:root[data-phone] .fm-backdrop { z-index: calc(var(--layer-window) + 3); }
 /* the chat beside the sheet: the theme's own scrim, a tap away from the chat */
 .fm-phone-scrim {
   position: fixed;

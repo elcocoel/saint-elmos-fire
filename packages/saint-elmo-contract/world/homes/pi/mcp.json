@@ -9,5 +9,5 @@
     {"field":"override","format":"mark","label":"Project override"},{"field":"tools","format":"mark","label":"Tools"}],"blocks":[]},
   "actions":[],
   "states":{"empty":"No MCP servers configured.","noMatches":"No servers match.","loading":"Loading MCP servers…",
-    "unavailable":"Pi could not read MCP configuration.","previewEmpty":"No server details.","actionFailed":"Pi could not complete the action."}
+    "unavailable":"Didn’t load","previewEmpty":"No server details.","actionFailed":"Pi could not complete the action."}
 }

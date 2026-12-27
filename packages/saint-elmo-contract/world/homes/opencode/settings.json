@@ -82,7 +82,7 @@
     ]},
     {"id": "general", "label": "General", "fields": [
       {"id": "shell", "kind": "path", "label": "Shell", "help": "", "mark": true, "scopes": ["config"]},
-      {"id": "model", "kind": "choice", "optionsFromReading": true, "label": "Model", "help": "", "unsetLabel": "Not set", "scopes": ["config"]},
+      {"id": "model", "presentation": "model", "kind": "choice", "optionsFromReading": true, "label": "Model", "help": "", "unsetLabel": "Not set", "scopes": ["config"]},
       {"id": "defaultAgent", "kind": "choice", "optionsFromReading": true, "label": "Default agent", "help": "", "unsetLabel": "Not set", "scopes": ["config"]},
       {"id": "update", "kind": "choice", "label": "Updates", "help": "", "default": "notify", "scopes": ["config"],
         "options": [{"value": "disable", "label": "off"}, {"value": "notify", "label": "notify"}, {"value": "auto", "label": "auto"}]},

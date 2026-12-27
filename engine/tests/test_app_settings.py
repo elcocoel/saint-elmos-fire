@@ -76,7 +76,7 @@ def test_saved_is_said_of_what_the_file_says(tmp_path, monkeypatch):
     path.write_text('{"tips": true}')
     files = user_file(path, {"id": "tips", "kind": "toggle"})
     monkeypatch.setattr(SettingsFiles, "_replace", staticmethod(lambda _path, _text: None))
-    with pytest.raises(RpcError, match="didn’t stay"):
+    with pytest.raises(RpcError, match="changed it back"):
         change(files, {"tips": False})
 
 
@@ -85,7 +85,7 @@ def test_a_folder_lock_holds_and_one_left_behind_does_not(tmp_path):
     path.write_text('{"tips": true}')
     files = user_file(path, {"id": "tips", "kind": "toggle"})
     lock.mkdir()
-    with pytest.raises(RpcError, match="being edited"):
+    with pytest.raises(RpcError, match="in use"):
         change(files, {"tips": False})
     assert lock.is_dir() and json.loads(path.read_text()) == {"tips": True}
     old = time.time() - settings_files.STALE_LOCK_S - 5
@@ -101,7 +101,7 @@ def test_an_apps_lock_file_may_stay_and_is_waited_for(tmp_path):
     files = user_file(path, {"id": "tips", "kind": "toggle"}, lock_file=True)
     change(files, {"tips": False})
     assert json.loads(path.read_text()) == {"tips": False} and lock.is_file()
-    with locked_file(lock), pytest.raises(RpcError, match="being edited"):
+    with locked_file(lock), pytest.raises(RpcError, match="in use"):
         change(files, {"tips": True})
     assert json.loads(path.read_text()) == {"tips": False}
 
@@ -163,7 +163,7 @@ def test_claudes_own_store_is_only_written_by_claude(claude, monkeypatch):
 
     monkeypatch.setattr(module, "cli_run", silent)
     new = not scope("user")["fields"]["values"][asked["id"]]["value"]
-    with pytest.raises(RpcError, match="did not confirm"):
+    with pytest.raises(RpcError, match="didn’t confirm"):
         update("user", {asked["id"]: new})
     assert ran[0][-1] == f"/config {asked['appKey']}={json.dumps(new)}" and "--no-session-persistence" in ran[0]
     assert store.read_text() == '{"oauthAccount": {"token": "sk-mine"}}'  # Fire wrote nothing there itself
@@ -277,7 +277,7 @@ def test_codex_keeps_the_users_own_approval_rules_and_says_when_a_value_did_not_
     with pytest.raises(RpcError, match="unavailable"):
         update({"approvalPolicy": "never"})
     assert rpc.edits == []
-    with pytest.raises(RpcError, match="did not take"):
+    with pytest.raises(RpcError, match="overrides it"):
         update({"webSearch": "live"})
 
 

@@ -445,7 +445,7 @@ fi
         await setup.connect(real.id)
         assert (await setup.act(real.id, "signing-in"))[0] == 409, "no sign-in waits"
         assert (await setup.act(real.id, "sign-in"))[0] == 200
-        assert setup.pending[real.id] == ("signing-in", "Finish signing in to connect this account.")
+        assert setup.pending[real.id] == ("signing-in", "Finish signing in")
         assert (await setup.act(real.id, "sign-in"))[0] == 409, "one is open"
         for _ in range(100):
             if tries.exists() and tries.read_text().strip():

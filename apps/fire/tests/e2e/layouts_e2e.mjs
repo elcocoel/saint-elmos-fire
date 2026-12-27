@@ -132,8 +132,8 @@ try {
   const broken = JSON.parse(fs.readFileSync(file, 'utf8'));
   broken.children[0].children[0].content = { block: 'clock' };
   fs.writeFileSync(file, `${JSON.stringify(broken, null, 2)}\n`);
-  const notice = await waitFor(async () => { const t = await toast(); return /has a problem/.test(t) ? t : null; }, 6000, 'the notice about the broken file');
-  check(notice.includes('Your layout “panel-right” has a problem, so Fire kept the last good one: frame › rail: Fire has no block called “clock”.'), `the notice says why: ${notice}`);
+  const notice = await waitFor(async () => { const t = await toast(); return /has an error/.test(t) ? t : null; }, 6000, 'the notice about the broken file');
+  check(notice.includes('“panel-right” has an error: frame › rail: Fire has no block called “clock”.'), `the notice says why: ${notice}`);
   check(await order() === 'fm-rail fm-main fm-sidebar', 'the last good layout stays');
   const errorFile = file.replace(/\.json$/, '.error');
   await waitFor(async () => fs.existsSync(errorFile), 3000, 'the .error file');

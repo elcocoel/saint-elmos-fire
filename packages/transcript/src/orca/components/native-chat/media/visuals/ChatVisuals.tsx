@@ -1,5 +1,6 @@
 import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { readChatVisual, type ChatVisualPage } from '@elmo/orca-client/attachments-api';
+import { openLink } from '@elmo/ui/open-link';
 import { visualBlocks } from './visual-blocks';
 import { browserLink, MAX_HEIGHT, MIN_HEIGHT, visualDocument, visualTheme } from './visual-document';
 
@@ -53,11 +54,7 @@ function VisualFrame({ page, title }: { page: ChatVisualPage; title: string }) {
           if (!timer) timer = window.setTimeout(fit, 50);
         } else {
           const href = browserLink(data?.href);
-          if (!href) return;
-          const shell = window.fireShell;
-          if (shell?.capabilities.includes('openExternal')) {
-            void shell.send({ type: 'openExternal', url: href }).catch(() => {});
-          } else window.open(href, '_blank', 'noopener,noreferrer');
+          if (href) openLink(href);
         }
       };
       refresh();

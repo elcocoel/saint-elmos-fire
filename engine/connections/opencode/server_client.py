@@ -22,6 +22,7 @@ from urllib.parse import quote
 
 from fire_engine.acp_client import AcpError
 from fire_engine.acp_home import over_acp
+from saint_elmo_kit.tool_facts import WORDS
 
 import chat_forms as forms
 from native import INVENTORY_EVENTS, NativeError, NativeHttpError, service_file, shared_service, start_server, stop_server
@@ -744,7 +745,8 @@ class ServerClient:
                         given = given if isinstance(given, dict) else {}
                         self.update(thread.id, "tool_call", **forms.tool_call(part["id"], part["name"], given), **said)
                         if part["state"]["status"] in ("completed", "error"):
-                            self.update(thread.id, "tool_call_update", **forms.tool_over(part["id"], part["name"], given, part["state"]), **said)
+                            over = forms.tool_over(part["id"], part["name"], given, part["state"])
+                            self.update(thread.id, "tool_call_update", **{**over, "_meta": {**over.get("_meta", {}), **said["_meta"]}})
                     elif part["text"]:
                         self.say(thread.id, ident, part["type"], counted.get(part["type"], 0), part["text"], **said)
                     counted[part["type"]] = counted.get(part["type"], 0) + 1
@@ -946,9 +948,11 @@ class ServerClient:
         request = forms.approval(data, tool, thread.folder)
         if named:
             request["toolCall"].update(title=named + request["toolCall"]["title"], toolCallId=forms.child_call(data))
-        answer = (await self.on_permission({"sessionId": thread.id, **request}))["outcome"].get("optionId")
+        outcome = (await self.on_permission({"sessionId": thread.id, **request}))["outcome"]
+        answer, words = outcome.get("optionId"), (outcome.get("_meta") or {}).get(WORDS)
         if answer is not None and data["id"] not in self.settled:  # no answer: it goes on waiting for the user
-            await self._reply(data, "POST", path_of(data["sessionID"], "permission", data["id"], "reply"), {"decision": answer})
+            await self._reply(data, "POST", path_of(data["sessionID"], "permission", data["id"], "reply"),
+                              {"decision": answer, **({"message": forms.SAID_NO + words} if words else {})})
 
     async def _question(self, thread, data, named):
         run, schema = thread.run, forms.form_schema(data)

@@ -348,7 +348,7 @@ test('a payload that is ready goes first; no newer app, no link; an app that rep
 });
 
 test('an update that did not go through is told in the window\'s failure notice, and forgotten once the user closes it', async () => {
-  const failed = { error: 'The update didn’t go through. Fire is as it was.', errorDetails: 'App update: Putting the old app back' };
+  const failed = { error: 'The update didn’t go through', errorDetails: 'App update: Putting the old app back' };
   const sent: object[] = [];
   let status: Record<string, unknown> = { failed };
   (globalThis as { fireShell?: unknown }).fireShell = {

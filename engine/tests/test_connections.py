@@ -1515,7 +1515,7 @@ def test_an_app_taken_off_the_machine_says_so_and_asks_to_be_installed(root, mon
                 row = next((row for row in ConnectionSetup(homes).rows(homes.listing()) if row["id"] == "copilot"), None)
                 return row if row and row["state"] == "unreachable" else None
             row = await _until(said, 30, "Copilot missing")
-            assert (row["action"], row["reason"]) == ("install", "GitHub Copilot isn’t on this computer. Install it to bring its chats back.")
+            assert (row["action"], row["reason"]) == ("install", "GitHub Copilot isn’t installed")
         finally:
             await homes.close()
 

@@ -8,6 +8,6 @@
   "actions":[],
   "open":{"placement":"file","slots":["memory"],"path":"path"},
   "states":{"empty":"No memory files found.","emptyBranch":"No memory files.","noMatches":"No matching memory files.",
-    "unavailable":"Claude Code memory files are unavailable.","loading":"Loading memory files…","noRoot":"Select a Claude Code workspace.",
+    "unavailable":"Didn’t load","loading":"Loading memory files…","noRoot":"Select a Claude Code workspace.",
     "actionFailed":"{app} memory file could not be read."}
 }

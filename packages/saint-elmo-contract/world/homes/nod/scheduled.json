@@ -61,7 +61,7 @@
         ], "disclosure": {"firstOpen": true, "text": "messageText", "fields": [
           {"label": "Time zone", "field": "timezone", "format": "mark"},
           {"label": "Observation", "field": "observation", "format": "text"}
-        ]}, "empty": "No runs yet.", "unavailable": "Could not load runs.", "loading": "Loading runs…"}
+        ]}, "empty": "No runs yet.", "unavailable": "Didn’t load", "loading": "Loading runs…"}
     ]},
   "actions": [
     {"id": "rules", "label": "Rules", "command": "chats.nod.ask", "slot": "header",
@@ -90,7 +90,7 @@
       "when": [{"field": "activeRunId", "present": true}], "onResult": "refresh"},
     {"id": "edit-recurring", "label": "Edit schedule", "command": "automations.nod.edit", "slot": "detail", "target": {"kind": "row"}, "onResult": "refresh", "collection": "schedules", "icon": "edit", "when": [{"field": "frequency", "in": ["daily", "weekdays", "weekends", "weekly", "monthly"]}], "arguments": {"revision": {"field": "revision"}},
       "form": {"uses": "automation", "submitLabel": "Save changes",
-        "preview": {"command": "automations.nod.preview", "arguments": ["frequency", "time", "weekDay", "monthDay", "timeZone"], "required": ["frequency", "time", "timeZone"], "field": "nextRun", "timezoneField": "timeZone", "label": "Next run", "loading": "Checking next run…", "empty": "No upcoming run for this timing.", "unavailable": "Could not preview the next run. Check the timing and time zone."},
+        "preview": {"command": "automations.nod.preview", "arguments": ["frequency", "time", "weekDay", "monthDay", "timeZone"], "required": ["frequency", "time", "timeZone"], "field": "nextRun", "timezoneField": "timeZone", "label": "Next run", "loading": "Checking next run…", "empty": "No upcoming run", "unavailable": "Check the timing and time zone"},
         "fields": [
           {"id": "title", "label": "Name", "kind": "text", "required": true, "defaultField": "name"},
           {"id": "prompt", "label": "What Nod should do", "kind": "textarea", "required": true, "defaultField": "prompt"},
@@ -102,7 +102,7 @@
         ]}},
     {"id": "edit-custom", "label": "Edit schedule", "command": "automations.nod.edit", "slot": "detail", "target": {"kind": "row"}, "onResult": "refresh", "collection": "schedules", "icon": "edit", "when": [{"field": "frequency", "in": ["custom"]}], "arguments": {"revision": {"field": "revision"}},
       "form": {"uses": "automation", "submitLabel": "Save changes",
-        "preview": {"command": "automations.nod.preview", "arguments": ["frequency", "time", "weekDay", "monthDay", "timeZone"], "required": ["frequency", "timeZone"], "field": "nextRun", "timezoneField": "timeZone", "label": "Next run", "loading": "Checking next run…", "empty": "No upcoming run for this timing.", "unavailable": "Could not preview the next run. Check the timing and time zone."},
+        "preview": {"command": "automations.nod.preview", "arguments": ["frequency", "time", "weekDay", "monthDay", "timeZone"], "required": ["frequency", "timeZone"], "field": "nextRun", "timezoneField": "timeZone", "label": "Next run", "loading": "Checking next run…", "empty": "No upcoming run", "unavailable": "Check the timing and time zone"},
         "fields": [
           {"id": "title", "label": "Name", "kind": "text", "required": true, "defaultField": "name"},
           {"id": "prompt", "label": "What Nod should do", "kind": "textarea", "required": true, "defaultField": "prompt"},
@@ -114,7 +114,7 @@
         ]}},
     {"id": "edit-once", "label": "Edit schedule", "command": "automations.nod.edit", "slot": "detail", "target": {"kind": "row"}, "onResult": "refresh", "collection": "schedules", "icon": "edit", "when": [{"field": "scheduleKind", "in": ["once"]}], "arguments": {"revision": {"field": "revision"}, "frequency": {"literal": "once"}},
       "form": {"uses": "automation", "submitLabel": "Save changes",
-        "preview": {"command": "automations.nod.preview", "arguments": ["frequency", "date", "time", "timeZone"], "required": ["frequency", "time", "timeZone"], "field": "nextRun", "timezoneField": "timeZone", "label": "Next run", "loading": "Checking next run…", "empty": "No upcoming run for this timing.", "unavailable": "Could not preview the next run. Check the timing and time zone."},
+        "preview": {"command": "automations.nod.preview", "arguments": ["frequency", "date", "time", "timeZone"], "required": ["frequency", "time", "timeZone"], "field": "nextRun", "timezoneField": "timeZone", "label": "Next run", "loading": "Checking next run…", "empty": "No upcoming run", "unavailable": "Check the timing and time zone"},
         "fields": [
           {"id": "title", "label": "Name", "kind": "text", "required": true, "defaultField": "name"},
           {"id": "prompt", "label": "What Nod should do", "kind": "textarea", "required": true, "defaultField": "prompt"},
@@ -126,5 +126,5 @@
       "collection": "schedules", "target": {"kind": "row"}, "onResult": "refresh"}
   ],
   "states": {"loading": "Loading schedules…", "empty": "Your first schedule", "noMatches": "No upcoming schedules.",
-    "unavailable": "Could not load schedules.", "previewEmpty": "Select a schedule.", "actionFailed": "Nod could not confirm the change. Refresh and try again."}
+    "unavailable": "Didn’t load", "previewEmpty": "Select a schedule.", "actionFailed": "Nod could not confirm the change. Refresh and try again."}
 }

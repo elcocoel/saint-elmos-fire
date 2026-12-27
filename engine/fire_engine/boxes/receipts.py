@@ -254,9 +254,9 @@ def name(recipe: rc.Recipe) -> str:
 
 def not_downloaded(layout: Layout, recipe: rc.Recipe) -> str:
     if is_coming(layout, recipe.id):
-        return "The voice is still downloading."
-    what = "The voice models every box needs aren't" if recipe.kind == "core" else f"{name(recipe)} isn't"
-    return f"{what} on this computer yet: Download · {rc.gb(recipe.bytes_total)}."
+        return "Still downloading"
+    what = "The voice models aren’t" if recipe.kind == "core" else f"{name(recipe)} isn’t"
+    return f"{what} here yet: Download · {rc.gb(recipe.bytes_total)}"
 
 
 def status(layout: Layout, recipe: rc.Recipe) -> Status:
@@ -264,9 +264,9 @@ def status(layout: Layout, recipe: rc.Recipe) -> Status:
         return Status("missing", not_downloaded(layout, recipe))
     mark = restoring(layout, recipe)
     if mark is not None:  # its venv here is new and not proven yet: never ready on the old receipt alone
-        return Status("missing", f"{name(recipe)} isn't set up again after the update: Download · "
+        return Status("missing", f"{name(recipe)} isn’t set up: Download · "
                                  f"{rc.gb(recipe.bytes_total)}." if mark.get("error") else
-                                 f"{name(recipe)} is setting up again after the update.")
+                                 f"{name(recipe)} is setting up again")
     if not layout.python(recipe.venv).exists():
         return Status("missing", not_downloaded(layout, recipe))
     from fire_engine.boxes import libraries
@@ -277,7 +277,7 @@ def status(layout: Layout, recipe: rc.Recipe) -> Status:
     if receipt is not None and receipt.get("recipe") == recipe.digest:
         return Status("ready")
     if is_coming(layout, recipe.id):  # every file is in place, and its self-check hasn't passed yet
-        return Status("missing", "The voice is still being set up.")
+        return Status("missing", "Still setting up")
     if is_unproven(layout, recipe.id):
         return Status("missing", not_downloaded(layout, recipe))
     return Status("adoptable")

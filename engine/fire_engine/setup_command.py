@@ -189,10 +189,9 @@ def finished(state: dict, already: bool) -> int:
 def unanswered(name: str, found: dict, app: str, voice: str) -> int:
     """The app didn't connect: Fire's own sentence for why, as setup shows it, and what setup's Copy takes with it. The
     button that sentence names is this command here."""
-    why = found.get("reason") or f"{name} didn’t connect, and Fire doesn’t know why. Check that {name} opens by itself, then press Try again."
-    why = why.replace("press Try again", "run the same command again")
+    why = found.get("reason") or f"{name} didn’t connect. Check it opens"
     details = [f"  {line}" for line in str(found.get("details") or "").splitlines()]
-    return stopped(why, *(["Details:", *details] if details else []), "The command:", f"  {command(app, voice)}")
+    return stopped(why, *(["Details:", *details] if details else []), "Run the same command again:", f"  {command(app, voice)}")
 
 
 def step(state: dict, app: str, voice: str) -> int:

@@ -28,7 +28,7 @@ type BodyProps = {
 
 async function statusJson<T>(path: string, init: RequestInit): Promise<T> {
   const response = await fetch(path, init);
-  if (!response.ok) throw new Error('Check data is unavailable');
+  if (!response.ok) throw new Error('Checks didn’t load');
   return response.json();
 }
 

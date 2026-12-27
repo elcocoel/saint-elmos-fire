@@ -128,7 +128,7 @@ def test_an_app_that_stands_still_is_said(root, monkeypatch):  # noqa: F811
     async def play(say, chat, home):
         await _begin(say, "STILL")
         began = time.monotonic()
-        assert await _ended(home, chat) == ("error", "Goose stopped answering.")
+        assert await _ended(home, chat) == ("error", "Goose stopped answering")
         assert time.monotonic() - began < 5
 
     _turns(root, monkeypatch, {"STILL": [words("Working."), {"hang": 30}, END]}, play)
@@ -139,7 +139,7 @@ def test_an_app_that_ended_is_said(root, monkeypatch, leaves):  # noqa: F811
     """What an app started (a server, a build) can keep its output open: the app's own end counts."""
     async def play(say, chat, home):
         await _begin(say, "END")
-        assert await _ended(home, chat, within=8) == ("error", "Goose stopped before it finished this turn.")
+        assert await _ended(home, chat, within=8) == ("error", "Goose stopped")
         await asyncio.wait_for(asyncio.wait({home.primary.client.reader}), 5)  # so the bridge starts it again
 
     _turns(root, monkeypatch, {"END": [words("Working."), {"exit": 3, "leaves": leaves}]}, play)

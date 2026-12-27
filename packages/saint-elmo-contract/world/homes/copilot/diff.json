@@ -125,7 +125,7 @@
   "states": {
     "loading": "Loading changes\u2026",
     "empty": "No file changes.",
-    "unavailable": "No Git working tree selected.",
+    "unavailable": "No Git repository",
     "diffLoading": "Loading diff\u2026",
     "noDiff": "No diff available for this file.",
     "actionFailed": "The action could not be completed."

@@ -252,8 +252,8 @@ async function play(target, chat) {
 
   // The app's own commands behind "/", and the level it thinks at, where the user finds Orca's.
   await t.box.fill('/');
-  const commands = page.locator('.fm-chat-commands').first();
-  facts.commands = (await there(commands, 5000)) && (await waitFor(async () => (await commands.locator('button').count()) > 0, 5000));
+  const commands = page.getByRole('listbox', { name: 'Slash commands' }).first();
+  facts.commands = (await there(commands, 5000)) && (await waitFor(async () => (await commands.getByRole('option').count()) > 0, 5000));
   await shot('commands');
   await t.box.fill('');
   await page.locator('button[aria-label^="Model and reasoning effort"]').first().click();

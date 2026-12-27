@@ -108,7 +108,7 @@ extension MacShell {
         switch type {
         case "window.open":
             guard engineReady, let record = openWindow(focus: data["focus"] as? Bool ?? true) else {
-                reply(nil, windowList.canOpen ? "Fire isn't ready for another window yet." : "That's as many windows as Fire opens."); return
+                reply(nil, windowList.canOpen ? "Try again in a moment" : "No more windows"); return
             }
             reply(["key": record.key, "number": record.number], nil)
         case "window.focus":

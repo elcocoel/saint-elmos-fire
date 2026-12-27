@@ -31,6 +31,7 @@ from urllib.request import url2pathname
 
 from fire_engine import acp_agents, acp_dialect, connection_features, image_shrink, key_folders, mcp_files, window_mcp
 from fire_engine.acp_client import AGENTS, AcpClient, AcpClosed, AcpError, AcpSilent
+from fire_engine.boxes.said import why
 from fire_engine.cli_launch import launch
 from fire_engine.desktop_platform import git_program, open_link
 from fire_engine.fire_folder import fire_folder, project_folders
@@ -45,7 +46,8 @@ from saint_elmo_kit.host import (CONFLICT, FOR_ROW, NO_ANSWER, OWN_MODELS, Host,
 from saint_elmo_kit.plain_error import NO_REASON, plain_error
 from saint_elmo_kit.retry import retry_part
 from saint_elmo_kit.start_reason import say_start_failed, start_reason
-from saint_elmo_kit.tool_facts import ASKED_BECAUSE, ASKS, PLAN, asks_meta, changes_meta, steered_id, steered_part
+from saint_elmo_kit import approval_words
+from saint_elmo_kit.tool_facts import ASKED_BECAUSE, ASKS, GIVEN as ALL_GIVEN, PLAN, WORDS, asks_meta, changes_meta, steered_id, steered_part
 
 
 def stamp(at):
@@ -140,7 +142,7 @@ COMMANDS_KEPT = 256
 #: AHP's mark of a closed chat in its status.
 ARCHIVED = 64
 #: Why nothing can be written in the chat of an agent another chat runs.
-READ_ONLY = "This chat is read-only here."
+READ_ONLY = "Read-only here"
 #: How long an app may take over its first chat: just under what the engine waits for it (``layers.START_TIMEOUT_S``), so
 #: that a chat that comes too late is this bridge's to report.
 START_S = 55.0
@@ -210,8 +212,10 @@ class Chat:
     #: When the replayed words were said (``acp_dialect.said_at``); None: the app doesn't tell, or no replay is read.
     said_at: datetime.datetime | None = None
     permissions: dict = field(default_factory=dict)
+    words: dict = field(default_factory=dict)  # by call: what the user wrote beside their answer to it, until it is read
     #: The app's questions the user hasn't answered: AHP request id -> future of the user's dispatch (None: none came).
     questions: dict = field(default_factory=dict)
+    pages: dict = field(default_factory=dict)  # a page a server asked for, by the app's id of it -> its AHP request id
     tools: set = field(default_factory=set)
     tool_facts: dict = field(default_factory=dict)  # a running call's content and output, as its updates bring them
     #: An approval the app asks under an id of its own -> the call it is for (``acp_dialect.call_of_approval``).
@@ -689,7 +693,7 @@ class AcpHome:
         elif how[:1] == ["legacy"]:
             await lane.client.call("session/set_model", {"sessionId": chat.vendor_id, "modelId": model}, timeout=30)
         else:
-            raise AcpError("This app has not told Fire which models it offers.")
+            raise AcpError("No models listed yet")
 
     async def start(self):
         untimed = [row for row in self.saved.values() if not row.get("used")]  # an earlier Fire kept no time
@@ -1078,7 +1082,7 @@ class AcpHome:
                 raise RpcError(INVALID_PARAMS, "Choose a local working directory.")
             folder = Path(url2pathname(uri.path))
         if not folder.is_absolute() or not folder.is_dir():
-            raise RpcError(INVALID_PARAMS, "The working directory does not exist.")
+            raise RpcError(INVALID_PARAMS, "This folder doesn’t exist")
         self.creating.add(channel)
         chat = Chat(channel.removeprefix("ahp-session:/"), "", folder, UNTITLED, lane=lane.key, config=params.get("config") or {})
         try:
@@ -1547,6 +1551,8 @@ class AcpHome:
             return self.own_update(lane, params)
         if method == dialect.get("listNotice"):
             return self.list_changed(lane)
+        if method in (acp_dialect.PAGE_FINISHED, dialect.get("pageFinished")):
+            return self.page_finished(lane, params.get("elicitationId"))
         if (chat := self.by_vendor.get((lane.key, params.get("sessionId")))) is None:
             return
         settled, turns = dialect.get("steerSettled") or {}, dialect.get("ownTurns") or {}
@@ -1554,6 +1560,14 @@ class AcpHome:
             self.steer_settled(chat, params.get(settled["id"]), params.get(settled["state"]), settled)
         elif method == turns.get("method") and params.get(turns["running"]):
             self.app_begins(chat)
+
+    def page_finished(self, lane, page):
+        """The user is through with a page a server asked for, also after the turn that asked: its request says so."""
+        for chat in self.chats.values():
+            if chat.lane == lane.key and isinstance(page, str) and (ident := chat.pages.pop(page, None)):
+                self.host.emit(chat.channel, {"type": "x-saint-elmo/pageFinished", "requestId": ident, "completedAt": int(time.time() * 1000)})
+                if chat.key in self.saved and not self.host.states[chat.channel].get("activeTurn"):
+                    self.save(chat)
 
     def own_update(self, lane, params):
         update, dialect = params.get("update") or {}, lane.dialect
@@ -1593,9 +1607,9 @@ class AcpHome:
         """The end of a turn the app runs by itself: its stop reason."""
         await asyncio.wait({chat.own_turn, lane.client.reader}, return_when=asyncio.FIRST_COMPLETED)
         if not chat.own_turn.done():
-            raise AcpClosed("The app stopped before it answered.")
+            raise AcpClosed("The app stopped")
         if chat.own_turn.result() in ("error", "rate_limit"):
-            raise AcpError(f"{self.name} did not finish the turn.")
+            raise AcpError(f"{self.name} didn’t finish")
         return chat.own_turn.result()
 
     def say(self, chat, turn, kind, text, message):
@@ -1667,6 +1681,12 @@ class AcpHome:
             chat.theirs.pop(tool, None)
             self.agent_started(chat, update, facts)
             title = facts.get("title") or title
+            if status == "failed" and (words := (update.get("_meta") or {}).get(WORDS)):  # the user's no, in a chat read again
+                self.emit(chat, "toolCallReady", turn, toolCallId=tool, invocationMessage=title,
+                          options=[{"id": "reject", "label": approval_words.DENY, "kind": "deny", "_meta": {WORDS: "optional"}}])
+                self.emit(chat, "toolCallConfirmed", turn, toolCallId=tool, approved=False, reason="denied",
+                          selectedOptionId="reject", reasonMessage=words)
+                return
             meta, content = acp_dialect.tool_end(facts, status == "completed", dialect)
             meta = {**asks, **meta}
             self.emit(chat, "toolCallReady", turn, toolCallId=tool, invocationMessage=title, confirmed="not-needed")
@@ -1784,16 +1804,25 @@ class AcpHome:
         sections["managing"] += [party(agent, "worker", chat.agents[agent.vendor_id]["state"]) for agent in self.agents_of(chat)]
         return {"status": "ok", "sections": sections}
 
-    async def permission(self, lane, params, *, title=None, plan=None):
-        """The app asks before it acts: the approval form. ``title``, ``plan``: what stands on it instead of the call's own."""
-        cancelled = {"outcome": {"outcome": "cancelled"}}
+    async def permission(self, lane, params):
+        """The app asks before it acts: the approval form."""
+        option, words = await self.approval(lane, params)
+        return {"outcome": {"outcome": "selected", "optionId": option, **({"_meta": {WORDS: words}} if words else {})} if option
+                else {"outcome": "cancelled"}}
+
+    async def approval(self, lane, params, *, title=None, plan=None):
+        """What the user answered on the approval form, the choice (None: nobody there to ask, or a stop) and the words they
+        wrote beside it. ``title``, ``plan``: what stands on it instead of the call's own; a plan's no wants words."""
         chat = self.by_vendor.get((lane.key, params.get("sessionId")))
         active = self.host.states[chat.channel].get("activeTurn") if chat else None
         tool = params.get("toolCall") or {}
         tool_id = tool.get("toolCallId")
         choices = acp_dialect.approval_choices(params.get("options"))
         if not active or not tool_id or not choices or tool_id in chat.permissions:
-            return cancelled
+            return None, ""
+        if plan:
+            choices = [{**choice, "_meta": {**choice["_meta"], WORDS: "wanted"}} if choice["id"] == "change" else choice
+                       for choice in choices]
         if call := acp_dialect.call_of_approval(tool, chat.tool_facts, lane.dialect):
             chat.approvals[tool_id] = call
             tool, tool_id = {"toolCallId": call, "title": tool.get("title"), "content": tool.get("content")}, call
@@ -1806,38 +1835,37 @@ class AcpHome:
         future = asyncio.get_running_loop().create_future()
         by_id = {choice["id"]: choice for choice in choices}
         chat.permissions[tool_id] = (future, by_id)
-        meta = {**changes_meta(acp_dialect.tool_changes(chat.tool_facts.get(tool_id) or {})), **({PLAN: True} if plan else {})}
-        title = title or acp_dialect.call_title(tool.get("title"), lane.dialect, chat.tool_facts.get(tool_id)) or "Agent tool"
+        facts = chat.tool_facts.get(tool_id) or {}
+        meta, given = {**changes_meta(acp_dialect.tool_changes(facts)), **({PLAN: True} if plan else {})}, facts.get("rawInput")
+        if not meta and isinstance(given, dict):
+            meta[ALL_GIVEN] = given
+        title = title or acp_dialect.call_title(tool.get("title"), lane.dialect, facts) or "Agent tool"
         self.emit(chat, "toolCallReady", active["id"], toolCallId=tool_id, **({"_meta": meta} if meta else {}),
                   invocationMessage=title, options=choices, **({"toolInput": plan} if plan else {}))
         try:
             option = await future
             if not option or by_id[option]["kind"] != "approve":
                 chat.theirs.pop(tool_id, None)
-            return {"outcome": {"outcome": "selected", "optionId": option}} if option else cancelled
+            return option, chat.words.get(tool_id, "")
         finally:
             chat.permissions.pop(tool_id, None)
+            chat.words.pop(tool_id, None)
 
     async def plan(self, lane, params):
-        """The app has a plan ready and waits for the user (``planApproval``): the approval form with the plan on it. A no asks
-        for the user's own words on the question card, and they go with the answer. Without a plan (it only wants to leave
+        """The app has a plan ready and waits for the user (``planApproval``): the approval form with the plan on it. A no takes
+        the user's own words on the same form, and they go with the answer. Without a plan (it only wants to leave
         its plan mode) it is a yes or a no. Nobody there to ask, or a stop: not approved."""
         spec, tool = lane.dialect["planApproval"], params.get("toolCallId")
         plan = acp_dialect.plan_text(params.get(spec["plan"]))
         names = {"approve": spec["approve"]["name"], "change": spec["change"]["name"], "quit": spec["quit"]["name"]} if plan else \
-            {"approve": spec["approve"]["name"], "change": acp_dialect.APPROVAL_NAMES["reject_once"]}
+            {"approve": spec["approve"]["name"], "change": approval_words.DENY}
         kinds = {"approve": "allow_once", "change": "reject_once", "quit": "reject_always"}
         chat = self.by_vendor.get((lane.key, params.get("sessionId")))
         facts = chat.tool_facts.get(tool) or {} if chat else {}
-        said = await self.permission(lane, {"sessionId": params.get("sessionId"), "toolCall": {"toolCallId": tool, "title": facts.get("title") or spec["title"]},
-                                            "options": [{"optionId": way, "name": name, "kind": kinds[way]} for way, name in names.items()]},
-                                     title=spec["title"] if plan else None, plan=plan)
-        way = said["outcome"].get("optionId")
-        answer = dict(spec[way or "change"]["answer"])
-        active = self.host.states[chat.channel].get("activeTurn") if way == "change" and plan and not chat.stopped else None
-        if active and (words := await self.ask(chat, active["id"], acp_dialect.words_question(spec["ask"]))):
-            answer[spec["words"]] = words
-        return answer
+        way, words = await self.approval(lane, {"sessionId": params.get("sessionId"), "toolCall": {"toolCallId": tool, "title": facts.get("title") or spec["title"]},
+                                                "options": [{"optionId": way, "name": name, "kind": kinds[way]} for way, name in names.items()]},
+                                         title=spec["title"] if plan else approval_words.LEAVE_PLANNING, plan=plan)
+        return {**spec[way or "change"]["answer"], **({spec["words"]: words} if way == "change" and words else {})}
 
     async def question(self, lane, method, params):
         """The app asks the user: Fire's question card, answered by the user alone. The app's answer is "cancel" when the
@@ -1859,22 +1887,15 @@ class AcpHome:
         """Show the question and wait for the user: the app's own reply (``acp_dialect.Question``). ``ident``: the app's
         own id for it, when the app can say later that it was answered elsewhere."""
         ident = ident or f"question-{uuid.uuid4().hex[:12]}"
+        if asked.page:
+            chat.pages[asked.page] = ident
         answered = chat.questions[ident] = asyncio.get_running_loop().create_future()
         self.emit(chat, "inputRequested", turn, request={"id": ident, **asked.request})
         try:
             action = await answered
         finally:
             self.close_question(chat, ident)
-        if action is None or action.get("response") == "cancel":
-            return asked.cancel
-        reply = asked.accept(action.get("answers") or {}) if action.get("response") == "accept" else asked.decline
-        if asked.link and reply != asked.decline:
-            try:
-                await open_link(asked.link)
-            except OSError as exc:  # no browser took it: the server hears that nobody saw its page
-                logger.warning("%s: a link was not opened: %s", self.agent, exc)
-                return asked.cancel
-        return reply
+        return await asked.reply(action, open_link)
 
     def close_question(self, chat, ident):
         """No answer is coming any more: the card says so. Nothing when the user answered it."""
@@ -2182,7 +2203,7 @@ class AcpHome:
     async def resume_queue(self, conn, params):
         chat = self.chats.get(params.get("channel"))
         if chat is None or not (chat.loaded or chat.untrusted):
-            raise RpcError(INVALID_PARAMS, "This chat is unavailable.")
+            raise RpcError(INVALID_PARAMS, "This chat isn’t available")
         self.advance_queue(chat)
         return {}
 
@@ -2207,7 +2228,7 @@ class AcpHome:
             chat, lane, method = self.with_method({"channel": channel}, "rename")
             await lane.client.call(method, {"sessionId": chat.vendor_id, "title": title})
         except (AcpError, RpcError, OSError, TimeoutError) as exc:
-            return self.host.reject(conn, channel, action, seq, str(exc) or f"{self.name} did not answer.")
+            return self.host.reject(conn, channel, action, seq, why(exc, "Couldn’t rename the chat"))
         self.host.accept(conn, channel, {**action, "title": title}, seq)
         self.set_title(chat, title)
 
@@ -2266,7 +2287,7 @@ class AcpHome:
             return self.host.reject(conn, channel, action, seq,
                                     f"{known.name if known else chat.lane or AGENTS[self.agent]} isn't in "
                                     f"{AGENTS[self.agent]} any more; this chat stays readable." if self.grouped else
-                                    "The program this chat was made in doesn't answer; the chat stays readable.")
+                                    "Read-only: its app isn’t answering")
         if kind == "chat/turnStarted" and chat.task is None and (chat.loaded or chat.untrusted or lane.can_load):
             message = action.get("message") or {}
             if not self._sendable(message):
@@ -2274,7 +2295,7 @@ class AcpHome:
             try:
                 await self.load_or_ask(chat)
             except (AcpError, TimeoutError, OSError) as exc:
-                return self.host.reject(conn, channel, action, seq, f"The app couldn't open this chat: {exc}")
+                return self.host.reject(conn, channel, action, seq, why(exc, "Couldn’t open this chat"))
             if chat.task is not None:
                 return self.host.reject(conn, channel, action, seq, "A turn is already running.")
             self.host.accept(conn, channel, action, seq)
@@ -2314,9 +2335,11 @@ class AcpHome:
             selected = action.get("selectedOptionId")
             if selected in choices and not future.done():
                 self.host.accept(conn, channel, action, seq)
+                if (choices[selected].get("_meta") or {}).get(WORDS) and isinstance(action.get("reasonMessage"), str):
+                    chat.words[action["toolCallId"]] = action["reasonMessage"].strip()
                 future.set_result(selected)
             else:
-                self.host.reject(conn, channel, action, seq, "That permission choice is unavailable.")
+                self.host.reject(conn, channel, action, seq, "Not available here")
         elif kind == "chat/inputCompleted" and (answered := chat.questions.get(action.get("requestId"))) and not answered.done():
             self.host.accept(conn, channel, action, seq)
             self.publish_status(chat)
@@ -2328,7 +2351,7 @@ class AcpHome:
             if not config or any(key not in offered or value not in offered[key] for key, value in config.items()):
                 return self.host.reject(conn, channel, action, seq, "This chat can change only the settings its app offers.")
             if chat.task is not None:
-                return self.host.reject(conn, channel, action, seq, "Change this when the turn has finished.")
+                return self.host.reject(conn, channel, action, seq, "Change this after the reply")
             try:
                 await self.load_or_ask(chat)
                 for key, value in config.items():
@@ -2342,14 +2365,14 @@ class AcpHome:
                         else:
                             chat.settings.pop(key, None)
             except (AcpError, TimeoutError, OSError) as exc:
-                return self.host.reject(conn, channel, action, seq, str(exc) or "The app did not change the setting.")
+                return self.host.reject(conn, channel, action, seq, why(exc, "Setting not changed"))
             self.host.accept(conn, channel, action, seq)
             if chat.key in self.saved:
                 self.save(chat)
         elif kind == "chat/isReadChanged":
             self.host.accept(conn, channel, action, seq)
         else:
-            self.host.reject(conn, channel, action, seq, "This action is unavailable for this chat.")
+            self.host.reject(conn, channel, action, seq, "Not available here")
 
     async def stop(self, chat, lane):
         await lane.client.send(method="session/cancel", params={"sessionId": chat.vendor_id})
@@ -2385,12 +2408,12 @@ class AcpHome:
             if named := acp_dialect.error_name(str(exc), lane.dialect):
                 error = named
             elif isinstance(exc, AcpError) and exc.code == -32000 and error in (NO_REASON, "Authentication required"):
-                error = "Sign in to the app to continue."  # ACP's own words for it; an app that says more is heard
+                error = "Sign in to the app"  # ACP's own words for it; an app that says more is heard
             error = acp_dialect.with_way_out(error, exc, lane.dialect)
             if isinstance(exc, AcpClosed):
-                error = f"{self.name} stopped before it finished this turn."
+                error = f"{self.name} stopped"
             elif isinstance(exc, AcpSilent):
-                error = f"{self.name} stopped answering."
+                error = f"{self.name} stopped answering"
         finally:
             self.leave_unanswered(chat)
             self.agents_done(chat, "interrupted" if kind == "turnCancelled" else None)
@@ -2407,7 +2430,7 @@ class AcpHome:
         if error:
             said = (self.host.states[chat.channel].get("activeTurn") or {}).get("responseParts") or [{}]
             if said[-1].get("kind") == "markdown" and said[-1]["content"].strip() == error.strip():
-                error = f"{self.name} did not finish the turn."  # its own words are the reply's last already
+                error = f"{self.name} didn’t finish"  # its own words are the reply's last already
             fields["part"] = {"kind": "error", "error": {"errorType": "vendor", "message": error[:1000]}}
         if message is None and kind == "turnComplete" and chat.held:  # the user stopped the turn before it: what waits still waits for them
             fields["held"] = chat.held
@@ -2425,7 +2448,7 @@ class AcpHome:
     def _chat_param(self, params):
         chat = self.chats.get(params.get("channel"))
         if chat is None:
-            raise RpcError(INVALID_PARAMS, "This chat is unavailable.")
+            raise RpcError(INVALID_PARAMS, "This chat isn’t available")
         return chat
 
     async def upload_start(self, conn, params):
@@ -2446,7 +2469,7 @@ class AcpHome:
             raise RpcError(INVALID_PARAMS, "The upload's piece was unreadable.") from exc
         if len(upload[1]) > UPLOAD_MAX:
             self.uploads.pop(params.get("uploadId"), None)
-            raise RpcError(INVALID_PARAMS, "Uploads are limited to 50 MB.")
+            raise RpcError(INVALID_PARAMS, "50 MB at most")
         return {"receivedBytes": len(upload[1])}
 
     async def upload_commit(self, conn, params):

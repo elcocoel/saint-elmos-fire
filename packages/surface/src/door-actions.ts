@@ -149,7 +149,7 @@ export function makeDoorActions<Snap>(hooks: DoorHooks<Snap>, undos: { current: 
   async function postRoles(path: string, body: unknown): Promise<string | null> {
     const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const answer = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-    if (!response.ok || answer.ok === false) return answer.error || `The engine answered ${response.status}.`;
+    if (!response.ok || answer.ok === false) return answer.error || 'That didn’t work';
     await loadRoles();
     return null;
   }
@@ -476,7 +476,7 @@ export function makeDoorActions<Snap>(hooks: DoorHooks<Snap>, undos: { current: 
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title }),
       });
       const body = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-      if (!response.ok || body.ok === false) return fail('rename_refused', body.error || `The engine answered ${response.status}.`);
+      if (!response.ok || body.ok === false) return fail('rename_refused', body.error || 'That didn’t work');
       const seen = await until(() => {
         void hooks.refreshTree();
         return byId(chat.sessionId)?.title === title;
@@ -863,23 +863,26 @@ function voiceActions(view: () => unknown, openOverlays: () => { voiceSettings: 
     return until(() => openOverlays().voiceSettings, 3_000);
   }
 
-  /** The voice boxes as listed: fire's list (.fm-voice-box) when it is there, else Fire's Speech pipeline card. */
+  /** The voice boxes as listed: fire's cards ([data-voice-box]) and its rows (.fm-voice-box) when they are there, else
+   *  Fire's Speech pipeline card. */
   function boxButtons() {
     const surface = document.querySelector('.se-voice-settings-surface');
     if (!surface) return [];
-    const rows = [...surface.querySelectorAll<HTMLElement>('.fm-voice-box')].filter(visible);
+    const rows = [...surface.querySelectorAll<HTMLElement>('[data-voice-box], .fm-voice-box')].filter(visible);
     if (rows.length) {
       return rows.map((row) => {
-        const button = row.querySelector<HTMLButtonElement>('.fm-voice-box-pick')!;
+        const button = row.querySelector<HTMLButtonElement>('.fr-tile-pick, .fm-voice-box-pick')!;
+        const line = text(row.querySelector('.fr-option-name + span, .fm-voice-box-line'));
+        const locked = row.getAttribute('data-locked') === 'true';
         return {
           button,
-          name: text(row.querySelector('.fm-voice-box-name')),
-          selected: button?.getAttribute('aria-pressed') === 'true',
+          name: text(row.querySelector('.fr-option-name > strong, .fm-voice-box-name')),
+          selected: (button?.getAttribute('aria-checked') ?? button?.getAttribute('aria-pressed')) === 'true',
           installed: row.getAttribute('data-installed') !== 'false',
-          locked: row.getAttribute('data-locked') === 'true',
-          line: text(row.querySelector('.fm-voice-box-line')),
-          download: text(row.querySelector('.fm-voice-box-download')),
-          note: text(row.querySelector('.fm-voice-box-note')),
+          locked,
+          line,
+          download: text(row.querySelector('.fm-overlay-control, .fm-voice-box-download')),
+          note: locked ? line : '',
         };
       }).filter((row) => row.button);
     }

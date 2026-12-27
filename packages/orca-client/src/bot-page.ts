@@ -88,7 +88,7 @@ type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 export async function readBotPage(botId: string, fetcher: Fetch = fetch): Promise<BotPage> {
   const response = await fetcher(`/api/bots/${encodeURIComponent(botId)}/page`);
   const body = await response.json().catch(() => null) as BotPage & { error?: string } | null;
-  if (!response.ok || !body || !body.bot) throw new Error(body?.error ?? "Couldn't read this bot.");
+  if (!response.ok || !body || !body.bot) throw new Error(body?.error ?? "This bot didn’t load");
   return body;
 }
 
@@ -148,8 +148,8 @@ export class BotItemMissing extends Error {}
 export async function readBotItem<T>(botId: string, item: string, fetcher: Fetch = fetch): Promise<T> {
   const response = await fetcher(`/api/bots/${encodeURIComponent(botId)}/items/${encodeURIComponent(item)}`);
   const body = await response.json().catch(() => null) as (T & { error?: string }) | null;
-  if (response.status === 404) throw new BotItemMissing(body?.error ?? 'Orca has no such item.');
-  if (!response.ok || !body || body.error) throw new Error(body?.error ?? "Couldn't read this item.");
+  if (response.status === 404) throw new BotItemMissing(body?.error ?? 'This item is gone');
+  if (!response.ok || !body || body.error) throw new Error(body?.error ?? "This didn’t load");
   return body;
 }
 

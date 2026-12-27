@@ -312,7 +312,8 @@
 }
 
 /* the themes: the whole row's width, and a space of their own that scrolls once there are many */
-.fm-settings-row .fm-themes { inline-size: 100%; max-block-size: calc(var(--space-12) * 8); }
+.fm-app-look { padding-block-end: var(--space-3); }
+.fm-app-look .fm-themes { max-block-size: calc(var(--space-12) * 8); }
 /* a search field and what it searches, in one row */
 .fm-settings-root .fr-row--stack > .fm-settings-controls { justify-content: start; }
 .fm-settings-controls > .fr-search { flex: 1; }

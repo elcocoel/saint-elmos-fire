@@ -359,7 +359,7 @@ test('a box still downloading says how far it is; with no voice here at all, tha
   );
   const alone = { ...WAITING.waiting!, label: 'Kokoro', engine: 'kokoro', reason: "Kokoro isn't on this computer yet: Download · 345 MB.", speaking: null };
   assert.equal(waitingLine(alone), "Kokoro isn't on this computer yet: Download · 345 MB · Meanwhile: no voice");
-  assert.equal(waitingLine({ ...alone, reason: null }), 'Kokoro · not ready on this machine · Meanwhile: no voice');
+  assert.equal(waitingLine({ ...alone, reason: null }), 'Kokoro · not ready here · Meanwhile: no voice');
   assert.deepEqual(chipLabel({ ...WAITING, waiting: alone }, VOICE_PICKER_COPY.noVoice), { code: 'EN', name: 'No voice yet' });
 });
 

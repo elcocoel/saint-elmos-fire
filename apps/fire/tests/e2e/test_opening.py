@@ -266,8 +266,8 @@ def test_two_apps_the_one_on_screen_first(two):
 
 
 @pytest.mark.parametrize("then,line", [
-    ("signed out", "Mango is signed out. Sign in to it, then click its icon on the rail."),
-    ("error", "Mango answered with an error. Click its icon on the rail to try again.")])
+    ("signed out", "Sign in to Mango, then press its icon"),
+    ("error", "Mango gave an error. Press its icon")])
 def test_an_app_that_cannot_opens_the_window_at_once(mango, then, line):
     seen, end = mango.launch(stay=2, mango={"then": then})
     assert seen["gone"] < 9, seen
@@ -284,14 +284,14 @@ def test_an_app_that_is_gone_opens_the_window_at_once(mango):
     finally:
         entry.write_text(kept)
     assert seen["gone"] < 9, seen
-    _says(seen, "Fire can’t find Mango on this computer. Install it, then click its icon on the rail.")
+    _says(seen, "Install Mango, then press its icon")
     assert end["held"] == []
 
 
 def test_orca_closed_opens_the_window_at_once(orca):
     seen, end = orca.launch(orca="closed", stay=1)
     assert seen["gone"] < 9, seen
-    _says(seen, "Orca isn't open")
+    _says(seen, "Orca is closed")
 
 
 @pytest.mark.parametrize("shell", ["mac", "desktop"])
@@ -300,7 +300,7 @@ def test_an_app_that_never_answers_opens_at_30_seconds(mango, shell):
     assert 27 < seen["answered"] < 29.5 and 27 < seen["gone"] < 31.5, seen
     _says(seen, "Connecting Mango")
     last = {**seen, "after": end["window"]}
-    _says(last, "Mango didn’t answer. Fire is trying again.")
+    _says(last, "Mango didn’t answer. Trying again…")
     _quiet(end)
 
 

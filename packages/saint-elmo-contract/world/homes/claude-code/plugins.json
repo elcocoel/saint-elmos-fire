@@ -25,6 +25,6 @@
       "arguments":{"enabled":{"literal":false}},"success":{"field":"enabled","equals":false}}
   ],
   "states":{"empty":"No plugins or marketplaces.","noMatches":"No matching plugins.","loading":"Loading plugins…",
-    "unavailable":"Claude Code plugins are unavailable.","previewEmpty":"No additional plugin details.",
+    "unavailable":"Didn’t load","previewEmpty":"No additional plugin details.",
     "actionFailed":"Claude Code could not change the plugin state."}
 }

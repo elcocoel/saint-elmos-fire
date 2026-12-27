@@ -218,9 +218,9 @@ export function useAppOfChat(id: string | null): { name: string; connected: bool
 /** Why a chat can't "Continue in terminal", in one sentence; null when it can. Orca does it, and only for its own
  *  chats: another app's chat never can, and Orca's own not while Orca isn't there (the app row's own reason). */
 export function noTerminalReason(id: string, homes: readonly Home[]): string | null {
-  if ((homeOfId(id) ?? ORCA_HOME) !== ORCA_HOME) return 'Continue in terminal works only in Orca’s own chats.';
+  if ((homeOfId(id) ?? ORCA_HOME) !== ORCA_HOME) return 'Only for Orca’s own chats';
   const orca = homes.find((home) => home.id === ORCA_HOME);
-  return !orca || orca.state === 'connected' ? null : orca.reason || 'Orca isn’t connected.';
+  return !orca || orca.state === 'connected' ? null : orca.reason || 'Orca isn’t connected';
 }
 
 /** The same, as the apps stand now. */

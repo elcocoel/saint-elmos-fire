@@ -30,13 +30,14 @@
 //     each a compact select (its effort, its speed, the app's settings, the effort's pin), instead of the Effort and
 //     Speed rows under the list; the check slot leads each row; the rail's tabs and the list keep one row height.
 //     Another agent's picked model carries its efforts the same way.
+//   - The model picker's parts (the trigger, the popover, the rail, the list with its settings) are ModelPicker.tsx, which
+//     every other place that chooses a model draws too.
 'use client';
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
-import { Brain, CaretDown, Check, PencilRuler, ShieldCheck, SlidersHorizontal, X } from '@phosphor-icons/react';
+import { CaretDown, Check, PencilRuler, ShieldCheck, SlidersHorizontal, X } from '@phosphor-icons/react';
 
 import { touchLayout } from '@elmo/ui/client-platform';
-import { SemanticIcon } from '@/shared/control-dock-widgets';
 import {
   useChatSettings,
   type ChatModelOption,
@@ -53,14 +54,14 @@ import {
   nativeChatPermissionModeLabel,
   type AgentChatPermissionMode,
 } from '../../shared/native-chat-permission-mode-labels';
-import { NATIVE_CHAT_SESSION_OPTION_COPY as COPY, nativeChatLevelLabel } from '@elmo/ui/orca/shared/native-chat-session-option-labels';
-import { DefaultPin, EffortSegments, ModelChoiceList, OptionSelect } from '@elmo/ui/orca/components/native-chat/ModelChoiceList';
+import { NATIVE_CHAT_SESSION_OPTION_COPY as COPY } from '@elmo/ui/orca/shared/native-chat-session-option-labels';
+import { EffortSegments, OptionSelect } from '@elmo/ui/orca/components/native-chat/ModelChoiceList';
 import { useOrcaComposer } from '@elmo/orca-client/orca-live';
 import { useJournalContextFacts } from '@elmo/orca-client/live-usage';
 import { chatContextUsage } from '@elmo/orca-chat/generated/chat.js';
 import { ChatContextUsage } from './ChatContextUsage';
 import { Popover, usePopover } from '@elmo/ui/orca/components/native-chat/NativeChatPopover';
-import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
+import { AgentModels, LOADING_MODELS, ModelBody, ModelPopover, ModelTrigger, effortFact, useModelPopover } from './ModelPicker';
 import { Tooltip } from '@elmo/ui/Tooltip';
 import {
   readAgentSwitchChoices,
@@ -86,8 +87,9 @@ import {
 import { useCliUpdate } from '@elmo/orca-client/cli-update';
 import { WarningCircle } from '@phosphor-icons/react';
 
-type OnSet = (key: ChatOptionKey, value: string) => void;
+type OnSet = (key: ChatOptionKey, value: string) => void | Promise<unknown>;
 
+export { AgentRail } from './ModelPicker';
 export { modelMatches } from '@elmo/ui/orca/components/native-chat/ModelChoiceList';
 
 function currentModelOf(options: ChatSettingsOptions): ChatModelOption | null {
@@ -318,43 +320,38 @@ export function ModelPanel({
   const [remember, setRemember] = useState(false);
   const own = (options.settings ?? []).filter(setting => setting !== preference && setting.choices.length > 0);
   const savedLabel = options.models.find(entry => entry.id === preference?.value)?.label || preference?.value;
-  // Fire's default for new chats of this app: a pin per model, and one for the effort.
+  // Fire's default for new chats of this app: the model and its effort (ModelBody draws one pin for both).
   const pins = Boolean(options.pinsDefault);
   const defaultModel = options.models.find((m) => m.isDefault)?.id ?? null;
   const defaultEffort = options.pinned?.effort ?? model?.defaultEffort ?? null;
   const effortLabel = efforts.find((level) => level.value === options.effort)?.label ?? options.effort ?? '';
-  const settings = efforts.length > 0 || model?.supportsFastMode || own.length > 0 ? (
-    <>
-      {efforts.length > 0 ? (
-        <OptionSelect
-          title={COPY.effort}
-          choices={efforts.map((level) => ({ value: level.value, label: nativeChatLevelLabel(level.value, level.label) }))}
-          value={options.effort}
-          busy={pending === 'effort'}
-          onChoose={(value) => {
-            if (value !== options.effort) onSet('effort', value);
-            if (touchLayout()) onClose();
-          }}
-        />
-      ) : null}
-      {efforts.length > 0 && pins && options.effort ? (
-        <DefaultPin
-          pinned={options.effort === defaultEffort}
-          what={`${effortLabel} effort`}
-          disabled={pending === 'default:effort'}
-          onPin={() => onSet('default:effort', options.effort as string)}
-        />
-      ) : null}
-      {model?.supportsFastMode ? (
-        <OptionSelect
-          title={COPY.speed}
-          choices={[{ value: 'false', label: COPY.standard }, { value: 'true', label: COPY.fast }]}
-          value={options.fastMode ? 'true' : 'false'}
-          busy={pending === 'fastMode'}
-          onChoose={(value) => value !== (options.fastMode ? 'true' : 'false') && onSet('fastMode', value)}
-        />
-      ) : null}
-      {own.map((setting) => (
+  return (
+    <ModelBody
+      models={options.models}
+      current={options.model}
+      top={top}
+      busy={pending === 'model' || pending === 'default:model' || pending === 'default:effort' || pending === 'remember:model'}
+      effort={{
+        levels: efforts,
+        value: options.effort,
+        busy: pending === 'effort',
+        onChoose: (value) => {
+          if (value !== options.effort) onSet('effort', value);
+          if (touchLayout()) onClose();
+        },
+        pin: pins && options.effort ? {
+          pinned: options.effort === defaultEffort,
+          what: `${effortLabel} effort`,
+          disabled: pending === 'default:effort',
+          onPin: () => onSet('default:effort', options.effort as string),
+        } : null,
+      }}
+      speed={model?.supportsFastMode ? {
+        fast: Boolean(options.fastMode),
+        busy: pending === 'fastMode',
+        onChoose: (fast) => onSet('fastMode', String(fast)),
+      } : null}
+      more={own.length > 0 ? own.map((setting) => (
         <OptionSelect
           key={setting.key}
           title={setting.title}
@@ -367,31 +364,19 @@ export function ModelPanel({
             if (value !== setting.value) onSet(setting.key, value);
           }}
         />
-      ))}
-    </>
-  ) : null;
-  // The current model's row carries its settings; a chat whose model isn't in the list keeps them in a row under it.
-  const onRow = options.models.some((m) => m.id === options.model);
-  return (
-    <>
-      <ModelChoiceList
-        models={options.models}
-        current={options.model}
-        top={top}
-        busy={pending === 'model' || pending === 'default:model' || pending === 'remember:model'}
-        currentControls={onRow ? settings : null}
-        // Orca: a model other than the current one; the list stays open.
-        onChoose={options.modelEditable === false ? undefined : (id) => {
-          if (remember && preference?.editable) {
-            onSet(preference.key, id);
-            if (touchLayout()) onClose();
-          } else {
-            if (id !== options.model) onSet('model', id);
-            if (preference && touchLayout()) onClose();
-          }
-        }}
-        {...(pins ? { defaultId: defaultModel, onPin: (id: string) => onSet('default:model', id) } : {})}
-      />
+      )) : null}
+      // Orca: a model other than the current one; the list stays open.
+      onChoose={options.modelEditable === false ? undefined : (id) => {
+        if (remember && preference?.editable) {
+          onSet(preference.key, id);
+          if (touchLayout()) onClose();
+        } else {
+          if (id !== options.model) onSet('model', id);
+          if (preference && touchLayout()) onClose();
+        }
+      }}
+      {...(pins ? { defaultId: defaultModel, onPin: (id: string) => onSet('default:model', id) } : {})}
+    >
       {preference ? (
         <div className="fm-option-rows">
           <div className="fm-option-row">
@@ -407,12 +392,7 @@ export function ModelPanel({
           {savedLabel ? <div className="fm-option-row"><span>Saved model</span><span>{savedLabel}</span></div> : null}
         </div>
       ) : null}
-      {!onRow && settings ? (
-        <div className="fm-option-rows">
-          <div className="fm-option-row fm-model-controls">{settings}</div>
-        </div>
-      ) : null}
-    </>
+    </ModelBody>
   );
 }
 
@@ -426,40 +406,6 @@ export function ModelPanel({
 // Changes: Fire's popover and tokens; the browsed agent's models come from the engine (/api/workspaces/models), its
 // efforts on its picked model's row; the pick is the engine's (@elmo/orca-client/agent-pick). With one agent, or an Orca
 // that can't switch, the popover is the model panel alone, as before.
-
-/** The rail's tabs: Orca's vertical tablist, arrows and Home/End moving between them. Exported for tests. */
-export function AgentRail({ agents, browsed, running, picked, disabled, onBrowse }: {
-  agents: readonly string[]; browsed: string; running: string; picked: string | null; disabled: boolean;
-  onBrowse: (agent: string) => void;
-}) {
-  return (
-    <div className="fm-agent-rail" role="tablist" aria-orientation="vertical" aria-label="Agents"
-      onKeyDown={(event) => {
-        const tabs = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')];
-        const index = tabs.indexOf(event.target as HTMLElement);
-        const to = event.key === 'ArrowDown' ? index + 1 : event.key === 'ArrowUp' ? index - 1
-          : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : null;
-        if (to === null || index < 0) return;
-        event.preventDefault();
-        event.stopPropagation();
-        tabs[(to + tabs.length) % tabs.length]?.focus();
-      }}>
-      {agents.map((agent) => {
-        const label = structuredAgentLabel(agent);
-        return (
-          <Tooltip key={agent} label={label} side="left">
-            <button type="button" role="tab" className="fm-agent-rail-tab" aria-label={label}
-              aria-selected={agent === browsed} tabIndex={agent === browsed ? 0 : -1} disabled={disabled}
-              data-running={agent === running || undefined} data-picked={agent === picked || undefined}
-              onClick={() => onBrowse(agent)}>
-              <AgentIcon agent={agent} size={16} />
-            </button>
-          </Tooltip>
-        );
-      })}
-    </div>
-  );
-}
 
 /** Another agent's pane: its models, the picked one with its efforts on its row; a model pick waits for the next message.
  *  Exported for tests. */
@@ -475,16 +421,16 @@ export function PickedAgentPanel({ agent, models, pick, busy, onPick, onClose, t
     options: { model: model.id, ...(effort ? { effort } : {}) },
     modelLabel: model.label || model.id,
   });
-  if (models === null) return <div className="fm-model-empty">Loading models</div>;
+  if (models === null) return LOADING_MODELS;
   return (
-    <ModelChoiceList models={models} current={chosenId} busy={busy} top={top}
+    <ModelBody models={models} current={chosenId} busy={busy} top={top}
       // The picked model's efforts on its row; a level closes the picker (Orca: effort is the last thing set before typing).
-      currentControls={chosen && chosen.efforts.length > 0 ? (
-        <OptionSelect title={COPY.effort}
-          choices={chosen.efforts.map((level) => ({ value: level.value, label: nativeChatLevelLabel(level.value, level.label) }))}
-          value={mine?.options?.effort ?? chosen.defaultEffort} busy={busy}
-          onChoose={(value) => void onPick(request(chosen, value)).then(() => { if (touchLayout()) onClose(); })} />
-      ) : null}
+      effort={chosen && {
+        levels: chosen.efforts,
+        value: mine?.options?.effort ?? chosen.defaultEffort,
+        busy,
+        onChoose: (value) => void onPick(request(chosen, value)).then(() => { if (touchLayout()) onClose(); }),
+      }}
       // Orca: a model pick of another agent is saved for the next message; the list stays open.
       onChoose={(id) => {
         const model = models.find((entry) => entry.id === id);
@@ -666,25 +612,21 @@ function AgentSwitcher({ sessionId, options, pending, onSet, onClose }: {
       onSet={(key, value) => {
         // Orca: a pick in the running agent's pane clears a waiting pick of another agent, then applies now.
         if (picked && key === 'model') void pick({ agent: running }).then(() => onSet(key, value), () => {});
-        else onSet(key, value);
+        else return onSet(key, value);
       }} />
   );
   if (!switches || !browsed) return own;
   return (
-    <div className="fm-agent-switcher">
-      <div className="fm-agent-switcher-body">
-        <AgentRail agents={choices!.agents} browsed={browsed} running={running} picked={picked?.agent ?? null}
-          disabled={writing} onBrowse={setBrowsed} />
-        <div className="fm-agent-pane" role="tabpanel" aria-label={structuredAgentLabel(browsed)}>
-          {browsed === running ? own : (
-            <PickedAgentPanel key={browsed} agent={browsed} models={models[browsed] ?? null} pick={picked}
-              busy={writing} onPick={pick} onClose={onClose} top={top} />
-          )}
-        </div>
-      </div>
-      {error ? <div className="fm-switch-notice" role="alert">{error}</div> : null}
-      <PendingSwitchNotice pick={picked} busy={writing} onCancel={() => void pick({ agent: running }).catch(() => {})} />
-    </div>
+    <AgentModels agents={choices!.agents} browsed={browsed} running={running} picked={picked?.agent ?? null}
+      disabled={writing} onBrowse={setBrowsed} notice={<>
+        {error ? <div className="fm-switch-notice" role="alert">{error}</div> : null}
+        <PendingSwitchNotice pick={picked} busy={writing} onCancel={() => void pick({ agent: running }).catch(() => {})} />
+      </>}>
+      {browsed === running ? own : (
+        <PickedAgentPanel key={browsed} agent={browsed} models={models[browsed] ?? null} pick={picked}
+          busy={writing} onPick={pick} onClose={onClose} top={top} />
+      )}
+    </AgentModels>
   );
 }
 
@@ -710,14 +652,9 @@ export function modelShorthand(label: string, agentLabel: string, modelLabels: r
   return appWords.includes(word) || common ? leading[2] : label;
 }
 
-/** The effort beside the model's name; not when the name already says it ("Default (recommended)", "default"). */
-function triggerEffort(options: ChatSettingsOptions): string | null {
-  return options.effort === 'default' && /\bdefault\b/i.test(modelTriggerLabel(options) ?? '') ? null : options.effort;
-}
-
 /** What Fire's trigger shows after the model id: the effort rung, and fast when it's on. Exported for tests. */
 export function modelTriggerFacts(options: ChatSettingsOptions): string[] {
-  return [triggerEffort(options), options.fastMode ? COPY.fast.toLowerCase() : null].filter((v): v is string => Boolean(v));
+  return [effortFact(options.effort, modelTriggerLabel(options)), options.fastMode ? COPY.fast.toLowerCase() : null].filter((v): v is string => Boolean(v));
 }
 
 /**
@@ -747,51 +684,37 @@ function ChatModelPicker({ sessionId, options, pending, onSet, agentLabel, live,
   agentLabel: string; live: boolean; loadChoices: () => Promise<void>;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
-  const popover = usePopover(trigger, 'center', 396);
+  const popover = useModelPopover(trigger);
   // Agent switching is Orca's own chats' (live): another app's chat keeps the model panel alone.
   const switchable = live && sessionId ? sessionId : null;
   const picked = useAgentPick(switchable)?.pick ?? null;
-  useEffect(() => {
-    if (popover.open) popover.panel.current?.querySelector<HTMLElement>('input')?.focus();
-  }, [popover.open, popover.panel]);
   if (options.models.length === 0 && !options.model && !options.modelChoices && !picked) return null;
   const switched = picked ? pickedTriggerCopy(picked) : null;
   const facts = switched?.facts ?? modelTriggerFacts(options);
   const label = switched?.label ?? modelTriggerLabel(options) ?? (live ? COPY.model : null);
   return (
     <>
-      <button
-        ref={trigger}
-        type="button"
-        className="sovereign-model-selector-trigger fm-model-trigger"
-        aria-label={`Model and reasoning effort for ${agentLabel}`}
-        aria-haspopup="dialog"
-        aria-expanded={popover.open}
-        {...(switched ? { 'aria-description': switched.description } : {})}
-        title={switched?.title ?? [options.model, triggerEffort(options), options.fastMode ? COPY.fastMode : null].filter(Boolean).join(' · ')}
-        onClick={() => {
+      <ModelTrigger
+        innerRef={trigger}
+        called={`Model and reasoning effort for ${agentLabel}`}
+        description={switched?.description}
+        title={switched?.title ?? [options.model, effortFact(options.effort, modelTriggerLabel(options)), options.fastMode ? COPY.fastMode : null].filter(Boolean).join(' · ')}
+        label={options.model || switched ? label : null}
+        short={switched ? label : label && modelShorthand(label, agentLabel, options.models.map(model => model.label || model.id))}
+        facts={facts}
+        open={popover.open}
+        onPress={() => {
           if (!popover.open) void loadChoices();
-          popover.setOpen((was) => !was);
+          popover.toggle();
         }}
-      >
-        {options.model || switched ? <>
-          <span className="fm-model-label-full">{label}</span>
-          <span className="fm-model-label-short" aria-hidden="true">{switched ? label : label && modelShorthand(label, agentLabel, options.models.map(model => model.label || model.id))}</span>
-        </> : null}
-        {facts.map((fact) => (
-          <small key={fact}>{fact}</small>
-        ))}
-        <SemanticIcon name="disclosure" className="sovereign-model-selector-chevron" />
-      </button>
-      {popover.open ? (
-        <Popover fixedSize onClose={() => popover.close()} title={COPY.model} icon={<Brain aria-hidden="true" />} place={popover.place} panel={popover.panel} label={COPY.model} className="fm-popover--model">
-          {switchable ? (
-            <AgentSwitcher sessionId={switchable} options={options} pending={pending} onSet={onSet} onClose={() => popover.close()} />
-          ) : (
-            <ModelPanel options={options} pending={pending} onSet={onSet} onClose={() => popover.close()} />
-          )}
-        </Popover>
-      ) : null}
+      />
+      <ModelPopover popover={popover}>
+        {switchable ? (
+          <AgentSwitcher sessionId={switchable} options={options} pending={pending} onSet={onSet} onClose={() => popover.close()} />
+        ) : (
+          <ModelPanel options={options} pending={pending} onSet={onSet} onClose={() => popover.close()} />
+        )}
+      </ModelPopover>
     </>
   );
 }

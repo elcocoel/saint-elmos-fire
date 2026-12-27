@@ -9,5 +9,5 @@
     "blocks":[{"id":"tools","label":"Tools allowed by configuration","kind":"text","field":"tools","mark":true}]},
   "actions":[],
   "states":{"empty":"No MCP servers configured.","noMatches":"No matching MCP servers.","loading":"Loading MCP servers…",
-    "unavailable":"MCP server configuration is unavailable.","previewEmpty":"No server details.","actionFailed":"Couldn’t load servers."}
+    "unavailable":"Didn’t load","previewEmpty":"No server details.","actionFailed":"Couldn’t load servers."}
 }

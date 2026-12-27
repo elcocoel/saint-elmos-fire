@@ -132,6 +132,20 @@ def test_another_apps_chat_outline_and_older_history_never_go_to_orca(tmp_path):
 # ── the switch: on this Mac, open, the user's choice ───────────────────────
 
 
+def test_a_person_without_orca_is_never_told_to_install_it(mac, tmp_path, monkeypatch):
+    from fire_engine.orca_home import OrcaHome
+
+    monkeypatch.setenv("FIRE_ORCA_CONNECTED", "0")  # a fresh install, whatever this machine has
+    fresh = OrcaHome(tmp_path / "fresh")
+    assert fresh.refusal() == "Connect an app to see its chats"
+    (tmp_path / "cut").mkdir()
+    (tmp_path / "cut/orca.json").write_text('{"conn')  # cut off by a power cut
+    assert OrcaHome(tmp_path / "cut").refusal() == fresh.refusal()
+    (tmp_path / "had").mkdir()
+    (tmp_path / "had/orca.json").write_text('{"connected": true}')  # its Orca is gone from this machine
+    assert OrcaHome(tmp_path / "had").refusal().startswith("Orca isn’t installed")
+
+
 def test_orca_is_found_if_present_and_listed_nowhere_if_not(mac, tmp_path):
     from fire_engine.homes.supervisor import ORCA
     from fire_engine.orca_home import OrcaHome
@@ -144,7 +158,7 @@ def test_orca_is_found_if_present_and_listed_nowhere_if_not(mac, tmp_path):
         await home.refresh(force=True)
         assert home.status() == "closed"
         row = home.entry()
-        assert row["state"] == "not connected" and row["reason"] == "Orca isn't open. Open it and its chats come back here."
+        assert row["state"] == "not connected" and row["reason"] == "Orca is closed. Open it"
         server = await _open(mac)
         try:
             await home.refresh(force=True)
@@ -276,11 +290,11 @@ def test_every_orca_call_is_refused_while_orca_is_off_or_away(mac, tmp_path):
     async def run():
         home = OrcaHome(tmp_path)
         rpc = GatedRpc(Rpc(), home)
-        with pytest.raises(OrcaOff, match="isn't on this computer"):
+        with pytest.raises(OrcaOff, match="isn’t installed"):
             await rpc.call("session.tabs.listAll", {})
         _install(mac)
         await home.refresh(force=True)
-        with pytest.raises(OrcaOff, match="isn't open"):
+        with pytest.raises(OrcaOff, match="Orca is closed"):
             await rpc.call("session.tabs.listAll", {})
         server = await _open(mac)
         try:

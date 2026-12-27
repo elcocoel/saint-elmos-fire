@@ -6,11 +6,11 @@
 //   …/prompts/NativeChatApprovalCard.tsx (the card: title, detail, reason, the worker's name that opens it, Allow/Deny,
 //     the countdown)
 // What it says and in which order is Orca's own code (@elmo/orca-chat: approvalStack, approvalCard,
-// approvalAnswerParams, approvalAnswerFailure). Changes: drawn in Fire's approval card (.fm-agent-card, OrcaApprovalCard)
+// approvalAnswerParams, approvalAnswerFailure). Changes: drawn as Fire's one request card (RequestCard.tsx)
 // and its tokens; Orca's toasts are Fire's notices; in a short pane, Show draws the card in place of Orca's dialog;
 // answered prompts' receipts (which Orca draws in the transcript) are not drawn yet.
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Question } from '@phosphor-icons/react';
+import { Question, ShieldWarning } from '@phosphor-icons/react';
 import { OrcaLiveContext } from '@elmo/orca-client/orca-live';
 import { workerWrite } from '@elmo/orca-client/worker-writes';
 import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
@@ -21,6 +21,7 @@ import {
   approvalStack,
   type WorkerApprovalEntry,
 } from '@elmo/orca-chat/generated/chat.js';
+import { RequestActions, RequestButton, RequestCard, RequestDetail, RequestFact, RequestNote } from '@elmo/transcript/orca/components/native-chat/prompts/RequestCard';
 import '@elmo/transcript/orca/native-chat-worker-dock.css';
 
 const NO_APPROVALS: readonly WorkerApprovalEntry[] = [];
@@ -45,34 +46,27 @@ function ApprovalCard({ entry, now, submitting, onAnswer, onFold, onOpenWorker }
 }) {
   const card = approvalCard(entry, now);
   return (
-    <div className="fm-agent-card fm-approval-card" role="group" aria-label={card.title} data-worker-approval-card="">
-      <div className="fm-agent-card-head fm-approval-head">
-        <span className="fm-agent-card-avatar" aria-hidden="true"><Question /></span>
-        <div className="fm-worker-approval-titles">
-          <p className="fm-approval-title">{card.title}</p>
-          <p className="fm-worker-approval-worker">
-            <span>Worker · {card.worker}</span>
-            {onOpenWorker ? <><span aria-hidden>·</span>
-              <button type="button" className="fm-worker-approval-open" onClick={onOpenWorker}>Open worker</button></> : null}
-          </p>
-        </div>
-        <button className="fm-worker-head-action" type="button" disabled={submitting !== undefined} onClick={onFold}>Not now</button>
-      </div>
-      <div className="fm-agent-card-body fm-approval-body">
-        {card.detail ? <pre className="fm-approval-detail">{card.detail}</pre> : null}
-        {card.decisionReason ? <p className="fm-approval-note"><strong>Reason: </strong>{card.decisionReason}</p> : null}
-        <div className="fm-approval-actions">
+    <RequestCard data-worker-approval-card="" title={card.title} mark={<ShieldWarning />}
+      under={<p className="fm-worker-approval-worker">
+        <span>Worker · {card.worker}</span>
+        {onOpenWorker ? <><span aria-hidden>·</span>
+          <button type="button" className="fm-worker-approval-open" onClick={onOpenWorker}>Open worker</button></> : null}
+      </p>}
+      end={<button className="fm-worker-head-action" type="button" disabled={submitting !== undefined} onClick={onFold}>Not now</button>}
+      answers={<>
+        <RequestActions>
           {card.options.map((option, index) => (
-            <button key={option.send} type="button" className="fm-approval-button" data-primary={index === 0 ? 'true' : undefined}
-              data-worker-approval-choice={option.send} data-surface-human-only="" disabled={submitting !== undefined}
-              onClick={() => onAnswer(option.send as 'allow' | 'deny')}>
+            <RequestButton key={option.send} primary={index === 0} data-worker-approval-choice={option.send} data-surface-human-only=""
+              disabled={submitting !== undefined} onClick={() => onAnswer(option.send as 'allow' | 'deny')}>
               {submitting === option.send ? 'Answering…' : option.label}
-            </button>
+            </RequestButton>
           ))}
-        </div>
-        {card.countdown ? <p className="fm-approval-note">{card.countdown}</p> : null}
-      </div>
-    </div>
+        </RequestActions>
+        {card.countdown ? <RequestNote>{card.countdown}</RequestNote> : null}
+      </>}>
+      {card.decisionReason ? <RequestFact>{card.decisionReason}</RequestFact> : null}
+      {card.detail ? <RequestDetail>{card.detail}</RequestDetail> : null}
+    </RequestCard>
   );
 }
 

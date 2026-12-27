@@ -1,6 +1,8 @@
 // Lifted from: Saint Elmo Systems
 // Mode: verbatim-partial
-// Modifications: A press outside closes it, as every window.
+// Modifications: A press outside closes it, as every window. After the recording one more sentence
+//   is said, and a voice its own gate refuses is recorded again or left. The words are two or three; what the
+//   dialog's style never showed is gone.
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
@@ -27,6 +29,9 @@ const VOICE_ID_PASSAGES = [
   'There is a particular kind of courage in making something before you know its final shape. You follow the spark, listen for what answers, and let the work teach you what it wants to become.',
   'At night, every lit window becomes a tiny stage. Someone is cooking, someone is laughing, someone is beginning again, and for a moment the whole city feels like a constellation.',
 ] as const;
+
+/** Said after the recording: about four seconds, enough for the gate to know the voice. */
+const VOICE_ID_SENTENCE = 'Somewhere beyond the horizon, a small boat is carrying a story home.';
 
 function newEnrollmentId(): string {
   const suffix = typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -94,7 +99,7 @@ export function VoiceEnrollmentDialog({
   return (
     <FloatingSurface
       surfaceId="voice-id-enrollment"
-      title="Voice ID setup"
+      title="Voice ID"
       initialSize={ENROLLMENT_SIZE}
       constraints={{ minWidth: 420, minHeight: 360, maxWidth: 640, maxHeight: 620 }}
       onDismiss={close}
@@ -136,9 +141,7 @@ function EnrollmentContent({
   if (state.phase === 'connecting' || state.phase === 'idle') {
     return (
       <>
-        <p className="se-voice-enrollment-kicker">Preparing your microphone</p>
-        <h2>One quiet moment.</h2>
-        <p>Fire is opening a private voice session for setup. Nothing you say here becomes a conversation.</p>
+        <h2>One moment</h2>
         <div className="se-voice-enrollment-pulse" aria-hidden="true" />
       </>
     );
@@ -147,10 +150,43 @@ function EnrollmentContent({
   if (state.phase === 'saving' || state.phase === 'clearing') {
     return (
       <>
-        <p className="se-voice-enrollment-kicker">Please stay here</p>
-        <h2>{state.phase === 'clearing' ? 'Removing Voice ID…' : 'Learning your voice…'}</h2>
-        <p>This usually takes only a moment. The microphone will be released as soon as Fire confirms the result.</p>
+        <h2>{state.phase === 'clearing' ? 'Deleting…' : 'Learning your voice…'}</h2>
         <div className="se-voice-enrollment-pulse" aria-hidden="true" />
+      </>
+    );
+  }
+
+  if (state.phase === 'proving') {
+    return (
+      <>
+        <h2>Once more</h2>
+        <div className="se-voice-enrollment-passage">
+          <blockquote>{VOICE_ID_SENTENCE}</blockquote>
+        </div>
+        <div className="se-voice-enrollment-actions">
+          <button type="button" className="settings-popup-action settings-popup-action--quiet" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className="settings-popup-action settings-popup-action--primary" disabled>
+            Speaking…
+          </button>
+        </div>
+      </>
+    );
+  }
+
+  if (state.phase === 'unrecognised') {
+    return (
+      <>
+        <h2>Unknown voice</h2>
+        <div className="se-voice-enrollment-actions">
+          <button type="button" className="settings-popup-action settings-popup-action--quiet" onClick={onClose}>
+            Not now
+          </button>
+          <button type="button" className="settings-popup-action settings-popup-action--primary" onClick={onBegin}>
+            Record again
+          </button>
+        </div>
       </>
     );
   }
@@ -158,13 +194,7 @@ function EnrollmentContent({
   if (state.phase === 'success') {
     return (
       <>
-        <p className="se-voice-enrollment-kicker">Setup complete</p>
-        <h2>{state.outcome === 'cleared' ? 'Voice ID removed.' : 'Fire knows your voice.'}</h2>
-        <p>
-          {state.outcome === 'cleared'
-            ? 'You can create a new Voice ID whenever you are ready.'
-            : 'Your voice enrollment is saved. The connected voice session will report whether personalized filtering is active.'}
-        </p>
+        <h2>{state.outcome === 'cleared' ? 'Voice deleted' : 'Fire knows your voice.'}</h2>
         <button type="button" className="settings-popup-action settings-popup-action--primary" onClick={onClose}>
           Done
         </button>
@@ -175,9 +205,7 @@ function EnrollmentContent({
   if (state.phase === 'unsupported') {
     return (
       <>
-        <p className="se-voice-enrollment-kicker">Voice ID unavailable</p>
-        <h2>This voice host cannot learn a Voice ID.</h2>
-        <p>The optional Voice ID encoder is not available on the connected voice service.</p>
+        <h2>Not available here</h2>
         <button type="button" className="settings-popup-action settings-popup-action--quiet" onClick={onClose}>
           Close
         </button>
@@ -188,9 +216,9 @@ function EnrollmentContent({
   if (state.phase === 'error') {
     return (
       <>
-        <p className="se-voice-enrollment-kicker">Setup interrupted</p>
-        <h2>Fire could not finish Voice ID.</h2>
-        <p className="settings-popup-state settings-popup-state--error">{state.error}</p>
+        <p className="settings-popup-state settings-popup-state--error">
+          <span className="sr-only">Not recorded: </span>{state.error}
+        </p>
         <div className="se-voice-enrollment-actions">
           <button type="button" className="settings-popup-action settings-popup-action--quiet" onClick={onClose}>
             Close
@@ -206,19 +234,14 @@ function EnrollmentContent({
   const enrolled = state.status?.enrolled === true;
   return (
     <>
-      <p className="se-voice-enrollment-kicker">Voice ID</p>
       <h2>
-        {recording
-          ? `Speak for ${state.secondsRemaining} seconds.`
-          : enrolled
-            ? 'Your voice enrollment is saved.'
-            : 'Speak for 15 seconds.'}
+        {recording ? (
+          <>
+            Keep talking<span aria-hidden="true"> · {state.secondsRemaining}</span>
+            <span className="sr-only">, {state.secondsRemaining} seconds left</span>
+          </>
+        ) : enrolled ? 'Voice saved' : 'Say anything'}
       </h2>
-      <p>
-        {enrolled && !recording
-          ? 'Record again to replace it, or remove it completely.'
-          : 'Say anything you like in your ordinary voice. If you would rather not improvise, use the passage below. Fire keeps a voice signature, not the recording.'}
-      </p>
       {recording || !enrolled ? (
         <VoiceEnrollmentPassage
           passage={passage}
@@ -229,7 +252,7 @@ function EnrollmentContent({
       <div className="se-voice-enrollment-actions">
         {enrolled && !recording ? (
           <button type="button" className="settings-popup-action settings-popup-action--quiet" onClick={onClear}>
-            Delete Voice ID
+            Delete
           </button>
         ) : (
           <button type="button" className="settings-popup-action settings-popup-action--quiet" onClick={onClose}>
@@ -242,7 +265,7 @@ function EnrollmentContent({
           disabled={recording}
           onClick={onBegin}
         >
-          {recording ? 'Speaking…' : enrolled ? 'Record again' : 'Start speaking'}
+          {recording ? 'Speaking…' : enrolled ? 'Record again' : 'Start'}
         </button>
       </div>
     </>
@@ -260,10 +283,10 @@ function VoiceEnrollmentPassage({
 }) {
   return (
     <div className="se-voice-enrollment-passage">
-      <p>Optional passage</p>
+      <p>Or read this</p>
       <blockquote>{passage}</blockquote>
-      <button type="button" disabled={disabled} onClick={onNext}>
-        Another passage
+      <button type="button" aria-label="Another passage" disabled={disabled} onClick={onNext}>
+        Another
       </button>
     </div>
   );

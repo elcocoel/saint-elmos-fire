@@ -15,7 +15,8 @@ export type UsageSource = {
   breakdown: { id: string; title: string; metrics: Metric[] }[];
 };
 export type Stats = { starts?: number; duration?: number; pullRequests?: number; since?: number };
-export type UsageSnapshot = { stats: Stats | null; sources: UsageSource[]; partial: boolean };
+/** `stats`: Orca's own count of its agents. Null: it couldn't be read. Undefined: no Orca runs here, so nothing is counted. */
+export type UsageSnapshot = { stats?: Stats | null; sources: UsageSource[]; partial: boolean };
 
 export function amount(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
@@ -109,16 +110,17 @@ export function showMetric(metric: Metric): string {
 export async function readUsage(signal: AbortSignal, run: typeof fetch = fetch): Promise<UsageSnapshot> {
   const [inventory, summary] = await Promise.allSettled([
     run('/api/world?kind=usageReport', { signal }).then(async response => {
-      if (!response.ok) throw new Error('Usage reports are unavailable.');
+      if (!response.ok) throw new Error('Usage didn’t load');
       return await response.json() as { entities: UsageReading[]; unavailable?: unknown[] };
     }),
     run('/api/commands', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
       body: JSON.stringify({ operation: 'invoke', action: 'stats.summary', arguments: {} }),
     }).then(async response => {
-      if (!response.ok) throw new Error('Activity summary is unavailable.');
+      if (!response.ok) throw new Error('Activity didn’t load');
       const reply = await response.json();
-      if (!reply.ok || !reply.result?.view) throw new Error('Activity summary is unavailable.');
+      if (reply.code === 'not_supported' && reply.result?.status === 503) return undefined;
+      if (!reply.ok || !reply.result?.view) throw new Error('Activity didn’t load');
       const fields = reply.result.view;
       return { starts: amount(fields.totalAgentsSpawned), duration: amount(fields.totalAgentTimeMs),
         pullRequests: amount(fields.totalPRsCreated), since: amount(fields.firstEventAt) };

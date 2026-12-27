@@ -23,7 +23,7 @@ const rowDividers = async page => page.locator('.fm-settings-page-content').eval
   const row = '.fm-settings-row';
   return [...content.querySelectorAll(row)].filter(element => element.getClientRects().length).flatMap(element => {
     const style = getComputedStyle(element);
-    const afterRow = element.previousElementSibling?.matches(row);
+    const afterRow = element.previousElementSibling?.matches(`${row}, .fm-app-look`); // the appearance choice stands in the card as a row does
     if (style.borderBottomWidth !== '0px' || (afterRow ? style.borderTop !== expected : style.borderTopWidth !== '0px'))
       return [element.textContent.trim().slice(0, 60)];
     return [];
@@ -410,7 +410,7 @@ try {
   await fireNavigation.getByRole('button', { name: 'Appearance', exact: true }).click();
   await panel.getByRole('heading', {name:'Terminal',exact:true}).waitFor();
   // No shell offers a window material (the Mac's frost is its own setting): no row for it, even for a shell that claims one.
-  await panel.locator('.fm-settings-fold > summary', { hasText: 'Weight, spacing, cursor and panes.' }).first().click();
+  await panel.locator('.fm-settings-fold > summary', { hasText: 'Advanced' }).first().click();
   assert.equal(await panel.locator('select').count(), 0);
   assert.equal(await panel.getByRole('button', { name: 'Window material', exact: true }).count(), 0);
   assert.deepEqual(await page.evaluate(() => window.__materialWrites ?? []), []);

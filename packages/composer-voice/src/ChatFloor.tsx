@@ -21,7 +21,7 @@ import { EMPTY_SESSION_RUNTIME_STATE } from '@/lib/domain/session-runtime-state'
 import { AgentConversationComposer } from '@/components/AgentConversationComposer';
 import { OrcaConversationTranscript, type OrcaConversationTranscriptProps } from '@elmo/transcript/OrcaConversationTranscript';
 import { ComposerFit } from './ComposerFit';
-import { copyOf } from './microphone-failure';
+import { copyOf } from './failure-details';
 import { TurnQuiet, useTurnQuietPlayer, withTurnQuietPlayer } from './TurnQuiet';
 import { withVoiceHome } from './voice-home';
 import './composer-fit.css';
@@ -39,6 +39,7 @@ import {
 } from '@/shared/conversation-widgets';
 import { createWidgetRegistry, WidgetDock } from '@/shared/widget-shell';
 import { orcaChatEndpoint, useSwitchBoardWindow } from '@/viewmodels/useSwitchBoardVM';
+import { sessionScopeKey } from '@/lib/sessions/session-scope';
 import { useChatWatch } from '@elmo/orca-client/useChatWatch';
 import { appNameOf, useAppOfChat } from '@elmo/orca-client/homes';
 import { ChatRailHost, useChatNavigator, type ChatNavigator } from '@elmo/side-pane/ChatNavigator';
@@ -60,9 +61,10 @@ import { useSelectedDraft, useWithSelectedDraft } from './draft-store';
 import type { DraftCompositionTarget } from './draft-composition-target';
 import { QueuedMessages } from './QueuedMessages';
 import { OrcaApprovalCard } from '@elmo/transcript/orca/components/native-chat/prompts/OrcaApprovalCard';
-import { pendingPlan, plannedChanges } from '@elmo/transcript/orca/shared/native-chat-edit-diff';
+import { approvalRequest } from '@elmo/transcript/orca/shared/native-chat-approval-request';
+import { declineWords, pendingPlan, plannedChanges } from '@elmo/transcript/orca/shared/native-chat-edit-diff';
 import { agentOf, homeOfId } from '@elmo/orca-client/offers';
-import { PaneAttentionRow, WatchedPaneFoot } from './WatchedPaneState';
+import { PaneAttentionRow, WatchedPaneFoot, answerWatchedApproval } from './WatchedPaneState';
 import { useWorkerDock, WorkerChip, WorkerChipRoom } from './WorkerChip';
 import { WorkerApprovals } from './WorkerApprovals';
 import { AppBox } from './native-box/AppBox';
@@ -163,14 +165,14 @@ export function AttentionRow({ vm }: { vm: FloorViewModel }) {
             await navigator.clipboard.writeText(copyOf(vm.error));
             notify?.('Error copied');
           } catch {
-            notify?.('Could not copy the error.');
+            notify?.('Couldn’t copy');
           }
         }}><CopySimple aria-hidden /></button>
     : undefined;
   if (!vm.error || vm.error === hidden || away) return null;
   const close = () => (vm.errorDismissible ? vm.dismissSelectedError() : setHidden(vm.error));
   return <NoticeLine tone="error" className="fm-attention-line" onClose={close} actions={copy}>
-    {app ? `That chat is no longer in ${app.name}.` : vm.error}
+    {app ? `This chat is gone from ${app.name}` : vm.error}
   </NoticeLine>;
 }
 
@@ -289,8 +291,6 @@ export function ChatPane({ vm, sessionId, chat, live, liveAgent, options }: {
   const epoch = journal?.cursor?.epoch;
   const floor = journal ? historyFloor(items, epoch, options) : 0;
   const navigator = useChatNavigator(sessionId, items, epoch, floor); // the message rail, older pages
-  const pendingApproval = live ? journal?.requestItems?.find((request) =>
-    request.body.kind === 'approval' && request.itemId === vm.pendingConsent?.requestId) : undefined;
 
   async function rewind() {
     if (!sessionId || !rewinding || rewindPending) return;
@@ -314,7 +314,7 @@ export function ChatPane({ vm, sessionId, chat, live, liveAgent, options }: {
       });
       document.querySelector<HTMLTextAreaElement>('.se-text-composer-widget textarea')?.focus();
     } catch {
-      lifecycle?.notify?.('Orca did not rewind the conversation.');
+      lifecycle?.notify?.('Didn’t rewind');
     } finally {
       setRewindPending(false);
       setRewinding(null);
@@ -374,13 +374,34 @@ export function ChatPane({ vm, sessionId, chat, live, liveAgent, options }: {
   const { pendingConsent, answerConsent } = vm;
   // Orca's requests come with its journal; another app's questions are on the chat's own items.
   const otherApps = homeOfId(sessionId) !== null;
-  const watchItems = watch.items;
-  const requestItems = useMemo(() => (journal || !otherApps ? journal?.requestItems : questionsOfItems(watchItems)),
-    [journal, otherApps, watchItems]);
+  const paneItems = live ? laneItems : watch.items;
+  const requestItems = useMemo(() => (journal || !otherApps ? journal?.requestItems : questionsOfItems(paneItems)),
+    [journal, otherApps, paneItems]);
+  const pendingApproval = live ? requestItems?.find((request) =>
+    request.body.kind === 'approval' && request.itemId === pendingConsent?.requestId) : undefined;
   const consentChanges = useMemo(() => plannedChanges(navigator.items, pendingConsent?.requestId), [navigator.items, pendingConsent?.requestId]);
+  const consentRequest = useMemo(() => approvalRequest(navigator.items, pendingConsent?.requestId), [navigator.items, pendingConsent?.requestId]);
   const consentPlan = useMemo(() => pendingPlan(navigator.items, pendingConsent?.requestId), [navigator.items, pendingConsent?.requestId]);
+  const consentWords = useMemo(() => declineWords(navigator.items, pendingConsent?.requestId), [navigator.items, pendingConsent?.requestId]);
   const notify = lifecycle?.notify;
   const onPaneError = useCallback((error: string | null) => setPaneError(error ? { sessionId, error } : null), [sessionId]);
+  // The words beside a no, from either pane's card. An app that takes them only as a message gets the answer first; should that
+  // message not go, the words wait in the chat's message box.
+  const { drafts } = vm;
+  const onWords = useCallback(async (itemId: string, optionId: string, words: string) => {
+    if (!sessionId) return;
+    const answer = await answerWatchedApproval(sessionId, itemId, optionId, words);
+    const problem = answer.ok ? answer.unsent : answer.error;
+    if (answer.ok && problem) {
+      const scope = sessionScopeKey(orcaChatEndpoint(sessionId), sessionId);
+      drafts.update((all) => {
+        const draft = drafts.selected(scope);
+        return { ...all, [scope]: { ...draft, value: [draft.value, words].filter(Boolean).join('\n\n') } };
+      });
+    }
+    if (live) { if (problem) notify?.(problem); } else onPaneError(problem ?? null);
+    if (!answer.ok) throw new Error(answer.error);
+  }, [sessionId, drafts, live, notify, onPaneError]);
   // Orca 1.4.309's worker chip, over the transcript's end while the chat has work (WorkerChip.tsx); the transcript keeps
   // the chip's footprint free at its end.
   const workerDock = useWorkerDock(sessionId, navigator.items);
@@ -391,16 +412,17 @@ export function ChatPane({ vm, sessionId, chat, live, liveAgent, options }: {
       {sessionId && usage ? <LiveRecovery key={JSON.stringify([sessionId, usage.turnItemId, usage.resetsAt])}
         chat={sessionId} usage={usage} /> : null}
       {pendingConsent ? (
-        <OrcaApprovalCard key={pendingConsent.requestId} consent={pendingConsent} changes={consentChanges} plan={consentPlan} onAnswer={answerConsent}
+        <OrcaApprovalCard key={pendingConsent.requestId} consent={pendingConsent} request={consentRequest} changes={consentChanges} plan={consentPlan} words={consentWords}
+          onAnswer={answerConsent} onWords={(choice, words) => onWords(pendingConsent.requestId, choice, words)}
           onCancel={sessionId && pendingApproval ? async () => {
             try { await cancelRequest(sessionId, pendingApproval)(); }
-            catch (error) { notify?.(error instanceof Error ? error.message : `${appNameOf(sessionId)} did not cancel this request.`); throw error; }
+            catch (error) { notify?.(error instanceof Error ? error.message : `${appNameOf(sessionId)} didn’t cancel this`); throw error; }
           } : undefined} />
       ) : null}
       <QueuedMessages vm={queueVM} />
       {chipShown ? <WorkerChipRoom /> : null}
     </>
-  ) : null), [live, sessionId, journal, navigator.items, options, usage, pendingConsent, consentChanges, consentPlan, answerConsent, pendingApproval, notify, queueVM, chipShown]);
+  ) : null), [live, sessionId, journal, navigator.items, options, usage, pendingConsent, consentRequest, consentChanges, consentPlan, consentWords, onWords, answerConsent, pendingApproval, notify, queueVM, chipShown]);
   const watchedFoot = useMemo(() => (!live && sessionId ? (
     <>
       <LiveQuestions chat={sessionId} requests={requestItems} />
@@ -411,11 +433,12 @@ export function ChatPane({ vm, sessionId, chat, live, liveAgent, options }: {
         working={watch.working}
         items={watch.items}
         actionable={watch.actionable}
+        onWords={onWords}
         onError={onPaneError}
       />
       {chipShown ? <WorkerChipRoom /> : null}
     </>
-  ) : null), [live, sessionId, requestItems, watch.queue, watch.working, watch.items, watch.actionable, onPaneError, chipShown]);
+  ) : null), [live, sessionId, requestItems, watch.queue, watch.working, watch.items, watch.actionable, onWords, onPaneError, chipShown]);
   const missions = useSameItems(vm.missionsForSelected);
   const deviceNotices = useSameItems(vm.selectedDeviceNotices);
   return (
@@ -459,7 +482,7 @@ export function ChatPane({ vm, sessionId, chat, live, liveAgent, options }: {
       {chipShown && sessionId && workerDock ? <WorkerChip key={sessionId} sessionId={sessionId} plan={workerDock} /> : null}
       {rewinding && <ChatConfirmation title="Rewind to here?" action="Rewind" pending={rewindPending}
         close={() => setRewinding(null)} confirm={() => void rewind()}>
-        Discard this message and everything after it? The message returns to the composer so you can edit and resend it. File changes on disk are kept.
+        This deletes this message and everything after it. The message goes back to the box. File changes stay.
       </ChatConfirmation>}
     </>
   );

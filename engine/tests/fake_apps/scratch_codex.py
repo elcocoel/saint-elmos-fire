@@ -440,6 +440,7 @@ def main() -> None:
     histories: dict[str, list[str]] = {}
     goals: dict[str, dict] = {}
     terminals: dict[str, dict[str, tuple[Turn, dict]]] = {}
+    servers: dict[int, tuple[Turn, dict]] = {}
     request_ids = count(10000)
     for line in sys.stdin:
         message = json.loads(line)
@@ -448,10 +449,20 @@ def main() -> None:
         if request_id is None:
             continue
         if method is None:
+            fake_codex.log(message)
             if asked := questions.pop(request_id, None):
                 asked.notify("serverRequest/resolved", requestId=request_id)
                 if (message.get("result") or {}).get("answers"):
                     reply(asked, "reply with exactly: Both answers received.")
+                continue
+            if asked := servers.pop(request_id, None):
+                turn, item = asked
+                if item["type"] == "none":  # a helper's, in a chat whose turn is over
+                    continue
+                turn.notify("serverRequest/resolved", requestId=request_id)
+                turn.notify("item/completed", item={**item, "status": "completed"})
+                heard = json.dumps(message.get("result") or message.get("error"))
+                threading.Thread(target=reply, args=(turn, "reply with exactly: server heard " + heard), daemon=True).start()
                 continue
             approval = pending.pop(request_id, None)
             if approval:
@@ -557,9 +568,10 @@ def main() -> None:
                         del questions[key]
                         turn.notify("serverRequest/resolved", requestId=key)
                         turn.finish("interrupted")
-                for key, (waiting, _) in list(pending.items()):
+                for key, (waiting, _) in list((pending | servers).items()):
                     if waiting is turn:
-                        del pending[key]
+                        pending.pop(key, None)
+                        servers.pop(key, None)
                         turn.notify("serverRequest/resolved", requestId=key)
                         turn.finish("interrupted")
         elif method == "turn/start":
@@ -587,6 +599,49 @@ def main() -> None:
                         {"id": "heading", "header": "Heading", "question": "What heading should the notes use?"},
                     ],
                 }})
+            elif prompt.startswith("SERVER_ASKS "):
+                # A connected server's question, or Codex's own about running a server's tool: the same request, as it stands.
+                asked = json.loads(prompt.split(" ", 1)[1])
+                withdraw, helper = asked.pop("withdraw", False), asked.pop("helper", None)
+                method = asked.pop("method", "mcpServer/elicitation/request")
+                its_helper = asked.pop("its_helper", None)
+                late, edit, over = asked.pop("late", False), asked.pop("edit", None), asked.pop("over", False)
+                item = {"type": "mcpToolCall", "id": uuid.uuid4().hex, "server": "notes", "tool": "ask", "status": "inProgress",
+                        "arguments": {"about": "notes"}}
+                if helper:  # a helper agent's: named once by the call that started it, then on a thread of its own
+                    item = {"type": "collabAgentToolCall", "id": uuid.uuid4().hex, "tool": "spawnAgent", "status": "completed",
+                            "senderThreadId": turn.thread, "receiverThreadIds": [helper]}
+                    turn.notify("item/completed", item=item)
+                else:
+                    turn.notify("item/started", item=item)
+                if late:  # the helper goes on when the chat's own turn is over
+                    turn.finish("completed")
+                    item = {"type": "none"}
+                    time.sleep(1)
+                if edit:
+                    turn.notify("item/started", threadId=helper or turn.thread, item={"type": "fileChange", "id": asked["itemId"], "status": "inProgress",
+                                "changes": [{"path": edit, "kind": {"type": "update"}, "diff": "@@ -1 +1 @@\n-old\n+new\n"}]})
+                if its_helper:  # a helper's own helper asks too, at the same time
+                    turn.notify("item/completed", threadId=helper, item={"type": "subAgentActivity", "id": uuid.uuid4().hex, "kind": "started",
+                                "agentThreadId": its_helper, "agentPath": "/root/one/two"})
+                    second = next(request_ids)
+                    servers[second] = turn, {"type": "none"}
+                    send({"id": second, "method": method, "params": {"threadId": its_helper, "turnId": "t2", **asked}})
+                asked_id = next(request_ids)
+                servers[asked_id] = turn, item
+                send({"id": asked_id, "method": method, "params": {
+                    "threadId": helper or turn.thread, "turnId": turn.id, "serverName": "notes", "_meta": None, **asked}})
+                if over:  # the chat's turn ends while the helper still waits for the user
+                    turn.finish("completed")
+                    servers[asked_id] = turn, {"type": "none"}
+                if withdraw == "resolved":  # the helper was closed
+                    time.sleep(1)
+                    turn.notify("serverRequest/resolved", threadId=helper, requestId=asked_id)
+                elif withdraw:  # Codex says nothing of it: the server's call only ends
+                    time.sleep(1)
+                    del servers[asked_id]
+                    turn.notify("item/completed", item={**item, "status": "completed"})
+                    threading.Thread(target=reply, args=(turn, "reply with exactly: The server went on."), daemon=True).start()
             elif "WAVE2_A_TASKS" in prompt:
                 tasks = terminals.setdefault(turn.thread, {})
                 for index, label in enumerate(("Index notes", "Summarize notes")):

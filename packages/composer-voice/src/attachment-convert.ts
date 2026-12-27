@@ -145,7 +145,7 @@ export async function requestConversion(chatId: string, file: ConvertFile, signa
     signal,
   });
   const body = (await reply.json().catch(() => ({}))) as ConvertReply;
-  if (!reply.ok || !body.ok || typeof body.path !== 'string') throw new Error(body.error || `${file.name} couldn't be converted.`);
+  if (!reply.ok || !body.ok || typeof body.path !== 'string') throw new Error(body.error || `${file.name} didn’t convert`);
   return { path: body.path, name: body.name || convertedName(file.name) };
 }
 
@@ -178,7 +178,7 @@ export function convertOffered(chatId: string, host: ConvertHost): void {
         if (abort.signal.aborted) return; // × on the converting chip: the reader removed it
         failNativeChatPendingAttachment(chatId, id);
         host.settle(chatId, file); // the original comes back, as it was
-        host.notify(error instanceof Error ? error.message : `${file.name} couldn't be converted.`);
+        host.notify(error instanceof Error ? error.message : `${file.name} didn’t convert`);
       });
   }
 }

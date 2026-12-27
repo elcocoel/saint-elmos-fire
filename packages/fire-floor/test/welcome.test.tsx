@@ -158,7 +158,7 @@ test('a chat that cannot start says the one reason, with the button that solves 
     await refused.press('Try again');
     assert.equal(refused.started.length, 2);
     await refused.fail('RuntimeError: unknown variant `thread/start`, expected one of …');
-    assert.match(refused.card(), /The chat didn’t start\./, 'never the raw text');
+    assert.match(refused.card(), /The chat didn’t start/, 'never the raw text');
     await refused.homeIs({ state: 'available', reason: 'Use this agent in Fire.', action: 'connect' });
     await refused.homeIs({ state: 'connected', reason: '', action: undefined });
     assert.doesNotMatch(refused.card(), /didn’t start/, 'connected again: what the earlier connection answered is gone');
@@ -168,7 +168,7 @@ test('a chat that cannot start says the one reason, with the button that solves 
   try {
     await folderless.open();
     await folderless.press('New chat');
-    assert.match(folderless.card(), /A chat needs a folder to work in\./);
+    assert.match(folderless.card(), /Choose a folder first/);
     await folderless.press('Add project');
     assert.equal(folderless.dialogs.length, 1);
   } finally { await folderless.close(); }
@@ -178,7 +178,7 @@ test('a chat that cannot start says the one reason, with the button that solves 
   try {
     await added.open();
     await added.press('New chat');
-    assert.match(added.card(), /A chat needs a folder to work in\./);
+    assert.match(added.card(), /Choose a folder first/);
     await added.push({ [MADE_UP.id]: tree(MADE_UP.id) }); await settle();
     assert.doesNotMatch(added.card(), /needs a folder|Add project/);
     assert.deepEqual(added.started, []);
@@ -212,9 +212,9 @@ test('an agent installed while the card says there is none: the card says so by 
       await later();
       assert.equal(asks(), 0, 'nothing is asked before the press');
       await w.press('New chat');
-      assert.match(w.card(), /No chat agents are installed for this workspace\.Add project/);
+      assert.match(w.card(), /No agents installed hereAdd project/);
       await later();
-      assert.match(w.card(), /No chat agents are installed/, `${how}: still true`);
+      assert.match(w.card(), /No agents installed here/, `${how}: still true`);
       agents = ['claude'];
       await later();
       assert.deepEqual([w.sentence(), w.buttons().length], ['Want to start a chat?', 1], how);

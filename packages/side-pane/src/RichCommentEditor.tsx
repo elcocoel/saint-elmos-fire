@@ -130,7 +130,7 @@ export default function RichCommentEditor({ label, placeholder, submitLabel, bus
         closeLink();
       }}>Remove link</button>}
       <button type="button" onClick={closeLink}>Cancel</button>
-      {linkInvalid && <span role="status">Enter an http or https address.</span>}
+      {linkInvalid && <span role="status">Enter a web address</span>}
     </div>}
     <div ref={editorArea} onPasteCapture={event => {
       if (!editor || busy || editor.state.selection.$from.parent.type.spec.code) return;

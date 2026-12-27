@@ -355,6 +355,11 @@ html[data-chat-width='full'] .fm-worker-stack { max-width: none; }
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* The card gives way inside it, so its question and its answers stay in view (native-chat-notices.css). */
+.fm-worker-approvals,
+.fm-worker-approvals > [data-native-chat-worker-approval] { display: flex; min-height: 0; flex-direction: column; }
+.fm-worker-approvals > * { flex: none; }
+.fm-worker-approvals > [data-native-chat-worker-approval] { flex: 0 1 auto; }
 html[data-chat-width='wide'] .fm-worker-approvals { max-width: var(--size-chat-wide); }
 html[data-chat-width='full'] .fm-worker-approvals { max-width: none; }
 .fm-worker-approvals-heading {
@@ -386,7 +391,6 @@ html[data-chat-width='full'] .fm-worker-approvals { max-width: none; }
   font: var(--type-caption);
 }
 .fm-worker-approvals-line { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fm-worker-approval-titles { display: flex; min-width: 0; flex: 1; flex-direction: column; }
 .fm-worker-approval-worker {
   display: flex;
   min-width: 0;

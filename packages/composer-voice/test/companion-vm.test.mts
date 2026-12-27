@@ -264,7 +264,7 @@ test('stop the work: drop local output, POST Fire\'s /api/cancel, and wait for O
   assert.ok(ack?.effects.includes('reasoning_cancelled'));
   assert.equal(vm.stoppingTurn, false);
   assert.equal(vm.stopTarget, false);
-  assert.ok(vm.runtime.notices.some((n) => n.text === 'Stopped. The turn was cancelled.'));
+  assert.ok(vm.runtime.notices.some((n) => n.text === 'Stopped'));
   assert.equal(vm.selectedTranscript.find((row) => row.id === 'a1')?.state, 'interrupted');
   await act(async () => { vm.stopListening(); });
   renderer.unmount();
@@ -289,7 +289,7 @@ test('stop the work before the turn item arrives: the newer turn item\'s termina
   await act(async () => { await stopping; });
   assert.equal(ack?.outcome, 'applied', JSON.stringify(ack));
   assert.ok(ack?.effects.includes('reasoning_cancelled'));
-  assert.ok(vm.runtime.notices.some((n) => n.text === 'Stopped. The turn was cancelled.'), JSON.stringify(vm.runtime.notices));
+  assert.ok(vm.runtime.notices.some((n) => n.text === 'Stopped'), JSON.stringify(vm.runtime.notices));
   renderer.unmount();
 });
 
@@ -299,7 +299,7 @@ test('stop the work when nothing runs any more: Fire\'s no_live_turn reading of 
   let ack: Awaited<ReturnType<VM['stopSelectedTurn']>> | undefined;
   await act(async () => { ack = await vm.stopSelectedTurn(); });
   assert.equal(ack?.outcome, 'no_live_turn');
-  assert.ok(vm.runtime.notices.some((n) => n.text === 'Nothing was running. Queued audio dropped.'));
+  assert.ok(vm.runtime.notices.some((n) => n.text === 'Speech stopped'));
   renderer.unmount();
 });
 

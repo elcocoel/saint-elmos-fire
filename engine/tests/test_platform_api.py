@@ -1,6 +1,7 @@
 """The platform layer's questions for feature code (fire_engine/desktop_platform.py): per-system data, program names,
 file URIs, paths inside a folder and opening things, each answered for the Mac, Windows and Linux."""
 import asyncio
+import json
 import os
 import re
 import sys
@@ -150,8 +151,35 @@ def test_linux_links_and_apps_open_outside_fire(monkeypatch, tmp_path):
     asyncio.run(dp.open_app("orca", appimage))
     assert calls == [("xdg-open", "https://example.invalid/sign-in"), ("gio", "launch", str(entry)),
                      (str(appimage),), (str(appimage),)]
-    with pytest.raises(RuntimeError, match="unavailable"):
+    with pytest.raises(RuntimeError, match="isn’t available"):
         asyncio.run(dp.open_app("orca", None))
+
+
+def test_hermes_appimage_is_found_where_it_wrote_it_down_and_opens_at_its_page(monkeypatch, tmp_path):
+    calls = []
+
+    async def outside(*argv, **kwargs):
+        calls.append(tuple(map(str, argv)))
+        return 0
+
+    image = tmp_path / "Downloads/Hermes.AppImage"
+    image.parent.mkdir()
+    image.write_bytes(b"\x7fELF")
+    image.chmod(0o755)
+    for age, (name, record) in enumerate({"1.1.1": json.dumps({"appImagePath": str(image)}), "1.1.0": "{", "1.0.0": "{}"}.items()):
+        kept = tmp_path / "share/hermes/bundles" / name / "complete.json"
+        kept.parent.mkdir(parents=True)
+        kept.write_text(record)
+        os.utime(kept, (1000 + age, 1000 + age))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
+    monkeypatch.setattr(dp, "desktop_entry", lambda name: None)
+    dp._registered_app.cache_clear()
+    assert dp._registered_app("hermes", "linux", -9) == image
+    dp._registered_app.cache_clear()
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(dp, "open_outside", outside)
+    asyncio.run(dp.open_app("hermes", image, page="hermes://open/x"))
+    assert calls == [(str(image), "hermes://open/x")]
 
 
 def test_a_downloaded_linux_orca_package_opens_outside_fire(monkeypatch, tmp_path):
@@ -499,9 +527,9 @@ def test_windows_opens_its_own_folder_window_with_a_title(monkeypatch, tmp_path)
     assert pick("C:\\work") == "C:\\Users\\me\\code"
     assert asked == [(sys.executable, "-m", "fire_engine.desktop_folder_window", "C:\\work", "Choose a folder", dp.APP_ID)]
     assert pick("C:\\work") is None, "cancelled"
-    with pytest.raises(dp.PickerFailed, match="Type the folder’s path instead"):
+    with pytest.raises(dp.PickerFailed, match="Type the folder’s path"):
         pick("C:\\work")
-    with pytest.raises(dp.PickerFailed, match="^No folder was chosen."):
+    with pytest.raises(dp.PickerFailed, match="type its path"):
         pick(None)
 
 
@@ -516,7 +544,7 @@ def test_linux_tries_the_next_window_when_one_cannot_open_and_says_so_when_none_
     for trouble in (OSError("the portal refused: org.freedesktop.DBus.Error.ServiceUnknown"), TimeoutError(),
                     ModuleNotFoundError("dbus_next"), KeyError("uris")):
         portal[:] = [trouble]
-        with pytest.raises(dp.PickerFailed, match="^The folder window didn’t open. Type the folder’s path instead.$"):
+        with pytest.raises(dp.PickerFailed, match="^Type the folder’s path$"):
             pick()
     portal[:] = [None]
     assert pick() is None
@@ -537,7 +565,7 @@ def test_linux_never_takes_the_whole_home_folder_for_a_choice(linux_picker, monk
 
     answer(tmp_path)
     for start in (None, str(tmp_path)):
-        with pytest.raises(dp.PickerFailed, match="^No folder was chosen. For your whole home folder, type its path.$"):
+        with pytest.raises(dp.PickerFailed, match="^To use your home folder, type its path$"):
             pick(start)
     assert pick(str(tmp_path / "site")) == str(tmp_path)  # gone to from another folder: chosen
     answer(tmp_path / "site")
@@ -596,7 +624,7 @@ def test_the_portal_is_asked_for_a_folder_and_each_way_it_ends_is_told_apart(mon
     assert pick([2, {"uris": Row(value=[])}]) is None  # closed with Escape: Ubuntu 24.04's own answer
     assert pick([0, {"uris": Row(value=[])}]) is None  # Select in Recent with nothing chosen
     for end in ([3, {}], "refused"):
-        with pytest.raises(dp.PickerFailed, match="Type the folder’s path instead"):
+        with pytest.raises(dp.PickerFailed, match="Type the folder’s path"):
             pick(end)
     with pytest.raises(dp.PickerFailed, match="on this computer"):
         pick(chosen("mtp://phone/DCIM"))

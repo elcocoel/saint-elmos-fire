@@ -315,7 +315,7 @@ async function voice() {
         const listed = name === 'all here' && edition === 'alpha';
         const page = await chatPage(base, size, listed ? withVoices : undefined);
         await press(page, '.se-voice-settings-trigger');
-        await page.locator('.fm-voice-box').first().waitFor();
+        await page.locator('.fm-voice-boxes-host .fr-tile').first().waitFor();
         await page.waitForTimeout(400);
         if (listed && size !== 'phone') await attempt("Light's eight voices", size, async () => { // the page scrolls: a list inside it that scrolls too shows two bars and cuts its rows
           await page.locator('.fm-alpha-voice-voices .fm-voice-row').nth(7).waitFor();
@@ -486,7 +486,7 @@ async function setup() {
       const page = await made.newPage();
       await page.goto(`${base}/?first-run`, { timeout: 60_000 });
       await page.locator('.fr-overlay .fr-foot').waitFor();
-      if (edition === 'alpha') { await page.locator('.fr-tile button').first().waitFor(); await page.locator('.fr-themes .fr-theme, .fm-themes button').first().waitFor(); }
+      if (edition === 'alpha') { await page.locator('.fr-tile button').first().waitFor(); await page.locator('.fm-themes button').first().waitFor(); }
       await page.waitForTimeout(700);
       await look(page, `setup (${edition})`, size);
       // an app whose sign-in or download fails says why in its own tile

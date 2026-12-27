@@ -627,9 +627,9 @@ try {
     await inside(1);
     assert.equal(app.text, '', 'the second chat has its own draft');
     assert.ok(app.log.some((word) => word.word === 'stay'), 'the keyboard stays up for the tap');
-    await page.evaluate(() => { document.body.append(Object.assign(document.createElement('div'), { className: 'fm-chat-commands' })); }); // this agent has no commands
+    await page.evaluate(() => { document.body.append(Object.assign(document.createElement('div'), { className: 'fm-composer-menu' })); }); // this agent has no commands
     await wait(() => app.keys.list, 'with a list open, its arrows are the list’s');
-    await page.evaluate(() => document.querySelector('.fm-chat-commands').remove());
+    await page.evaluate(() => document.querySelector('.fm-composer-menu').remove());
     await wait(() => !app.keys.list, 'until it closes');
     app.type('for the second');
     await same(it, 'the second pane');

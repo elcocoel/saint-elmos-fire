@@ -30,7 +30,7 @@ export type HistoryScope = 'workspace' | 'project' | 'all';
 export async function readHistory(fetcher: typeof fetch = fetch): Promise<HistorySession[]> {
   const response = await fetcher('/api/history/sessions');
   const body = await response.json().catch(() => null) as { sessions?: HistorySession[]; error?: string } | null;
-  if (!response.ok || !body?.sessions) throw new Error(body?.error ?? "Couldn't read the history.");
+  if (!response.ok || !body?.sessions) throw new Error(body?.error ?? "History didn’t load");
   return body.sessions;
 }
 
@@ -113,7 +113,7 @@ export function SessionHistory({ focus, onOpen, now = Date.now(), load = readHis
           onChange={(event) => setQuery(event.target.value)} />
       </label>
       <div className="fm-history-count">
-        <span>{sessions ? `${shown.length} session${shown.length === 1 ? '' : 's'}` : failed ? "Couldn't read the history." : 'Loading…'}</span>
+        <span>{sessions ? `${shown.length} session${shown.length === 1 ? '' : 's'}` : failed ? "History didn’t load" : 'Loading…'}</span>
         <span>Last updated</span>
       </div>
       <div className="fm-history-list" ref={list} role="listbox" aria-label="Sessions">

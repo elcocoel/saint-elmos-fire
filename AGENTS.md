@@ -83,8 +83,10 @@ Local and never committed: `.venv*`, `node_modules/`, `state/`, `engine/models/`
 | tokens | `packages/tokens/src/emit.ts --check`: tokens fresh, text contrast at least 4.5:1 |
 | literals | `tools/ui-gate/check-literals.mjs`: no raw colours, sizes or durations on lines added since `main` |
 | spacing | `tools/check-spacing.mjs`: no raw spacing values, no outer margins on a layout's children |
+| composer-menu | `tools/check-composer-menu.mjs`: the list over the message box while the user types (`/` commands, `@` files) is drawn only by `packages/ui/src/ComposerMenu.tsx`; no exceptions |
 | waste | `tools/check-waste.mjs`: nothing written per pointer move, scroll or key without a frame or a pause |
 | settings | `tools/check-settings.mjs`: every settings screen is drawn by the parts in `packages/ui/src/settings` |
+| one-choice | `tools/check-one-choice.mjs`: a choice with a standard (appearance; a model with its effort; one of a few, each with a comment) is drawn only by the standard's own component; exceptions in `tools/one-choice.json` with their reasons, a list that only gets shorter |
 | contract | `packages/saint-elmo-contract/tools/world_check.py` and its tests: every page, command and catalogue an app brings is one the page can draw |
 | orca-* | Each copy of Orca's code against its manifest, its bundle, its typecheck and its tests |
 | web-tests | `npm test`: packages and apps |

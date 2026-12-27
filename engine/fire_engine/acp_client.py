@@ -94,7 +94,7 @@ class AcpClient:
         info = await self.call("initialize", {
             "protocolVersion": 1, "clientInfo": {"name": "fire", "version": "0.1.0"},
             "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False},
-                                   "terminal": False, "auth": {"terminal": True}, "elicitation": {"form": {}}},
+                                   "terminal": False, "auth": {"terminal": True}, "elicitation": {"form": {}, "url": {}}},
         }, timeout=wait)
         if info.get("protocolVersion") != 1:
             raise AcpError("Unsupported ACP version.")

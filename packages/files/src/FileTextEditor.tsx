@@ -92,7 +92,7 @@ export default function FileTextEditor({ file, options, close }: {
       setBase(draft);
       setSaved(true);
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : 'The file could not be saved.');
+      setProblem(error instanceof Error ? error.message : 'Not saved');
     } finally {
       setBusy(false);
       inFlight.current = false;
@@ -137,11 +137,11 @@ export default function FileTextEditor({ file, options, close }: {
         onClick={event => { if (event.nativeEvent.isTrusted) setConfirm({ trigger: event.currentTarget, action: 'Save' }); }}>Save</button>
       <button className="fm-overlay-control" type="button" ref={doneButton} disabled={busy} onClick={tryClose}>Done</button>
     </header>
-    {sourceBroken ? <p role="alert">Undo to restore the draft’s original line endings.</p> : problem ? <p role="alert">{problem}</p> : <p role="status">{base === undefined ? 'Reading file…' : busy ? 'Saving…' : dirty ? 'Unsaved' : saved ? 'Saved' : formatNote}</p>}
+    {sourceBroken ? <p role="alert">Undo brings back the line endings</p> : problem ? <p role="alert">{problem}</p> : <p role="status">{base === undefined ? 'Loading…' : busy ? 'Saving…' : dirty ? 'Unsaved' : saved ? 'Saved' : formatNote}</p>}
     {base !== undefined && <div className="fm-file-edit-body">
       {rich ? <RichEditor content={draft} change={change} spellcheck={options.markdownSpellcheck} ready={reversible => {
-        if (!reversible) { setRich(false); setFormatNote('Use Source to edit this Markdown file.'); }
-      }} /> : <Suspense fallback={<p>Opening editor…</p>}>
+        if (!reversible) { setRich(false); setFormatNote('Edit this in Source'); }
+      }} /> : <Suspense fallback={<p>Loading…</p>}>
         <MonacoViewer filePath={file.path} modelPath={`fire-edit:${encodeURIComponent(file.workspace)}:${encodeURIComponent(file.path)}`}
           content={sourceEditorText(draft)} relativePath={file.relativePath} settings={settings} wordWrap={settings.wordWrap}
           onEditStart={revision => {

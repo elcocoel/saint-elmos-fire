@@ -140,7 +140,7 @@ export function orcaTranscriptLayout(
   const subagentKey = (item: ItemView) => (item.kind === 'message' && item.role === 'system' ? classify.subagentKey?.(item) ?? null : null);
   const subagentRows = new Map<string, SubagentsEntry>();
   const notices = items
-    .filter((item) => !rowIds.has(item.itemId) && ((item.kind === 'message' && item.role === 'system' && (subagentKey(item) !== null || classify.isNotice(item))) || isCreation(item)
+    .filter((item) => !rowIds.has(item.itemId) && ((item.kind === 'approval' && classify.isNotice(item)) || (item.kind === 'message' && item.role === 'system' && (subagentKey(item) !== null || classify.isNotice(item))) || isCreation(item)
       // Orca's own rows (host-message-kind.ts): a bot's kickoff, a took-over divider, an automation saved, a wait, an item note.
       || (hostDrawingOf(item)?.drawing === 'notice' && classify.isNotice(item))))
     .concat(turnOutcomeNotices(items))
@@ -164,6 +164,9 @@ export function orcaTranscriptLayout(
       } else if (isCreation(item)) {
         placed.push({ entry: { kind: 'agent-card', key: `agent:${item.itemId}`, item }, turnId: item.turnItemId ?? null, fold: 'keep' });
       } else {
+        // An answer kept with its words can be its turn's first row: the bar goes above it, as above any first row.
+        const bar = item.kind === 'approval' && item.turnItemId ? bars.get(item.turnItemId) : undefined;
+        if (bar && !rowIds.has(bar.anchorItemId)) placeBar(bar);
         placeNotice(item, `notice:${item.itemId}`, item.turnItemId ?? null);
       }
     }

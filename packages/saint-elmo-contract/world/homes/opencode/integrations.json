@@ -10,5 +10,5 @@
     {"field":"connectionCount","label":"Connections","format":"count"}],"blocks":[]},
   "actions":[],
   "states":{"empty":"No integrations available.","noMatches":"No integrations found.","loading":"Loading integrations…",
-    "unavailable":"OpenCode could not load integrations.","previewEmpty":"No integration details.","actionFailed":"OpenCode could not complete this action."}
+    "unavailable":"Didn’t load","previewEmpty":"No integration details.","actionFailed":"OpenCode could not complete this action."}
 }

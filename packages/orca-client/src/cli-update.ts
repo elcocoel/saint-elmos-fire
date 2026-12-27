@@ -26,7 +26,7 @@ const RUN = 'agentCliUpdate.run';
 async function engine<T>(response: Response): Promise<T> {
   const value = await response.json().catch(() => null) as (T & { ok?: unknown; error?: unknown }) | null;
   if (!response.ok || !value || typeof value !== 'object') {
-    throw new Error(typeof value?.error === 'string' ? value.error : 'Orca did not answer.');
+    throw new Error(typeof value?.error === 'string' ? value.error : 'Orca didn’t answer');
   }
   return value;
 }
@@ -49,7 +49,7 @@ surfaceActions.register(action(RUN, "Update an agent's own CLI on this computer 
       // Orca's own answer, a failed run included ({ok: false, output}), is the command's result.
       const value = await response.json().catch(() => null) as (RunAnswer & { error?: unknown }) | null;
       if (!response.ok || !value || typeof value.ok !== 'boolean') {
-        return fail('not_sent', typeof value?.error === 'string' ? value.error : 'Orca did not answer.');
+        return fail('not_sent', typeof value?.error === 'string' ? value.error : 'Orca didn’t answer');
       }
       return ok(value);
     } catch (error) {

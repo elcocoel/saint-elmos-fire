@@ -34,6 +34,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from fire_engine.boxes.said import why
 from fire_engine import editions
 from fire_engine.homes.supervisor import fire_dir
 
@@ -171,7 +172,7 @@ def mount(app: FastAPI, folder: Callable[[], Path]) -> None:
             path = write_theme(folder(), theme_id, data)
         except OSError as exc:
             logger.warning("themes: could not write %s: %s", theme_id, exc)
-            return JSONResponse({"ok": False, "error": f"The theme could not be written: {exc}"}, status_code=500)
+            return JSONResponse({"ok": False, "error": why(exc, "Theme not saved")}, status_code=500)
         return JSONResponse({"ok": True, "id": theme_id, "path": str(path)})
 
     @app.delete("/api/themes/{theme_id}")

@@ -327,6 +327,12 @@
       "type": "object", "required": ["type", "queue"],
       "properties": {"type": {"const": "x-saint-elmo/queue"}, "queue": {"$ref": "#/$defs/QueueMeta"}}
     },
+    "CompletedAtMeta": {"description": "ChatInputRequest._meta[\"saint-elmo/completedAt\"]: when the user was through with the page the request asked for, in ms.", "type": "integer", "minimum": 0},
+    "PageFinishedAction": {
+      "description": "x-saint-elmo/pageFinished: a server action on a chat channel, for a page a server asked for (ChatInputRequest.url) that the user is through with, as the app tells. It sets ChatInputRequest._meta[\"saint-elmo/completedAt\"] on that request, in the running turn or an ended one. A plain AHP client ignores it.",
+      "type": "object", "required": ["type", "requestId", "completedAt"],
+      "properties": {"type": {"const": "x-saint-elmo/pageFinished"}, "requestId": {"type": "string"}, "completedAt": {"$ref": "#/$defs/CompletedAtMeta"}}
+    },
     "HomeStateNotification": {
       "description": "x-saint-elmo/homeState: a notification on ahp-root:// when the bridge loses or regains its home app (today's 'Orca is not reachable' notice).",
       "type": "object", "required": ["channel", "reachable"],

@@ -57,7 +57,7 @@ scope.EventSource = FakeEventSource;
 // `close`), so the page never opens the stream above. Without one it opens it at once.
 scope.WebSocket = undefined;
 
-const UNHEARD = "Part of that wasn't heard.";
+const UNHEARD = "Part wasn’t heard";
 const PANES = ['one', 'two', 'three'].map((name, n) => ({
   sessionId: `claude_${n}1111111_2222_3333_4444_555555555555`, title: name, agent: 'claude', worktree: 'w', state: 'idle',
 }));

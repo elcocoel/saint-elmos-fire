@@ -165,7 +165,7 @@ def test_an_agents_own_bridge_for_the_old_name_is_told_plainly(root, entry):
         try:
             home = await until(lambda: (h := engine.homes.get("fx")) and h.cause == "old" and h, 30,
                                "the plain message")
-            assert home.as_json()["state"] == "unreachable" and "older Fire" in home.as_json()["reason"]
+            assert home.as_json()["state"] == "unreachable" and "too old" in home.as_json()["reason"]
             await asyncio.sleep(1)
             assert home.cause == "old" and home.link is None and not home.bridge_running()
             register(root, {"profile": "saint-elmo/1.0", "recipe": recipe(root, "saint_elmo_kit", ENGINE)})

@@ -21,7 +21,7 @@
     "empty": "No workspace directories.",
     "emptyBranch": "No directories.",
     "noMatches": "No matching directories.",
-    "unavailable": "Gemini CLI could not load workspace directories.",
+    "unavailable": "Didn’t load",
     "loading": "Loading workspace directories…",
     "noRoot": "No Gemini CLI workspace selected.",
     "actionFailed": "{app} could not complete the action."

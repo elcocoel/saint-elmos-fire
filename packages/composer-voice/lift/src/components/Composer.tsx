@@ -340,6 +340,7 @@ export function Composer({
     dictationPreview,
     pushToTalkPresentation,
     voiceIdentityActive: voiceIdStatus?.active === true,
+    voiceIdentityRefused: voiceIdStatus?.active === true && voiceIdStatus.unrecognised === true,
     audioInterruptible: Boolean(audioInterruptAgent),
     floorActive: Boolean(floorAgent),
     floorTargetLabel: floorTargetLabel ?? null,
@@ -423,7 +424,10 @@ export function Composer({
             announcement: operatingCopy.announcement,
             instruction: operatingCopy.instruction,
             action: operatingCopy.action
-              ? { label: operatingCopy.action, onPress: onInterruptFloor }
+              ? {
+                  label: operatingCopy.action,
+                  onPress: operatingCopy.action === statusCopy.voiceIdentityOffAction ? onVoiceIdToggle : onInterruptFloor,
+                }
               : null,
             listeningPresence,
           } : null}

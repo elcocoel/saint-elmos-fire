@@ -4,6 +4,7 @@ import {
   SettingsButton, SettingsChoice, SettingsControl, SettingsField, SettingsForm, SettingsList, SettingsMark, SettingsOpen, SettingsPicker,
   SettingsRow, SettingsSlider, SettingsSource, SettingsSwitch, SettingsTextArea, SettingsTextButton, SettingsValue,
 } from '@elmo/ui/settings/parts';
+import { ModelPicker } from '@elmo/transcript/orca/components/native-chat/ModelPicker';
 import { SettingsAgentPicker } from './SettingsAgentPicker';
 import { DevelopmentFolders } from './DevelopmentFolders';
 import { isNested, isSecretField, MASK, summary } from './settings-values';
@@ -12,6 +13,9 @@ import { canChange, inputValue, settingOptions, type JsonValue, type SettingFiel
 import { numberText, rangeOf } from './settings-range';
 
 export type BatchEdit = { value?: SettingValue | null; input?: string; error?: string };
+/** The effort of a model's row (`effortField`): its own setting, chosen in the model's picker. */
+export type EffortSetting = { field: SettingField; reading: SettingReading; draft?: SettingValue | null;
+  edit: (value: SettingValue | null, trigger: HTMLElement) => void };
 const shellArgumentModes = [{ label: '-l (default)', value: 'default' }, { label: 'Custom args', value: 'custom' }];
 
 /** A value as the app means it, or that nothing is set. */
@@ -73,7 +77,7 @@ function NamedLists({ label, lists, enabled, edit }: {
 
 /** One setting of an app as a standard row: its name, its line, and the control its kind asks for. What can't change here
  *  shows its value as text, and why. */
-export function SettingsFieldRow({ field, reading, draft, writable, busy, spec, edit, refuse, reset, launch, batchEdit, stage, openDetail, pageNote, headLocked }: {
+export function SettingsFieldRow({ field, reading, draft, writable, busy, spec, edit, refuse, reset, launch, batchEdit, stage, openDetail, pageNote, headLocked, effort }: {
   field: SettingField; reading: SettingReading; draft?: SettingValue | null; writable: boolean; busy: boolean;
   spec: SettingsDescription;
   /** `undo` puts typed text back when the user says no. */
@@ -90,6 +94,7 @@ export function SettingsFieldRow({ field, reading, draft, writable, busy, spec, 
   pageNote?: string;
   /** The page's head says it is read-only: only a row with a reason of its own says more. */
   headLocked?: boolean;
+  effort?: EffortSetting;
 }) {
   const id = useId();
   const control = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
@@ -149,7 +154,7 @@ export function SettingsFieldRow({ field, reading, draft, writable, busy, spec, 
   const restart = field.restart && <SettingsMark label="Restart the app to apply" tip="Restart the app to apply this setting."><ArrowClockwise aria-hidden /></SettingsMark>;
   // A form the app takes no changes for says so once, at its head; a row says it when it stands alone. A fact (a file's
   // path, the account's kind) is no setting, so it has no lock.
-  const why = field.lockReason ?? (reading.state === 'managed' ? 'Managed' : field.access === 'batch' ? 'Apply requires a connected, Fire-managed server.'
+  const why = field.lockReason ?? (reading.state === 'managed' ? 'Managed' : field.access === 'batch' ? 'Only on a server Fire runs'
     : field.kind === 'json' ? 'Change it in the settings file.' : !field.access && reading.state === 'read-only' ? 'Read-only' : undefined);
   const locked = !canEdit && (spec.commit || spec.batch) && why && (!headLocked || field.lockReason || reading.state === 'managed');
   const lock = locked && <SettingsMark label={reading.state === 'managed' ? 'Managed' : 'Read-only'} tip={why}><LockSimple aria-hidden /></SettingsMark>;
@@ -202,6 +207,34 @@ export function SettingsFieldRow({ field, reading, draft, writable, busy, spec, 
     choices={field.kind === 'list' && field.optionsFromReading ? reading.options ?? [] : undefined}
     searchLabel={field.kind === 'list' ? field.optionSearch : undefined} />;
 
+  /** The message box's model picker, with the model's effort in it when the app keeps one. */
+  function modelPicker(helpId?: string) {
+    const levels = effort?.field.kind === 'choice' ? settingOptions(effort.field, effort.reading) : [];
+    const level = effort?.draft === null ? undefined : effort?.draft ?? effort?.reading.value;
+    const canSet = !!effort && canChange(effort.field, effort.reading, writable);
+    if (!canEdit && !canSet) return undefined;
+    const typed = canEdit && field.kind === 'choice' && !!field.allowCustom;
+    // No effort set is a choice of its own: the way back to the app's default, where the app has one.
+    const canUnset = level === undefined || !!spec.resetLabel && (effort?.draft !== undefined || !!effort?.reading.stored);
+    return <ModelPicker id={id} called={field.label} describedBy={helpId} current={value === undefined || value === null ? undefined : String(value)}
+      shown={shown(field, reading, value)} models={options.map(option => ({ id: String(option.value), label: option.label }))}
+      busy={busy} typed={typed} editable={options.length > 0 || canSet || typed}
+      onChoose={canEdit ? key => {
+        const option = options.find(item => String(item.value) === key);
+        const own = !option && typed ? inputValue(field, key) : undefined;
+        if (own && 'error' in own) { setError(own.error); refuse?.(); return; }
+        const next = option ? option.value : own?.value;
+        setError('');
+        if (next !== undefined && next !== value) pick(next);
+      } : undefined}
+      effort={effort && levels.length ? { levels: [...(canUnset ? [{ value: '', label: effort.field.unsetLabel ?? 'Default' }] : []),
+        ...levels.map(option => ({ value: String(option.value), label: option.label }))], value: level === undefined ? '' : String(level),
+        disabled: !canSet, busy, onChoose: key => {
+          const trigger = document.getElementById(id), next = levels.find(option => String(option.value) === key)?.value ?? null;
+          if (trigger && next !== (level ?? null)) effort.edit(next, trigger);
+        } } : null} />;
+  }
+
   function fieldControl({ labelId, helpId }: { labelId: string; helpId?: string }) {
     const plain = (children: Parameters<typeof SettingsValue>[0]['children'], code?: boolean) =>
       <SettingsValue labelledBy={labelId} describedBy={helpId} code={code}>{children}</SettingsValue>;
@@ -218,6 +251,12 @@ export function SettingsFieldRow({ field, reading, draft, writable, busy, spec, 
     }
     if (field.kind === 'list' && field.presentation === 'development-folders')
       return <DevelopmentFolders paths={Array.isArray(value) ? value : []} enabled={enabled} edit={edit} />;
+    if (field.kind === 'choice' && field.presentation === 'model') {
+      const picker = modelPicker(helpId);
+      if (picker) return picker;
+      const level = effort && effort.reading.value !== undefined ? shown(effort.field, effort.reading, effort.reading.value) : undefined;
+      return plain([shown(field, reading, value), level].filter(Boolean).join(' · '));
+    }
     if (!canEdit) return plain(field.kind === 'namedList' && reading.lists?.length ? reading.lists.map(list => `${list.name}: ${list.items.join(', ')}`)
       : Array.isArray(value) && value.length ? value : shown(field, reading, value), field.mark && value !== undefined && value !== '');
     if (shellArguments) return <>
@@ -242,11 +281,11 @@ export function SettingsFieldRow({ field, reading, draft, writable, busy, spec, 
           const chooser = event.currentTarget, file = chooser.files?.[0], trigger = document.getElementById(id)!;
           chooser.value = '';
           if (!file) return;
-          if (file.type !== 'image/png' || file.size > 256 * 1024) { setError('Choose a PNG image up to 256 KiB.'); return; }
+          if (file.type !== 'image/png' || file.size > 256 * 1024) { setError('Choose a PNG up to 256 KB'); return; }
           setError('');
           const reader = new FileReader();
           reader.onload = () => { if (typeof reader.result === 'string' && trigger.isConnected) edit(reader.result, trigger); };
-          reader.onerror = () => setError('The image could not be read.');
+          reader.onerror = () => setError('This image can’t be read');
           reader.readAsDataURL(file);
         }} />
     </>;
@@ -270,9 +309,11 @@ export function SettingsFieldRow({ field, reading, draft, writable, busy, spec, 
 
   if (field.kind === 'records' && !reading.records?.length) return null;
   return <SettingsRow label={field.kind === 'records' ? <code>{field.label}</code> : field.label}
-    description={(field.help || reason) && <>{field.help}{reason && (field.help ? ' ' : '') + reason}</>}
+    description={(field.help || reason) && <>{field.help}{reason && (!field.help ? '' : /[.!?…]$/.test(field.help) ? ' ' : '. ') + reason}</>}
     mark={(restart || lock || source) && <>{restart}{lock}{source}</>} stack={!!wide} state={reading.state} data-setting={field.id}>{ids => {
       const drawn = fieldControl(ids);
-      return meta.length || issue || shellArguments ? <SettingsControl meta={meta.length ? meta : undefined} error={issue} errorId={errorId}>{drawn}</SettingsControl> : drawn;
+      // A model that waits for Apply: "Pending" comes under its picker while that is open, and must not draw it anew.
+      const waits = !!stage && field.kind === 'choice' && field.presentation === 'model';
+      return meta.length || issue || shellArguments || waits ? <SettingsControl meta={meta.length ? meta : undefined} error={issue} errorId={errorId}>{drawn}</SettingsControl> : drawn;
     }}</SettingsRow>;
 }

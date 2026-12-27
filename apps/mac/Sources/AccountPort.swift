@@ -12,8 +12,8 @@ struct AccountPort {
         var errorDescription: String? {
             switch self {
             // apps/desktop/broker.py says the same.
-            case .busy: return "Another program on this computer is using the connection Fire needs. Restart this computer, then open Fire again."
-            case .exhausted: return "Fire found no free connection on this computer. Restart this computer, then open Fire again."
+            case .busy: return "Another program blocks Fire. Restart this computer"
+            case .exhausted: return "Restart this computer"
             }
         }
     }

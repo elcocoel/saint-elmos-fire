@@ -221,7 +221,7 @@ extension MacShell {
         }
         guard engine.hasStaged else { return "No update is ready." }
         if payloadUpdates?.stagedPageOnly == true {
-            guard engine.applyPage() else { return "The update didn’t go through. It’s used the next time the app opens." }
+            guard engine.applyPage() else { return "Update waits for the next start" }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 for page in self.pages { page.reloadFromOrigin() }

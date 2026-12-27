@@ -117,7 +117,7 @@ export function useRemovePhone(onChange?: (next: Device[]) => void) {
     try {
       const result = await call<{ ok: boolean; devices: Device[] }>(
         'POST', `/api/phone/devices/${encodeURIComponent(device.id)}/revoke`);
-      if (!result?.ok) { setError('The device could not be removed.'); return; }
+      if (!result?.ok) { setError('Not removed'); return; }
       onChange?.(result.devices);
       window.dispatchEvent(new Event(PHONE_CHANGED));
     } finally { setBusy(false); }
@@ -172,7 +172,7 @@ export function usePairingCode(state: PhoneState | null) {
         setError(null);
         timer = setTimeout(pair, Math.max(5, answer.expires_at - Date.now() / 1000 - RENEW_BEFORE_S) * 1000);
       } else {
-        setError(answer?.text ?? 'The phone door did not open');
+        setError(answer?.text ?? 'Pairing didn’t open');
       }
     };
     void pair();

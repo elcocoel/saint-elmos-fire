@@ -59,6 +59,18 @@ export function trimmedLabel(letters: readonly string[], own: number, shared: nu
   return { width: shared, text: prefix.join('') + (prefix.length < letters.length ? '…' : '') };
 }
 
+/** The width the labels share, out of the room they have together: a name that is shorter takes only its own, and what it
+ * leaves goes to the longer ones, so no name is cut while there is room for it. Whole for all: the longest name's. */
+export function sharedWidth(own: readonly number[], room: number): number {
+  const shortest = [...own].sort((a, b) => a - b);
+  for (let i = 0; i < shortest.length; i++) {
+    const share = Math.floor(room / (shortest.length - i));
+    if (shortest[i]! > share) return share;
+    room -= shortest[i]!;
+  }
+  return Math.ceil(shortest.at(-1) ?? 0);
+}
+
 function trimLabels(row: HTMLElement, selector: string): boolean {
   const canvas = document.createElement('canvas').getContext('2d');
   const labels = [...row.querySelectorAll<HTMLElement>(selector)];
@@ -87,7 +99,7 @@ function trimLabels(row: HTMLElement, selector: string): boolean {
   const available = row.getBoundingClientRect().width - gaps -
     groups.reduce((sum, group) => sum + group.getBoundingClientRect().width, 0);
   if (available < -.5) return false;
-  const width = floor + Math.floor(Math.max(0, available) / labels.length);
+  const width = Math.max(floor, sharedWidth(own, floor * labels.length + Math.max(0, available)));
   row.style.setProperty('--fm-trim-width', `${width}px`);
   labels.forEach((label, i) => {
     const letters = measure(label);

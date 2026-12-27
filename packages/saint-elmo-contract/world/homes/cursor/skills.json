@@ -69,7 +69,7 @@
     "empty": "No skills found.",
     "noMatches": "No matching skills.",
     "loading": "Loading skills…",
-    "unavailable": "Grok Build could not load its skills.",
+    "unavailable": "Didn’t load",
     "previewEmpty": "No skill details.",
     "actionFailed": "Grok Build could not load this skill."
   }

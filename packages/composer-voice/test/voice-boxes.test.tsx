@@ -12,6 +12,7 @@ import {
   type VoiceBoxRow, type VoiceBoxes,
 } from '../src/VoiceBoxes.tsx';
 import { FAILURE_COPY, type Download } from '@elmo/first-run/downloads';
+import { ChoiceCard } from '@elmo/first-run/ChoiceCard';
 
 const row = (id: string, kind: string, label: string, extra: Partial<VoiceBoxRow> = {}): VoiceBoxRow => ({
   id, kind, label, tags: [kind === 'ears' ? 'Ears' : 'Voice', 'offline'], size: '1 GB', line: `${label} line.`, installed: true,
@@ -42,25 +43,26 @@ function render(data: VoiceBoxes, { downloads = [], errors = {} }: { downloads?:
         onDownload={(id) => asked.push(`download ${id}`)} onCancel={(id) => asked.push(`cancel ${id}`)} />,
     );
   });
-  const rows = () => renderer.root.findAll((n) => n.type === 'button' && n.props.className === 'fm-voice-box-pick');
-  const actions = () => renderer.root.findAll((n) => n.type === 'button' && n.props.className === 'fm-overlay-control fm-voice-box-download');
+  const rows = () => renderer.root.findAll((n) => n.type === 'button' && n.props.role === 'radio');
+  const actions = () => renderer.root.findAll((n) => n.type === 'button' && n.props.className === 'fm-overlay-control');
   return { root: renderer.root, rows, actions, picked, asked };
 }
 
 const NOT_INSTALLED = { ...DATA, boxes: DATA.boxes.map((b) => (b.id === 'chatterbox' ? { ...b, installed: false, selected: false } : b)) };
-const box = (root: TestRenderer.ReactTestInstance, i: number) => root.findAll((n) => n.props.className === 'fm-voice-box')[i]!;
+const box = (root: TestRenderer.ReactTestInstance, i: number) => root.findAllByType(ChoiceCard)[i]!;
+const boxes = (root: TestRenderer.ReactTestInstance) => root.findAllByType(ChoiceCard);
 
-test('the list: Orca’s rows for our boxes, each with its name, tags, size and line; the chosen ears and voice checked', () => {
+test('the list: our boxes in setup’s cards, each with its name, size and line; the chosen ears and voice checked', () => {
   const { root, rows } = render(DATA);
-  assert.match(texts(root), /^Voice engines /);
-  assert.deepEqual(rows().map((r) => texts(r)), [
-    'Whisper Ears offline recommended 1.6 GB Whisper line.',
-    'Parakeet (newest) Ears offline 1.7 GB Parakeet (newest) line.',
-    'Kokoro Voice offline recommended 345 MB Kokoro line.',
-    'Chatterbox Voice offline 3.1 GB Chatterbox line.',
+  assert.match(texts(root), /^Voice engines Ears /);
+  assert.deepEqual(boxes(root).map((card) => texts(card)), [
+    'Whisper 1.6 GB Recommended. Whisper line.',
+    'Parakeet (newest) 1.7 GB Parakeet (newest) line.',
+    'Kokoro 345 MB Recommended. Kokoro line.',
+    'Chatterbox 3.1 GB Chatterbox line.',
   ]);
-  assert.deepEqual(rows().map((r) => r.props['aria-pressed']), [false, true, false, true]);
-  assert.equal(root.findAll((n) => n.props.className === 'fm-voice-box-mark' && n.children.length > 0).length, 2);
+  assert.deepEqual(rows().map((r) => r.props['aria-checked']), [false, true, false, true]);
+  assert.deepEqual(root.findAll((n) => n.props.role === 'radiogroup').map((n) => n.props['aria-label']), ['Ears', 'Voice']);
 });
 
 test('picking a row sets that box; the chosen one writes nothing', () => {
@@ -71,9 +73,9 @@ test('picking a row sets that box; the chosen one writes nothing', () => {
   assert.deepEqual(picked, ['parakeet_unified_pvad', 'chatterbox_whisper_pvad']);
 });
 
-test('a box not installed is greyed with “Download · size”; the button or the row downloads it, and nothing is picked', () => {
+test('a box not installed has “Download · size”; the button or the card downloads it, and nothing is picked', () => {
   const { root, rows, actions, picked, asked } = render(NOT_INSTALLED);
-  assert.equal(box(root, 3).props['data-installed'], 'false');
+  assert.equal(box(root, 3).props.data['data-installed'], 'false');
   assert.deepEqual(actions().map((a) => texts(a)), ['Download · 3.1 GB']);
   act(() => actions()[0]!.props.onClick());
   act(() => rows()[3]!.props.onClick());
@@ -87,7 +89,6 @@ test('while it downloads the row shows Orca’s progress in place, and its butto
   const going: Download = { id: 'chatterbox', state: 'downloading', bytesDone: 1_550_000_000, bytesTotal: 3_100_000_000 };
   const { root, rows, actions, asked } = render(NOT_INSTALLED, { downloads: [going] });
   assert.match(texts(box(root, 3)), /Downloading, 1550 of 3100 MB \(50%\)/);
-  assert.equal(box(root, 3).props['data-download'], 'downloading');
   assert.deepEqual(actions().map((a) => texts(a)), ['Cancel']);
   act(() => rows()[3]!.props.onClick()); // the row does nothing while it is on its way
   act(() => actions()[0]!.props.onClick());
@@ -100,18 +101,17 @@ test('while it downloads the row shows Orca’s progress in place, and its butto
   assert.equal(downloadLine({ ...going, bytesTotal: 0 }), 'Downloading, 0 of 0 MB (0%)');
 });
 
-test('a download that failed says why under its row, with Copy, and the button downloads again', () => {
+test('a download that failed says why in its card, with Copy, and the button downloads again', () => {
   const failed: Download = { id: 'chatterbox', state: 'failed', bytesDone: 0, bytesTotal: 3_100_000_000,
-    error: 'The file arrived damaged. Press Retry to fetch it again.', errorDetails: 'IntegrityError: model.safetensors' };
+    error: 'The download was damaged', errorDetails: 'IntegrityError: model.safetensors' };
   const { root, actions, asked } = render(NOT_INSTALLED, { downloads: [failed] });
-  assert.match(texts(box(root, 3)), /The file arrived damaged\. Press Download to fetch it again\./, 'the button’s own name');
+  assert.match(texts(box(root, 3)), /The download was damaged/, 'the button’s own name');
   assert.doesNotMatch(texts(root), /IntegrityError/);
   assert.equal(root.findAll((n) => n.type === 'button' && n.props['aria-label'] === 'Copy error').length, 1);
-  assert.equal(box(root, 3).props['data-download'], 'failed');
   act(() => actions()[0]!.props.onClick());
   assert.deepEqual(asked, ['download chatterbox']);
-  const refused = render(NOT_INSTALLED, { errors: { chatterbox: { error: "This Fire can't download voice engines yet.", errorDetails: 'POST 404' } } });
-  assert.match(texts(box(refused.root, 3)), /can't download voice engines yet/);
+  const refused = render(NOT_INSTALLED, { errors: { chatterbox: { error: "Update Fire first", errorDetails: 'POST 404' } } });
+  assert.match(texts(box(refused.root, 3)), /Update Fire first/);
 });
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -192,7 +192,7 @@ test('the downloads: a start the engine refuses is said on its row', async () =>
   let renderer!: TestRenderer.ReactTestRenderer;
   await act(async () => { renderer = TestRenderer.create(<Harness />); });
   await act(async () => { await hook.start('nope'); });
-  assert.deepEqual(hook.errors.nope, { error: FAILURE_COPY.unknown, errorDetails: "Starting the download: there is no voice box 'nope'" }, 'a sentence, with the request and the engine’s words behind Copy');
+  assert.deepEqual(hook.errors.nope, { error: FAILURE_COPY.unknown, errorDetails: "Starting the download (POST /api/voice-boxes/nope/download): 404: there is no voice box 'nope'" }, 'a sentence, with the request and the engine’s words behind Copy');
   assert.deepEqual(hook.downloads, []);
   await act(async () => renderer.unmount());
 });
@@ -211,18 +211,18 @@ test('a download the first run started shows on its row (one queue per engine)',
   act(() => renderer.unmount());
 });
 
-test('a box this machine can’t start shows a lock and one sentence, and can’t be picked', () => {
-  // Only a program that can't start locks a row (voice_boxes.start_reason); memory is advice (the test after).
+test('a box this machine can’t start is greyed, says why, and can’t be picked', () => {
+  // Only a program that can't start locks a box (voice_boxes.start_reason); memory is advice (the test after).
   const reason = "Chatterbox can't start on this machine: Windows doesn't find vulkan-1.dll, which it needs.";
-  const data = { ...DATA, boxes: DATA.boxes.map((b) => (b.id === 'chatterbox' ? { ...b, locked: true, lockReason: reason, selected: false } : b)) };
-  const { root, rows, picked } = render(data);
-  const box = root.findAll((n) => n.props.className === 'fm-voice-box')[3]!;
-  assert.equal(box.props['data-locked'], 'true');
-  assert.ok(!texts(box).includes('Download'));
-  assert.equal(rowAction(data.boxes[3]!), 'note');
+  const data = { ...DATA, boxes: DATA.boxes.map((b) => (b.id === 'chatterbox' ? { ...b, installed: false, locked: true, lockReason: reason, selected: false } : b)) };
+  const { root, rows, actions, picked, asked } = render(data);
+  assert.equal(box(root, 3).props.data['data-locked'], 'true');
+  assert.equal(texts(box(root, 3)), `Chatterbox 3.1 GB ${reason}`);
+  assert.equal(actions().length, 0);
+  assert.equal(rowAction(data.boxes[3]!), 'none');
+  assert.equal(rows()[3]!.props.disabled, true);
   act(() => rows()[3]!.props.onClick());
-  assert.deepEqual(picked, []);
-  assert.equal(box.find((n) => n.props.role === 'status').findByType('p').children.join(''), reason);
+  assert.deepEqual([picked, asked], [[], []]);
 });
 
 test('api: the rows for the box chosen now', async () => {
@@ -271,9 +271,8 @@ test('a box over half the memory is advice: it downloads, and its line says what
   const data = { ...DATA, boxes: DATA.boxes.map((b) => (b.id === 'chatterbox' ? { ...b, installed: false, selected: false, memoryNote: note } : b)) };
   assert.equal(rowAction(data.boxes[3]!), 'download');
   const { root, actions, asked } = render(data);
-  const box = root.findAll((n) => n.props.className === 'fm-voice-box')[3]!;
-  assert.equal(box.props['data-locked'], undefined);
-  assert.ok(texts(box).includes(note));
-  act(() => actions().find((b) => box.findAll((n) => n === b).length)!.props.onClick());
+  assert.equal(box(root, 3).props.data['data-locked'], 'false');
+  assert.ok(texts(box(root, 3)).includes(note));
+  act(() => actions()[0]!.props.onClick());
   assert.deepEqual(asked, ['download chatterbox']);
 });

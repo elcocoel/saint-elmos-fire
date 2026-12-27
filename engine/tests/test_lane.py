@@ -98,6 +98,44 @@ def test_approval_pending_then_cleared():
     assert not [e for e in events if isinstance(e, AssistantText) and "request_permission" in e.item_id]
 
 
+@pytest.mark.parametrize("live", [False, True])
+def test_of_two_approvals_the_oldest_is_on_the_card_and_the_other_follows(live):
+    def page(*waiting):
+        return {"items": [{"itemId": i, "sequence": n, "revision": 0, "body": {
+            "kind": "approval", "title": f"Run {i}?", "options": [{"id": "accept", "label": "Accept"}],
+            "resolution": {"state": "pending" if i in waiting else "resolved"}}} for n, i in enumerate(("first", "second"))],
+            "working": True, "actionablePromptIds": list(waiting), "liveRequests": live}
+
+    def cards(events):
+        return [e.view.item_id for e in events if isinstance(e, ApprovalPending)]
+
+    async def go():
+        lane = ChatLane(FakeOrcaChat([page()]), allowed={THROWAWAY})
+        queue = lane.subscribe()
+        await lane.select(THROWAWAY)
+        await lane.close()
+        _drain(queue)
+        lane.apply_page(page("first"), now=1.0)
+        lane.apply_page(page("first", "second"), now=2.0)
+        assert cards(_drain(queue)) == ["first"], "a card never changes under the pointer"
+        assert lane.pending_approval().item_id == "first", "what a spoken yes answers"
+        lane.apply_page(page("second"), now=3.0)
+        events = _drain(queue)
+        assert cards(events) == ["second"]
+        kinds = [type(e) for e in events]
+        assert kinds.index(ChatState) < kinds.index(ApprovalPending), "the page takes the answered card away first"
+        lane.apply_page(page(), now=4.0)
+        assert not cards(_drain(queue)) and lane.pending_approval() is None
+
+        lane = ChatLane(FakeOrcaChat([page("first", "second")]), allowed={THROWAWAY})
+        queue = lane.subscribe()
+        await lane.select(THROWAWAY)
+        await lane.close()
+        assert cards(_drain(queue)) == ["first"], "also when the chat is opened with both waiting"
+
+    run(go())
+
+
 def test_cancelled_turn_ends_interrupted():
     _, _, events, _, _ = run(_replay("pages-cancel.json"))
     ended = [e for e in events if isinstance(e, TurnEnded)]

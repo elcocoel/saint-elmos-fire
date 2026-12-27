@@ -11,7 +11,7 @@
   "inventory": "permissionScope",
   "workspaceScoped": true,
   "configuredOnly": true,
-  "note": "Grok Build reads these from its permission files. Change them there.",
+  "note": "Change these in Grok Build’s permission files.",
   "groups": [
     {
       "id": "rules",

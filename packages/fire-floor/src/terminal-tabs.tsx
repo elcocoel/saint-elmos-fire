@@ -44,7 +44,7 @@ async function askThenClose(life: ChatLifecycle | null, home: string, handles: r
   close: () => Promise<void>): Promise<boolean> {
   const running = (life?.liveTabs?.confirmActive ?? true) && handles.length ? await runningProcess(home, handles) : null;
   if (!running) { await close(); return true; }
-  if (!life?.askConfirm) { life?.notify?.('A command is still running in the terminal.'); return false; }
+  if (!life?.askConfirm) { life?.notify?.('A command is still running'); return false; }
   return new Promise((resolve) => life.askConfirm!(ASK.title, ASK.text, ASK.label, () => { void close().then(() => resolve(true)); }));
 }
 
@@ -99,7 +99,7 @@ export async function reopenClosedTerminal(notify?: (text: string) => void): Pro
     split.openTerminal(id, closed.groupId && split.groups[closed.groupId] ? closed.groupId : undefined);
     return true;
   } catch {
-    notify?.('Could not open a terminal.');
+    notify?.('The terminal didn’t open');
     return false;
   }
 }
@@ -202,7 +202,7 @@ export async function openNewTerminal(place: TerminalPlace, notify?: (text: stri
     useSplitStore.getState().openTerminal(id, place.groupId);
     return id;
   } catch {
-    notify?.('Could not open a terminal.');
+    notify?.('The terminal didn’t open');
     return null;
   }
 }

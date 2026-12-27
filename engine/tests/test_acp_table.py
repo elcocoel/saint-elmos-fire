@@ -418,7 +418,7 @@ def test_an_app_with_a_setup_instead_of_a_sign_in_says_so_in_its_own_words():
 
     assert ConnectionSetup._row("goose", "sign-in")["reason"] == "Choose a provider in Goose."
     assert own_words("goose", "sign-in", "step") == "Set up" and own_words("goose", "install", "step") is None
-    assert ConnectionSetup._row("copilot", "sign-in")["reason"] == "Sign in to connect this account."
+    assert ConnectionSetup._row("copilot", "sign-in")["reason"] == "Signed out"
     assert own_words("orca", "sign-in", "step") is None
 
 
@@ -619,7 +619,7 @@ def test_an_unverified_row_reaches_no_list_the_user_sees(root, monkeypatch, agen
             for action in ("connect", "sign-in", "install", "retry"):
                 assert (await setup.act(agent, action))[0] == 404, action
             assert (await setup.connect(agent))[0] == 404
-            setup.pending[agent] = ("sign-in", "Sign in to connect this account.")  # a step left from before
+            setup.pending[agent] = ("sign-in", "Signed out")  # a step left from before
             assert agent not in {row["id"] for row in setup.rows(homes.listing())}
             setup.tick()
             assert agent not in setup.jobs  # and nobody starts the app again to ask

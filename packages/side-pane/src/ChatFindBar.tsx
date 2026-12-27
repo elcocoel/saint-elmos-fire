@@ -161,7 +161,7 @@ export function ChatFindBar({ chat, navigator, root, close }: {
       <input ref={input} value={query} aria-label="Find in chat" placeholder="Find in chat"
         onChange={(event) => { setIndex(-1); setQuery(event.target.value); }} />
       <span aria-live="polite">
-        {search && state === 'loading' ? 'Searching…' : search && state === 'failed' ? 'History unavailable'
+        {search && state === 'loading' ? 'Searching…' : search && state === 'failed' ? 'History didn’t load'
           : search && !found.length ? 'No results' : `${current ? activeIndex + 1 : 0}/${found.length}`}
       </span>
       <button type="button" aria-label="Previous match" disabled={!found.length} onClick={() => step(-1)}><CaretUp /></button>

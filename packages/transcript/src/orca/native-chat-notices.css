@@ -290,6 +290,22 @@
 .fm-notice-request-heading { flex: none; }
 .fm-notice-request-share { flex: 1 1 0%; min-width: 0; max-width: fit-content; }
 .fm-notice-request-subject { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* An answer the user's words went with (Orca v1.4.315's approval record): its row, and the words behind a rule under it. */
+.fm-notice-answer { display: flex; min-width: 0; flex-direction: column; gap: calc(var(--space-1) / 2); }
+.fm-notice-answer-words {
+  margin: 0;
+  margin-inline-start: calc(var(--icon-menu) / 2);
+  max-height: calc(var(--space-8) * 5);
+  overflow: auto;
+  scrollbar-width: thin;
+  padding-inline-start: calc(var(--icon-menu) / 2 + var(--space-1) * 1.5);
+  border-inline-start: var(--stroke-heavy) solid var(--hairline);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+  font: var(--type-item);
+  user-select: text;
+}
 
 /* Subagents (Orca v1.4.301 NativeChatSubagentRun): the task row, opening to what the subagent is doing or its
    result, then its role and model (a quiet box like Orca's event details, rounded, the muted fill, about eight
@@ -453,30 +469,63 @@
 .fm-agent-card-body[hidden] { display: none; }
 .fm-agent-card-prose { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 
-/* ─── Approval card (OrcaApprovalCard.tsx, Orca's NativeChatApprovalCard in this card's language) ──
+/* ─── The card a user is asked with (RequestCard.tsx; Orca's NativeChatApprovalCard in this card's language) ──
+   One type scale: the question is a section title, a step above everything under it, and its size says so by itself, for
+   the family's semibold draws as regular. All the rest shares one size. On a phone a field has 16 (under it an iPhone
+   zooms the window into the field: shell.css) and so have the options beside it; the words and buttons are a step smaller.
    The inter-agent card's box, head and body; the shield in its avatar slot; the request's title as the head's words;
    the detail as the tool run's command block (native-chat-tool-run.css .fm-tool-line-command); the choices as
    Orca's buttons (text-sm semibold, px-4 py-1.5), the primary in the accent as the queue's Save and the hand-off's
    Start draw it. It is the transcript's newest item, so it brings its own space below, as the inter-agent card does. */
-.fm-approval-head { align-items: flex-start; }
+/* One rule for every long thing on the card (a command, a call's arguments, a plan, changed files, many options): the
+   card is never taller than what shows of the chat, and the part between the question and its answers gives way and
+   scrolls. So nothing in it has a height or a scroller of its own. */
+.fm-approval-card { display: flex; min-height: 0; flex-direction: column; overflow: auto; } /* whole, where not even its ends fit */
+/* The column's own end stands under it. Where a phone's keyboard leaves the chat a few lines, the chat scrolls instead. */
+.fm-transcript-viewport .fm-approval-card { max-height: max(calc(100cqh - var(--space-8) * 2 - var(--space-2)), calc(var(--space-8) * 6)); }
+.fm-approval-card > * { flex: none; }
+/* What scrolls has a step of its own over and under it, so a field's focus ring is drawn whole; the head and the answers
+   give theirs up for it. */
+.fm-approval-head { align-items: flex-start; padding-block-end: calc(var(--space-1) / 2); }
+.fm-approval-content {
+  min-height: calc(1lh + var(--space-1) * 2);
+  flex: 0 1 auto;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  padding-block: var(--space-1);
+}
+.fm-approval-content > * { flex: none; }
+.fm-approval-content:has(> :is(.fm-approval-detail, .fm-approval-plan, .fm-edit-diff, .fm-question-option, .fm-question-field)) { min-height: var(--space-10); }
+.fm-approval-content:empty { display: none; }
+.fm-approval-answers { padding-block-start: var(--space-1); }
 .fm-approval-head .fm-agent-card-avatar svg { width: var(--icon-menu); height: var(--icon-menu); }
 .fm-approval-title {
   min-width: 0;
   flex: 1;
   margin: 0;
-  align-self: center;
   color: var(--text-primary);
-  font: var(--type-item);
-  font-weight: var(--font-weight-semibold);
+  font: var(--type-section);
   overflow-wrap: anywhere;
 }
+/* An app's own words can be any length: past a few lines they scroll by themselves, half a line showing there is more. */
+.fm-approval-title { max-height: 4.5lh; overflow: auto; scrollbar-width: thin; }
+/* The name of a tool and its server can be one long word each: in the chat a question takes the lines it needs, up to about a
+   third of what shows, so that the answers stay in view with it. */
+.fm-transcript-viewport .fm-approval-title { max-height: max(4.5lh, 36cqh); }
+.fm-approval-intro { max-height: 4.5lh; overflow: auto; scrollbar-width: thin; font: var(--type-item-secondary); }
+.fm-approval-titles { display: grid; min-width: 0; flex: 1; align-self: center; gap: var(--rhythm-label); }
+.fm-approval-text { margin: 0; overflow-wrap: anywhere; user-select: text; }
+/* A call's arguments: "name: value", a line each. A name has its own tone, so no value can pass for one. */
+.fm-approval-detail.fm-approval-lines { font-family: var(--font-sans); }
+.fm-approval-lines dt,
+.fm-approval-lines dd { display: inline; margin: 0; }
+.fm-approval-lines dt { color: var(--type-item-secondary-tone); }
+.fm-approval-lines dd[data-exact] { font-family: var(--font-mono); }
 .fm-approval-detail {
   margin: 0;
-  max-height: calc(var(--space-8) * 8);
-  overflow: auto;
-  scrollbar-width: thin;
   white-space: pre-wrap;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
   border: var(--stroke) solid var(--edge);
   border-radius: var(--radius-row);
   background: var(--tint);
@@ -485,18 +534,31 @@
   color: var(--type-item-tone);
   user-select: text;
 }
-/* A plan reads as an answer in the chat does: MarkdownView's own type, no box. As in Orca's card (max-h-72, scrolled
-   inside), a long one keeps the title, its first lines and the answers in view together. */
-.fm-approval-plan {
+/* What the app says of the request: its own words, the reason, a path, a plan's file, a page. */
+.fm-approval-fact { margin: 0; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.fm-approval-fact b { color: var(--type-item-tone); font-weight: var(--font-weight-medium); }
+.fm-approval-fact code { font-family: var(--font-mono); }
+.fm-approval-fact a { color: inherit; text-decoration: underline; }
+/* A plan reads as an answer in the chat does: MarkdownView's own type, no box. */
+.fm-approval-plan { min-width: 0; overflow-wrap: anywhere; user-select: text; }
+.fm-approval-plan > :last-child { margin-block-end: 0; }
+/* The line for what should change: Fire's question field, as tall as its words, up to six lines (Orca's). The words stand
+   unseen behind the field in the same cell and give it its height, so nothing is measured while the user types. */
+.fm-approval-words { display: grid; min-width: 0; max-height: calc(6lh + var(--space-2) * 2 + var(--stroke) * 2); font: var(--type-item); }
+.fm-approval-words::after { content: attr(data-words) ' '; visibility: hidden; pointer-events: none; }
+.fm-approval-words::after,
+.fm-approval-words textarea {
+  grid-area: 1 / 1;
   min-width: 0;
-  max-height: calc(var(--space-8) * 9);
+  max-height: inherit;
   overflow: auto;
   scrollbar-width: thin;
-  padding-block-end: var(--space-2);
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
-  user-select: text;
 }
-.fm-approval-plan > :last-child { margin-block-end: 0; }
+.fm-approval-words textarea { resize: none; }
+.fm-question-field::placeholder { color: var(--type-item-secondary-tone); }
+.fm-approval-words textarea:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
 .fm-approval-note { margin: 0; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
 .fm-approval-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .fm-approval-button {
@@ -537,18 +599,19 @@
 .fm-transcript-action:disabled { opacity: var(--opacity-disabled); }
 .fm-transcript-action svg { width: var(--space-4); height: var(--space-4); }
 
-/* What an app says about all its questions stands above the first one: its line breaks are drawn. */
+/* A question's own line breaks are drawn. */
 .fm-question-card .fm-approval-title { white-space: pre-line; }
 .fm-question-steps {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--space-1);
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: var(--space-2) var(--space-3) 0;
 }
-.fm-question-body { display: grid; gap: var(--space-2); }
+.fm-question-steps > * { flex: none; }
 .fm-question-option,
-.fm-question-body input,
-.fm-question-body textarea {
+.fm-question-field,
+.fm-approval-words::after {
   border: var(--overlay-divider);
   background: var(--background);
   color: var(--text-primary);
@@ -564,6 +627,10 @@
 .fm-question-option small { color: var(--type-item-secondary-tone); }
 .fm-question-option:hover,
 .fm-question-option[aria-pressed='true'] { background: var(--accent-subtle); }
+/* The phone's step of the card's scale (the note at the card's head). */
+:root[data-phone] .fm-approval-title { font-size: var(--font-size-2xl); }
+:root[data-phone] :is(.fm-approval-text, .fm-approval-words, .fm-question-option, .fm-question-field) { font-size: var(--font-size-lg); }
+:root[data-phone] :is(.fm-approval-card, .fm-live-chat-dialog) :is(.fm-approval-button, .fm-approval-fact, .fm-approval-note, .fm-approval-detail, .fm-worker-approval-worker, .fm-question-option small) { font-size: var(--font-size-base); }
 /* unseen until the pointer is over its message; for a finger, where its tap still clicks (@elmo/ui/finger-hover.css) */
 .fm-rewind-action { display: flex; margin-inline-start: auto; opacity: var(--unseen-opacity, 0); pointer-events: var(--unseen-events, auto); }
 [data-rail-item]:hover .fm-rewind-action,

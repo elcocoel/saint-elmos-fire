@@ -21,8 +21,8 @@ from test_connections import FAKES, _new_chat, _program, _shipped, _until, _with
 SHIPPED = {"codex": "scratch_codex.py", "claude-code": "fake_claude.py"}
 
 
-def _talk(root: Path, home_id: str, script) -> None:
-    """Connect ``home_id`` to its fake, start a chat, and run ``script(chats, chat, homes)``."""
+def _talk(root: Path, home_id: str, script, **env: str) -> None:
+    """Connect ``home_id`` to its fake (with ``env``), start a chat, and run ``script(chats, chat, homes)``."""
     library = Library(root, shipped=_shipped(home_id, _program(root, home_id.split("-")[0], SHIPPED[home_id])))
     folder = root / "work"
     folder.mkdir()
@@ -33,7 +33,7 @@ def _talk(root: Path, home_id: str, script) -> None:
         try:
             assert library.connect(home_id)[0] == 200
             _with_env(root, home_id, HOME=str(root), CLAUDE_CONFIG_DIR=str(root / "profile"), CLAUDE_CODE_OAUTH_TOKEN="fixture",
-                      PYTHONPATH=str(FAKES))
+                      PYTHONPATH=str(FAKES), **env)
             await _until(lambda: homes.connected(home_id), 60, f"{home_id} connected")
             await script(HomesChat(object(), homes), await _new_chat(homes, home_id, folder), homes)
         finally:
@@ -134,6 +134,7 @@ def test_a_question_of_any_kind_becomes_the_same_card_and_its_answer_goes_back_i
     yes, number, text, many = card["body"]["questions"]
     assert [o["label"] for o in yes["options"]] == ["Yes", "No"] and "freeTextQuestionId" not in many
     assert number["freeTextInput"] == {"allowEmpty": False, "initialValue": "3"} and text["freeTextInput"]["allowEmpty"] is True
+    assert text["optional"] is True and not any("optional" in question for question in (yes, number, many)), "the card says Skip and means it"
     given = _given_answers(asked, [{"questionId": "yes", "optionIds": ["false"]}, {"questionId": "n", "optionIds": [], "other": "7"},
                                    {"questionId": "t", "optionIds": [], "other": ""}, {"questionId": "m", "optionIds": ["a", "b"]}])
     assert [given[k]["value"] for k in ("yes", "n", "m")] == [
@@ -151,7 +152,7 @@ def test_codex_shows_the_change_before_the_yes_and_after_it(root):  # noqa: F811
         asked = await _item(chats, chat, lambda b: b["kind"] == "approval", "the approval")
         change, = asked["body"]["changes"]
         assert change["path"].endswith("notes.md") and "+A line the agent asked about." in change["patch"]["head"]
-        assert asked["body"]["title"] == "Edit notes.md?" and not asked["body"]["detail"], "the change itself, no filler"
+        assert asked["body"]["title"] == "Change this file?" and not asked["body"]["detail"], "the change itself, no filler"
         page = await chats.history(chat)
         assert not any(i["body"]["kind"] == "diff" for i in page["items"]), "nothing is shown as changed before the yes"
         names = {i["body"].get("name") for i in page["items"] if i["body"]["kind"] == "tool-call"}
@@ -188,11 +189,46 @@ def test_claude_shows_its_whole_plan_before_the_yes(root):  # noqa: F811
         assert (await chats.send(chat, "plan")).ok
         asked = await _item(chats, chat, lambda b: b["kind"] == "approval", "the approval")
         plan = asked["body"]["subject"]
-        assert asked["body"]["title"] == "Finish planning?" and plan["kind"] == "plan"
+        assert asked["body"]["title"] == "Start this plan?" and plan["kind"] == "plan"
         assert plan["text"].startswith("# Count the notes\n") and plan["text"].endswith("their dates."), "the plan, whole"
         assert "Count the notes" not in json.dumps([i["body"] for i in (await chats.history(chat))["items"] if i["body"]["kind"] == "tool-call"])
+        assert [o["label"] for o in asked["body"]["options"]] == [
+            "Allow", "Allow for session", "Keep planning", "Deny and stop"]
         await chats.respond_approval(chat, asked["itemId"], asked["revision"], "allow")
         await _item(chats, chat, _said("started"), "the reply")
+
+    _talk(root, "claude-code", script)
+
+
+@pytest.mark.parametrize("words, told", [("Count the drafts too", " and said: Count the drafts too"), ("", ".")])
+def test_claude_hears_what_should_change_in_its_plan(root, words, told):  # noqa: F811
+    async def script(chats, chat, _homes):
+        assert (await chats.send(chat, "plan")).ok
+        asked = await _item(chats, chat, lambda b: b["kind"] == "approval", "the approval")
+        assert asked["body"]["declineFeedback"] is True
+        [no] = [o for o in asked["body"]["options"] if o.get("intent") == "reject_once"]
+        await chats.respond_approval(chat, asked["itemId"], asked["revision"], no["id"], words=words)
+        await _item(chats, chat, _said("still planning: The user asked you to keep planning" + told), "the reply")
+
+    _talk(root, "claude-code", script)
+
+
+@pytest.mark.parametrize("asks, words, told, tool", [
+    ("clean", "Move it to old", "left alone: The user said no: Move it to old", "Bash"),
+    ("clean", "", "left alone: The user said no.", None),
+    ("plan", "Count the drafts too", "still planning: The user asked you to keep planning and said: Count the drafts too", "ExitPlanMode")])
+def test_claude_hears_the_words_beside_a_no_and_the_chat_keeps_them(root, asks, words, told, tool):  # noqa: F811
+    async def script(chats, chat, _homes):
+        assert (await chats.send(chat, asks)).ok
+        asked = await _item(chats, chat, lambda b: b["kind"] == "approval", "the approval")
+        assert asked["body"]["declineFeedback"] is True
+        [no] = [o for o in asked["body"]["options"] if o.get("intent") == "reject_once"]
+        assert no["label"] == ("Keep planning" if asks == "plan" else "Deny")
+        await chats.respond_approval(chat, asked["itemId"], asked["revision"], no["id"], words=words)
+        await _item(chats, chat, _said(told), "the reply")
+        kept = [i["body"] for i in (await chats.history(chat))["items"] if i["body"]["kind"] == "approval"]
+        assert [(b["resolution"], b.get("toolName")) for b in kept] == (
+            [({"state": "resolved", "selectedOptionId": "deny", "feedback": words}, tool)] if words else [])
 
     _talk(root, "claude-code", script)
 

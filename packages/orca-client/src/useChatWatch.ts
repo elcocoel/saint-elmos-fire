@@ -76,7 +76,7 @@ export function useChatWatch(sessionId: string | null): WatchedChat {
     const source = openEventStream(`/api/chats/${encodeURIComponent(sessionId)}/watch`);
     source.onerror = () => {
       if (source.readyState === EventSource.CLOSED) {
-        error = 'This chat can not be watched right now.';
+        error = 'This chat isn’t live';
         commit();
       }
     };
@@ -113,7 +113,7 @@ export function useChatWatch(sessionId: string | null): WatchedChat {
           queue = queueOf(frame);
           break;
         case 'watch_error':
-          error = frame.error === undefined ? `${appNameOf(sessionId)} did not answer.` : frame.error;
+          error = frame.error === undefined ? `${appNameOf(sessionId)} didn’t answer` : frame.error;
           break;
         default:
           return;

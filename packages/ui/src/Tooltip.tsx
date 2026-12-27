@@ -2,8 +2,8 @@
 // overlay.css: the pop-overs' surface, ink, hairline and shadow, so every theme in light and dark), 240 px at most and two
 // lines, then an ellipsis. It shows after a short hover intent or at once on keyboard focus, grows out of the side that
 // faces its trigger (small scale + fade), and a neighbour reached while one is warm appears with no wait and no motion
-// (tooltip-timing.ts). It never takes the pointer, never covers its trigger, closes on Escape, press, scroll and when the
-// pointer is no longer over the trigger.
+// (tooltip-timing.ts). It never takes the pointer, never covers its trigger, closes on Escape, press, scroll, when the
+// pointer is no longer over the trigger and when the trigger leaves the screen under a pointer that rests.
 //
 //   <Tooltip label="Search" side="right"><button aria-label="Search">…</button></Tooltip>
 //
@@ -32,6 +32,7 @@ let current: Open | null = null
 let bubble: HTMLDivElement | null = null
 let textNode: HTMLSpanElement | null = null
 let listening = false
+let watching: IntersectionObserver | null = null
 
 const OPPOSITE: Record<TooltipSide, TooltipSide> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' }
 
@@ -88,13 +89,23 @@ export function placeTooltip(target: Element, side: TooltipSide): void {
     use === 'top' ? `${cx}px 100%` : use === 'bottom' ? `${cx}px 0` : use === 'left' ? `100% ${cy}px` : `0 ${cy}px`
 }
 
+/** The trigger leaves without the pointer moving (its chat changed, its list went away): the name goes with it. */
+function watchTrigger(open: Open) {
+  watching?.disconnect()
+  const Observer = open.target.ownerDocument.defaultView?.IntersectionObserver
+  watching = Observer ? new Observer((seen) => { if (current === open && !seen.at(-1)!.isIntersecting) hideNow() }) : null
+  watching?.observe(open.target)
+}
+
 function show(open: Open, instant: boolean) {
+  if (!open.target.isConnected) return hideNow() // gone during the hover intent
   const el = ensureBubble(open.target)
   current = open
   textNode!.textContent = open.label
   if (instant) el.dataset.instant = 'true'
   else delete el.dataset.instant
   placeTooltip(open.target, open.side)
+  watchTrigger(open)
   // a frame later, so the closed state is painted first and the open one has something to grow from
   if (instant) el.dataset.open = 'true'
   else open.target.ownerDocument.defaultView?.requestAnimationFrame(() => { if (current === open) el.dataset.open = 'true' })
@@ -113,6 +124,8 @@ function show(open: Open, instant: boolean) {
 function hide() {
   if (bubble) delete bubble.dataset.open
   restoreTitle()
+  watching?.disconnect()
+  watching = null
   current = null
 }
 

@@ -174,12 +174,7 @@ async def plans(play: Play, spec: dict) -> None:
         assert item["body"]["title"] == spec["title"] and "1. List the files in `notes`." in item["body"]["detail"], item["body"]
         assert item["body"]["detail"].endswith("- [ ] Write the number down") and "isProject" not in item["body"]["detail"]
         assert [option["label"] for option in item["body"]["options"]] == [spec[way]["name"] for way in ("approve", "change", "quit")]
-        await chats.respond_approval(chat, item["itemId"], item["revision"], way)
-        if words:
-            asked = await _item(chats, chat, _asked("pending"), "what should change")
-            [question] = asked["body"]["questions"]
-            assert question["question"] == spec["ask"]
-            await chats.respond_question(chat, asked["itemId"], asked["revision"], [{"questionId": question["id"], "optionIds": [], "other": words}])
+        await chats.respond_approval(chat, item["itemId"], item["revision"], way, words=words or "")
 
     async def stop():
         await waiting()
@@ -264,7 +259,7 @@ async def play_all(play: Play, offers: set) -> tuple[dict, list]:
                             and [call["state"] for call in calls] == ["completed"] * 2)
         helper = f"{play.app}~" + work[0]["chat"].removeprefix("ahp-session:/")
         words = json.dumps((await chats.history(helper, 0))["items"])
-        got["subagentChats"] = RISKY in words and "read-only" in (await chats.read_only_reason(helper) or "") and not (await chats.send(helper, "Hello")).ok
+        got["subagentChats"] = RISKY in words and "Read-only" in (await chats.read_only_reason(helper) or "") and not (await chats.send(helper, "Hello")).ok
         got["crew"] = helper in json.dumps((await chats.home_crews(play.app, max_age=0)).get(chat))
 
     if spec := acp_dialect.dialect_of(play.app).get("planApproval"):

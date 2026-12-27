@@ -128,7 +128,7 @@ test('audio replay: an unheard chat carries Fire\'s queued-audio mark (ship roun
   });
   const dots = (id: string) => renderer.root
     .findAll((n) => n.type === 'button' && n.props['data-session-id'] === id)
-    .flatMap((row) => row.findAll((n) => n.props.title === 'Audio queued — select to play'));
+    .flatMap((row) => row.findAll((n) => n.props.title === 'Reply waiting'));
   assert.ok(dots('claude_unheard').length >= 1);
   assert.equal(String(dots('claude_unheard')[0].props.className), 'fm-unheard');
   assert.equal(dots('opencode_heard').length, 0);

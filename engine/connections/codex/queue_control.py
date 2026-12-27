@@ -26,6 +26,7 @@ class QueueControl:
  async def steer(self,l,action,ahp_turn):
   try:
    end=time.monotonic()+90
+   if l.chat.id in self.b.app.holding:self.keep(l,action['id']);return self.publish(l)  # nothing to steer: it goes next
    while self.host.states[l.channel].get('activeTurn',{}).get('id')==ahp_turn and l.chat.id not in self.b.app.turn_ids:
     if time.monotonic()>end:raise RuntimeError('Codex has not started this turn.')
     await asyncio.sleep(.01)

@@ -9,7 +9,7 @@ import { toApp } from './app-box';
 
 /** A key in one of these belongs to a place that has the keyboard, which is not the message box. */
 const ELSEWHERE = new Set(['terminal', 'comment', 'explorer', 'editor', 'hud']);
-const LISTS = '.fm-chat-commands, .fm-file-mentions';
+const LISTS = '.fm-composer-menu';
 const FIELDS = 'textarea, input, [contenteditable]';
 const FIELD = '.se-composer-textarea';
 const TAP_MS = 450; // ui-gate-ok: how long a finger rests before it is no tap, not a drawn duration

@@ -20,6 +20,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any, Callable, Iterator
 
+from fire_engine.boxes.said import why
 from fire_engine import agent_pick
 from fire_engine import attachments as att
 from fire_engine import image_shrink
@@ -29,6 +30,7 @@ from fire_engine.homes.client import HomeWriteRefused, agent_request
 from fire_engine.orca_bots import place_bots
 from fire_engine.orca_rpc import OrcaRpc, OrcaUnavailable
 from fire_engine.visual_images import visual_page
+from saint_elmo_kit.approval_words import orca_words
 from fire_engine.home_sections import orca_rail_profile, ssh_port_scope
 from fire_engine.workspace_sidebar import WorkspaceSidebar, workspace_facts
 
@@ -198,6 +200,9 @@ def normalize_item(item: dict) -> dict:
     """ItemView. Tool output is never forwarded."""
     body = item.get("body") or {}
     kind = str(body.get("kind") or "unknown")
+    if kind == "approval":
+        body = orca_words(body)
+        item = {**item, "body": body}
     scope = item.get("turnScope") or {}
     view: dict[str, Any] = {
         "itemId": item.get("itemId"),
@@ -1630,7 +1635,7 @@ class OrcaChat:
                 return SendReceipt(ok=False, client_operation_id=coid, user_item_id="", error=str(exc), worded=True,
                                    to_message_box=True)
             except (terminal_agents.AgentGone, TimeoutError) as exc:
-                return SendReceipt(ok=False, client_operation_id=coid, user_item_id="", error=str(exc), worded=True)
+                return SendReceipt(ok=False, client_operation_id=coid, user_item_id="", error=why(exc, "Orca didn’t answer"), worded=True)
             except (OrcaUnavailable, OrcaCallError) as exc:
                 return SendReceipt(ok=False, client_operation_id=coid, user_item_id="", error=str(exc))
             return SendReceipt(ok=True, client_operation_id=coid, user_item_id="", error=None)
@@ -1874,9 +1879,10 @@ class OrcaChat:
         return _frame_result(frame)
 
     async def respond_approval(
-        self, session_id: str, item_id: str, expected_revision: int, option_id: str
+        self, session_id: str, item_id: str, expected_revision: int, option_id: str, *, words: str = ""
     ) -> dict:
-        fields = {"itemId": item_id, "expectedRevision": expected_revision, "optionId": option_id}
+        """``words``: what the user wants instead, only for a request that takes them (``declineFeedback``)."""
+        fields = {"itemId": item_id, "expectedRevision": expected_revision, "optionId": option_id, **({"feedback": words} if words else {})}
         _, frame = await self._mutate(
             "agentSession.respondToApproval", session_id, fields, APPROVAL_FINGERPRINT_METHOD, person=True
         )

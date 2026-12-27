@@ -72,7 +72,7 @@
     "empty": "No subagents found.",
     "noMatches": "No matching subagents.",
     "loading": "Loading subagents…",
-    "unavailable": "Grok Build could not load subagents.",
+    "unavailable": "Didn’t load",
     "previewEmpty": "No subagent details.",
     "actionFailed": "Grok Build could not load this subagent."
   },

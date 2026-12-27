@@ -116,8 +116,8 @@ test('the engine call: POST …/attachments/convert with the path and name; its 
   assert.equal(calls[0]!.url, `/api/chats/${CHAT}/attachments/convert`);
   assert.equal(calls[0]!.init.method, 'POST');
   assert.deepEqual(JSON.parse(String(calls[0]!.init.body)), { path: HEIC.path, name: HEIC.name });
-  const refused = (async () => new Response(JSON.stringify({ ok: false, error: 'That file is no longer in this chat\'s attachments. Attach it again.' }), { status: 404 })) as unknown as typeof fetch;
-  await assert.rejects(requestConversion(CHAT, HEIC, undefined, refused), /no longer in this chat's attachments/);
+  const refused = (async () => new Response(JSON.stringify({ ok: false, error: 'Attach it again' }), { status: 404 })) as unknown as typeof fetch;
+  await assert.rejects(requestConversion(CHAT, HEIC, undefined, refused), /Attach it again/);
 });
 
 test('the card stays though the offer comes a render before Fire\'s draft holds the file; a send takes it away', async () => {

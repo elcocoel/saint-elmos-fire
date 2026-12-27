@@ -39,7 +39,7 @@ function HostDialog({ row, windows, close, apply }: {
   function save() {
     if (!row.editable) return;
     const parsed = inspectSshHostDraft(draft, row.configAlias);
-    if (!parsed) { setIssue('Enter an SSH host and a port from 1 to 65535.'); return; }
+    if (!parsed) { setIssue('Enter a host, and a port up to 65535'); return; }
     if (!apply(parsed)) setIssue('The host changed. Open it again.');
   }
   const input = (field: (typeof textFields)[number]) => <SettingsFormField key={field.id} label={field.id === 'host' ? 'Host or alias *' : field.label}
@@ -50,7 +50,7 @@ function HostDialog({ row, windows, close, apply }: {
       onChange={event => { setDraft({ ...draft, [field.id]: event.target.value }); setIssue(''); }} />
   </SettingsFormField>;
   return <SettingsDialog title={row.editable ? 'Edit SSH host' : 'SSH host'} icon={<TerminalWindow aria-hidden />} hold={dirty} onClose={close}>
-    {row.editable && <SettingsNote>Changes apply on next connect.</SettingsNote>}
+    {row.editable && <SettingsNote>Used from the next connection</SettingsNote>}
     <SettingsForm columns submit={row.editable && 'Save Changes'} cancel={row.editable ? 'Cancel' : 'Close'} onCancel={close} onSubmit={save}>
       {textFields.slice(0, 5).map(input)}
       <SettingsFold data-wide="" label="Advanced" open={advanced} onToggle={setAdvanced}>

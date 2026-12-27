@@ -78,12 +78,12 @@ from fire_engine.store_watch import file_changes
 NOT_FOUND = "File not found: {path}"                       # Orca: components.native-chat.fileLinks.notFound
 UNRESOLVED = "Couldn't resolve {path} in this workspace"   # Orca: components.native-chat.fileLinks.unresolved
 NOT_NAMED = "That file isn't one this chat names."
-NOT_IN_WORKSPACE = "Only a file in this chat's workspace opens in Orca."
+NOT_IN_WORKSPACE = "Only this workspace’s files open in Orca"
 NOT_ORCAS = "Only Orca's own chats open their files in Orca."
 TOO_LARGE = "File too large to open"                       # Orca: EditorFileLoadErrorView, file_too_large
-ELSEWHERE = "That file is on another computer, and this chat's project isn't. Fire doesn't open it."
-NOT_A_FILE = "That's a folder, not a file."
-NOT_REGULAR = "That isn't a regular file (a device or a pipe), so Fire doesn't open it."
+ELSEWHERE = "It’s on another computer"
+NOT_A_FILE = "This is a folder"
+NOT_REGULAR = "This isn’t a normal file"
 OPEN_TIMEOUT_S = 10.0
 HOWS = ("orca", "default", "reveal")
 #: Orca's largest paged read (runtime-paged-file-read.ts:33-35) and its chunk (files.readChunk's 512 KiB cap).
@@ -330,7 +330,7 @@ def mount(app: FastAPI, lane: ChatLane, named: NamedPaths, refused: Callable[[st
         except NotARegularFile:
             return _error(NOT_REGULAR, 400)
         except OrcaUnavailable as exc:
-            return _error("The workspace is unavailable." if workspace else str(exc), 502)
+            return _error("This workspace is gone" if workspace else str(exc), 502)
         except OrcaCallError as exc:
             message = str(exc).lower()
             if found.worktree:
@@ -338,7 +338,7 @@ def mount(app: FastAPI, lane: ChatLane, named: NamedPaths, refused: Callable[[st
                     return _error(NOT_FOUND.format(path=found.path), 404)
                 if "not a regular file" in message:
                     return _error(NOT_REGULAR, 400)
-                return _error("Orca could not read this file." if workspace else str(exc), 422)
+                return _error("Orca couldn’t read it" if workspace else str(exc), 422)
             return _error(str(exc), 404 if not os.path.exists(found.path) else 422)
         except FileNotFoundError:
             return _error(NOT_FOUND.format(path=found.path), 404)
@@ -484,9 +484,9 @@ def mount(app: FastAPI, lane: ChatLane, named: NamedPaths, refused: Callable[[st
             if data is None:
                 data = await file_read(found, start, end - start + 1, info.get("snapshot")) if size else b""
         except OrcaUnavailable as exc:
-            return _error("The workspace is unavailable." if workspace else str(exc), 502)
+            return _error("This workspace is gone" if workspace else str(exc), 502)
         except OrcaCallError as exc:
-            return _error("Orca could not read this file." if workspace else str(exc), 422)
+            return _error("Orca couldn’t read it" if workspace else str(exc), 422)
         except FileNotFoundError:
             return _error(NOT_FOUND.format(path=found.path), 404)
         except OSError as exc:
@@ -595,7 +595,7 @@ def mount(app: FastAPI, lane: ChatLane, named: NamedPaths, refused: Callable[[st
                             rows = page if isinstance(page, list) else page["entries"]
                             remaining_entries -= len(rows)
                             if remaining_entries < 0:
-                                return _error("This folder contains too many items to download.", 413)
+                                return _error("Too many files to download", 413)
                             for entry in rows:
                                 name = entry["name"]
                                 if not file_discovery.safe_relative(name) or "/" in name or "\\" in name or entry.get("isSymlink"):
@@ -609,16 +609,16 @@ def mount(app: FastAPI, lane: ChatLane, named: NamedPaths, refused: Callable[[st
                                 size = info["size"]
                                 remaining_bytes -= size
                                 if remaining_bytes < 0:
-                                    return _error("This folder is too large to download.", 413)
+                                    return _error("Too large to download", 413)
                                 archive.writestr(child_member, await file_read(found, 0, size))
                             if isinstance(page, list) or not page["hasMore"] or not rows:
                                 break
                             cursor = {key: rows[-1][key] for key in ("name", "isDirectory")}
                             if after == cursor:
-                                return _error("This folder changed while Fire was preparing it.", 409)
+                                return _error("The folder changed. Try again", 409)
                             after = cursor
             except (OrcaUnavailable, OrcaCallError, KeyError, ValueError, TypeError):
-                return _error("Orca could not prepare this folder for download.", 422)
+                return _error("Download didn’t start", 422)
             return Response(buffer.getvalue(), media_type="application/zip", headers={
                 **RAW_HEADERS, "Content-Disposition": f"attachment; filename*=UTF-8''{quote(folder, safe='')}.zip",
             })
@@ -646,15 +646,15 @@ def mount(app: FastAPI, lane: ChatLane, named: NamedPaths, refused: Callable[[st
                 host = (worktree.get("identity") or {}).get("executionHostId") or worktree.get("hostId")
                 root = worktree["path"]
                 if host != "local" or not os.path.isabs(root):
-                    return _error("This workspace is on another host.", 409)
+                    return _error("It’s on another computer", 409)
                 target_path = os.path.join(root, path) if path else root
                 if not _inside(os.path.realpath(target_path), os.path.realpath(root)) or not os.path.exists(target_path):
-                    return _error("The file is unavailable.", 404)
+                    return _error("This file is gone", 404)
                 reveal = how == "reveal" or await asyncio.to_thread(inspect_linked_file, target_path) != "open"
                 status = await open_command("-R", target_path) if reveal else await open_command(target_path)
-                return {"ok": True} if status == 0 else _error("The file manager could not open this item.", 422)
+                return {"ok": True} if status == 0 else _error("It didn’t open", 422)
             except (OrcaUnavailable, OrcaCallError, OSError, KeyError, TypeError, ValueError):
-                return _error("The file manager could not open this item.", 422)
+                return _error("It didn’t open", 422)
 
     # Door-neutral reads (one viewer for every door): not keyed to a chat. The guard covers the access.
     @app.get("/api/files/stat")

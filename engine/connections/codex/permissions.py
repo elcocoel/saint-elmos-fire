@@ -129,6 +129,14 @@ def _own(cfg: dict | None) -> tuple[str | None, list[str], bool]:
     return cfg.get('sandbox_mode'), [str(r) for r in roots if isinstance(r, str)], bool(network)
 
 
+def _closed(cfg: dict | None, name: str) -> bool:
+    """Whether the user's config closes one of the two folders workspace-write opens by itself (``exclude_slash_tmp``: /tmp;
+    ``exclude_tmpdir_env_var``: the temp folder). Codex takes a policy that leaves one out as open, so both are always said."""
+    cfg = cfg or {}
+    ww = cfg.get('sandbox_workspace_write') if isinstance(cfg.get('sandbox_workspace_write'), dict) else {}
+    return ww.get(name, cfg.get('sandbox_workspace_write.' + name)) is True
+
+
 def _roots(writable) -> list[str]:
     return list(dict.fromkeys(str(Path(p).resolve()) for p in writable or [] if p))
 
@@ -176,7 +184,7 @@ def sandbox_policy(mode: str | None, writable, own: dict | None = None) -> dict 
         return {'type': 'readOnly', 'networkAccess': False}
     if sandbox == 'workspace-write':
         return {'type': 'workspaceWrite', 'writableRoots': roots, 'networkAccess': bool(network),
-                'excludeSlashTmp': False, 'excludeTmpdirEnvVar': False}
+                'excludeSlashTmp': _closed(own, 'exclude_slash_tmp'), 'excludeTmpdirEnvVar': _closed(own, 'exclude_tmpdir_env_var')}
     return None
 
 

@@ -82,9 +82,9 @@ function yamlTheme(contents: string) {
 }
 
 export function parseTerminalImport(contents: string, filename: string, format: TerminalImportFormat): TerminalImport {
-  if (new TextEncoder().encode(contents).length > terminalImportLimit) throw new Error('File exceeds 128 KB.');
+  if (new TextEncoder().encode(contents).length > terminalImportLimit) throw new Error('File up to 128 KB');
   const result = format === 'kitty' || format === 'ghostty' ? configTheme(contents, format) : yamlTheme(contents);
-  if (!Object.keys(result.colors).length && !Object.keys(result.settings).length) throw new Error('No supported settings found.');
+  if (!Object.keys(result.colors).length && !Object.keys(result.settings).length) throw new Error('Nothing to import');
   const title = 'title' in result && typeof result.title === 'string' ? result.title : '';
   return { label: (title.trim() || filename.replace(/\.(yaml|yml|conf)$/i, '') || 'Imported theme').slice(0, 100),
     colors: result.colors, settings: result.settings };

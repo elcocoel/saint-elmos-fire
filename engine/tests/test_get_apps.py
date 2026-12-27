@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from connections.pi import pi_schema
+from fire_engine.boxes.said import Dropped, InTheWay, WrongFile
 from fire_engine import connection_setup, needed, platform_data, release_app, setup_command
 from fire_engine import connections as lib
 from fire_engine.connection_setup import ConnectionSetup
@@ -76,7 +77,7 @@ def test_a_windows_release_is_a_zip_with_a_folder(tmp_path, monkeypatch):
     ("another address", {"url": "https://example.invalid/app-arm64.tar.gz"})])
 def test_nothing_is_placed_that_was_not_checked(tmp_path, monkeypatch, why, given):
     release(monkeypatch, "app-arm64.tar.gz", tarball(("app", b"x")), **given)
-    with pytest.raises(RuntimeError):
+    with pytest.raises((RuntimeError, Dropped, WrongFile)):
         release_app.install(CELL, tmp_path)
     assert not (tmp_path / ".local/bin/app").exists(), why
 
@@ -86,7 +87,7 @@ def test_another_program_of_that_name_stays(tmp_path, monkeypatch):
     other = tmp_path / ".local/bin/app"
     other.parent.mkdir(parents=True)
     other.write_bytes(b"another maker's")
-    with pytest.raises(RuntimeError, match="Another program is already at"):
+    with pytest.raises(InTheWay, match="Another program is already at"):
         release_app.install(CELL, tmp_path)
     assert other.read_bytes() == b"another maker's" and not asked
 
@@ -94,7 +95,7 @@ def test_another_program_of_that_name_stays(tmp_path, monkeypatch):
 @pytest.mark.parametrize("body", [tarball(("other", b"x")), b"not an archive"])
 def test_a_download_without_the_program_leaves_nothing(tmp_path, monkeypatch, body):
     release(monkeypatch, "app-arm64.tar.gz", body)
-    with pytest.raises(RuntimeError, match="download"):
+    with pytest.raises((RuntimeError, WrongFile), match="download"):
         release_app.install(CELL, tmp_path)
     assert list((tmp_path / ".local/bin").iterdir()) == []
 
@@ -249,7 +250,7 @@ def test_an_installer_of_four_minutes_ends_without_asking_to_install_again(setup
         assert setup.next_check["pi"] - now[0] <= 20
         now[0] += 121  # it never showed up
         setup.tick()
-        assert setup.pending["pi"] == ("retry-install", "The installer didn’t finish.")
+        assert setup.pending["pi"] == ("retry-install", "Pi’s installer stopped")
         await asyncio.gather(*setup.jobs.values())
     asyncio.run(check())
 
@@ -274,21 +275,21 @@ def test_pi_next_step_and_its_button(setup, tmp_path, monkeypatch):
         monkeypatch.setattr(lib.desktop, "registered_app", lambda name: tmp_path)
         setup.pending.clear()
         await setup.connect("pi")
-        assert row()["action"] == "sign-in" and row()["reason"] == "Type /login in Pi and choose a provider."
+        assert row()["action"] == "sign-in" and row()["reason"] == "Type /login in Pi"
         monkeypatch.setattr(setup, "listing", lambda: asyncio.sleep(0, [row()]))
         status, _ = await setup.act("pi", "sign-in")
         assert status == 200 and opened == [([program], "pi")]
-        assert row()["reason"] == "Type /login in Pi and choose a provider."  # still what to do, in the open terminal
+        assert row()["reason"] == "Type /login in Pi"  # still what to do, in the open terminal
         await setup.close()
     asyncio.run(check())
 
 
 def test_the_setup_command_says_how_pi_signs_in(capsys):
     state = {"app": {"name": "Pi"}, "connection": {"state": "step", "action": "sign-in", "command": "pi",
-                                                   "how": "Type /login in Pi and choose a provider."}}
+                                                   "how": "Type /login in Pi"}}
     assert setup_command.step(state, "pi", "light") == setup_command.STOPPED
     said = capsys.readouterr().out
-    assert "Run this in a terminal: pi\nType /login in Pi and choose a provider.\n" in said
+    assert "Run this in a terminal: pi\nType /login in Pi\n" in said
 
 
 @pytest.mark.parametrize("launcher", ["pi", "pi.cmd"])

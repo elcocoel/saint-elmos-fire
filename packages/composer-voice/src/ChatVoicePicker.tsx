@@ -68,7 +68,7 @@ export const VOICE_PICKER_COPY = {
   verifying: (box: string) => `${box} · checking`,
   settingUp: (box: string) => `${box} · setting up`,
   failed: (box: string, error: string) => `${box} · download failed: ${error.replace(/\.$/, '')}`,
-  cantSpeak: (box: string) => `${box} · not ready on this machine`,
+  cantSpeak: (box: string) => `${box} · not ready here`,
   meanwhile: (voice: string, engine: string) => `Meanwhile: ${voice} (${engine})`,
   nobody: 'Meanwhile: no voice',
   noVoice: 'No voice yet',

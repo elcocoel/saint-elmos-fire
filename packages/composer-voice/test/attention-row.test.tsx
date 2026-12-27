@@ -53,7 +53,7 @@ test('a chat of an app that is not connected: no red line, also as the app comes
   assert.match(shown(r), /Mango refused this\./);
   act(() => r.update(row('no Orca chat mango~s-2')));
   await settle();
-  assert.match(shown(r), /That chat is no longer in Mango\./, 'its app is connected and does not list it: said in words, no id');
+  assert.match(shown(r), /This chat is gone from Mango/, 'its app is connected and does not list it: said in words, no id');
   act(() => r.unmount());
 });
 

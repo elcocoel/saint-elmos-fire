@@ -120,7 +120,7 @@ try {
   }
 
   // The old app is back after an update that didn't go through: the window says so until the user closes it.
-  const failure = { error: 'The update didn’t go through. Fire is as it was.', errorDetails: 'App update: Putting the old app back\nFire 0.2.11 with release 0.2.109' };
+  const failure = { error: 'The update didn’t go through', errorDetails: 'App update: Putting the old app back\nFire 0.2.11 with release 0.2.109' };
   for (const mode of ['light', 'dark']) for (const width of [1280, 390]) {
     const tag = `failed-${mode}-${width}`;
     const { context, page, errors } = await open(browser, { mode, width, status: { frame: true, failed: failure } });
@@ -152,6 +152,31 @@ try {
     await context.close();
   }
 
+  // The chat's own line at the same foot (its app isn't connected): the notice stands above it while it is there, as above
+  // the composer, and neither covers the other. At a start and in an open window.
+  {
+    const tag = 'failed-beside-a-line';
+    const { context, page, errors } = await open(browser, { status: { frame: true, failed: failure } });
+    const notice = page.locator('.fm-lifecycle-toast', { hasText: failure.error }), line = page.locator('.fm-attention-line');
+    await notice.waitFor();
+    await page.route('**/api/chats/select', (route) => route.fulfill({ status: 503, json: { error: 'Echo isn’t connected. Press its icon' } }));
+    const apart = async () => { const [a, b] = [await notice.boundingBox(), await line.boundingBox()]; return !!a && !!b && a.y + a.height <= b.y; };
+    const soon = async (test) => { for (let i = 0; i < 20 && !await test(); i++) await page.waitForTimeout(100); return test(); };
+    await page.getByText('Say hello to Echo').first().click();
+    await line.waitFor();
+    check(`${tag}: above it as it comes`, await soon(apart));
+    await page.reload();
+    await Promise.all([notice.waitFor(), line.waitFor()]);
+    check(`${tag}: above it at a start`, await soon(apart), JSON.stringify([await notice.boundingBox(), await line.boundingBox()]));
+    await around(page, notice, tag, 60);
+    const high = (await notice.boundingBox()).y;
+    await line.getByRole('button', { name: /close|dismiss/i }).click();
+    await line.waitFor({ state: 'detached' });
+    check(`${tag}: and back down when it goes`, await soon(async () => (await notice.boundingBox()).y > high));
+    check(`${tag}: no page error`, errors.length === 0, errors.join(' | '));
+    await context.close();
+  }
+
   // Check has the app look, and the rail's link hears what it found without a new page.
   {
     const { context, page } = await open(browser, { finds: { restart: true } });
@@ -173,13 +198,13 @@ try {
     const { panel, row } = await settings(page);
     const before = await page.evaluate(() => window.__sent.filter(({ type }) => type === 'update.install').length);
     await press(page, row, 'Check for updates');
-    await panel.getByText('Update unavailable.').waitFor();
+    await panel.getByText('Update didn’t work').waitFor();
     check('offline: Check asks the app for nothing', await page.evaluate(() => window.__sent.filter(({ type }) => type === 'update.install').length) === before);
     check('offline: the row does not say it is the newest', !(await row.innerText()).includes('Up to date'));
     world.online = true;
     await press(page, row, 'Check for updates');
     await row.getByText('Ready to restart').waitFor();
-    check('back online: Check finds it', await panel.getByText('Update unavailable.').count() === 0);
+    check('back online: Check finds it', await panel.getByText('Update didn’t work').count() === 0);
     await context.close();
   }
 

@@ -2,18 +2,18 @@
 // The splash's words when a launch stops: what happened, then what to do. The raw error goes to the log and behind Copy
 // details, never on the screen. The sentences are the engine's own (engine/fire_engine/boxes/said.py at_launch), and the
 // Mac's (apps/mac/Sources/EngineHost.swift); engine/tests/test_setup_stopped.py compares them.
-const NO_ROOM = 'This computer ran out of room for Fire. Free up some space, then press Try again.';
-const CANT_WRITE = 'Fire isn’t allowed to save files in its folder on this computer. Check the folder’s permissions, then press Try again.';
-const UNREACHED = 'Fire can’t reach the internet. Check your connection, then press Try again.';
-const SILENT = 'The download stopped because nothing arrived for a while. Check your connection, then press Try again.';
-const DROPPED = 'The connection dropped before the download was done. Check your connection, then press Try again.';
-const CLOCK = 'This computer’s date is wrong, so the download can’t be verified. Set the date, then press Try again.';
-const WATCHED = 'Fire can’t make a safe connection to {host}, so it stopped the download. Try another network, then press Try again.';
-const REFUSED = '{host} refused the download, or this network blocks it. Try another network, then press Try again.';
-const BUSY = '{host} can’t send the download right now. Wait a few minutes, then press Try again.';
-const DAMAGED = 'Fire’s own files are damaged or incomplete. Download Fire again and install it over this one.';
-const SETUP = 'Setting up stopped, and Fire doesn’t recognise why. Press Try again, or copy the details and ask your AI.';
-const FAILED = 'Fire didn’t start, and it doesn’t recognise why. Press Try again, or copy the details and ask your AI.';
+const NO_ROOM = 'Disk full. Free up space';
+const CANT_WRITE = 'Can’t save. Check Fire’s folder';
+const UNREACHED = 'No internet';
+const SILENT = 'Download stalled';
+const DROPPED = 'Connection lost';
+const CLOCK = 'Set this computer’s date';
+const WATCHED = 'Not secure. Try another network';
+const REFUSED = 'Refused. Try another network';
+const BUSY = 'Server busy. Try again later';
+const DAMAGED = 'Fire is damaged. Install it again';
+const SETUP = 'Setup stopped. Ask your AI why';
+const FAILED = 'Fire didn’t start. Ask your AI why';
 // In order: the first that fits. uv's own last words, Node's codes, and payload.cjs's.
 const WORDS = [
   [/no space left|disk is full|not enough space|os error (?:28|112)\b|quota exceeded|\b(?:ENOSPC|EDQUOT)\b/i, NO_ROOM],
@@ -39,7 +39,7 @@ function why(error, otherwise) {
   return line.replace(/^\{host\}/, host || 'The server').replace('{host}', host || 'the server');
 }
 /** While the shell still tries by itself there is nothing to press: what happened, and that it goes on. */
-const meanwhile = line => line.split('. ')[0] + '. Trying again in a moment.';
+const meanwhile = line => line.split('. ')[0] + '. Trying again…';
 
 // What Copy details puts on the clipboard: the sentence, the log's last lines, then this Fire and its system. As
 // said.py's clean(): the home folder is ~, and no key or signed address is in it.
@@ -57,8 +57,19 @@ function clean(text, home) {
   text = text.replace(/(?:\b[a-z]:(?:\\+|\/)users(?:\\+|\/)|\/users\/|\/home\/)(?!shared\b)[^\\/\s'":;,)]+/gi, '~');
   return KEYS.reduce((said, [mark, instead]) => said.replace(mark, instead), text);
 }
-const LAST_LINES = 40;
+const LAST_LINES = 40, LAST_SAID = 12;
+/** What another program said, for the log: its last lines, where the reason is, each once (a broken .rpm says six lines
+ *  4,000 times before it). A line a download kept writing over is only what it ended on. */
+const ending = text => [...new Set(String(text ?? '').replace(/\r+\n/g, '\n').replace(/[^\n]*\r/g, '').trim().split('\n').reverse())]
+  .slice(0, LAST_SAID).reverse().join('\n').slice(-2000).trim();
 const details = (line, log, about, home) =>
   [line, clean([...log.trimEnd().split('\n').slice(-LAST_LINES), about].join('\n').trim(), home)].join('\n\n');
-module.exports = {why, meanwhile, clean, details, NO_ROOM, CANT_WRITE, UNREACHED, SILENT, DROPPED, CLOCK, WATCHED, REFUSED, BUSY,
+const UPDATE = 'App update: ', STOPPED = 'The update didn’t go through';
+/** The log's lines about the last app update (main.cjs engineLog), without the engine's own in between: from the end of the
+ *  one before it that didn't go through. */
+function updateLines(log) {
+  const entries = log.match(/^\d{4}-\S+Z App update: .*(?:\r?\n {2}.*)*/gm) || [];
+  return entries.slice(entries.slice(0, -1).findLastIndex(entry => entry.includes(STOPPED)) + 1).join('\n');
+}
+module.exports = {why, meanwhile, clean, details, ending, updateLines, UPDATE, NO_ROOM, CANT_WRITE, UNREACHED, SILENT, DROPPED, CLOCK, WATCHED, REFUSED, BUSY,
   DAMAGED, SETUP, FAILED};

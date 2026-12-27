@@ -107,7 +107,7 @@ export function composerListKey(event: ListKeyEvent): boolean {
   if (!field || event.defaultPrevented || field.disabled || field.readOnly) return false;
   if (key !== 'Tab' && !(key === 'Enter' && shiftKey)) return false;
   if (event.altKey || event.metaKey || event.ctrlKey || event.isComposing) return false;
-  // The @ files list is open (FileMentions points the field at it): its keys are its own, as Orca's open picker's.
+  // A list is open over the box (ComposerMenu points the field at it): its keys are its own, as Orca's open picker's.
   if (field.hasAttribute('aria-controls')) return false;
   const edit = markdownKeyEdit(field.value, field.selectionStart, field.selectionEnd, key, shiftKey);
   if (!edit) return false;

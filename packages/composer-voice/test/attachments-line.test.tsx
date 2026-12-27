@@ -89,7 +89,7 @@ for (const [when, step] of [['before anything got through', 'start'], ['in the m
 }
 
 test('the engine started again and no longer holds the upload, or its answer broke off: the photo starts over', async () => {
-  for (const answer of [() => refused(404, 'Attachment upload was not found'), () => new Response('{"ok":tr', { status: 200 }), () => refused(502, 'Orca did not answer.')]) {
+  for (const answer of [() => refused(404, 'Attachment upload was not found'), () => new Response('{"ok":tr', { status: 200 }), () => refused(502, 'Orca didn’t answer')]) {
     clearNativeChatPendingAttachmentsForTests();
     wrong = (step) => (step === 'commit' ? answer() : undefined);
     const { draft, said } = attach();

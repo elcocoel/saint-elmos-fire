@@ -321,7 +321,7 @@ def mount(app, *, lane, speech_log, chat_voices, resources, history: ChatHistory
         # costs no reply its Replay.
         voice = current_voice(session_id)
         if voice == "":  # none in the chat's language (fire_engine/chat_speech.py)
-            return JSONResponse({"error": "Fire has no voice for this chat's language yet."}, status_code=404)
+            return JSONResponse({"error": "No voice for this language yet"}, status_code=404)
         if not installed(voice):
             voice = chat_voices.effective(session_id)
         from fire_engine.speech_renders import renders_for

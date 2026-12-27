@@ -301,7 +301,7 @@ final class BoxTests: XCTestCase {
                                   "choices": all.map { ["id": $0.0, "name": $0.1, "mode": $0.0, "chosen": $0.0 == permission, "on": true] }]
         }
         if aside {
-            body["aside"] = ["speaker": ["name": "Mute the spoken reply", "on": true, "pressed": false],
+            body["aside"] = ["speaker": ["name": "Mute replies", "on": true, "pressed": false],
                              "settings": ["name": "Open voice settings", "on": true, "pressed": false],
                              "id": ["name": "Turn Voice ID on", "on": false, "pressed": false]]
         }
@@ -329,7 +329,7 @@ final class BoxTests: XCTestCase {
             }
             let three = try ["box.speaker", "box.settings", "box.id"].map(at), orb = try at("box.orb"), field = try at("box.field")
             let named = ["box.speaker", "box.settings", "box.id"].compactMap { id in all(dock).first { $0.accessibilityIdentifier == id }?.accessibilityLabel }
-            XCTAssertEqual(named, ["Mute the spoken reply", "Open voice settings", "Turn Voice ID on"], "\(width)")
+            XCTAssertEqual(named, ["Mute replies", "Open voice settings", "Turn Voice ID on"], "\(width)")
             for (i, one) in three.enumerated() {
                 XCTAssertEqual(one.width, width > 480 ? 44 : 39, "\(width): a finger's width, less at the wheel's side on a phone")
                 XCTAssertGreaterThanOrEqual(one.height, 40, "\(width): a third of the box")

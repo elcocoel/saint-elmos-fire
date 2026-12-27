@@ -284,8 +284,8 @@ def test_what_cannot_be_used_is_said_plainly_and_nothing_is_written(folders, tmp
         for data, fields, status, line in (
             (b"not audio", {}, 400, own_voices.UNUSABLE), (b"", {}, 400, own_voices.UNUSABLE),
             (b"\0\0\0\x20ftypM4A " + bytes(4000), {}, 400, own_voices.UNUSABLE), (tone(5.9), {}, 400, own_voices.TOO_SHORT),
-            (tone(301, rate=8000), {}, 400, own_voices.TOO_LONG), (tone(), {"name": " "}, 400, "Give the voice a name of at most 60 characters."),
-            (tone(), {"language": "xx"}, 400, "Choose the voice's language."),
+            (tone(301, rate=8000), {}, 400, own_voices.TOO_LONG), (tone(), {"name": " "}, 400, "Name it, up to 60 characters"),
+            (tone(), {"language": "xx"}, 400, "Choose a language"),
         ):
             answer = put(client, data, **fields)
             assert (answer.status_code, answer.json()) == (status, {"ok": False, "error": line})
@@ -298,7 +298,7 @@ def test_a_voice_never_takes_the_place_of_another(folders):
     (own / "By hand.wav").write_bytes(b"RIFF")
     kept = tree(own)
     for name in ("Anna", "ANNA", "by hand", "Opa", "en-ada", cb.our_voices()["en-ada"]["label"]):
-        with pytest.raises(own_voices.Refused, match="already a voice"):
+        with pytest.raises(own_voices.Refused, match="already exists"):
             own_voices.add(tone(9), name, "en")
     assert tree(own) == kept
 
@@ -312,7 +312,7 @@ def test_a_list_the_user_wrote_is_kept_and_one_that_cant_be_read_is_never_writte
     assert json.loads(roster.read_text()) == {"default": "Nils", "voices": {"Nils": {"label": "Nils Ø"}, "Anna": {"label": "Anna", "language": "sv"}}}
     for broken in (b"{ my notes", b"[]", b'{"voices": []}'):
         roster.write_bytes(broken)
-        with pytest.raises(own_voices.Refused, match="can't be read"):
+        with pytest.raises(own_voices.Refused, match="can’t be read"):
             own_voices.add(tone(), "Bo", "sv")
         assert roster.read_bytes() == broken and not (own / "Bo.wav").exists()
 

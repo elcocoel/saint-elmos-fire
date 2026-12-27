@@ -26,7 +26,7 @@
   "states": {
     "empty": "No agents available.",
     "noMatches": "No matching agents.",
-    "unavailable": "Gemini CLI could not load agents.",
+    "unavailable": "Didn’t load",
     "loading": "Loading agents…",
     "previewEmpty": "No agent description is available.",
     "actionFailed": "Gemini CLI could not complete the action."

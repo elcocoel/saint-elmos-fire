@@ -261,7 +261,7 @@ try {
   await waitFor(() => b.sockets.find((u) => u.includes(`conversation_id=${OC}`)), 8000);
   // A11 starts a spoken reply on this shared chat. Keep B's speech muted so
   // its silent fake mic can measure the handoff without triggering barge-in.
-  await b.page.getByRole('button', { name: 'Mute the spoken reply' }).click();
+  await b.page.getByRole('button', { name: 'Mute replies' }).click();
   await waitFor(async () => (await lease(B)).door === DOOR_B, 5000);
   check('window: the lease follows the focused window to door B', (await lease(A)).door === DOOR_B);
   [am, bm] = await counts(a, b);

@@ -26,6 +26,7 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 
 from voice.approval_language import APPROVAL_UTTERANCES, DENIAL_UTTERANCES
+from fire_engine.boxes.said import why
 
 logger = logging.getLogger(__name__)
 
@@ -114,19 +115,19 @@ async def consume_spoken_close(lane, text: str) -> dict | None:
     title = pending["title"]
     choice = close_choice(text)
     if choice is None:
-        return _notice(f"Say yes to stop and close {title}, or no to keep it.", delivered=False, reason="Question open")
+        return _notice(f"Stop and close {title}? Say yes or no", delivered=False, reason="Question open")
     if choice == "keep":
         ask.answer("kept")
         logger.info("close ask: kept %s running (spoken)", pending["sessionId"])
-        return _notice(f"Kept {title} running.", delivered=True)
+        return _notice(f"{title} stays open", delivered=True)
     try:
         await lane.close_chat(pending["sessionId"], stop=True)
     except Exception as exc:  # Orca unreachable, or the chat went meanwhile: say so; the question stays open
         logger.warning("close ask: the spoken close of %s failed: %s", pending["sessionId"], exc)
-        return _notice(f"{title} was not closed: {exc}", level="error", delivered=False)
+        return _notice(why(exc, "Couldn’t close the chat"), level="error", delivered=False)
     ask.answer("closed")
     logger.info("close ask: stopped and closed %s (spoken)", pending["sessionId"])
-    return _notice(f"Stopped and closed {title}.", delivered=True)
+    return _notice(f"{title} is closed", delivered=True)
 
 
 def mount(app, lane, *, door="fire") -> None:

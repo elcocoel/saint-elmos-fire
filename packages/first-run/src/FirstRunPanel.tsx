@@ -12,6 +12,8 @@ import { SETUP_SIZE, SETUP_MIN, SETUP_MAX } from './SetupSurface';
 import { SurfaceHead } from '@elmo/ui/SurfaceHead';
 
 const WindowKind = createContext<'setup' | 'settings' | null>(null);
+/** The downloads label, in setup's title bar on any device. */
+const Downloads = createContext<ReactNode>(null);
 
 export { desktopWindows };
 
@@ -58,6 +60,7 @@ export function edgeAt(x: number, width: number, onControl: boolean): 'back' | '
 
 export function FirstRunPanel({ cues, title, icon = <MagicWand aria-hidden="true" />, aside, line, step, steps, actions, actionNote, actionNoteId, actionNoteAlert, children, onEdge, onClose, plain, band }: FirstRunPanelProps) {
   const kind = useContext(WindowKind);
+  const downloads = useContext(Downloads);
   const titleId = useId();
   const [edge, setEdge] = useState<'back' | 'next' | null>(null);
   const sideOf = (event: MouseEvent<HTMLDivElement>) => {
@@ -88,6 +91,7 @@ export function FirstRunPanel({ cues, title, icon = <MagicWand aria-hidden="true
       {!kind && <SurfaceHead id={titleId} icon={icon} title={title} onClose={onClose}>
         {aside}
         {pills}
+        {downloads}
       </SurfaceHead>}
       {band}
       <div className="fr-body">
@@ -107,7 +111,7 @@ export function FirstRunPanel({ cues, title, icon = <MagicWand aria-hidden="true
     </div>
   );
   if (!kind) return panel;
-  return <FloatingSurface surfaceId={kind} title={title} icon={icon} aside={<>{aside}{pills}</>}
+  return <FloatingSurface surfaceId={kind} title={title} icon={icon} aside={<>{aside}{pills}{downloads}</>}
     layerClassName="fr-overlay" className="fr-surface-frame" bodyClassName="fr-window-body"
     initialSize={plain ? SETUP_SIZE : { width: 1130, height: 820 }}
     constraints={plain ? { minWidth: SETUP_MIN.width, minHeight: SETUP_MIN.height, maxWidth: SETUP_MAX.width, maxHeight: SETUP_MAX.height }
@@ -143,14 +147,15 @@ export function ProgressCue({ label, percent, note }: DownloadCue) {
 }
 
 /** On desktop the FloatingSurface owns the backdrop. Touch sheets keep their outside press. */
-export function FirstRunOverlay({ children, onOutside, windowKind }: {
-  children: ReactNode; onOutside?: () => void; windowKind?: 'setup' | 'settings';
+export function FirstRunOverlay({ children, onOutside, windowKind, downloads }: {
+  children: ReactNode; downloads?: ReactNode; onOutside?: () => void; windowKind?: 'setup' | 'settings';
 }) {
-  if (windowKind && desktopWindows()) return <WindowKind.Provider value={windowKind}>{children}</WindowKind.Provider>;
+  const inside = <Downloads.Provider value={downloads}>{children}</Downloads.Provider>;
+  if (windowKind && desktopWindows()) return <WindowKind.Provider value={windowKind}>{inside}</WindowKind.Provider>;
   return (
     <div className="fr-overlay" data-outside={onOutside ? '' : undefined}
       onClick={onOutside ? (event) => { if (event.target === event.currentTarget) onOutside(); } : undefined}>
-      {children}
+      {inside}
     </div>
   );
 }

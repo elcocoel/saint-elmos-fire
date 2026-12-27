@@ -21,12 +21,12 @@ const dock = (found: Record<string, Button | null>) => ({
 
 test('the three are read from the dock: their names, whether they can be pressed and whether they are on', () => {
   const said = readDock(dock({
-    [ASIDE.speaker]: button({ 'aria-label': 'Unmute the spoken reply', 'aria-pressed': 'true' }),
+    [ASIDE.speaker]: button({ 'aria-label': 'Unmute replies', 'aria-pressed': 'true' }),
     [ASIDE.settings]: button({}, false, 'Open voice settings'),
     [ASIDE.id]: button({ 'aria-label': 'Turn Voice ID on', 'aria-pressed': 'false' }, true),
   }), { quiet: false, files: false });
   assert.deepEqual(said.aside, {
-    speaker: { name: 'Unmute the spoken reply', on: true, pressed: true },
+    speaker: { name: 'Unmute replies', on: true, pressed: true },
     settings: { name: 'Open voice settings', on: true, pressed: false },
     id: { name: 'Turn Voice ID on', on: false, pressed: false },
   });

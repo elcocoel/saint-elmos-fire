@@ -55,7 +55,7 @@ class Lifecycle:
   # The user's default, sandbox and approvals together (permissions.py): Fire's pin (this config), else Orca's agent
   # setting, else Codex's own; a mission's folders are only added to it
   mode,_=permissions.default_mode(cfg.get('permissions'))
-  r=await self.app.rpc.call('thread/start',{'cwd':str(folder),'model':cfg['model'],'developerInstructions':BACKGROUND,
+  r=await self.app.rpc.call('thread/start',{'cwd':str(folder),'model':cfg['model'],'developerInstructions':BACKGROUND,'threadSource':'user',
    **permissions.thread_args(writable,await window(cid,self.app.rpc,folder),mode=mode,own=getattr(self.app,'own',{}))})
   cfg['permissions']=mode or permissions.chosen(r)
   self.app.native[cid]=r['thread']['id'];self.app.rpc.queues[r['thread']['id']]=asyncio.Queue();self.app.configs[cid]=cfg
@@ -95,7 +95,7 @@ class Lifecycle:
  async def handoff(self,conn,params):
   l=self.b.live.get(params.get('channel'))
   if l is None:raise RpcError(NOT_FOUND,'No such chat.')
-  if l.chat.read_only:self.b.read_events(l)
+  if l.chat.read_only:await self.b.read_events(l)
   s=self.host.states[l.channel];turns=list(s.get('turns') or [])
   if s.get('activeTurn'):turns.append(s['activeTurn'])
   lines=[]

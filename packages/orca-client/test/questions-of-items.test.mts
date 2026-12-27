@@ -16,6 +16,13 @@ test('only questions still waiting are asked, each with the revision the user se
   assert.deepEqual(questionsOfItems(items).map((r) => [r.itemId, r.revision]), [['open', 7]]);
 });
 
+test('a page a server asks for can be dismissed too; an approval of its own app cannot', () => {
+  const approval = (itemId: string, subject?: object): ItemView => ({
+    itemId, revision: 3, kind: 'approval', orca: { body: { kind: 'approval', title: 'Yes?', ...(subject ? { subject } : {}), resolution: { state: 'pending' } } },
+  });
+  assert.deepEqual(questionsOfItems([approval('tool'), approval('plan', { kind: 'plan' }), approval('page', { kind: 'url' })]).map((r) => r.itemId), ['page']);
+});
+
 test('a closed chat of another app is known as closed; an open one and one of Orca are not', () => {
   const tree = { projects: [{ workspaces: [{ id: 'w', chats: [{ sessionId: 'codex~a' }], closed: [{ sessionId: 'codex~b' }, { sessionId: 'codex_1' }],
     children: [{ id: 'c', chats: [], closed: [{ sessionId: 'codex~c' }] }] }] }] } as unknown as OrcaTree;

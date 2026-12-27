@@ -1,12 +1,12 @@
 // fire host file: a file tab's body, Orca's way. Put
 // together from Orca's editor surfaces (stablyai/orca @ ccd4592, MIT, © 2026 Lovecast Inc.; THIRD-PARTY-NOTICES.md):
 //   - the header: EditorPanelHeader / EditorPanelHeaderPath (the path, its folder dim and its name bright; a click copies
-//     it with "File path copied" beside it), EditorMarkdownFileSurface's view switch (Preview, Source), the actions
+//     it with "Copied" beside it), EditorMarkdownFileSurface's view switch (Preview, Source), the actions
 //     menu's Word Wrap, and the location items (Reveal in Finder, Open with default app; "Open in Orca" for a file in an
 //     Orca workspace), as icon buttons on the right;
 //   - the surface by kind (EditorEditFileSurface): text and code in Monaco (read-only), markdown rendered
 //     (Fire's MarkdownView, the same remark/rehype family as Orca's preview) or as Source, images in Orca's viewer, PDF in
-//     Orca's pdf.js viewer; anything else Orca's error view ("Binary file — cannot display"; audio, video, notebooks and
+//     Orca's pdf.js viewer; anything else Orca's error view ("Can’t be shown"; audio, video, notebooks and
 //     CSV tables included).
 // An open file follows Orca’s workspace watch or the engine’s local file watch.
 // Voice never follows a file: nothing here touches the mic, Voice ID or mute, and a click here never moves the voice.
@@ -35,7 +35,7 @@ const PdfViewer = lazy(() => import('./orca/components/editor/PdfViewer'));
 
 /** Retry only while a file has no watch. */
 const FILE_REPAIR_MS = 30_000;
-/** How long "File path copied" shows beside the path (Orca's header toast). */
+/** How long "Copied" shows beside the path (Orca's header toast). */
 const COPIED_MS = 1500;
 
 export type FileViewerProps = {
@@ -277,7 +277,7 @@ export function FileViewer({ sessionId, path, line, column, onNotice, onOpenFile
       clearTimeout(copiedTimer.current);
       copiedTimer.current = setTimeout(() => setCopied(false), COPIED_MS);
     } catch {
-      onNotice?.('Failed to copy file path');
+      onNotice?.('Couldn’t copy');
     }
   }, [ready?.path, path, onNotice]);
 
@@ -291,13 +291,13 @@ export function FileViewer({ sessionId, path, line, column, onNotice, onOpenFile
   } else if (isFileProblem(facts)) {
     body = (
       <EditorFileLoadErrorView
-        title={facts.missing ? 'File not found' : 'Unable to load file'}
+        title={facts.missing ? 'File not found' : 'Didn’t load'}
         reason={facts.error}
         onRetry={retry}
       />
     );
   } else if (facts.tooLarge) {
-    body = <EditorFileLoadErrorView title="File too large to open" reason={facts.path} action={<DefaultAppButton onClick={() => void act('default')} />} />;
+    body = <EditorFileLoadErrorView title="Too large to open" reason={facts.path} action={<DefaultAppButton onClick={() => void act('default')} />} />;
   } else if (facts.kind === 'image') {
     body = <ImageViewer src={fileRawUrl(sessionId, facts.path, facts.version)} byteSize={facts.size} filePath={facts.path} mimeType={facts.mimeType} />;
   } else if (facts.kind === 'pdf') {
@@ -338,7 +338,7 @@ export function FileViewer({ sessionId, path, line, column, onNotice, onOpenFile
   } else {
     body = (
       <EditorFileLoadErrorView
-        title={facts.kind === 'binary' ? 'Binary file — cannot display' : 'Fire can’t show this kind of file yet'}
+        title={facts.kind === 'binary' ? 'Can’t be shown' : 'Can’t be shown yet'}
         reason={facts.name}
         action={<DefaultAppButton onClick={() => void act('default')} />}
       />
@@ -369,7 +369,7 @@ export function FileViewer({ sessionId, path, line, column, onNotice, onOpenFile
           <span className="fm-file-header-name">{shown.slice(slash + 1)}</span>
         </button>
         <span className={`fm-file-header-copied${copied ? ' is-visible' : ''}`} aria-live="polite">
-          {copied ? 'File path copied' : ''}
+          {copied ? 'Copied' : ''}
         </span>
         <div className="fm-file-header-actions">
           {editable && <button type="button" className="fm-file-tool" aria-label="Edit file" title="Edit file" data-surface-human-only=""

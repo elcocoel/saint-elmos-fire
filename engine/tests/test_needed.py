@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from fire_engine.boxes.said import WrongFile
 from fire_engine import connection_setup, needed, release_app
 from fire_engine import connections as lib
 from fire_engine import desktop_platform as desktop
@@ -121,7 +122,7 @@ def test_a_node_without_npm_will_not_do(home, monkeypatch):
 def test_a_file_that_is_not_the_makers_is_not_unpacked(home, monkeypatch):
     monkeypatch.setattr(sys, "platform", "linux")
     published(monkeypatch, *node("linux"), checksum="1" * 64)
-    with pytest.raises(RuntimeError, match="could not be verified"):
+    with pytest.raises(WrongFile, match="could not be verified"):
         needed.ready(needs("linux-arm64"))
     assert list((home / ".local/share/pi-node").iterdir()) == []
 

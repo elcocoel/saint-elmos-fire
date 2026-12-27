@@ -850,7 +850,7 @@ def test_an_entry_that_could_not_be_added_is_a_sentence_for_setup(world, tmp_pat
     assert tools.answer("codex") is None
     assert tools.answer("claude-code") == {"state": "failed", "said": (
         "Fire couldn’t add fire_window to Claude Code’s settings, so only chats started in Fire can use Fire’s window."),
-        "short": "Only chats started in Fire can control it.", "why": "refusing said no (1)."}
+        "short": "Window control is off", "why": "refusing said no (1)."}
     tools.env = env  # an update of the app fixed it
     tools.reconcile()
     assert tools.answer("claude-code") is None
@@ -866,3 +866,11 @@ def test_setups_row_has_the_note_its_short_words_and_what_the_app_said(tmp_path)
     assert (rows["codex"]["note"], rows["codex"]["noteShort"]) == ("The whole sentence.", "The short one.")
     assert rows["codex"]["details"].startswith("codex: config.toml isn't readable TOML\n")
     assert not {"note", "noteShort", "details"} & set(rows["hermes"])
+
+
+@pytest.mark.parametrize(("system", "folder"), [("darwin", "home/.hermes"), ("linux", "home/.hermes"), ("win32", "local/hermes")])
+def test_hermes_settings_are_where_hermes_keeps_them_on_each_system(tmp_path, monkeypatch, system, folder):
+    monkeypatch.setattr(sys, "platform", system)
+    env = {"HOME": str(tmp_path / "home"), "LOCALAPPDATA": str(tmp_path / "local")}
+    assert window_tools.Hermes(env).places() == [tmp_path / folder / "config.yaml"]
+    assert window_tools.Hermes({**env, "HERMES_HOME": str(tmp_path / "own")}).places() == [tmp_path / "own/config.yaml"]

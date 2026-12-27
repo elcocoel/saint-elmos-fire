@@ -35,7 +35,7 @@ which runs the same agent). Written by the Claude Code agent that built it, from
 | Word | Claude Code |
 |---|---|
 | `working` | a turn runs |
-| `blocked` | `can_use_tool` is waiting on an approval, or `AskUserQuestion` on an answer |
+| `blocked` | `can_use_tool` is waiting on an approval, or `AskUserQuestion` or a server's question on an answer |
 | `waiting` | no turn runs, but a background shell (`task_started`, `local_bash`) is still running |
 | `done` | the last turn's `result` was a success |
 | `failed` | the last `result` was an error, or Claude Code's process for the chat stopped mid-turn |
@@ -50,8 +50,10 @@ which runs the same agent). Written by the Claude Code agent that built it, from
 | `tool_use` | `chat/toolCallStart` → `chat/toolCallReady` → `chat/toolCallComplete` |
 | `can_use_tool` (permission request) | `chat/toolCallReady` with Claude Code's choices |
 | `AskUserQuestion` | `chat/inputRequested` (single- or multi-select, free text allowed), answered through `updatedInput.answers` |
+| `elicitation` (a connected server's form, or its page; control request) | `chat/inputRequested`: the question card, or the "Open this page?" card with `url`. Answered `{action, content}`: the user's answer, their no, or a cancel (stopped, taken back by `control_cancel_request`, or a field the card can't draw, which is logged) |
+| `elicitation_complete` (the user is through with the page; it can come after the turn) | `x-saint-elmo/pageFinished` |
 | `result` with `is_error` | `chat/error` |
-| `result` aborted (a "No, and stop") | `chat/turnCancelled` |
+| `result` aborted (a "Deny and stop") | `chat/turnCancelled` |
 | last assistant message's input tokens, `result` output tokens, `modelUsage.contextWindow` | `chat/usage` (`inputTokens` is the context in use; `_meta.contextWindow`, `_meta.costUSD`) |
 | `task_started` / `task_notification` / `task_updated` for background shells | `chat/backgroundWorkSet` / `Removed` |
 | a turn Claude Code starts by itself (a background task reported back) | a turn of its own, message origin `systemNotification` |
@@ -77,10 +79,14 @@ while every chat was forced to `default` take the user's default once.
 
 | Option id | Label | kind | group | Claude Code |
 |---|---|---|---|---|
-| `allow` | Yes | approve | 0 | `allow` |
-| `allowSession` | Yes, and don't ask again this session for … | approve | 1 | `allow` with Claude Code's suggested rules, kept for the session only |
-| `deny` | No, and tell Claude what to do differently | deny | 0 | `deny` |
-| `denyStop` | No, and stop | deny | 1 | `deny` with `interrupt` |
+| `allow` | Allow | approve | 0 | `allow` |
+| `allowSession` | Allow for session | approve | 1 | `allow` with Claude Code's suggested rules, kept for the session only |
+| `deny` | Deny | deny | 0 | `deny` |
+| `denyStop` | Deny and stop | deny | 1 | `deny` with `interrupt` |
+
+For a finished plan (`ExitPlanMode`) the third says "Keep planning". The card has a line for the
+user's own words; they go with `deny`, as its message: "The user said no: …", for a plan "The user asked you to keep planning
+and said: …". The words stay in the chat, also when it is read from Claude Code's own file later.
 
 ## The queue and steer
 
@@ -97,7 +103,7 @@ while every chat was forced to `default` take the user's default once.
 | steer | offered: written into the running turn (above) |
 | queueEdit | offered: the bridge's own cards |
 | queuePause | offered |
-| questions | offered: `AskUserQuestion` |
+| questions | offered: `AskUserQuestion`, and what a connected server asks (`elicitation`; run with Claude Code 2.1.354). Claude Code tells servers itself that it takes forms and pages; there is nothing for Fire to announce. A tool that needs a page first (-32042) asks for the page and is called again after it |
 | start | offered: `createSession` starts a Claude Code session in the folder (it loads the user's own Claude Code settings, CLAUDE.md and MCP servers, like any chat) |
 | closeReopen | offered: close stops the turn and the process; reopen resumes the session |
 | handoff | offered: the chat's turns as text, and the transcript path |

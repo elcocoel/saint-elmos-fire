@@ -81,6 +81,11 @@ export const NATIVE_CHAT_NOTICE_COPY = {
   /** BOT_REQUEST_CARD_COPY: a sent session request's heading, by its purpose. */
   asked: 'Asked',
   handedTo: 'Handed to',
+  /** Its approval records' (youDenied) and, for a plan, the answer's. */
+  denied: 'You denied',
+  answered: 'You answered',
+  /** Its receipt (url-finished) once the user is through with a page they opened. */
+  pageFinished: 'Sign-in finished',
 } as const;
 
 /** Orca's SENT_SESSION_REQUEST_PRESENTATION: a message this chat sent another chat (a question or a handoff). */
@@ -127,6 +132,8 @@ export type OrcaNoticeLook =
   | 'background-task'
   /** A message this chat sent another chat (`request`): Orca's event row, "Handed to <chat> · <subject>". */
   | 'request'
+  /** An answer to a request for approval that carried the user's own words (`request`, and `said` under it). */
+  | 'answer'
   /** Where the history was summarized: a centered label between two short fading rules, with any sizes (`sizes`). */
   | 'compaction'
   /** A bot's memory changed (`memory`): a faint line that opens to its receipt. */
@@ -176,6 +183,8 @@ export type OrcaNotice = Readonly<{
   request?: OrcaEventLine;
   /** On 'request': the event's further lines, each drawn the same way (an item note that changed several items). */
   moreRequests?: readonly OrcaEventLine[];
+  /** On 'answer': the user's words, as they went to the agent. */
+  said?: string;
   /** On 'compaction': the context sizes the provider reported, "152k → 9.8k tokens". */
   sizes?: string;
   /** On 'memory': what changed, each value already hidden where it looks secret. */
@@ -192,7 +201,7 @@ export type BotMemoryUpdatedNote = Readonly<{
 }>;
 
 /** The mark an event row wears: a sent request, or one of the cards Orca writes when a bot acts through it. */
-export type OrcaEventIcon = 'sent' | 'automation' | 'wait' | 'failed' | 'tool' | 'item';
+export type OrcaEventIcon = 'refused' | 'sent' | 'automation' | 'wait' | 'failed' | 'tool' | 'item' | 'done';
 
 export type OrcaEventLine = Readonly<{ heading: string; recipient: string; subject: string; icon?: OrcaEventIcon }>;
 
@@ -1025,7 +1034,49 @@ export function noticeOfItem(item: ItemView, context: OrcaNoticeContext = {}): O
   if (body.kind === 'message' && body.role === 'system') {
     return noticeOfSystemBlocks(readBlocks(body.blocks), context, item.itemId);
   }
+  if (body.kind === 'approval') return finishedPage(body) ?? answerWithWords(body);
   return null;
+}
+
+/** A page the user opened and is through with, as the app told: "Sign-in finished · <what it was for>" (Orca 1.4.315). */
+function finishedPage(body: Record<string, unknown>): OrcaNotice | null {
+  const { subject, resolution } = body;
+  if (!isRecord(subject) || subject.kind !== 'url' || typeof subject.completedAt !== 'number') return null;
+  if (!isRecord(resolution) || resolution.state !== 'resolved' || resolution.selectedOptionId !== 'open') return null;
+  const heading = NATIVE_CHAT_NOTICE_COPY.pageFinished;
+  const about = typeof body.description === 'string' ? body.description.trim() : '';
+  return { look: 'request', tone: null, text: about ? `${heading} · ${about}` : heading,
+    request: { heading, recipient: '', subject: about, icon: 'done' } };
+}
+
+/** An answered request whose answer carried the user's words, as Orca 1.4.315's transcript keeps them: "You denied <tool>"
+ *  with the words under it (its approval record), and for a plan the choice they went with (its receipt). An answer without
+ *  words, and a request that still waits, draws no row. */
+function answerWithWords(body: Record<string, unknown>): OrcaNotice | null {
+  const resolution = isRecord(body.resolution) ? body.resolution : null;
+  const said = typeof resolution?.feedback === 'string' ? resolution.feedback.trim() : '';
+  if (resolution?.state !== 'resolved' || !said) return null;
+  const words = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+  const row = (heading: string, recipient: string, subject: string): OrcaNotice => ({
+    look: 'answer', tone: null, text: `${heading} ${recipient}`, request: { heading, recipient, subject, icon: 'refused' }, said,
+  });
+  if (isRecord(body.subject) && body.subject.kind === 'plan') {
+    const options: unknown[] = Array.isArray(body.options) ? body.options : [];
+    const chosen = options.find((option) => isRecord(option) && option.id === resolution.selectedOptionId);
+    return row(NATIVE_CHAT_NOTICE_COPY.answered, words(isRecord(chosen) ? chosen.label : null) || NATIVE_CHAT_NOTICE_COPY.plan, '');
+  }
+  return row(NATIVE_CHAT_NOTICE_COPY.denied, words(body.toolName) || words(body.title), commandOf(words(body.detail)));
+}
+
+/** A request's detail, or the command in it where the detail is the call's input (Orca's approval record). */
+function commandOf(detail: string): string {
+  try {
+    const input: unknown = JSON.parse(detail);
+    if (isRecord(input)) return [input.command, input.cmd].find((value): value is string => typeof value === 'string')?.trim() ?? '';
+  } catch {
+    // Plain words: the detail itself.
+  }
+  return detail.split('\n', 1)[0]!;
 }
 
 /** A usage-limit row: a status whose failure is the agent's usage limit (Orca's nativeChatUsageLimitOfRow). */

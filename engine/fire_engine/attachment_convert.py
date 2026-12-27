@@ -36,7 +36,7 @@ CONVERTIBLE: dict[str, tuple[str, str]] = {
 }
 
 NOT_CONVERTIBLE = "That file is already one the agent can see."
-GONE = "That file is no longer in this chat's attachments. Attach it again."
+GONE = "Attach it again"
 
 
 class ConvertFailed(Exception):
@@ -97,9 +97,9 @@ async def convert_file(source: Path, name: str, *, timeout_s: float = CONVERT_TI
         except asyncio.TimeoutError:
             process.kill()
             await process.wait()
-            raise ConvertFailed(f"{name} took too long to convert.") from None
+            raise ConvertFailed(f"{name} took too long") from None
         if process.returncode != 0 or not out.is_file() or out.stat().st_size == 0:
-            raise ConvertFailed(f"{name} couldn't be converted.")
+            raise ConvertFailed(f"{name} can’t be converted")
         data = out.read_bytes()
         if len(data) > att.MAX_BYTES:
             raise ConvertFailed(att.COPY["overLimit"].format(name=out.name))

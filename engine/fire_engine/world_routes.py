@@ -412,7 +412,7 @@ async def world_snapshot(app, request: Request | None, *, homes: set[str] | None
                         **saved, "home": "fire", "id": "keyboard", "source": _source("GET /api/world", at),
                     }))
                 except (OSError, ValueError):
-                    failed("Shortcut settings", "fire", 503, "Fire couldn’t read its shortcut settings.")
+                    failed("Shortcut settings", "fire", 503, "Shortcuts didn’t load")
     if mcp and not owner:
         failed("MCP inventory", None, 403, "MCP settings require the owner’s session.")
         mcp = False
@@ -623,7 +623,7 @@ async def world_snapshot(app, request: Request | None, *, homes: set[str] | None
                 entities.append(_entry("mcpPreferences", {"id": "preferences", "home": "fire", **saved,
                                                           "source": _source("MCP preferences", at)}))
             except (OSError, ValueError):
-                failed("MCP preferences", "fire", 503, "Fire couldn’t read its MCP settings.")
+                failed("MCP preferences", "fire", 503, "Servers didn’t load")
     if native_homes:
         by_ref = {(r["ref"]["home"], r["ref"]["kind"], r["ref"]["id"]): r for r in entities}
         for row in native_homes:
@@ -857,7 +857,7 @@ async def _set_rail_visibility(request: Request, target: dict | None, arguments:
         return _bad("Choose an app, a rail section, and whether to show it.")
     status, body = await call_route(request.app, request, "GET", "/api/homes")
     if status != 200 or not isinstance(body, dict):
-        return _bad("Fire couldn’t read the connected apps.", "not_supported", 503)
+        return _bad("Apps didn’t load", "not_supported", 503)
     if not any(row["id"] == home and row["state"] == "connected"
                and any(item["id"] == section for item in row.get("sections", [])) for row in body.get("homes", [])):
         return _bad("Choose a rail section from a connected app.")
@@ -867,7 +867,7 @@ async def _set_rail_visibility(request: Request, target: dict | None, arguments:
     try:
         await asyncio.to_thread(preferences.set_visibility, home, section, visible)
     except (OSError, ValueError):
-        return _bad("Fire couldn’t save this rail setting.", "not_supported", 503)
+        return _bad("Not saved", "not_supported", 503)
     return JSONResponse({"ok": True, "result": {"view": arguments, "status": 200}, **({"door": door} if door else {})})
 
 
@@ -898,7 +898,7 @@ async def _register_mcp(request, target, arguments, door):
         return _bad("Fire’s MCP registrations are unavailable.", "not_supported", 503)
     status, body = await call_route(app, request, "GET", "/api/homes")
     if status != 200 or not isinstance(body, dict):
-        return _bad("Fire couldn’t read the connected apps.", "not_supported", 503)
+        return _bad("Apps didn’t load", "not_supported", 503)
     homes = [row for row in body.get("homes", []) if row.get("state") == "connected"]
     label = mcp_registration.NATIVE_APPS.get(destination)
     connection = world_home._home(app, destination) if label and not scoped else None
@@ -944,10 +944,10 @@ async def _register_mcp(request, target, arguments, door):
     except HomeRpcError as exc:
         if isinstance(exc.data, dict) and exc.data.get("reason") == "project":
             return _bad(exc.message, "refused", 409)
-        return _bad(f"{label} already has this name or the registration changed." if isinstance(exc.data, dict) and exc.data.get("status") == 409
-                    else f"{label} couldn’t verify the change to its MCP configuration.", "refused", 409)
+        return _bad(f"This name is taken in {label}, or it changed" if isinstance(exc.data, dict) and exc.data.get("status") == 409
+                    else f"{label} didn’t confirm it", "refused", 409)
     except (OSError, ConnectionError, TimeoutError):
-        return _bad("Fire couldn’t verify the MCP configuration. Reopen Settings to check it.",
+        return _bad("Maybe not saved. Reopen Settings",
                     "outcome_unknown", 504)
     return JSONResponse({"ok": True, "result": {"view": result, "status": 200},
                          **({"door": door} if door else {})})
@@ -1159,7 +1159,7 @@ def mount(app) -> None:
             except ValueError as exc:
                 return _bad(str(exc))
             except OSError:
-                return _bad("Fire couldn’t save its shortcut settings.", "not_supported", 503)
+                return _bad("Shortcuts not saved", "not_supported", 503)
             return JSONResponse({"ok": True, "result": {"view": saved, "status": 200},
                                  **({"door": door} if door else {})})
         if entry["name"] == rail_preferences.COMMAND:
@@ -1179,7 +1179,7 @@ def mount(app) -> None:
             except ValueError as exc:
                 return _bad(str(exc))
             except OSError:
-                return _bad("Fire couldn’t save its MCP settings.", "not_supported", 503)
+                return _bad("Servers not saved", "not_supported", 503)
             return JSONResponse({"ok": True, "result": {"view": saved, "status": 200},
                                  **({"door": door} if door else {})})
         if entry["name"] == orca_settings_apply.COMMAND:

@@ -433,8 +433,8 @@ function ChatRowView({
         crew?.line ?? null,
         liveParty ? liveCrewLine(liveParty) : null,
         !chat.selectable ? 'Not selectable on this instance (outside FIRE_ALLOWED_CHATS)'
-          : hiddenHere ? 'Hidden here, and it needs you: click to bring it back into a pane'
-            : 'Drag to a pane, or to its edge to split',
+          : hiddenHere ? 'Needs you. Click to show'
+            : 'Drag to a pane',
       ].filter(Boolean).join('\n')}
       onClick={(event) => {
         event.currentTarget.blur(); // a held Space goes to push-to-talk, never to this row
@@ -951,7 +951,7 @@ export function OrcaPanel({
       return { plan: organizer.planPanel(organizerReads, { ...local, collapsedGroups: [...effective] }, window,
         { query: agentsQuery, collapsedGroupKeys: agentsFolded, inboxRanks }), failure: null };
     } catch (error) {
-      return { plan: null, failure: `Orca's sidebar could not be drawn: ${(error as Error).message}` };
+      return { plan: null, failure: `The list didn’t load: ${(error as Error).message}` };
     }
   }, [orcaMode, organizer, organizerReads, reveal, orcaLocalUi, orcaClock, sessionStarts, agentsQuery, agentsFolded, inboxRanks]);
   const plan = planned?.plan ?? null;
@@ -1433,7 +1433,7 @@ export function OrcaPanel({
       <Fold open={nowOpen}>
         {live.length
           ? crewRows(live, 0, true)
-          : <div className="fm-row fm-row--muted" role="presentation"><span className="fm-label">Nothing working right now</span></div>}
+          : <div className="fm-row fm-row--muted" role="presentation"><span className="fm-label">Nothing working</span></div>}
       </Fold>
     </div>
   );
@@ -1922,7 +1922,7 @@ export function OrcaPanel({
         });
         // SidebarBotsSection.tsx:362-379: a filter that hides every bot says so; no bot at all offers the first one.
         const empty = filtering ? null : bots.empty === 'no-match'
-          ? <div key="bots-empty" className="fm-row fm-row--muted" role="status" data-orca-bots-empty="no-match"><span className="fm-label">No bots match these filters.</span></div>
+          ? <div key="bots-empty" className="fm-row fm-row--muted" role="status" data-orca-bots-empty="no-match"><span className="fm-label">No matches</span></div>
           : bots.empty === 'first-bot'
             ? <div key="bots-empty" className="fm-row fm-row--muted" role="status" data-orca-bots-empty="first-bot"><span className="fm-label">Your AI teammate</span></div>
             : null;
@@ -2140,7 +2140,7 @@ export function OrcaPanel({
             <p className="fm-empty__title">No app is connected</p>
             {available.map((home) => <BuiltInRow key={home.id} home={home} onDone={() => {}} quiet />)}
             {/* The + has the same rows as here; Setup also has the apps that aren't on this machine. */}
-            <p className="fm-empty__hint">{available.length ? 'Another app? Use Setup on the rail.' : 'Connect one with Setup on the rail.'}</p>
+            <p className="fm-empty__hint">{available.length ? 'Connect one in Setup' : 'Connect one in Setup'}</p>
           </div>
         ) : error && !tree ? (
           <div className="fm-row fm-row--muted" role="status"><span className="fm-label" title={error}>{error}</span></div>
@@ -2166,7 +2166,7 @@ export function OrcaPanel({
           // ccd4592: its title as is; its hint names what this field matches), in place of an empty Now.
           <div className="fm-empty" role="status">
             <p className="fm-empty__title">No results match your search</p>
-            <p className="fm-empty__hint">Try a chat title, workspace, project, or agent.</p>
+            <p className="fm-empty__hint">Try a title, project or agent</p>
           </div>
         ) : sections}
         {/* An app with no chat yet has no workspace to start one in (Cursor connected, no way to a chat):

@@ -9,6 +9,6 @@
   "nodes":{"directory":{"icon":"folder","titleMark":true},"file":{"icon":"file","titleMark":true}},
   "actions":[],
   "open":{"placement":"file","slots":["file"],"path":"relativePath","folder":"path"},
-  "states":{"empty":"No files.","emptyBranch":"No files in this directory.","noMatches":"No matching files.","unavailable":"OpenCode could not load files.",
+  "states":{"empty":"No files.","emptyBranch":"No files in this directory.","noMatches":"No matching files.","unavailable":"Didn’t load",
     "loading":"Loading files…","noRoot":"No workspace selected.","actionFailed":"{app} could not preview this file."}
 }

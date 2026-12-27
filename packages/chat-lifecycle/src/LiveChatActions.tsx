@@ -95,7 +95,7 @@ export function useLiveChatActions({
 
   const safely = async (operation: () => Promise<unknown>) => {
     try { await operation(); return true; }
-    catch (error) { say(error instanceof Error ? error.message : "Orca couldn't complete that action."); return false; }
+    catch (error) { say(error instanceof Error ? error.message : "That didn’t work"); return false; }
   };
   const refreshAfter = async (operation: Promise<unknown>) => {
     await operation;
@@ -140,7 +140,7 @@ export function useLiveChatActions({
   const askPinned = (onConfirm: () => void) => setSheet({
     title: 'Close pinned tab?', icon: <Pin aria-hidden />,
     render: (dismiss) => <Confirmation
-      text="This tab is pinned. Are you sure you want to close it?"
+      text="This tab is pinned."
       label="Close Tab"
       onCancel={dismiss}
       onConfirm={() => { dismiss(); onConfirm(); }}
@@ -149,7 +149,7 @@ export function useLiveChatActions({
 
   const closeSplitPane = (ids: readonly string[]) => setSheet({
     title: 'Close split pane?', icon: <X aria-hidden />,
-    render: (dismiss) => <Confirmation text="The selected tabs will close. Pinned tabs will stay open. Active agents in the selected tabs will stop."
+    render: (dismiss) => <Confirmation text="Agents in them stop. Pinned tabs stay open."
       label="Close tabs" onCancel={dismiss} onConfirm={() => {
         dismiss();
         void safely(() => closeOthers(ids));
@@ -179,7 +179,7 @@ export function useLiveChatActions({
         render: (dismiss) => <>
           <p>{status.namingError?.message}</p>
           <div className="fm-live-chat-buttons">
-            <button type="button" className="fm-overlay-control" onClick={() => { void copy(status.namingError!.message, 'Copied error.'); }}>Copy error</button>
+            <button type="button" className="fm-overlay-control" onClick={() => { void copy(status.namingError!.message, 'Copied'); }}>Copy error</button>
             <button type="button" className="fm-overlay-control" onClick={() => {
               dismiss();
               void safely(() => refreshAfter(regenerateName(id)));
@@ -191,7 +191,7 @@ export function useLiveChatActions({
     if (others.length) rows.push({
       key: 'close-others', label: 'Close Others', icon: <X />, onSelect: () => setSheet({
         title: 'Close other tabs?', icon: <X aria-hidden />,
-        render: (dismiss) => <Confirmation text="The selected tabs will be closed. Pinned tabs will stay open. Active agents in the selected tabs will stop."
+        render: (dismiss) => <Confirmation text="Agents in them stop. Pinned tabs stay open."
           label="Close tabs" onCancel={dismiss} onConfirm={() => { dismiss(); void safely(() => closeOthers(others)); }} />,
       }),
     });
@@ -215,13 +215,13 @@ export function useLiveChatActions({
     });
     rows.push(
       'separator',
-      { key: 'copy-orca-session', label: 'Copy Orca Session ID', icon: <Copy />, onSelect: () => { void copy(id, 'Copied Orca session ID.'); } },
-      { key: 'copy-tab-id', label: 'Copy Tab ID', icon: <Copy />, onSelect: () => { void copy(facts.id, 'Copied tab ID.'); } },
+      { key: 'copy-orca-session', label: 'Copy Orca Session ID', icon: <Copy />, onSelect: () => { void copy(id, 'Copied'); } },
+      { key: 'copy-tab-id', label: 'Copy Tab ID', icon: <Copy />, onSelect: () => { void copy(facts.id, 'Copied'); } },
     );
     if (status?.providerSession?.id) {
       const providerId = status.providerSession.id;
       rows.push({ key: 'copy-provider-session', label: 'Copy Provider Session ID', icon: <Copy />,
-        onSelect: () => { void copy(providerId, 'Copied provider session ID.'); } });
+        onSelect: () => { void copy(providerId, 'Copied'); } });
     }
     if (options.crewParty?.sendAddress) {
       const party = options.crewParty;
@@ -236,7 +236,7 @@ export function useLiveChatActions({
         { key: 'copy-crew-address', label: 'Copy address', icon: <Copy />, onSelect: () => {
           void safely(async () => {
             const { orcaSessionId } = await crewAddress(id);
-            await copy(orcaSessionId, 'Copied Crew address.');
+            await copy(orcaSessionId, 'Copied');
           });
         } },
       );
@@ -308,7 +308,7 @@ function ClosedPreview({ id, onReopen, copy, reveal }: {
       () => { if (current) setError(true); });
     return () => { current = false; };
   }, [id]);
-  if (error) return <p>Couldn't load this conversation.</p>;
+  if (error) return <p>The conversation didn’t load</p>;
   if (!data) return <p role="status">Loading conversation…</p>;
   if (file) return <>
     <div className="fm-live-chat-buttons">
@@ -346,10 +346,10 @@ function ClosedPreview({ id, onReopen, copy, reveal }: {
     {data.title ? <h3>{chatTitleText(data.title)}</h3> : null}
     <dl className="fm-live-chat-facts">{metadata.filter(([, value]) => value).map(([label, value]) =>
       <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-    <div className="fm-live-preview-messages">{messages.length ? <MarkdownViewHostContext.Provider value={WEB_PICTURE_HOST}>{messages}</MarkdownViewHostContext.Provider> : <p>This conversation has no saved messages.</p>}</div>
+    <div className="fm-live-preview-messages">{messages.length ? <MarkdownViewHostContext.Provider value={WEB_PICTURE_HOST}>{messages}</MarkdownViewHostContext.Provider> : <p>No messages</p>}</div>
     <div className="fm-live-chat-buttons">
       {copies.flatMap(([label, value]) => value
-        ? [<button key={label} type="button" className="fm-overlay-control" onClick={() => copy(value, 'Copied.')}>{label}</button>]
+        ? [<button key={label} type="button" className="fm-overlay-control" onClick={() => copy(value, 'Copied')}>{label}</button>]
         : [])}
       {data.localFiles && data.logPath ? <button type="button" className="fm-overlay-control" onClick={() => setFile(data.logPath)}>Open Log</button> : null}
       {data.localFiles && data.logPath ? <button type="button" className="fm-overlay-control" onClick={() => reveal('log')}>Reveal Log</button> : null}

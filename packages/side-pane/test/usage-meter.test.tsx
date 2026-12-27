@@ -177,6 +177,7 @@ test("An account only a connected app reads comes after Orca's, by the name its 
   assert.deepEqual(getRosterProviders({ nod, copilot: null, ...VIEW.rateLimits }, VIEW.configured).map((p) => p.provider), ['claude', 'codex', 'nod']);
   assert.equal(getProviderDisplayName(nod), 'Nod');
   assert.equal(getProviderDisplayName({ provider: 'codex', name: 'Another name' }), 'Codex'); // one account, one name
+  assert.equal(getProviderDisplayName({ provider: 'grok' }), 'Grok Build'); // the app whose plan it is
   assert.equal(chipText(nod, 'compact'), '25% 30d');
 });
 
@@ -238,7 +239,7 @@ test('The panel lists every provider, tightest first, with Detailed / Compact an
 });
 
 test('The client names an unreachable Orca instead of answering an empty "all fine"', async () => {
-  const down = async () => new Response(JSON.stringify({ ok: false, error: "Orca isn't answering, so usage can't be read." }), { status: 503 });
+  const down = async () => new Response(JSON.stringify({ ok: false, error: "Orca isn’t answering" }), { status: 503 });
   await assert.rejects(readUsage(down), (error: unknown) => error instanceof UsageUnavailable && /Orca/.test((error as Error).message));
   const up = async () => new Response(JSON.stringify({ ok: true, ...VIEW }), { status: 200 });
   const view = await readUsage(up);
@@ -257,10 +258,10 @@ test('The meter draws the recorded chips, and says so when Orca is down', async 
   assert.match(text(r), /^Used/);
   act(() => r.unmount());
 
-  scope.fetch = async () => new Response(JSON.stringify({ ok: false, error: "Orca isn't answering, so usage can't be read." }), { status: 503 });
+  scope.fetch = async () => new Response(JSON.stringify({ ok: false, error: "Orca isn’t answering" }), { status: 503 });
   await act(async () => { r = TestRenderer.create(<UsageMeter />); });
   await act(async () => { await new Promise((done) => setTimeout(done, 0)); });
-  assert.match(text(r), /Usage unavailable/);
+  assert.match(text(r), /Usage didn’t load/);
   act(() => r.unmount());
 });
 

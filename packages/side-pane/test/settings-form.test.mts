@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { batchCommandFor, commandFor, inputValue, matchingSettings, settingsFieldLinks, visibleSettings, type SettingReading, type SettingsDescription, type SettingsGroup } from '../src/settings-form';
+import { batchCommandFor, commandFor, inputValue, matchingSettings, modelRows, settingsFieldLinks, visibleSettings, type SettingReading, type SettingsDescription, type SettingsGroup } from '../src/settings-form';
 
 test('rejects out-of-range numbers and parses lists as string values', () => {
   const field = { id: 'limit', label: 'Retry limit', help: 'Use 1 to 10', kind: 'number',
@@ -86,4 +86,14 @@ test('uses snapshot choices only when the field opts into dynamic options', asyn
   assert.deepEqual(settingOptions({ ...model, optionsFromReading: true }, reading), reading.options);
   assert.deepEqual(settingOptions({ ...model, options: [{ label: 'Off', value: false }] }, reading),
     [{ label: 'Off', value: false }]);
+});
+
+test('a model’s effort is on its model’s row, also when a search finds only the effort', () => {
+  const model = { id: 'model', label: 'Model', help: '', kind: 'choice', presentation: 'model', effortField: 'effortLevel', optionsFromReading: true } as const;
+  const effort = { id: 'effortLevel', label: 'Effort', help: '', kind: 'choice', options: [{ label: 'High', value: 'high' }] } satisfies SettingsGroup['fields'][number];
+  const other = { id: 'language', label: 'Language', help: '', kind: 'text' } as const;
+  const ids = (groups: SettingsGroup[]) => groups.map(group => [group.id, ...group.fields.map(field => field.id)]);
+  const all: SettingsGroup[] = [{ id: 'one', fields: [model, other] }, { id: 'two', fields: [effort] }];
+  assert.deepEqual(ids(modelRows(all, all)), [['one', 'model', 'language']]);
+  assert.deepEqual(ids(modelRows(matchingSettings(all, '', 'effort'), all)), [['two', 'model']]);
 });

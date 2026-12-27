@@ -1,17 +1,17 @@
 // fire host file ("go"): Voice settings' voice boxes,
 // a copy of Orca's Voice → Speech Model list (stablyai/orca @ ccd4592, MIT, © 2026 Lovecast Inc.:
 // src/renderer/src/components/settings/voice/VoiceSpeechModelSection.tsx), shown open, with no fold, in place of Fire's
-// "Speech pipeline" card. Each row as Orca draws one: a check slot (✓ on the chosen one), the name, tags, the size, and
-// one plain line; greyed until installed. Ears (the recogniser) and Voice (the speech engine) are separate rows, so a pick
+// "Speech pipeline" card. Each box is setup's card (@elmo/first-run/ChoiceCard): the name, its size, and one plain
+// line; what is always true of a box (offline) isn't said. Ears (the recogniser) and Voice (the speech engine) are separate, so a pick
 // sets one of them and keeps the other (the engine names the box both make: /api/voice-boxes, fire_engine/voice_boxes.py).
 // Two things come from Superwhisper, which Orca has no words for: a box not installed shows "Download · <size>", and a
-// box this Mac can't run shows a lock and one sentence: its memory against this Mac's.
+// box this machine can't run is greyed and says why.
 // The download works: "Download · <size>" (or a click on the row) asks the engine's voice-box
 // routes (POST /api/voice-boxes/<id>/download, /cancel; GET /api/voice-boxes/downloads, through the first run's own
 // client, @elmo/first-run/downloads), and the row shows it in place the way Orca's model rows do
 // (VoiceSpeechModelRow.tsx): the line becomes "Downloading, <done> of <total> MB (<percent>%)" and the button
 // "Cancel"; then the first run's words for the steps after (Waiting, Checking, Setting up); a failure is its
-// sentence under the row, with Copy (@elmo/first-run/FailedLine), and the button downloads again. One queue per engine, so a download the first run started
+// sentence in the card, with Copy (@elmo/first-run/FailedLine), and the button downloads again. One queue per engine, so a download the first run started
 // shows here too. Once it lands the rows are read again, and the box is there to pick.
 // Fire's settings section is lifted, so nothing in its markup changes: the list is portalled in front of Fire's card (alpha's
 // English listener and own voices into a second slot, right under Voice ID) and the card is hidden by an attribute (voice-boxes.css, imported by each door's main.tsx). Picking a row sets Fire's own speech pipeline preference, so the
@@ -20,10 +20,10 @@
 
 import { useCallback, useEffect, useRef, useLayoutEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, LockSimple } from '@phosphor-icons/react';
 import { engineRequest } from '@elmo/orca-client/request-error';
 import { cancelDownload, failureOf, FAILURE_COPY, pressFailure, startDownload, watchDownloads, type Download, type Failure } from '@elmo/first-run/downloads';
 import { FailedLine } from '@elmo/first-run/FailedLine';
+import { ChoiceCard } from '@elmo/first-run/ChoiceCard';
 import { DownloadsCard } from '@elmo/first-run/DownloadsList';
 
 import type { Fetch } from './voice-per-chat';
@@ -57,6 +57,9 @@ export type VoiceBoxes = Readonly<{ pipeline: string | null; ears: string | null
 
 export const VOICE_BOXES_COPY = {
   title: 'Voice engines',
+  ears: 'Ears',
+  voice: 'Voice',
+  recommended: (line: string) => `Recommended. ${line}`,
   download: (size: string) => `Download · ${size}`,
   fetch: 'Download',
   cancel: 'Cancel',
@@ -94,10 +97,10 @@ export function pipelineCard(stack: ParentNode): HTMLElement | null {
 export const inFlight = (download: Download | null | undefined): boolean =>
   !!download && download.state !== 'ready' && download.state !== 'failed';
 
-/** What a click on a row does: pick it, download it, open its note (why this Mac can't run it), or nothing (it is
- *  chosen, or on its way). */
-export function rowAction(row: VoiceBoxRow, download: Download | null = null): 'pick' | 'download' | 'note' | 'none' {
-  if (row.locked) return 'note';
+/** What a click on a card does: pick it, download it, or nothing (it is chosen, on its way, or this machine can't run it:
+ *  its card says why). */
+export function rowAction(row: VoiceBoxRow, download: Download | null = null): 'pick' | 'download' | 'none' {
+  if (row.locked) return 'none';
   if (!row.installed) return inFlight(download) ? 'none' : 'download';
   return row.selected ? 'none' : 'pick';
 }
@@ -175,10 +178,31 @@ export function VoiceBoxList({
   errors?: Readonly<Record<string, Failure>>;
   onDownload?: (id: string) => void;
   onCancel?: (id: string) => void;
-  /** Under Chatterbox's row, the engine that speaks the user's own recordings. */
+  /** Under the voices, while Chatterbox, the engine that speaks the user's own recordings, is the one chosen. */
   ownVoices?: ReactNode;
 }) {
-  const [open, setOpen] = useState<string | null>(null);
+  const card = (row: VoiceBoxRow) => {
+    const download = row.installed ? null : downloads.find((d) => d.id === row.id) ?? null;
+    const action = rowAction(row, download);
+    const going = inFlight(download);
+    const failed = !row.installed && !row.locked && !going ? errors[row.id] ?? failureOf(download) : null;
+    const fetches = !row.installed && !row.locked;
+    return <ChoiceCard key={row.id} label={row.label} figure={fetches ? undefined : row.size /* its button says it */}
+      data={{ 'data-voice-box': row.id, 'data-installed': String(row.installed), 'data-locked': String(row.locked) }}
+      chosen={row.selected && row.installed} disabled={pending} blocked={row.locked}
+      detail={row.locked ? row.lockReason : row.memoryNote || (row.tags.includes('recommended') ? VOICE_BOXES_COPY.recommended(row.line) : row.line)}
+      comment={going && download ? <span aria-live="polite">{downloadLine(download)}</span>
+        : failed ? <FailedLine card failure={failed} press={VOICE_BOXES_COPY.fetch} /> : null}
+      onPick={() => {
+        if (action === 'pick') onPick(row.select);
+        else if (action === 'download') onDownload(row.id);
+      }}
+      action={!fetches ? null : (
+        <button type="button" className="fm-overlay-control" onClick={() => (going ? onCancel(row.id) : onDownload(row.id))}>
+          {going ? VOICE_BOXES_COPY.cancel : VOICE_BOXES_COPY.download(row.size)}
+        </button>
+      )} />;
+  };
   return (
     <section className="settings-card fm-voice-boxes" aria-label={VOICE_BOXES_COPY.title}>
       <div className="settings-card__header">
@@ -187,73 +211,14 @@ export function VoiceBoxList({
         </div>
       </div>
       <div className="settings-card__body fm-voice-boxes-body">
-        {data.boxes.map((row) => {
-          const download = row.installed ? null : downloads.find((d) => d.id === row.id) ?? null;
-          const action = rowAction(row, download);
-          const noteOpen = open === row.id && row.locked;
-          const going = inFlight(download);
-          const failed = !row.installed && !row.locked && !going ? errors[row.id] ?? failureOf(download) : null;
-          const line = going && download ? downloadLine(download) : row.memoryNote || row.line;
-          return (
-            <div
-              key={row.id}
-              className="fm-voice-box"
-              data-kind={row.kind}
-              data-installed={row.installed ? 'true' : 'false'}
-              data-locked={row.locked ? 'true' : undefined}
-              data-download={going ? download!.state : failed ? 'failed' : undefined}
-            >
-              <div className="fm-voice-box-row">
-                <button
-                  type="button"
-                  className="fm-voice-box-pick"
-                  aria-pressed={row.selected && row.installed}
-                  aria-expanded={action === 'note' ? noteOpen : undefined}
-                  disabled={pending}
-                  onClick={() => {
-                    if (action === 'pick') onPick(row.select);
-                    else if (action === 'download') onDownload(row.id);
-                    else if (action === 'note') setOpen((was) => (was === row.id ? null : row.id));
-                  }}
-                >
-                  <span className="fm-voice-box-mark" aria-hidden="true">
-                    {row.locked ? <LockSimple /> : row.selected && row.installed ? <Check /> : null}
-                  </span>
-                  <span className="fm-voice-box-body">
-                    <span className="fm-voice-box-head">
-                      <span className="fm-voice-box-name">{row.label}</span>
-                      {row.tags.map((tag) => (
-                        <span key={tag} className="fm-voice-box-tag" data-tag={tag}>
-                          {tag}
-                        </span>
-                      ))}
-                      <span className="fm-voice-box-size">{row.size}</span>
-                    </span>
-                    <span className="fm-voice-box-line" aria-live={going ? 'polite' : undefined}>
-                      {line}
-                    </span>
-                  </span>
-                </button>
-                {!row.installed && !row.locked ? (
-                  <button
-                    type="button"
-                    className="fm-overlay-control fm-voice-box-download"
-                    onClick={() => (going ? onCancel(row.id) : onDownload(row.id))}
-                  >
-                    {going ? VOICE_BOXES_COPY.cancel : VOICE_BOXES_COPY.download(row.size)}
-                  </button>
-                ) : null}
-              </div>
-              {failed ? <FailedLine className="fm-voice-box-note" failure={failed} press={VOICE_BOXES_COPY.fetch} /> : null}
-              {noteOpen ? (
-                <div className="fm-voice-box-note" role="status">
-                  <p>{row.lockReason}</p>
-                </div>
-              ) : null}
-              {row.id === 'chatterbox' ? ownVoices : null}
-            </div>
-          );
-        })}
+        {/* one is chosen of the ears, and one of the voices */}
+        <div className="fm-alpha-voice-layout">{(['ears', 'voice'] as const).map((kind) => <div key={kind} className="fm-alpha-voice-cards">
+          <h4 className="fm-alpha-voice-label">{VOICE_BOXES_COPY[kind]}</h4>
+          <div className="fr-tiles" role="radiogroup" aria-label={VOICE_BOXES_COPY[kind]}>
+            {data.boxes.filter((row) => (row.kind === 'ears') === (kind === 'ears')).map(card)}
+          </div>
+        </div>)}</div>
+        {ownVoices}
       </div>
     </section>
   );

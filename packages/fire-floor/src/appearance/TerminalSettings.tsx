@@ -4,6 +4,7 @@ import {
 import { SettingsGroups, type SettingRow } from '@elmo/ui/settings/described';
 // Group and control order from Orca ccd4592, MIT, Copyright (c) 2026 Lovecast Inc.
 import { useEffect, useState, type ReactNode } from 'react';
+import { touchLayout } from '@elmo/ui/client-platform';
 import { shortcutPlatform } from '@elmo/ui/shortcuts';
 import {
   DEFAULT_TERMINAL_PREFERENCES, loadTerminalPreferences, setTerminalPreferences, watchTerminalPreferences,
@@ -69,53 +70,53 @@ export default function TerminalSettings({ workspace, area, closeSettings }: { w
   };
   const gpu = typeof WebGL2RenderingContext !== 'undefined';
   const mac = platform === 'darwin';
+  const mouse = !touchLayout(); // kept per device: a finger has no other button and doesn't hover
   const defaults = DEFAULT_TERMINAL_PREFERENCES;
   const top: (SettingRow | false | '' | undefined)[] = [
     workspace && import.meta.env.VITE_FIRE_TERMINAL !== 'off' && { kind: 'own', id: 'workspace-terminal', piece: <WorkspaceTerminal key={workspace} workspace={workspace} /> },
-    failed && { kind: 'own', id: 'failed', piece: <SettingsNote tone="error">Terminal settings couldn’t be saved.</SettingsNote> },
+    failed && { kind: 'own', id: 'failed', piece: <SettingsNote tone="error">Not saved</SettingsNote> },
   ];
   // Appearance: the terminal's look, as its own two sections (text, theme); Inline images is one of its rows.
-  if (area === 'appearance') return <TerminalAppearanceSettings before={top} rows={[{ kind: 'switch', name: 'Inline images',
-    help: 'Show images that terminal programs print.', on: prefs.inlineImages, set: inlineImages => update({ inlineImages }) }]} />;
+  if (area === 'appearance') return <TerminalAppearanceSettings before={top} rows={[{ kind: 'switch', name: 'Inline images', on: prefs.inlineImages, set: inlineImages => update({ inlineImages }) }]} />;
   // Daily use: how the terminal behaves, in one card; its rarer keys and scrolling fold away as the card's last row.
   return <SettingsGroups groups={[{ title: 'Terminal', rows: [
     ...top,
-    gpu && { kind: 'switch', name: 'GPU acceleration', help: 'Draw the terminal with WebGL when the graphics allow it.',
+    gpu && { kind: 'switch', name: 'GPU acceleration',
       on: prefs.gpu !== 'off', set: on => update({ gpu: on ? 'auto' : 'off' }) },
-    { kind: 'switch', name: 'Right-click to paste', help: 'A right-click pastes the clipboard into the terminal.',
+    mouse && { kind: 'switch', name: 'Right-click to paste',
       on: prefs.rightClickPaste, set: rightClickPaste => update({ rightClickPaste }) },
-    { kind: 'switch', name: 'Focus follows mouse', help: 'Pointing at a terminal pane focuses it, without a click.',
+    mouse && { kind: 'switch', name: 'Focus follows mouse',
       on: prefs.focusFollowsMouse, set: focusFollowsMouse => update({ focusFollowsMouse }) },
-    { kind: 'switch', name: 'Copy on select', help: 'Text you select in the terminal is copied right away.',
+    { kind: 'switch', name: 'Copy on select',
       on: prefs.copyOnSelect, set: copyOnSelect => update({ copyOnSelect }) },
-    { kind: 'switch', name: 'Trim gutter on copy', help: 'Copied agent output loses the indent every line shares.',
+    { kind: 'switch', name: 'Trim gutter on copy', help: 'Removes the shared indent',
       on: prefs.copyTrimsGutter, set: copyTrimsGutter => update({ copyTrimsGutter }) },
-    { kind: 'switch', name: 'Let terminal apps copy to the clipboard', help: 'Programs in the terminal can set the clipboard (OSC 52).',
+    { kind: 'switch', name: 'Let terminal apps copy to the clipboard',
       on: prefs.osc52, set: osc52 => update({ osc52 }) },
-    { kind: 'switch', name: 'Scroll to bottom on input', help: 'Typing while scrolled up jumps to the latest output.',
+    { kind: 'switch', name: 'Scroll to bottom on input',
       on: prefs.scrollOnUserInput, set: scrollOnUserInput => update({ scrollOnUserInput }) },
-    { kind: 'choice', name: 'Plain click on a link', help: 'Cmd/Ctrl-click always opens it.', options: linkClicks, value: prefs.linkClickBehavior,
+    { kind: 'choice', name: 'Plain click on a link', help: mouse ? 'Cmd/Ctrl-click always opens it.' : undefined, options: linkClicks, value: prefs.linkClickBehavior,
       set: value => update({ linkClickBehavior: value as TerminalPreferences['linkClickBehavior'] }) },
-    { kind: 'choice', name: 'Middle click on a URL', options: linkClicks, value: prefs.urlMiddleClickBehavior,
+    mouse && { kind: 'choice', name: 'Middle click on a URL', options: linkClicks, value: prefs.urlMiddleClickBehavior,
       set: value => update({ urlMiddleClickBehavior: value as TerminalPreferences['urlMiddleClickBehavior'] }) },
-    { kind: 'control', name: 'Color contrast', help: 'Raise text contrast, or keep the colors terminal programs choose.',
+    { kind: 'control', name: 'Color contrast',
       control: ({ labelId }) => <Contrast labelId={labelId} value={prefs.minimumContrast} update={update} /> },
     { kind: 'fold', name: 'Scrolling and keys', help: mac ? 'Scroll speed, scrollback, word separators and the Option key.' : 'Scroll speed, scrollback and word separators.', rows: [
-      { kind: 'action', name: 'Scroll speed', help: 'How far the wheel moves: normally, with the fast key held, and in full-screen apps.', verb: 'Reset', called: 'Reset scroll speed',
+      { kind: 'action', name: 'Scroll speed', verb: 'Reset', called: 'Reset scroll speed',
         run: () => update({ scrollSpeed: defaults.scrollSpeed, fastScrollSpeed: defaults.fastScrollSpeed, tuiScrollSpeed: defaults.tuiScrollSpeed }) },
       ...speeds.map(({ key, label }): SettingRow => ({ kind: 'range', name: label, called: `${label} scroll speed`, ...TERMINAL_SPEED_LIMITS[key],
         value: prefs[key], text: `${prefs[key]}×`, set: value => update({ [key]: value }) })),
-      { kind: 'control', name: 'Scrollback rows', help: 'Lines each terminal keeps to scroll back through.',
+      { kind: 'control', name: 'Scrollback rows',
         control: ({ labelId }) => <Scrollback labelId={labelId} value={prefs.scrollback} update={update} /> },
-      { kind: 'control', name: 'Word separators', help: 'Characters that end a word when you double-click.', control: ({ labelId, helpId }) => <SettingsControls>
+      { kind: 'control', name: 'Word separators', help: 'Characters that end a word.', control: ({ labelId, helpId }) => <SettingsControls>
         <SettingsText labelledBy={labelId} describedBy={helpId} value={prefs.wordSeparator} spellCheck={false} maxLength={256}
           parse={text => text || defaults.wordSeparator} save={wordSeparator => update({ wordSeparator })} />
         {prefs.wordSeparator !== defaults.wordSeparator && <SettingsButton label="Reset word separators"
           onClick={() => update({ wordSeparator: defaults.wordSeparator })}>Reset</SettingsButton>}
       </SettingsControls> },
-      mac && { kind: 'choice', name: 'Option as Alt', help: 'Which Option keys send Alt to the terminal.', options: optionAsAlt, value: prefs.optionAsAlt,
+      mac && { kind: 'choice', name: 'Option as Alt', options: optionAsAlt, value: prefs.optionAsAlt,
         set: option => update({ optionAsAlt: option as TerminalPreferences['optionAsAlt'] }) },
-      mac && { kind: 'switch', name: 'JIS Yen (¥) to Backslash (\\)', help: 'The JIS Yen key sends a backslash.',
+      mac && { kind: 'switch', name: 'JIS Yen (¥) to Backslash (\\)',
         on: prefs.jisYenToBackslash, set: jisYenToBackslash => update({ jisYenToBackslash }) },
     ] },
     { kind: 'own', id: 'sessions', piece: <ManageSessions closeSettings={closeSettings} /> },

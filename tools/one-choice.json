@@ -1,0 +1,23 @@
+{
+  "_": "Exceptions to tools/check-one-choice.mjs, each with its reason: file, choice and a piece of the flagged line. This list only gets shorter: a new drawing of one of these choices renders the standard.",
+  "exceptions": [
+    { "file": "apps/fire/src/hud.tsx", "choice": "appearance", "line": "themes: settingsManifest.themeCatalog.map",
+      "reason": "draws nothing: the names it takes from the window it floats over" },
+    { "file": "packages/first-run/src/FirstRun.tsx", "choice": "appearance", "line": "themes: pickerThemes(manifest.themeCatalog)",
+      "reason": "draws nothing: setup's data, which its two pages hand to AppearanceChoice" },
+    { "file": "packages/first-run/src/FirstRun.tsx", "choice": "appearance", "line": "modes: manifest.appearanceProjection.modes.map",
+      "reason": "draws nothing: setup's data, which its two pages hand to AppearanceChoice" },
+    { "file": "packages/side-pane/src/shell.css", "choice": "appearance", "line": ".fm-menu.fm-appearance .fm-modes",
+      "reason": "where the buttons stand in the menu's own head on a narrow phone, not how they look" },
+    { "file": "packages/first-run/src/PlainSetup.tsx", "choice": "card", "line": "fr-option-copy",
+      "reason": "an app's tile in setup, to connect it: how an app is connected is not decided yet" },
+    { "file": "packages/first-run/src/frames.tsx", "choice": "card", "line": "fr-option-copy",
+      "reason": "the full setup's ticks: several are on at once, one can need another, and the card is one of a few: the owner decides" },
+    { "file": "packages/first-run/src/frames.tsx", "choice": "card", "line": "fr-option-name",
+      "reason": "the full setup's ticks: several are on at once, one can need another, and the card is one of a few: the owner decides" },
+    { "file": "packages/ui/src/settings/parts.tsx", "choice": "card", "line": "fm-settings-choice-row",
+      "reason": "what a bot may do without asking: how a permission is chosen is not decided yet" },
+    { "file": "packages/composer-voice/src/ChatVoicePicker.tsx", "choice": "card", "line": "role=\"radio\"",
+      "reason": "a voice, with its Play button before its name: the voice list is not decided yet" }
+  ]
+}

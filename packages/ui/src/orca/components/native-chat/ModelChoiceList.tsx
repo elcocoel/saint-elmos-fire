@@ -12,6 +12,8 @@
 //   default for new chats of the app, which Fire holds (Orca keeps its per-agent default in its settings).
 // Changes: the model popover's rows (`current`): each model a row box, and the current model's own settings (its
 //   effort, speed and the app's settings) inline on its row instead of in rows under the list (ChatSettingsPicker).
+// Changes: where the app takes a name it doesn't list (`typed`), the search is the field to type it in: a name no model
+//   has is a row of its own, "Use <name>", and so is the chosen one.
 'use client';
 
 import { useState, type MouseEvent, type ReactNode } from 'react';
@@ -29,7 +31,7 @@ export function modelMatches(model: { id: string; label: string; description?: s
 
 /** Search, then the models with their one line and the current one ticked. */
 export function ModelChoiceList({
-  models,
+  models: listed,
   current,
   disabled = false,
   busy = false,
@@ -39,6 +41,8 @@ export function ModelChoiceList({
   onPin,
   top,
   currentControls,
+  typed = false,
+  currentPinned,
 }: {
   models: readonly ModelChoice[];
   current: string | null | undefined;
@@ -53,10 +57,23 @@ export function ModelChoiceList({
   top?: (query: string) => ReactNode;
   /** Given (even empty), each model is a row box, and the current model's row carries these controls after its name. */
   currentControls?: ReactNode;
+  /** The app also takes a model it doesn't list, by its name. */
+  typed?: boolean;
+  /** What the current row's pin keeps, when its controls belong to it ("Opus, High effort"); else the model alone. */
+  currentPinned?: string;
 }) {
   const [query, setQuery] = useState('');
   const boxed = currentControls !== undefined || !!onPin;
+  const has = (name: string) => listed.some((m) => m.id === name || m.label === name);
+  const models = typed && current && !has(current) ? [{ id: current, label: current }, ...listed] : listed;
   const shown = models.filter((m) => modelMatches(m, query));
+  const name = query.trim();
+  const own = typed && onChoose && name && name !== current && !has(name) ? name : null;
+  const take = () => {
+    if (!own || disabled || busy) return;
+    onChoose?.(own);
+    setQuery('');
+  };
   const above = top?.(query) ?? null;
   return (
     <div className="fm-model-choice">
@@ -65,15 +82,20 @@ export function ModelChoiceList({
         <input
           type="search"
           value={query}
-          placeholder={COPY.searchModels}
-          aria-label={COPY.searchModels}
+          placeholder={typed ? COPY.searchOrType : COPY.searchModels}
+          aria-label={typed ? COPY.searchOrType : COPY.searchModels}
           disabled={disabled}
           onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || event.nativeEvent.isComposing || !own || shown.length > 0) return;
+            event.preventDefault();
+            take();
+          }}
         />
       </label>
       {above}
       <div className="fm-model-list" role="radiogroup" aria-label={label} aria-busy={busy}>
-        {shown.length === 0 && above === null ? <div className="fm-model-empty">{COPY.noModelsMatch}</div> : null}
+        {shown.length === 0 && above === null && !own ? <div className="fm-model-empty">{COPY.noModelsMatch}</div> : null}
         {shown.map((m) => {
           const isCurrent = m.id === current;
           const item = (
@@ -104,7 +126,7 @@ export function ModelChoiceList({
               {onPin ? (
                 <DefaultPin
                   pinned={m.id === defaultId}
-                  what={m.label || m.id}
+                  what={(isCurrent && currentPinned) || m.label || m.id}
                   disabled={disabled || busy}
                   onPin={() => onPin(m.id)}
                 />
@@ -112,6 +134,14 @@ export function ModelChoiceList({
             </div>
           );
         })}
+        {own ? (
+          <div className="fm-model-row">
+            <button type="button" className="fm-model-item" disabled={disabled || busy} onClick={take}>
+              <span className="fm-model-item-body"><span className="fm-model-item-label">{COPY.useTyped(own)}</span></span>
+              <span className="fm-model-item-check" aria-hidden="true" />
+            </button>
+          </div>
+        ) : null}
       </div>
     </div>
   );

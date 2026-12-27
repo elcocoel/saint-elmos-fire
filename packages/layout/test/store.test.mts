@@ -133,7 +133,7 @@ test('a broken file never draws: the last good stays, the reason is said once an
   await store.refresh();
   assert.equal(store.get().layout, good, 'the last good layout stays on screen');
   assert.equal(store.get().error, 'frame › rail: Fire has no block called “clock”. Its blocks are rail, panel, panes and usage.');
-  assert.deepEqual(notices, ['Your layout “panel-right” has a problem, so Fire kept the last good one: frame › rail: Fire has no block called “clock”. Its blocks are rail, panel, panes and usage.']);
+  assert.deepEqual(notices, ['“panel-right” has an error: frame › rail: Fire has no block called “clock”. Its blocks are rail, panel, panes and usage.']);
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(fake.errors.get('panel-right'), store.get().error);
   // Not JSON at all: the same.
@@ -166,7 +166,7 @@ test('a shown file that is deleted brings Fire\'s own back, and says so', async 
   fake.files.delete('mine');
   await store.refresh();
   assert.equal(store.get().name, 'fire');
-  assert.deepEqual(notices, ['Your layout “mine” is gone, so Fire shows its own again.']);
+  assert.deepEqual(notices, ['Your layout “mine” is gone']);
 });
 
 test('the fixed key always brings Fire\'s own back; the file is kept (its chord: test/window-keys.test.mts)', async () => {

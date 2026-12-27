@@ -29,6 +29,7 @@ import os
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
+from fire_engine.boxes.said import why
 from fire_engine.chat_lifecycle import NotGitFolder
 from fire_engine.homes import said
 from fire_engine.orca_chat import OrcaCallError
@@ -103,7 +104,7 @@ async def _app_project(lane, app: str, folder: str, server) -> dict:
     here = _app_folder(lane, app, folder)
     if not await asyncio.to_thread(os.path.isdir, folder):
         there = await asyncio.to_thread(os.path.exists, folder)
-        raise OrcaCallError(f"{folder} is a file, not a folder." if there else f"The folder {folder} doesn't exist.")
+        raise OrcaCallError(f"{folder} is a file" if there else f"{folder} doesn’t exist")
     command = world_home.add_project_command(app) if server is not None else None
     if command is None:
         return here
@@ -111,7 +112,7 @@ async def _app_project(lane, app: str, folder: str, server) -> dict:
     if status == KEEPS_NONE:
         return here
     if status != 200:
-        raise OrcaCallError(str(answer.get("error") or f"{said.name_of(app, None)} couldn’t add this folder."))
+        raise OrcaCallError(str(answer.get("error") or f"{said.name_of(app, None)} couldn’t add it"))
     # The app may know the folder by its real path (a link followed): its chats are listed under that one.
     return {**_app_folder(lane, app, str(answer.get("path") or folder)), "added": "project"}
 
@@ -167,7 +168,7 @@ def mount(app, lane) -> None:
         try:
             chosen = await choose_folder(folder_path(body.get("start")))
         except OrcaCallError as exc:
-            return JSONResponse({"ok": False, "error": str(exc)}, status_code=503)
+            return JSONResponse({"ok": False, "error": why(exc, "Orca didn’t answer")}, status_code=503)
         if not chosen:
             return {"ok": False, "cancelled": True}
         return {"ok": True, "path": folder_path(chosen)}
@@ -184,7 +185,7 @@ def mount(app, lane) -> None:
         except NotGitFolder as exc:  # Orca's "Not a valid git repository": the page asks "Open as Folder"
             return JSONResponse({"ok": False, "notGit": True, "folder": folder, "error": str(exc)}, status_code=409)
         except (OrcaUnavailable, OrcaCallError, OSError) as exc:
-            return JSONResponse({"ok": False, "error": str(exc)}, status_code=503)
+            return JSONResponse({"ok": False, "error": why(exc, "Orca didn’t answer")}, status_code=503)
 
     @app.post("/api/projects/create")
     async def create_project(request: Request):
@@ -196,7 +197,7 @@ def mount(app, lane) -> None:
         try:
             return await create_folder(lane, parent, name, app=_app(body), server=request.app)
         except (OrcaUnavailable, OrcaCallError, OSError) as exc:
-            return JSONResponse({"ok": False, "error": str(exc)}, status_code=503)
+            return JSONResponse({"ok": False, "error": why(exc, "Orca didn’t answer")}, status_code=503)
 
 
 __all__ = ["DEFAULT_PARENT", "choose_folder", "folder_path", "mount"]

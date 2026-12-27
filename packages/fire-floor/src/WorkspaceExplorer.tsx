@@ -270,8 +270,8 @@ function Explorer({ workspace, projectName, description, section }: HomeSectionV
     return base ? base.replace(/[\\/]$/, '') + (path ? '/' + path : '') : path;
   };
   const copyText = (text: string) => {
-    void navigator.clipboard.writeText(text).then(() => setNote('Copied to clipboard.'))
-      .catch(() => setNote('Fire could not copy to the clipboard.'));
+    void navigator.clipboard.writeText(text).then(() => setNote('Copied'))
+      .catch(() => setNote('Couldn’t copy'));
   };
   const openNative = (path: string, how: 'default' | 'reveal') => {
     void fileAction(owner, path, how).then((error) => { if (error) setNote(error); });
@@ -322,7 +322,7 @@ function Explorer({ workspace, projectName, description, section }: HomeSectionV
   /** The item Undo put in Trash comes back as it was then; one no longer there is made again. */
   const redoChange = async (change: FileChange, trashed?: TrashEntry) => {
     if (!trashed || !(await trashEntries(id)).some((entry) => entry.id === trashed.id)) return saveChange(change);
-    if (await restoreFromTrash(id, trashed) !== 'restored') throw new Error('Its place is taken');
+    if (await restoreFromTrash(id, trashed) !== 'restored') throw new Error('That name is taken');
   };
   const applyHistory = async (direction: 'undo' | 'redo', anchor: HTMLElement) => {
     const reversing = direction === 'undo';
@@ -337,7 +337,7 @@ function Explorer({ workspace, projectName, description, section }: HomeSectionV
     const change = operation[direction];
     if ('path' in change) {
       setConfirm({ entries: [change], anchor, after: advance, toTrash: true });
-    } else if (await mutate(() => reversing ? saveChange(change) : redoChange(change, operation.trashed), reversing ? 'Fire could not undo that change.' : 'Fire could not redo that change.')) {
+    } else if (await mutate(() => reversing ? saveChange(change) : redoChange(change, operation.trashed), reversing ? 'Couldn’t undo' : 'Couldn’t redo')) {
       advance();
     }
   };
@@ -359,7 +359,7 @@ function Explorer({ workspace, projectName, description, section }: HomeSectionV
     if (!edit) return;
     const name = edit.value.trim();
     if (!isRelative(name) || name.includes('/')) {
-      setNote('Enter a file or folder name.'); return;
+      setNote('Enter a name'); return;
     }
     const path = join(edit.parent, name);
     const entry = edit.entry;
@@ -368,7 +368,7 @@ function Explorer({ workspace, projectName, description, section }: HomeSectionV
     const change: FileChange = edit.kind === 'rename' && entry ? renameChange(entry.path, path)
       : edit.kind === 'copy' && entry ? { action: 'files.copy', entry, destination: path }
         : { action: edit.kind === 'folder' ? 'files.createDirNoClobber' : 'files.createFile', args: { relativePath: path } };
-    if (!await mutate(() => saveChange(change), 'Fire could not save that name. Check that it is available.')) return;
+    if (!await mutate(() => saveChange(change), 'Not renamed. The name may be taken')) return;
     remember(change, edit.kind === 'rename' && entry ? renameChange(path, entry.path)
       : { path, name, isDirectory: edit.kind === 'folder' || !!edit.entry?.isDirectory });
     setEdit(null);
@@ -388,12 +388,12 @@ function Explorer({ workspace, projectName, description, section }: HomeSectionV
     link.click();
   };
   const openTerminal = (path: string) => {
-    void dispatch('terminal', { cwd: absolute(path) }).then(() => setNote('Terminal opened in Orca.'))
-      .catch((refused) => setNote(refusal(refused, 'Orca could not open a terminal in this folder.')));
+    void dispatch('terminal', { cwd: absolute(path) }).then(() => setNote('Opened in Orca'))
+      .catch((refused) => setNote(refusal(refused, 'The terminal didn’t open')));
   };
   const addProject = (path: string) => {
-    void dispatch('project', { path: absolute(path), kind: 'folder' }).then(() => setNote('Project added.'))
-      .catch((refused) => setNote(refusal(refused, 'Orca could not add this folder as a project.')));
+    void dispatch('project', { path: absolute(path), kind: 'folder' }).then(() => setNote('Project added'))
+      .catch((refused) => setNote(refusal(refused, 'Project not added')));
   };
   const acceptDrop = (event: React.DragEvent, parent: string) => {
     const files = Array.from(event.dataTransfer.files);
@@ -404,7 +404,7 @@ function Explorer({ workspace, projectName, description, section }: HomeSectionV
       void mutate(async () => {
         if (entries.length) await importEntries(id, parent, entries);
         else for (const file of files) await importFile(id, parent, file);
-      }, 'Some items could not be imported. Check the file list and try again.');
+      }, 'Some files weren’t added');
       return;
     }
     const source = drag.current;
@@ -415,7 +415,7 @@ function Explorer({ workspace, projectName, description, section }: HomeSectionV
     const destination = join(parent, source.name);
     if (destination === source.path) return;
     const change = renameChange(source.path, destination);
-    void mutate(() => saveChange(change), 'Fire could not move that item.').then((success) => {
+    void mutate(() => saveChange(change), 'Not moved').then((success) => {
       if (success) remember(change, renameChange(destination, source.path));
     });
   };
@@ -426,7 +426,7 @@ function Explorer({ workspace, projectName, description, section }: HomeSectionV
   const rememberClipboard = (mode: 'copy' | 'cut', entries: Entry[]) => {
     if (writing.current) return;
     host?.setClipboard({ workspace: id, mode, entries: topLevelEntries(entries) });
-    setNote(mode === 'copy' ? 'Copied to Fire’s clipboard.' : 'Cut to Fire’s clipboard.');
+    setNote(mode === 'copy' ? 'Copied' : 'Cut');
   };
   const paste = async (parent: string) => {
     if (!clipboard) return;
@@ -435,7 +435,7 @@ function Explorer({ workspace, projectName, description, section }: HomeSectionV
     const moved = new Set<string>();
     const success = await mutate(async () => {
       if (entries.some((entry) => entry.isDirectory && within(parent, entry.path))) {
-        failure = 'A folder can’t be pasted inside itself.';
+        failure = 'A folder can’t go inside itself';
         throw new Error(failure);
       }
       const plan = entries.flatMap((entry) => {
@@ -447,7 +447,7 @@ function Explorer({ workspace, projectName, description, section }: HomeSectionV
       const destinations = plan.map(({ destination }) => destination);
       if (new Set(destinations).size !== destinations.length ||
           (destinations.length && (await pathsExist(id, destinations)).some(Boolean))) {
-        failure = 'This folder already has an item with that name.';
+        failure = 'That name is taken here';
         throw new Error(failure);
       }
       for (const { entry, destination } of plan) {
@@ -462,7 +462,7 @@ function Explorer({ workspace, projectName, description, section }: HomeSectionV
           moved.add(entry.path);
         }
       }
-    }, 'Fire could not paste every item. Check the destination.');
+    }, 'Some files weren’t pasted');
     if (moved.size) host?.setClipboard((current) => {
       if (current !== clipboard) return current;
       const entries = current.entries.filter((entry) => !moved.has(entry.path));
@@ -488,17 +488,17 @@ function Explorer({ workspace, projectName, description, section }: HomeSectionV
         await dispatch('delete', { relativePath: entry.path, recursive: entry.isDirectory });
         closeFile(entry);
       }
-    }, toTrash ? 'Fire could not move every item to Trash. Check the file list.'
-      : 'Fire could not delete every selected item. Check the file list.');
+    }, toTrash ? 'Some files weren’t moved to Trash'
+      : 'Some files weren’t deleted');
     if (success) after?.(trashed);
     setSelection([]);
   };
   const restore = (entry: TrashEntry) => {
     void mutate(async () => {
       const outcome = await restoreFromTrash(id, entry);
-      if (outcome === 'occupied') setNote('The original folder already has an item with that name.');
-      if (outcome === 'missing-parent') setNote('The original folder is missing. Create or restore it first.');
-    }, 'Fire could not restore this item.');
+      if (outcome === 'occupied') setNote('That name is taken there');
+      if (outcome === 'missing-parent') setNote('Its folder is gone. Restore that first');
+    }, 'Not restored');
   };
   type Behavior = Omit<Item, 'label'>;
   const rootItems = (anchor: HTMLElement): Item[] => {
@@ -712,8 +712,8 @@ function Explorer({ workspace, projectName, description, section }: HomeSectionV
         <button type="button" className="fm-overlay-control" title={`Restore ${entry.name}`} disabled={busy}
           onClick={() => restore(entry)}>Restore</button>
       </div>)}
-      {!trash?.length && <p className="fm-explorer-empty" role="status">{trash === null ? 'Could not load Trash.'
-        : trash ? 'Trash is empty.' : 'Loading Trash…'}</p>}
+      {!trash?.length && <p className="fm-explorer-empty" role="status">{trash === null ? 'Trash didn’t load'
+        : trash ? 'Trash is empty' : 'Loading Trash…'}</p>}
     </section> : <>
     {sparse.length ? <TreePicker label={header.root.label} value={sparse.includes(root) ? root : ''} onChange={rootAt}
       choices={[{ value: '', label: header.root.all }, ...sparse.map(path => ({ value: path, label: path }))]} /> : null}
@@ -752,10 +752,10 @@ function Explorer({ workspace, projectName, description, section }: HomeSectionV
         {!ordered.length && <TreeNotice status>{filter ? states.noMatches : directories.get(root) === null
           ? states.unavailable : directories.get(root) ? states.empty : states.loading}</TreeNotice>}
       </> : <>
-        <p className="fm-explorer-empty" role="status">{!query ? 'Type to search in files' : result === null ? 'Searching…'
-          : !result ? 'Could not search this workspace.' : !result.totalMatches ? 'No results'
+        <p className="fm-explorer-empty" role="status">{!query ? 'Search in files' : result === null ? 'Searching…'
+          : !result ? 'Search didn’t work' : !result.totalMatches ? 'No results'
           : result.totalMatches + (result.totalMatches === 1 ? ' result' : ' results') + ' in ' + result.files.length +
-            (result.files.length === 1 ? ' file' : ' files') + (result.truncated ? ' · Results truncated' : '')}</p>
+            (result.files.length === 1 ? ' file' : ' files') + (result.truncated ? ' · More not shown' : '')}</p>
         {result?.files.filter((hit) => !isTrashPath(hit.relativePath)).map(searchHit)}
       </>}
     </div>

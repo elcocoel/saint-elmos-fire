@@ -11,9 +11,9 @@
     "interrupted":{"label":"Interrupted","tone":"cancelled","rank":3},
     "unverifiable":{"label":"Status unavailable","tone":"muted","rank":4}},
     "totals":[{"id":"running","label":"Running","tone":"pending"}]},
-  "states":{"noTarget":{"title":"Select a session."},"empty":{"title":"No subagents in this session."},
+  "states":{"noTarget":{"title":"Select a session."},"empty":{"title":"No subagents"},
     "refreshing":{"title":"Loading subagents…"},"failed":{"title":"Could not load subagents."},
-    "stale":{"title":"Subagent status may be out of date."},"unavailable":{"title":"Subagents are unavailable."},
+    "stale":{"title":"May be out of date"},"unavailable":{"title":"Subagents are unavailable."},
     "detailLoading":{"title":"Loading subagent…"},"detailEmpty":{"title":"Subagent conversation is unavailable."},
-    "detailFailed":{"title":"OpenCode could not open this subagent."}}
+    "detailFailed":{"title":"Didn’t open"}}
 }

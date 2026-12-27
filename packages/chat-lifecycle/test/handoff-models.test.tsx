@@ -24,6 +24,8 @@ Object.assign(globalThis, {
   window: { setTimeout, clearTimeout },
 });
 const { AgentSessionContinuationDialog } = await import('../src/orca/components/agent-session-continuation/AgentSessionContinuationDialog.tsx');
+const { ChoiceCard } = await import('@elmo/first-run/ChoiceCard.tsx');
+const { ModelPicker } = await import('@elmo/transcript/orca/components/native-chat/ModelPicker.tsx');
 
 const models = ['first', 'second'].map((id, i) => ({
   id, label: id, description: null, isDefault: i === 0,
@@ -85,22 +87,22 @@ test('switching agents ignores a late catalog and starts the displayed model and
     await act(async () => { byClass('fm-handoff-agent')[1].props.onClick(); });
     await act(async () => { settleOld(); });
     const rows = renderer.root.findAllByProps({ className: 'fm-handoff-agent-row' });
-    const model = () => renderer.root.findByProps({ 'aria-label': 'Model' });
-    const effort = () => renderer.root.findByProps({ 'aria-label': 'Effort' });
+    const picker = () => renderer.root.findByType(ModelPicker).props;
+    const pickers = () => rows.map(row => row.findAllByType(ModelPicker).length);
     assert.equal(renderer.root.findAllByProps({ className: 'fm-handoff-trigger' }).length, 0);
-    assert.deepEqual(rows.map(row => row.findAllByType('select').length), [0, 1]);
-    assert.equal(model().props.value, 'first');
-    assert.deepEqual(model().findAllByType('option').map(option => option.props.value), ['first', 'second']);
-    await act(async () => { model().props.onChange({ target: { value: 'second' } }); });
-    assert.deepEqual(rows.map(row => row.findAllByType('select').length), [0, 2]);
-    assert.equal(effort().props.value, 'low');
-    await act(async () => { effort().props.onChange({ target: { value: 'high' } }); });
+    assert.deepEqual(pickers(), [0, 1], 'the chosen agent’s row has the message box’s picker');
+    assert.equal(picker().current, 'first');
+    assert.deepEqual(picker().models.map((model: { id: string }) => model.id), ['first', 'second']);
+    await act(async () => { picker().onChoose('second'); });
+    assert.equal(picker().current, 'second');
+    assert.equal(picker().effort.value, 'low');
+    await act(async () => { picker().effort.onChoose('high'); });
     await act(async () => { byClass('fm-handoff-agent')[0].props.onClick(); });
-    assert.deepEqual(rows.map(row => row.findAllByType('select').length), [2, 0]);
-    assert.equal(effort().props.value, 'low');
+    assert.deepEqual(pickers(), [1, 0]);
+    assert.equal(picker().effort.value, 'low');
     await act(async () => { byClass('fm-handoff-agent')[1].props.onClick(); });
-    assert.equal(model().props.value, 'second');
-    assert.equal(effort().props.value, 'high');
+    assert.equal(picker().current, 'second');
+    assert.equal(picker().effort.value, 'high');
     await act(async () => { byClass('fm-handoff-button fm-handoff-button--primary')[0].props.onClick(); });
     assert.deepEqual(started, [['claude', { model: 'second', effort: 'high' }]]);
   } finally {
@@ -122,11 +124,13 @@ test('uses the hand-off copy and shows the destination workspace and the chosen 
     const view = () => JSON.stringify(renderer.toJSON());
     // It speaks to a new agent: the user's to press, never an agent's (@elmo/surface/controls.ts).
     assert.equal(renderer.root.findAll((n) => n.type === 'button' && n.props['data-surface-human-only'] === '').length, 1);
-    assert.match(view(), /Hand Off to Another Agent.*Start a fresh agent session from this stopping point\. The original session stays unchanged\..*Saved conversation.*Original agent: .*Codex.*Context.*Focused handoff \(Recommended\).*Full session transcript.*Uses the latest status.*Starts in.*Working copy.*experiment.*Start new session/);
+    assert.match(view(), /Hand Off to Another Agent.*Start a fresh agent session from this stopping point\. The original session stays unchanged\..*Saved conversation.*Original agent: .*Codex.*Context.*Focused handoff \(Recommended\).*Uses the latest status.*Full session transcript.*Asks the new agent to read the complete saved session before continuing.*Starts in.*Working copy.*experiment.*Start new session/);
     assert.doesNotMatch(view(), /\/private\/|Configure Codex|Search models/);
     assert.equal(renderer.root.findAllByType('select').length, 0);
-    await act(async () => { renderer.root.findByProps({ title: 'Full session transcript' }).props.onClick(); });
-    assert.match(view(), /Asks the new agent to read the complete saved session before continuing/);
+    const contexts = () => renderer.root.findAllByType(ChoiceCard).map((card) => card.props.chosen);
+    assert.deepEqual(contexts(), [true, false]);
+    await act(async () => { renderer.root.findAllByType(ChoiceCard)[1]!.findByType('button').props.onClick(); });
+    assert.deepEqual(contexts(), [false, true]);
   } finally {
     await act(async () => { renderer.unmount(); });
   }

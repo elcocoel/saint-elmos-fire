@@ -40,7 +40,7 @@ REPAIR_S = 120
 UNPAIRED_S = 3.0
 #: How long a read waits for Orca's tree. A slower one goes out when it comes; until then its last one stands.
 ORCA_WAIT_S = 0.5
-READING = "Orca is running. Reading your chats."
+READING = "Loading your chats…"
 READER_LIMIT = 16
 OPTION_FIELDS = ("model", "effort", "permissionMode", "interactionMode", "serviceTier", "fastMode")
 
@@ -91,7 +91,7 @@ class Projection:
                 self.dirty = False
                 try:
                     value = await self.read(self.value)
-                except Exception:
+                except BaseException:  # also a reader that left: what it was reading is still to be read
                     self.dirty = True
                     raise
                 changes = {name: _changes(self.value.get(name, {}), value.get(name, {})) for name in MAPS}

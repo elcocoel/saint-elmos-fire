@@ -50,7 +50,7 @@ async function once(sessionId: string, file: Blob, name: string, signal: AbortSi
       fetchImpl: (...call) => { asked = Date.now(); return fetch(...call); },
     });
   } catch (error) {
-    if (own.signal.aborted && !signal.aborted) throw new AttachmentLineError('The connection was lost.', true);
+    if (own.signal.aborted && !signal.aborted) throw new AttachmentLineError('Connection lost', true);
     throw error;
   } finally {
     offFeed();

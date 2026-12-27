@@ -4,7 +4,10 @@ requests (initialize, interrupt, set_model, set_permission_mode) answered, and a
 streamed as partial-message events, then the whole assistant message and a result. A message "ask" first asks
 permission for a Bash call (can_use_tool) and the PreToolUse hook (hook_callback), and says what came back. "question"
 asks the user two questions (AskUserQuestion) and says the answers; "write" asks before it writes notes.md, then says it
-did (nothing is written); "plan" shows a plan and asks for the yes; "run" runs a command that printed two lines; "Count …" counts until it is stopped.
+did (nothing is written); "plan" shows a plan and asks for the yes; "clean" asks before it removes a file; "run" runs a command that printed two lines; "Count …" counts until it is stopped.
+"SERVER_ASKS {…}" passes on that question of a connected server (elicitation) and says what the server heard; with
+"finished" the server then says the user is through with its page, with "withdraw" it takes the question back.
+"ASKS_TOOL {"name", "input", "suggestions"}" asks before it uses that tool, with the rules Claude Code suggests for it.
 
 With ``$FAKE_CLAUDE_TRANSCRIPTS`` it keeps each chat as Claude Code does, in ``$CLAUDE_CONFIG_DIR/projects``.
 
@@ -14,6 +17,7 @@ import json
 import os
 import re
 import sys
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -106,7 +110,7 @@ def reply(text: str, uuids: list[str]) -> None:
           "user_message_uuids": uuids})
 
 
-def call(name: str, given: dict, *, ask: bool) -> tuple[str, dict]:
+def call(name: str, given: dict, *, ask: bool, suggestions: list | None = None) -> tuple[str, dict]:
     """The model's call of a tool; with ``ask``, the user's answer to it."""
     tool = "tu-" + uuid.uuid4().hex[:8]
     send({"type": "assistant", "uuid": str(uuid.uuid4()), "session_id": SESSION, "parent_tool_use_id": None, "message": {
@@ -115,7 +119,7 @@ def call(name: str, given: dict, *, ask: bool) -> tuple[str, dict]:
     if not ask:
         return tool, {}
     return tool, ask_cli({"subtype": "can_use_tool", "tool_name": name, "input": given, "tool_use_id": tool,
-                          "permission_suggestions": []}).get("response") or {}
+                          "permission_suggestions": suggestions or []}).get("response") or {}
 
 
 def called(tool: str, words: str, detail: dict | None = None) -> None:
@@ -175,6 +179,8 @@ def main() -> None:
             text = content if isinstance(content, str) else " ".join(
                 b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
             uuids = [message["uuid"]] if message.get("uuid") else []
+            if "--replay-user-messages" in sys.argv:  # before anything of the turn: Orca knows by it which turn a request is of
+                send({**message, "session_id": SESSION, "isReplay": True})
             keep("user", {"role": "user", "content": text})
             if "MODEL_REFUSES" in text:
                 refuse(uuids)
@@ -202,8 +208,35 @@ def main() -> None:
                 reply("wrote" if out.get("behavior") == "allow" else "not written", uuids)
             elif text.strip() == "plan":
                 tool, out = call("ExitPlanMode", {"plan": PLAN}, ask=True)
-                called(tool, "User has approved your plan" if out.get("behavior") == "allow" else "refused")
-                reply("started" if out.get("behavior") == "allow" else "still planning", uuids)
+                called(tool, "User has approved your plan" if out.get("behavior") == "allow" else out.get("message") or "refused")
+                reply("started" if out.get("behavior") == "allow" else f"still planning: {out.get('message')}", uuids)
+            elif text.startswith("SERVER_ASKS "):
+                asked = json.loads(text.split(" ", 1)[1])
+                finished, withdraw = asked.pop("finished", False), asked.pop("withdraw", False)
+                tool, _ = call("mcp__notes__ask", {}, ask=False)
+                request = {"subtype": "elicitation", "mcp_server_name": "notes", **asked}
+                if withdraw:
+                    send({"type": "control_request", "request_id": "cli_taken_back", "request": request})
+                    time.sleep(1)
+                    send({"type": "control_cancel_request", "request_id": "cli_taken_back"})
+                    heard = "nothing"
+                else:
+                    out = ask_cli(request)
+                    heard = json.dumps(out.get("response") or out.get("error"))
+                if finished:
+                    send({"type": "system", "subtype": "elicitation_complete", "session_id": SESSION, "uuid": str(uuid.uuid4()),
+                          "mcp_server_name": "notes", "elicitation_id": asked["elicitation_id"]})
+                called(tool, "asked")
+                reply("server heard " + heard, uuids)
+            elif text.startswith("ASKS_TOOL "):
+                asked = json.loads(text.split(" ", 1)[1])
+                tool, out = call(asked["name"], asked["input"], ask=True, suggestions=asked.get("suggestions"))
+                called(tool, "asked" if out.get("behavior") == "allow" else "refused")
+                reply("tool heard " + json.dumps(out), uuids)
+            elif text.strip() == "clean":
+                tool, out = call("Bash", {"command": "rm notes/draft.md"}, ask=True)
+                called(tool, "" if out.get("behavior") == "allow" else out.get("message") or "refused")
+                reply("cleaned" if out.get("behavior") == "allow" else f"left alone: {out.get('message')}", uuids)
             elif text.strip() == "run":
                 tool, _ = call("Bash", {"command": "ls notes"}, ask=False)
                 called(tool, "first.md\nsecond.md")

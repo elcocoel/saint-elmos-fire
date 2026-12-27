@@ -109,7 +109,7 @@ def test_project_confirmation_and_ownership_are_bound_to_the_selected_destinatio
         ask = await store.change(options, declaration, write, project=destination)
         assert ask["preview"] == destination[2]
         assert not receipt
-        with pytest.raises(ValueError, match="confirmation changed"):
+        with pytest.raises(ValueError, match="Server changed"):
             await store.change({**options, "project": "two", "confirmation": ask["confirmation"]},
                                declaration, write, project=destination)
         ask = await store.change(options, declaration, write, project=destination)

@@ -86,7 +86,7 @@ final class HUDSettings: NSObject {
     @objc private func recordShortcut() {
         let alert = NSAlert()
         alert.messageText = "Change HUD shortcut"
-        alert.informativeText = "Press the shortcut to toggle the HUD in Fire. Delete clears it."
+        alert.informativeText = "Press it now. Delete clears it."
         alert.addButton(withTitle: "Cancel")
         var picked: Shortcut?
         let capture = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
@@ -141,8 +141,8 @@ final class HUDSettings: NSObject {
     }
     private func refresh() {
         gesture.state = enabled ? .on : .off
-        let messages = ["starting": "Starting gesture monitor…", "input-permission": "Allow Fire in Input Monitoring, then retry.",
-                        "missing-helper": "The gesture helper is missing.", "unavailable": "The gesture helper stopped."]
+        let messages = ["starting": "Starting…", "input-permission": "Allow Fire in Input Monitoring",
+                        "missing-helper": "Gesture unavailable", "unavailable": "Gesture stopped"]
         status.title = messages[monitor.state] ?? ""
         status.isHidden = !enabled || messages[monitor.state] == nil
         permission.isHidden = !enabled || monitor.state != "input-permission"

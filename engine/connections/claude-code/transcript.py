@@ -8,7 +8,7 @@ reads these files; it never writes them.
 A reader keeps its place in one file and turns each new complete line into AHP actions for one chat channel:
 - a user line that opens a turn (`turnOrigin` set, or a plain prompt in older files) → chat/turnStarted;
 - assistant text / thinking / tool_use blocks → chat/responsePart (markdown, reasoning) and chat/toolCall*;
-- tool_result blocks → chat/toolCallComplete;
+- tool_result blocks → chat/toolCallComplete, or the user's no with their words → chat/toolCallConfirmed;
 - "[Request interrupted by user…]" → chat/turnCancelled;
 - an assistant `end_turn` followed by Claude Code's stop-hook line, the next turn, or a quiet spell → chat/usage then
   chat/turnComplete.
@@ -24,11 +24,16 @@ from pathlib import Path
 from typing import Callable
 
 from file_changes import done_changes
-from saint_elmo_kit.tool_facts import changes_meta, output
+from saint_elmo_kit import approval_words
+from saint_elmo_kit.tool_facts import PLAN, changes_meta, output
 
 INTERRUPTED = "[Request interrupted by user"
 #: Claude Code's own mark under a message it was stopped at before it answered, written when the chat goes on. Not a reply.
 UNANSWERED = "No response requested."
+#: A call the user said no to, with words: as the bridge tells Claude Code (bridge.py ``_permission``), as Orca does, and as Claude
+#: Code's own menu does. The words are all that is kept of it.
+DENIED_WITH = re.compile(r"(?:The user said no: |The user asked you to keep planning and said: |The user denied this action and said: "
+                         r"|The user doesn't want to .{0,400}?the user said:\n)(.+?)(?:\n\nNote: The user's next message .*)?", re.DOTALL)
 MAX_PROMPT_TEXT = 20000
 SETTLE_AFTER_END_S = 3.0  # an end_turn with nothing after it for this long is the turn's end
 
@@ -303,6 +308,14 @@ class TranscriptReader:
         text = text_of(block.get("content"))
         ok = not block.get("is_error")
         past, name, tool_input = turn["tools"].get(call) or ("Used a tool", "", {})
+        if not ok and (said := DENIED_WITH.fullmatch(text)):  # as the user's answer in Fire leaves it (bridge.py, _permission)
+            plan = str(tool_input.get("plan") or "").strip() if name == "ExitPlanMode" else ""
+            invocation = self.describe(name, tool_input)[1]
+            return [{"type": "chat/toolCallReady", "turnId": turn["id"], "toolCallId": call, "invocationMessage": invocation,
+                     "toolInput": plan or invocation, **({"_meta": {PLAN: True}} if plan else {}),
+                     "options": [{"id": "deny", "label": approval_words.KEEP_PLANNING if plan else approval_words.DENY, "kind": "deny"}]},
+                    {"type": "chat/toolCallConfirmed", "turnId": turn["id"], "toolCallId": call, "approved": False, "reason": "denied",
+                     "selectedOptionId": "deny", "reasonMessage": said[1].strip()}]
         content, cut = output(text)
         result: dict = {"success": ok, "pastTenseMessage": past if ok else f"Failed: {past}", "content": content}
         meta = {**(changes_meta(done_changes(name, tool_input, detail)) if ok else {}), **cut}

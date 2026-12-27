@@ -26,7 +26,7 @@ export class BotWriteRefused extends Error {
 export async function readBotSettings<T = unknown>(botId: string, fetcher: Fetch = fetch): Promise<T> {
   const response = await fetcher(`/api/bots/${encodeURIComponent(botId)}/settings`);
   const body = await response.json().catch(() => null) as (T & { error?: string }) | null;
-  if (!response.ok || !body) throw new Error(body?.error ?? "Couldn't read this bot's settings.");
+  if (!response.ok || !body) throw new Error(body?.error ?? "Settings didn’t load");
   return body;
 }
 
@@ -44,7 +44,7 @@ export type BotsGlobal = Readonly<{
 export async function readBotsGlobal(fetcher: Fetch = fetch): Promise<BotsGlobal> {
   const response = await fetcher('/api/bots-settings');
   const body = await response.json().catch(() => null) as (BotsGlobal & { error?: string }) | null;
-  if (!response.ok || !body) throw new Error(body?.error ?? "Couldn't read Orca's bot settings.");
+  if (!response.ok || !body) throw new Error(body?.error ?? "Settings didn’t load");
   return body;
 }
 
@@ -53,7 +53,7 @@ export async function readBotsGlobal(fetcher: Fetch = fetch): Promise<BotsGlobal
 export async function readNewBot<T = unknown>(fetcher: Fetch = fetch): Promise<T> {
   const response = await fetcher('/api/bots-new');
   const body = await response.json().catch(() => null) as (T & { error?: string }) | null;
-  if (!response.ok || !body) throw new Error(body?.error ?? "Couldn't read what Orca offers a new bot.");
+  if (!response.ok || !body) throw new Error(body?.error ?? "Choices didn’t load");
   return body;
 }
 
@@ -61,7 +61,7 @@ export async function readNewBot<T = unknown>(fetcher: Fetch = fetch): Promise<T
 export async function readNewBotModels<T = unknown>(agent: string, fetcher: Fetch = fetch): Promise<T[]> {
   const response = await fetcher(`/api/bots-new/models?agent=${encodeURIComponent(agent)}`);
   const body = await response.json().catch(() => null) as { models?: T[]; error?: string } | null;
-  if (!response.ok || !body) throw new Error(body?.error ?? "Couldn't list this agent's models.");
+  if (!response.ok || !body) throw new Error(body?.error ?? "Models didn’t load");
   return body.models ?? [];
 }
 
@@ -82,7 +82,7 @@ async function send(botId: string | null, write: BotSettingsWrite, fetcher: Fetc
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(write),
   });
   const body = await response.json().catch(() => null) as { ok?: boolean; result?: unknown; error?: string; refusedBy?: string } | null;
-  if (!response.ok || !body?.ok) throw new BotWriteRefused(body?.error ?? "Orca didn't take that change.", body?.refusedBy === 'orca');
+  if (!response.ok || !body?.ok) throw new BotWriteRefused(body?.error ?? "Not saved", body?.refusedBy === 'orca');
   return body.result;
 }
 

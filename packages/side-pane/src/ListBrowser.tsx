@@ -54,7 +54,7 @@ export function ListBrowser({ target, close }: { target: ListBrowserTarget; clos
       setAddress('');
       refresh(number => number + 1);
     } catch {
-      setNotice('The browser could not open this address.');
+      setNotice('Didn’t open');
     } finally {
       setBusy(false);
     }
@@ -74,8 +74,8 @@ export function ListBrowser({ target, close }: { target: ListBrowserTarget; clos
       </form>
       <div className="fm-native-tab-content">
         {view && <img src={view.image} alt={title + ' page preview'} />}
-        {unavailable ? <p className="fm-world-note" role="status">The tab is unavailable.</p>
-          : !view && <p className="fm-world-note" role="status">Waiting for the tab…</p>}
+        {unavailable ? <p className="fm-world-note" role="status">This tab is gone</p>
+          : !view && <p className="fm-world-note" role="status">Loading…</p>}
       </div>
       {notice && <p className="fm-world-note" role="alert">{notice}</p>}
     </div>

@@ -74,14 +74,11 @@
 }
 .fm-handoff-agent:hover:not(:disabled) { background: var(--overlay-item-hover); }
 .fm-handoff-agents > .fm-handoff-agent[aria-checked='true'] { background: var(--overlay-item-selected); box-shadow: inset 0 0 0 var(--stroke) var(--overlay-edge); }
-.fm-handoff-agent-row { display: flex; align-items: center; border-radius: var(--overlay-item-radius); }
+.fm-handoff-agent-row { display: flex; align-items: center; padding-inline-end: var(--space-2); border-radius: var(--overlay-item-radius); }
 .fm-handoff-agent-row:has([aria-checked='true']) { background: var(--overlay-item-selected); }
 .fm-handoff-agent-row .fm-handoff-agent { flex: 1; min-width: 0; }
-/* Leave room for the agent even when the longest model in the menu is very wide. */
-.fm-handoff-agent-row .fm-model-controls { max-width: calc(100% * 2 / 3); padding-inline-end: var(--space-1); }
-.fm-handoff-agent-row .fm-model-option { min-width: 0; overflow: hidden; }
-.fm-handoff-agent-row .fm-model-option + .fm-model-option { flex-shrink: 0; max-width: 45%; }
-.fm-handoff-agent-row select { min-width: 0; width: 100%; text-overflow: ellipsis; }
+/* Leave room for the agent even when the model's name is very long. */
+.fm-handoff-agent-row > .fm-model-trigger { max-width: calc(100% * 2 / 3); }
 .fm-handoff-agent:disabled { opacity: var(--opacity-disabled); cursor: default; }
 .fm-handoff-agent:focus-visible,
 .fm-handoff-button:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
@@ -120,4 +117,3 @@
 @keyframes fm-handoff-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .fm-handoff-spin { animation: none; } }
 
-.fm-handoff .fm-segmented { justify-content: flex-start; }

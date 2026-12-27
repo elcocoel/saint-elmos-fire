@@ -128,7 +128,7 @@
     "empty": "No extensions.",
     "noMatches": "No matching extensions.",
     "loading": "Loading extensions…",
-    "unavailable": "Goose could not load its extensions.",
+    "unavailable": "Didn’t load",
     "previewEmpty": "No extension details.",
     "actionFailed": "Goose could not change the extension."
   }

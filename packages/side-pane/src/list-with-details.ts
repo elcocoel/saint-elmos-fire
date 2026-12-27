@@ -51,7 +51,9 @@ export type FormField = Choice & { required?: boolean; default?: string; default
   /** Sent with the form, not shown (the page's own time zone). */
   hidden?: true } & (
   { kind: 'text' | 'textarea' | 'checkbox' | 'time' | 'date' | 'clock' | 'timezone'; placeholder?: string } |
-  { kind: 'select'; options?: readonly FormOption[]; source?: OptionSource; range?: { min: number; max: number }; menu?: boolean }
+  { kind: 'select'; options?: readonly FormOption[]; source?: OptionSource; range?: { min: number; max: number }; menu?: boolean;
+    /** A model: the message box's picker, with the field that is its effort in it. */
+    presentation?: 'model'; effortField?: string }
 );
 export type FormArguments = Record<string, Value | null | Record<string, string>>;
 export type FormPreview = {

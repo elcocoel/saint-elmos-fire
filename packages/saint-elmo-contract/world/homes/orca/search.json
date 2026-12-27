@@ -75,7 +75,7 @@
     "loading": "Loading jump targets…",
     "empty": "No jump targets",
     "noMatches": "No results found",
-    "unavailable": "Jump targets are unavailable.",
+    "unavailable": "Didn’t load",
     "previewEmpty": "No details.",
     "actionFailed": "Orca could not complete the jump action."
   }

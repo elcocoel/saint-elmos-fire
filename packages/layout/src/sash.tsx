@@ -196,7 +196,7 @@ export function SplitSash({ axis, index, first, second, style, arranger }: {
   const names = `${titleOf(first)} and ${titleOf(second)}`;
   return (
     <span className="fm-sash" role="separator" tabIndex={0} aria-orientation={axis === 'row' ? 'vertical' : 'horizontal'}
-      aria-label={`Resize ${names}`} title="Drag to resize; double-click for the usual sizes"
+      aria-label={`Resize ${names}`} title="Drag to resize"
       data-sash-axis={axis} data-sash-side="start" data-sash-size="split" data-layout-sash={`${first.id} ${second.id}`} style={style}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}
       onLostPointerCapture={onPointerCancel} onKeyDown={onKeyDown} onKeyUp={onKeyUp} onBlur={() => let_go(true)}

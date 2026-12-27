@@ -81,7 +81,7 @@ def test_a_stopped_installer_says_so_and_copy_has_its_own_words(world, monkeypat
             assert (await setup.download("cursor"))[0] == 200
         await setup.jobs["cursor"]
         row = (await rows(setup))["cursor"]
-        assert (row["action"], row["reason"]) == ("retry-install", "The installer didn’t finish.")
+        assert (row["action"], row["reason"]) == ("retry-install", "Grok Build needs curl. Install it first")
         assert "its installer ended with 127: line 64: curl: command not found" in row["details"]
         assert row["details"].splitlines()[-1].startswith("Fire")
         await setup.close()
@@ -99,7 +99,7 @@ def test_an_installer_out_of_time_says_so_and_tidies_up_after_itself(world, monk
         await setup.download("cursor")
         await setup.jobs["cursor"]
         row = (await rows(setup))["cursor"]
-        assert (row["action"], row["reason"]) == ("retry-install", "The installer didn’t finish.")
+        assert (row["action"], row["reason"]) == ("retry-install", "Grok Build’s installer took too long")
         assert "its installer was stopped after 1 seconds" in row["details"]
         assert not pieces.exists()
         await setup.close()
@@ -131,7 +131,7 @@ def test_a_failure_nobody_expected_is_still_said(world, monkeypatch):
         await setup.download("cursor")
         await setup.jobs["cursor"]
         row = (await rows(setup))["cursor"]
-        assert (row["action"], row["reason"]) == ("retry-install", "The installer didn’t finish.")
+        assert (row["action"], row["reason"]) == ("retry-install", "Grok Build’s installer stopped")
         assert "TypeError" in row["details"]
         await setup.close()
     asyncio.run(check())
@@ -167,7 +167,7 @@ def test_try_again_for_orca_works_where_its_offer_is_the_row_alone(world, monkey
             assert (await setup.act("orca", action))[0] == 200
             await setup.jobs["orca"]
         assert runs == ["orca", "orca"]
-        assert (await rows(setup))["orca"]["reason"] == "The installer couldn’t open."
+        assert (await rows(setup))["orca"]["reason"] == "Orca’s installer stopped"
         await setup.close()
     asyncio.run(check())
 

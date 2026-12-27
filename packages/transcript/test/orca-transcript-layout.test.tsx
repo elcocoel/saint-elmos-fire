@@ -120,6 +120,15 @@ test('layout: the bar under its prompt; a settled turn folds to prompt, notices 
   assert.deepEqual(shape(open), ['row:u1', 'bar:T1:open', 'reasoning:r1', 'row:a1', 'tools:k1+k2', 'notice:s1', 'row:a2', 'row:u2', 'bar:T2', 'tools:k3']);
 });
 
+test("layout: the words that went with the user's no stay when the turn folds", () => {
+  const answered = [...ITEMS, item('p1', 5.5, 'approval', { turnItemId: 'T1' }), item('p2', 5.6, 'approval', { turnItemId: 'T1' })];
+  const kept = { ...classify, isNotice: (i: ItemView) => i.itemId === 'p1' || classify.isNotice(i) };
+  assert.deepEqual(shape(orcaTranscriptLayout(TURNS, answered, { expanded: new Set(), classify: kept })).slice(0, 4), ['row:u1', 'bar:T1:folded', 'notice:p1', 'notice:s1']);
+  // Orca names the turn's opening message by the agent's own id, which is no row here: the bar still stands above the words.
+  const unnamed = answered.map((i) => (i.itemId === 'T1' ? { ...i, orca: { ...i.orca, body: { ...i.orca!.body, userItemId: 'claude:u1' } } } as ItemView : i.itemId === 'p1' ? { ...i, sequence: 2.5 } : i));
+  assert.deepEqual(shape(orcaTranscriptLayout(TURNS, unnamed, { expanded: new Set(), classify: kept })).slice(0, 4), ['row:u1', 'bar:T1:folded', 'notice:p1', 'notice:s1']);
+});
+
 test('layout: words sent to the user while the turn went on (a question it does not wait for) stay when it settles', () => {
   const sent = ITEMS.map((i) => (i.itemId === 'a1' ? { ...i, orca: { ...i.orca, body: { kind: 'message', role: 'assistant', delivery: 'async' } } } as ItemView : i));
   const folded = orcaTranscriptLayout(TURNS, sent, { expanded: new Set(), classify });

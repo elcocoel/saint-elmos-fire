@@ -254,7 +254,7 @@ def test_orca_that_does_not_answer_is_said_plainly_and_logged_once(tmp_path, cap
         try:
             for _ in range(2):
                 errors = (await owner._read({}))["errors"]
-                assert errors["orca"]["message"] == "Orca didn’t answer. Open Orca and its chats come back here."
+                assert errors["orca"]["message"] == "Orca didn’t answer. Open it"
             assert caplog.text.count("runtime file not found") == 1
         finally:
             await _close(owner)
@@ -272,12 +272,12 @@ def test_what_the_panel_says_before_there_are_chats_is_true(tmp_path):
         queue = owner.projection.listen()
         try:
             errors = (await owner.projection.snapshot())["errors"]
-            assert errors["orca"]["message"] == "Orca is running. Reading your chats."
+            assert errors["orca"]["message"] == "Loading your chats…"
             assert errors["hermes"]["message"] == "Connecting Hermes."
 
             homes._show(hermes, "unreachable", "silent", "Its bridge wrote no live file within 30 s")
             assert (await owner.projection.snapshot())["errors"]["hermes"]["message"] == \
-                "Hermes didn’t answer. Click its icon on the rail to try again."
+                "Hermes didn’t answer. Press its icon"
 
             hermes.link = link
             homes._show(hermes, "connected", "")

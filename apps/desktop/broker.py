@@ -13,8 +13,8 @@ from pathlib import Path
 
 
 #: What the person reads when Fire's own place on this machine is taken (AccountPort.swift says the same).
-BUSY = "Another program on this computer is using the connection Fire needs. Restart this computer, then open Fire again."
-NO_PLACE = "Fire found no free connection on this computer. Restart this computer, then open Fire again."
+BUSY = "Another program blocks Fire. Restart this computer"
+NO_PLACE = "Restart this computer"
 
 
 class Taken(RuntimeError):

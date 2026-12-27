@@ -52,7 +52,7 @@ async def _source(rpc, record: str, *, include_folders: bool = False,
     (vault, _), (inventory, _), *folders = await asyncio.gather(*reads)
     row = next((session for session in vault.get("sessions", []) if session.get("id") == record), None)
     if not row or row.get("executionHostId") != "local":
-        raise LookupError("The saved session is unavailable on this host.")
+        raise LookupError("This session is gone")
     candidates = [workspace for workspace in inventory.get("worktrees", [])
                   if workspace.get("id") and workspace.get("path") and local_workspace(workspace)
                   and not any(workspace.get(key) for key in ("isBare", "isArchived", "removing"))]
@@ -65,7 +65,7 @@ async def _source(rpc, record: str, *, include_folders: bool = False,
         workspace = next((candidate for candidate in candidates if candidate["id"] == owner), None)
         if workspace:
             return row, workspace
-        raise LookupError("The session's workspace is unavailable.")
+        raise LookupError("Its workspace is gone")
     if workspace_id is not None:
         candidates = [candidate for candidate in candidates if candidate["id"] == workspace_id]
     for path in [row.get("cwd"), *(row.get("cwdAliases") or [])]:
@@ -75,25 +75,25 @@ async def _source(rpc, record: str, *, include_folders: bool = False,
         matches = [candidate for candidate in candidates if cwd.is_relative_to(candidate["path"])]
         if matches:
             return row, max(matches, key=lambda candidate: len(PurePath(candidate["path"]).parts))
-    raise LookupError("The session's workspace is unavailable.")
+    raise LookupError("Its workspace is gone")
 
 
 async def _resume(rpc, row: dict, workspace: dict) -> dict:
     if (row.get("agent") != "codex" or row.get("structuredSession") or row.get("codexHome")
             or not row.get("sessionId") or not row.get("messageCount")):
-        raise LifecycleRefused("This session cannot be resumed in a new chat.")
+        raise LifecycleRefused("This session can’t be resumed")
     fields = {"worktree": "id:" + workspace["id"], "agent": row["agent"],
               "resumeFrom": {"providerSessionId": row["sessionId"]}}
     support, _ = await orca_world.call(rpc, "agentSession.createSupport", fields)
     if support.get("supported") is not True:
-        raise LifecycleRefused("Orca cannot open this conversation as a chat in its workspace.")
+        raise LifecycleRefused("Orca can’t open this chat")
     chat = "codex_" + str(uuid.uuid4()).replace("-", "_")
     envelope = {"sessionId": chat, "clientOperationId": client_operation_id(), "expectedRuntimeFence": None,
                 "payloadFingerprint": payload_fingerprint("agentSession.create", chat, fields)}
     result, _ = await orca_world.call(rpc, "agentSession.create", {"envelope": envelope, **fields},
                                       timeout=90, writes=True)
     if not (result.get("value") or {}).get("tabId"):
-        raise LifecycleRefused("Orca did not publish a chat tab for the saved session.")
+        raise LifecycleRefused("Orca didn’t open it")
     return {"sessionId": chat, "worktreeId": workspace["id"]}
 
 
@@ -137,7 +137,7 @@ async def _resume_by_line(rpc, row: dict, workspace: dict) -> str | None:
     the agent's plain one, without the user's launch settings."""
     line = row.get("resumeCommand")
     if not line:
-        raise LifecycleRefused("Orca has no way to resume this session in a terminal.")
+        raise LifecycleRefused("Can’t be resumed in a terminal")
     if row["agent"] == "codex":
         line += " -c check_for_update_on_startup=false"
     try:
@@ -161,19 +161,19 @@ async def _resume_by_line(rpc, row: dict, workspace: dict) -> str | None:
 async def _resume_terminal(rpc, row: dict, workspace: dict) -> dict:
     if (row.get("structuredSession") or row.get("codexHome") or row.get("accountHome")
             or not row.get("sessionId") or not row.get("filePath") or not row.get("messageCount")):
-        raise LifecycleRefused("This saved session cannot be resumed in a terminal.")
+        raise LifecycleRefused("Can’t be resumed in a terminal")
     prepared, _ = await orca_world.call(rpc, "aiVault.prepareSessionResume", {
         "agent": row["agent"], "sessionId": row["sessionId"], "filePath": row["filePath"], "codexHome": None,
     }, timeout=25, writes=True)
     if not isinstance(prepared.get("useRealCodexHome"), bool) or prepared.get("substituteCodexHome"):
-        raise LifecycleRefused("Orca could not prepare this saved session on the local host.")
+        raise LifecycleRefused("Orca didn’t open it")
     handle = None
     if not row.get("cwd") or PurePath(row["cwd"]) == PurePath(workspace["path"]):
         handle = await _resume_by_id(rpc, row, workspace)
     if handle is None:
         handle = await _resume_by_line(rpc, row, workspace)
     if not isinstance(handle, str) or not handle:
-        raise LifecycleRefused("Orca did not publish a terminal for the saved session.")
+        raise LifecycleRefused("Orca didn’t open a terminal")
     return {"terminal": handle, "workspace": workspace["id"]}
 
 
@@ -189,7 +189,7 @@ async def continue_in_terminal(rpc, chat: str, workspace_id: str) -> dict:
     }, timeout=90, writes=True)
     handle = (result.get("tab") or {}).get("terminal")
     if not isinstance(handle, str) or not handle:
-        raise LifecycleRefused("Orca did not open a terminal for this chat.")
+        raise LifecycleRefused("Orca didn’t open a terminal")
     return {"terminal": handle, "workspace": workspace_id}
 
 
@@ -198,7 +198,7 @@ async def _prepare_handoff(rpc, row: dict, workspace: dict) -> dict:
     transcript = row.get("filePath") if agent not in ("opencode", "opencode2") else None
     turns = [turn for turn in row.get("previewMessages", []) if turn.get("text", "").strip()]
     if not (transcript or turns):
-        raise LifecycleRefused("This session has no saved context to hand off.")
+        raise LifecycleRefused("Nothing to hand off")
     agents = await handoff.launchable_agents(rpc, workspace["id"])
     return {"agents": agents, "defaultAgent": await handoff.default_agent(rpc, agents), "request": {
         "source": {

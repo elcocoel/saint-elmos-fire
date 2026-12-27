@@ -184,7 +184,7 @@ test('queue: a new chat starts with no cards', async () => {
 test('queue: Steer/Send, Delete and Resume are the engine\'s queue routes; a refusal is said in the attention row', async () => {
   let refuse = false;
   const renderer = await mount((call) => call.url.startsWith('/api/chats/') && call.url.includes('/queue')
-    ? (refuse ? { status: 404, body: { ok: false, error: 'That message is no longer queued.' } } : { status: 200, body: { ok: true } })
+    ? (refuse ? { status: 404, body: { ok: false, error: 'No longer queued' } } : { status: 200, body: { ok: true } })
     : undefined);
   await chooseTestChat([], true);
   await sse(queueFrame(TEST, [card('q1', 'first', 1), card('q/2', 'second', 2)]));
@@ -201,11 +201,11 @@ test('queue: Steer/Send, Delete and Resume are the engine\'s queue routes; a ref
     `DELETE /api/chats/${TEST}/queue/q%2F2`,
     `POST /api/chats/${TEST}/queue/resume`,
   ]);
-  assert.notEqual(vm.error, 'That message is no longer queued.');
+  assert.notEqual(vm.error, 'No longer queued');
   refuse = true;
   await act(async () => { done = await vm.sendQueued('q1'); });
   assert.equal(done, false);
-  assert.equal(vm.error, 'That message is no longer queued.');
+  assert.equal(vm.error, 'No longer queued');
   renderer.unmount();
 });
 

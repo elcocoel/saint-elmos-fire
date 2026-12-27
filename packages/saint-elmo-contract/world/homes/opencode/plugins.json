@@ -10,5 +10,5 @@
   "detail":{"blocks":[{"id":"error","label":"Error","kind":"text","field":"error","mark":true}]},
   "actions":[],
   "states":{"empty":"No plugins found.","noMatches":"No matching plugins.","loading":"Loading plugins…",
-    "unavailable":"OpenCode could not load plugins.","previewEmpty":"No plugin details.","actionFailed":"OpenCode could not complete this action."}
+    "unavailable":"Didn’t load","previewEmpty":"No plugin details.","actionFailed":"OpenCode could not complete this action."}
 }

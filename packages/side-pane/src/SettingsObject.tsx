@@ -7,7 +7,7 @@ export function SettingsObjectDetail({ value, parent, open }: {
   value: JsonValue | undefined; parent: string; open: (name: string) => void;
 }) {
   const rows = entries(value);
-  if (!rows.length) return <SettingsNote live>Nothing set.</SettingsNote>;
+  if (!rows.length) return <SettingsNote live>Nothing set</SettingsNote>;
   const heads = columns(value);
   // Every entry is a record: its keys are the column headings, a row per entry, a map's names first.
   const named = !Array.isArray(value);

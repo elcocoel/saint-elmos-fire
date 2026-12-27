@@ -91,7 +91,7 @@ def test_failure_says_so_and_try_again_runs_the_installer_again(world, monkeypat
     async def install(key, existing=None):
         runs.append(key)
         if len(runs) == 1:
-            raise RuntimeError("The installer didn’t finish.")
+            raise RuntimeError("inside words")
         program(exes[key])
     monkeypatch.setattr(connection_setup, "vendor_install", install)
 
@@ -99,7 +99,7 @@ def test_failure_says_so_and_try_again_runs_the_installer_again(world, monkeypat
         await setup.download("codex")
         await asyncio.gather(*setup.jobs.values())
         row = next(row for row in await setup.listing() if row["id"] == "codex")
-        assert row["action"] == "retry-install" and row["reason"] == "The installer didn’t finish."
+        assert row["action"] == "retry-install" and row["reason"] == "Codex’s installer stopped"
         assert "codex: installing stopped: RuntimeError" in caplog.text  # and the log says what stopped it
         setup.tick()  # a failure waits for the user: no check re-runs it
         assert "codex" not in setup.jobs
@@ -217,12 +217,11 @@ def windows_setup(windows):
 def test_windows_offers_what_fire_installs_there_with_its_own_sizes(windows):
     setup = windows_setup(windows)
     rows = asyncio.run(setup.downloads(asyncio.run(setup.listing())))
-    # OpenCode's installer is a shell script only: no route on Windows, so no offer.
-    assert [row["id"] for row in rows] == ["orca", "claude-code", "codex", "cursor"]
+    assert [row["id"] for row in rows] == ["orca", "claude-code", "codex", "cursor", "opencode"]
     cells = connection_setup.platform_data.data()["installers"]["apps"]
     assert {row["id"]: row["bytes"] for row in rows} == {row["id"]: cells[row["id"]]["platforms"]["win-x64"]["mb"] * 1_000_000 for row in rows}
     assert {row["id"]: row["what"] for row in rows} == {"orca": "Desktop app", "claude-code": "Command line",
-                                                         "codex": "Command line", "cursor": "Command line"}
+                                                         "codex": "Command line", "cursor": "Command line", "opencode": "Command line"}
 
 
 @pytest.mark.usefixtures("pretended_system_has_its_chip")
@@ -232,8 +231,9 @@ def test_windows_offers_only_apps_not_on_this_machine(windows):
     program(exes["codex"])            # its program found
     here["claude-code"] = True        # its desktop app found
     orca.status = lambda: "closed"    # Orca installed
-    assert offered(setup) == ["cursor"]
+    assert offered(setup) == ["cursor", "opencode"]
     program(exes["cursor"])
+    program(exes["opencode"])
     assert offered(setup) == []
 
 
@@ -250,6 +250,7 @@ def test_windows_keeps_hidden_agents_hidden(windows, monkeypatch):
 
 def test_windows_refuses_an_app_with_no_installer_there_in_words(windows, monkeypatch):
     calls = inert_installers(monkeypatch)
+    monkeypatch.setattr(connection_setup, "installs_here", lambda key: key != "opencode")  # as a system with no installer for it
     setup = windows_setup(windows)
     assert asyncio.run(setup.download("opencode")) == (409, {"error": "Setup can’t install this app on this computer."})
     assert not calls and not setup.jobs and not setup.pending
@@ -287,6 +288,7 @@ def test_windows_fresh_listing_and_continue_through_the_routes(windows, monkeypa
     """GET /api/homes on a fresh Windows PC lists the four; only the user's Continue (the action header) starts an
     installer, one per app, and the app then shows as installing."""
     calls = inert_installers(monkeypatch)
+    monkeypatch.setattr(connection_setup, "installs_here", lambda key: key != "opencode")  # as a system with no installer for it
     runtime, client = windows_client(windows, monkeypatch)
     body = client.get("/api/homes").json()
     assert [row["id"] for row in body["downloads"]] == ["orca", "claude-code", "codex", "cursor"]
@@ -356,7 +358,7 @@ def test_windows_vendor_installer_is_the_vendors_powershell_script(tmp_path, mon
     assert all("-ExecutionPolicy" not in args for args in argv[1:])  # a chosen policy is never overridden
     assert all(kwargs["detached"] and kwargs["env"] == {"NON_INTERACTIVE": "1"} for _, kwargs in ran)
     with pytest.raises(RuntimeError, match="no installer here"):
-        asyncio.run(connection_setup.vendor_install("opencode"))
+        asyncio.run(connection_setup.vendor_install("gemini"))
 
 
 def test_mac_still_offers_every_app_with_its_measured_size(world):

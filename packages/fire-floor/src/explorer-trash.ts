@@ -22,7 +22,7 @@ async function trashRoot(workspace: string, create: boolean, signal?: AbortSigna
     await fileCommand(workspace, 'files.createDirNoClobber', { relativePath: ROOT });
     await fileCommand(workspace, 'files.write', { relativePath: MARKER, content: MARKER_CONTENT });
   } else if (!existing.isDirectory || existing.isSymlink || await readText(workspace, MARKER, signal) !== MARKER_CONTENT) {
-    throw new Error('Workspace trash is unavailable');
+    throw new Error('Trash isn’t available here');
   }
   return true;
 }

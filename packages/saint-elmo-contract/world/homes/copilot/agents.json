@@ -7,5 +7,5 @@
     {"id":"path","label":"Location","kind":"text","field":"path","mark":true}]},
   "actions":[],
   "states":{"empty":"No custom agents.","noMatches":"No matching agents.","loading":"Loading agents…",
-    "unavailable":"Custom agents are unavailable.","previewEmpty":"No agent details.","actionFailed":"Couldn’t load agents."}
+    "unavailable":"Didn’t load","previewEmpty":"No agent details.","actionFailed":"Couldn’t load agents."}
 }

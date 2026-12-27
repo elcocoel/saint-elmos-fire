@@ -92,11 +92,11 @@ class EchoApp:
     agent = "echo"  # your app: the agent's id as Orca names it (codex, claude, opencode, hermes, pi…)
     version = "0.1.0"  # your app: its version, as you can read it
     models = [{"id": "echo-small", "name": "Echo small"}, {"id": "echo-large", "name": "Echo large"}]  # your app: the first is the cheapest
-    # your app: its own approval choices, word for word. kind: approve or deny; group 0 is "this once", 1 is "always"
+    # your app: its own approval choices, in Fire's words (saint_elmo_kit/approval_words.py). kind: approve or deny; group 0 is "this once", 1 is "always"
     approval_choices = [
-        {"id": "yes", "label": "Yes", "kind": "approve", "group": 0},
-        {"id": "always", "label": "Yes, always", "kind": "approve", "group": 1},
-        {"id": "no", "label": "No", "kind": "deny", "group": 0},
+        {"id": "yes", "label": "Allow", "kind": "approve", "group": 0},
+        {"id": "always", "label": "Always allow", "kind": "approve", "group": 1},
+        {"id": "no", "label": "Deny", "kind": "deny", "group": 0},
     ]
     # your app: the settings a chat can change (JSON Schema; chatMutable marks the ones Fire may write)
     settings = {"type": "object", "properties": {

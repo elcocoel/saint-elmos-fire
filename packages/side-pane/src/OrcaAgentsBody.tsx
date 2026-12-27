@@ -155,7 +155,7 @@ export function OrcaInboxBody({ inbox, query, setQuery, set, row, actions }: {
           <p className="fm-empty__title">{inbox.empty === 'no-match' ? 'No matching activity' : 'You’re all caught up'}</p>
           {inbox.empty === 'no-match' ? <button type="button" className="fm-connect-copy" onClick={clearFilters}>Clear filters</button>
             : inbox.empty === 'show-read' ? <button type="button" className="fm-connect-copy" onClick={() => set('agentsReadFilter', 'all')}>Show read activity</button>
-              : <p className="fm-empty__hint">Agents waiting on you, bots with tasks for you and finished work show up here. Running agents stay on their workspace cards.</p>}
+              : <p className="fm-empty__hint">What needs you, and what’s finished, shows here.</p>}
         </div>
       )}
     </div>
@@ -196,7 +196,7 @@ export function OrcaAgentsBody({ plan, query, setQuery, toggleGroup, row, action
       ))}
       {plan.empty ? (
         <div className="fm-row fm-row--muted" role="status" data-orca-agents-empty="">
-          <span className="fm-label">No agent activity matches these filters.</span>
+          <span className="fm-label">No matches</span>
         </div>
       ) : null}
     </div>

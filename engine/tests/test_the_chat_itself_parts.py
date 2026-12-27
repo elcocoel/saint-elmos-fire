@@ -83,10 +83,10 @@ def test_a_slow_app_has_the_whole_minute_for_its_first_chat():
 def test_the_approval_says_why_the_app_asks():
     call = {"toolCallId": "c", "status": "pending-confirmation", "confirmationTitle": "Run rm -rf ./gone?", "toolInput": "rm -rf ./gone",
             "options": [{"id": "accept", "label": "Accept", "kind": "approve"}]}
-    detail = lambda meta: next(i["body"]["detail"] for i in page_of({"activeTurn": {"id": "t", "startedAt": 1, "message": {"text": "x"}, "responseParts": [  # noqa: E731
+    said = lambda meta: next((i["body"]["detail"], i["body"].get("decisionReason")) for i in page_of({"activeTurn": {"id": "t", "startedAt": 1, "message": {"text": "x"}, "responseParts": [  # noqa: E731
         {"kind": "toolCall", "toolCall": {**call, **meta}}]}})["items"] if i["body"]["kind"] == "approval")
-    assert detail({"_meta": {ASKED_BECAUSE: "It deletes a folder."}}) == "It deletes a folder.\n\nrm -rf ./gone"
-    assert detail({}) == "rm -rf ./gone"
+    assert said({"_meta": {ASKED_BECAUSE: "It deletes a folder."}}) == ("rm -rf ./gone", "It deletes a folder.")
+    assert said({}) == ("rm -rf ./gone", None)
 
 
 def test_only_a_plan_is_marked_as_one():
@@ -151,6 +151,27 @@ def test_a_message_claude_was_stopped_at_before_it_answered_has_no_made_up_reply
     actions = _transcript(tmp_path, _said("00:00", "user", "One", turnOrigin="human"), mark, _said("00:21", "user", "Two", turnOrigin="human"))
     assert [a["type"] for a in actions] == ["chat/turnStarted", "chat/turnCancelled", "chat/turnStarted"]
     assert "No response requested." not in json.dumps(actions)
+
+
+@pytest.mark.parametrize("told, words", [
+    ("The user said no: Move it\nto old", "Move it\nto old"),
+    ("The user denied this action and said: Move it", "Move it"),
+    ("The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT "
+     "written to the file). To tell you how to proceed, the user said:\nMove it", "Move it"),
+    ("The user said no.", None), ("rm: notes: is a directory", None)])
+def test_the_words_beside_a_no_are_read_again(claude, tmp_path, told, words):
+    """As the user wrote them, under what they said no to; any other failed call stays one."""
+    from saint_elmo_kit.extension import reduce_any
+
+    called = {"type": "assistant", "timestamp": "2026-12-23T10:00:01Z", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": "tu", "name": "Bash", "input": {"command": "rm notes"}}]}}
+    result = {"type": "user", "timestamp": "2026-12-23T10:00:02Z", "message": {"role": "user", "content": [
+        {"type": "tool_result", "tool_use_id": "tu", "is_error": True, "content": told}]}}
+    state = {"turns": [], "status": 1}
+    for action in _transcript(tmp_path, _said("00:00", "user", "Tidy", turnOrigin="human"), called, result):
+        state = reduce_any("ahp-chat:/c", state, action)
+    kept = [i["body"] for i in page_of(state)["items"] if i["body"]["kind"] == "approval"]
+    assert [(b["toolName"], b["detail"], b["resolution"].get("feedback")) for b in kept] == ([("Bash", "Bash", words)] if words else [])
 
 
 # ── Gemini gets the file the user attached with the message, so it has no folder to ask for ──

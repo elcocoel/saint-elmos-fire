@@ -240,7 +240,7 @@ def test_open_in_orca_on_a_bot_hands_orca_its_bot_link(bots_app, monkeypatch):
     with TestClient(guard, base_url=BASE) as client:
         opened = client.post("/api/orca/open", headers=ORIGIN, json={"action": "bot", "bot": SCOUT})
         bad = client.post("/api/orca/open", headers=ORIGIN, json={"action": "bot", "bot": "../settings"})
-    assert opened.status_code == 200 and opened.json()["hint"] == "Opening Orca on this bot: set it up there."
+    assert opened.status_code == 200 and opened.json()["hint"] == "Opening Orca. Set the bot up there"
     assert links == [f"orca://bot/{SCOUT}"]
     assert bad.status_code == 400 and links == [f"orca://bot/{SCOUT}"]
 

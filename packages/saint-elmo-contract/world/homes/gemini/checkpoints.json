@@ -7,7 +7,7 @@
   "detail":{"blocks":[{"id":"prompt","label":"Prompt","kind":"text","field":"prompt"},
                       {"id":"checkpoint","label":"Checkpoint","kind":"text","field":"checkpoint","mark":true}]},
   "actions":[],
-  "states":{"empty":"No rewind prompts or restorable tool calls.","noMatches":"No matching checkpoints.",
-    "unavailable":"Gemini CLI checkpoints are unavailable.","loading":"Loading checkpoints…",
+  "states":{"empty":"No checkpoints","noMatches":"No matching checkpoints.",
+    "unavailable":"Didn’t load","loading":"Loading checkpoints…",
     "previewEmpty":"No additional checkpoint information.","actionFailed":"Gemini CLI could not complete the action."}
 }

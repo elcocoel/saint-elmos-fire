@@ -8,5 +8,5 @@
   "detail":{"blocks":[{"id":"languages","label":"Languages and extensions","kind":"text","field":"languages","mark":true}]},
   "actions":[],
   "states":{"empty":"No language servers configured.","noMatches":"No matching language servers.","loading":"Loading language servers…",
-    "unavailable":"Language server configuration is unavailable.","previewEmpty":"No server details.","actionFailed":"Couldn’t load servers."}
+    "unavailable":"Didn’t load","previewEmpty":"No server details.","actionFailed":"Couldn’t load servers."}
 }

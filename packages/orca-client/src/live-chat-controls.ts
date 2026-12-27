@@ -42,7 +42,7 @@ async function call<T>(path: string, fields?: object): Promise<T> {
   });
   const body = await response.json().catch(() => null);
   if (!response.ok || !body || body.ok === false) {
-    throw new Error(typeof body?.error === 'string' ? body.error : "Orca couldn't complete that action.");
+    throw new Error(typeof body?.error === 'string' ? body.error : "That didn’t work");
   }
   return body as T;
 }

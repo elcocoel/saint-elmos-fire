@@ -73,7 +73,7 @@ test('an engine that answers badly or not at all: a plain refusal, never a throw
     const registry = createSurfaceActions();
     registry.register(toggle);
     await installWorldCommands(engine([], () => 'oops'));
-    assert.deepEqual(await registry.execute({ operation: 'invoke', action: 'chats.stop', origin: 'page' }), { ok: false, code: 'engine_error', message: 'The engine answered 200.' });
+    assert.deepEqual(await registry.execute({ operation: 'invoke', action: 'chats.stop', origin: 'page' }), { ok: false, code: 'engine_error', message: 'That didn’t work' });
     let first = true;
     const offline = (async (_url: string, init: RequestInit) => {
       if (first) { first = false; return new Response(JSON.stringify({ ok: true, result: { names: ['chats.stop'] } })); }
