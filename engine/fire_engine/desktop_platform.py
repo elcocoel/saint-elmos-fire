@@ -663,8 +663,32 @@ def system_report():
 
 def native_library(name):
     """The payload's own native library ``name`` (engine/native), as packaged: ``lib<name>.dll`` on Windows,
-    ``lib<name>.so`` on Linux. The Mac's payload carries none of these."""
-    return Path(__file__).resolve().parents[1] / "native" / (f"lib{name}.dll" if os.name == "nt" else f"lib{name}.so")
+    ``lib<name>.so`` on Linux. The payload also carries it as ``lib<name>-<level>``, much faster, for a processor
+    with those ``instructions``. The Mac's payload carries none of these."""
+    folder, kind = Path(__file__).resolve().parents[1] / "native", "dll" if os.name == "nt" else "so"
+    fast = folder / f"lib{name}-{instructions()}.{kind}"
+    return fast if fast.is_file() else folder / f"lib{name}.{kind}"
+
+
+#: What Linux calls the instructions each level is built with (apps/desktop/scripts/build-parakeet.sh).
+_LEVELS = {"avx2": {"avx2", "fma", "f16c", "bmi2"}, "dotprod": {"asimddp", "asimdhp", "fphp"}}
+
+
+@functools.cache
+def instructions():
+    """The level of the payload's libraries this processor can run, as the system says: ``avx2`` (with what came with it:
+    FMA, F16C, BMI2), ``dotprod`` on ARM (with half-precision numbers), else ``baseline``, which every processor runs."""
+    if os.name == "nt":
+        import ctypes
+        return "avx2" if ctypes.windll.kernel32.IsProcessorFeaturePresent(40) else "baseline"  # 40: AVX2
+    try:
+        said = Path("/proc/cpuinfo").read_text()
+    except OSError:
+        return "baseline"
+    # A line for each processor. A thread can land on any of them, so only what they all have counts.
+    each = [set(line.split()) for line in re.findall(r"^(?:flags|Features)\s*:(.*)$", said, re.M)]
+    has = set.intersection(*each) if each else set()
+    return next((level for level, needs in _LEVELS.items() if needs <= has), "baseline")
 
 
 def parse_languages(text):
