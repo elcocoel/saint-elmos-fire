@@ -3,5 +3,6 @@
   "version": "e70f2487ae1d3e55575d664bb5a3bc6f302aee85",
   "windows": "https://github.com/elcocoel/fire-releases/releases/download/v0.2.112/Fire-Setup-x64.exe",
   "linux": "https://github.com/elcocoel/fire-releases/releases/download/v0.2.112/fire-desktop_0.2.13_amd64.deb",
-  "repair": true
+  "repair": true,
+  "clips": true
 }

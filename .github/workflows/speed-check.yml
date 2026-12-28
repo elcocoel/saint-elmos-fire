@@ -42,6 +42,7 @@ jobs:
           sparse-checkout: |
             tools/speed-check
             engine/fire_engine
+            engine/tools
       - name: What presses Fire's buttons (no browser, no scripts)
         id: driver
         continue-on-error: true
@@ -62,6 +63,7 @@ jobs:
         env:
           SPEED_MINUTES: '180'
           SPEED_VOICES: light
+          SPEED_BUSY_TURNS: '9'
           SPEED_OUT: ${{ runner.temp }}/speed
         run: |
           if [ "$RUNNER_OS" = Linux ]; then

@@ -277,7 +277,7 @@ async function series(voice, sentence, patience, budget, load) {
 }
 
 /** Fire freshly opened and spoken to in one voice, both sentences. */
-async function talk(voice, patience, budget) {
+async function talk(voice, patience, budget, loads = [0, 1], sentences = ['short', 'long']) {
   await page.evaluate(instruments, Object.fromEntries(Object.entries(SENTENCES).map(([name, file]) => [name, fs.readFileSync(file).toString('base64')])));
   const state = await page.evaluate(() => window.__speed.ready);
   if (state !== 'running') fault(`The page's own sound clock is ${state}.`);
@@ -291,9 +291,9 @@ async function talk(voice, patience, budget) {
   result.launches.at(-1).listening = seconds(began);
   save();
   await sleep(3000);
-  for (const load of [0, 1]) {
+  for (const load of loads) {
     busy(load);
-    try { for (const sentence of ['short', 'long']) { if (!(await listens())) await listen(); await series(voice, sentence, patience, budget, load); } } finally { busy(0); }
+    try { for (const sentence of sentences) { if (!(await listens())) await listen(); await series(voice, sentence, patience, budget, load); } } finally { busy(0); }
   }
 }
 
@@ -320,13 +320,13 @@ function lay() {
 }
 
 /** The listener by itself, Fire closed: each library, with nothing else running and beside busy programs. */
-function alone() {
-  const find = (folder) => { for (const e of fs.readdirSync(folder, {withFileTypes: true})) {
+const findModel = (folder) => { for (const e of fs.readdirSync(folder, {withFileTypes: true})) {
     const at = path.join(folder, e.name);
-    const got = e.isDirectory() ? find(at) : /unified.*\.gguf$/i.test(at) && fs.statSync(at).size > 1e8 && at;
+    const got = e.isDirectory() ? findModel(at) : /unified.*\.gguf$/i.test(at) && fs.statSync(at).size > 1e8 && at;
     if (got) return got;
   } return null; };
-  const model = find(DATA);
+function alone() {
+  const model = findModel(DATA);
   if (!model) throw new Error('the listener\'s model was not found');
   const native = NATIVE(), stop = Math.min(END, Date.now() + 30 * 60_000);
   const libraries = [['as public', PUBLIC], ['repaired, older processor', path.join(native, `libparakeet.${SUFFIX}`)], ['repaired, as chosen', path.join(native, `libparakeet-${os.arch() === 'x64' ? 'avx2' : 'dotprod'}.${SUFFIX}`)]];
@@ -348,6 +348,40 @@ function alone() {
     save();
     say(`Alone, ${name}, ${sentence}, ${threads} threads, ${busy} busy: ${row.seconds.join(', ') || 'no answer'} "${row.words}" ${row.note}`);
   }
+}
+
+/** Whose fault a missing word is: Fire's listener keeps every clip it is given, the two libraries take turns, and then each
+ *  clip is heard by both. */
+async function clips() {
+  const native = NATIVE(), kept = path.join(OUT, 'clips'), at = path.join(native, '../tools/desktop_speech');
+  const line = '        lang = (language or "auto").encode()\n';
+  const own = fs.readFileSync(path.join(HERE, '../../engine/tools/desktop_speech.py'), 'utf8');
+  if (own.split(line).length !== 2) throw new Error('desktop_speech.py is not as it was');
+  fs.writeFileSync(`${at}.py`, own.replace(line, `${line}        import shutil, time\n        shutil.copy(str(audio), ${JSON.stringify(kept.replaceAll('\\', '/'))} + f"/{time.time():.3f}.wav")\n`));
+  fs.rmSync(`${at}.pyc`, {force: true});
+  fs.mkdirSync(kept, {recursive: true});
+  const fast = fs.readdirSync(path.join(HERE, 'repair', TARGET)).find((f) => /-/.test(f)), chosen = path.join(native, fast);
+  lay();
+  const both = {public: PUBLIC, repaired: path.join(HERE, 'repair', TARGET, fast)};
+  for (const [i, which] of ['public', 'repaired', 'public', 'repaired'].entries()) {
+    if (which === 'repaired') fs.copyFileSync(both.repaired, chosen); else { fs.rmSync(chosen, {force: true}); fs.copyFileSync(PUBLIC, path.join(native, `libparakeet.${SUFFIX}`)); }
+    const label = `Light, ${which}, ${i < 2 ? 'first' : 'second'} time`, before = new Set(fs.readdirSync(kept));
+    await open(`${label}`);
+    await talk(label, 120, 20, [1], ['short']);
+    library(label);
+    await close();
+    const mine = fs.readdirSync(kept).filter((f) => !before.has(f)).map((f) => f.slice(0, -4));
+    (result.clips ??= []).push({label, clips: mine});
+    save();
+  }
+  const model = findModel(DATA);
+  const heard = {};
+  for (const [name, file] of Object.entries(both)) heard[name] = JSON.parse(run(WIN ? 'python' : 'python3', [path.join(HERE, 'clips.py'), file, model, kept], {timeout: 900_000}).out.split(/\r?\n/).at(-1));
+  for (const row of result.clips) {
+    row.clips = row.clips.map((c) => ({lead: heard.public[c].lead, long: heard.public[c].long, public: heard.public[c].words, repaired: heard.repaired[c].words}));
+    for (const c of row.clips) say(`${row.label}: ${c.long} s, first sound at ${c.lead}; public "${c.public}", repaired "${c.repaired}"`);
+  }
+  save();
 }
 
 /** One part of the walk, with the minutes it may take. When it hangs, Fire is ended so the next part can open it again. */
@@ -373,11 +407,12 @@ try {
     && await part('Setup', 35, async () => { await setUp(); await arrived('Light', 'kitten'); });
   if (ready) {
     await close();
-    await part('Second launch, then Light', 75, async () => { await open('Second launch'); if (VOICES.includes('light')) await talk('Light', 120, 20); library('Light'); });
+    if (RUN.clips) await part('The clips', 90, clips);
+    else await part('Second launch, then Light', 75, async () => { await open('Second launch'); if (VOICES.includes('light')) await talk('Light', 120, 20); library('Light'); });
     await close();
-    if (RUN.repair) await part('Light with the repair', 60, async () => { lay(); await open('A launch with the repair'); await talk('Light, repaired', 120, 20); library('Light, repaired'); });
+    if (RUN.repair && !RUN.clips) await part('Light with the repair', 60, async () => { lay(); await open('A launch with the repair'); await talk('Light, repaired', 120, 20); library('Light, repaired'); });
     await close();
-    if (RUN.repair) await part('The listener by itself', 32, async () => { alone(); });
+    if (RUN.repair && !RUN.clips) await part('The listener by itself', 32, async () => { alone(); });
     if (VOICES.includes('better')) await part('Better', 75, async () => { await better(); await talk('Better', 240, 30); });
   }
   result.ended = 'by itself';

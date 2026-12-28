@@ -32,6 +32,13 @@ if (r.series.length) {
   console.log();
 }
 
+if (r.clips?.length) {
+  console.log('### The clips the listener was given, heard again by both libraries\n');
+  head('Said to', 'Clip', 'First sound at', 'Public hears', 'Repaired hears');
+  for (const row of r.clips) for (const c of row.clips) if (typeof c === 'object') line(cell(row.label), s(c.long), s(c.lead), cell(c.public), cell(c.repaired));
+  console.log();
+}
+
 if (r.alone?.length) {
   console.log('### The listener by itself\n\nSeconds for one sentence (short 1.4, long 11.7), three times, with Fire closed. “Busy” is how many other programs keep a processor each.\n');
   head('Library', 'Sentence', 'Threads', 'Busy', 'Seconds', 'Heard', 'Measured on');
