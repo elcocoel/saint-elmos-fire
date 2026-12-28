@@ -116,6 +116,8 @@ class Thread:
         self.promoting = None
         #: Words on their way to the app that would wake the chat: a stop goes after them.
         self.handing = set()
+        #: The stop being sent, or the last one: a new message goes after it.
+        self.stopping = None
         self.window = []
         self.queue = asyncio.Queue()
         #: Events wait here while the chat is being read: what was read goes first.
@@ -765,6 +767,8 @@ class ServerClient:
         catalog = await self.catalog(thread.folder)
         name, rest = forms.slash(words) or (None, "")
         await self._give_window(thread)
+        if thread.stopping:  # sent before this message, and overtaken by it, the stop would end its turn
+            await asyncio.wait({thread.stopping})
         if run.stopping:
             thread.run = None
             return {"stopReason": "cancelled"}
@@ -801,8 +805,9 @@ class ServerClient:
         return None
 
     async def _stop(self, thread, run):
+        thread.stopping = asyncio.ensure_future(self._interrupt(thread, run))
         with suppress(NativeError):
-            await self._interrupt(thread, run)
+            await thread.stopping
         await asyncio.sleep(2)
         if thread.run is run:
             thread.read_again()

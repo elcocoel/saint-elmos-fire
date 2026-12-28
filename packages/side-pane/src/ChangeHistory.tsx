@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowClockwise, ArrowSquareOut, ArrowUpRight, CaretRight, DotsThree, FileText, Question, X } from '@phosphor-icons/react';
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { edgeTap, type EdgeTap } from '@elmo/ui/edge-tap';
 import { FINGER_HOLD, fingerEdge } from '@elmo/ui/finger-hold';
@@ -9,6 +9,7 @@ import { useFrameLatest } from '@elmo/ui/frame-latest';
 import { DiffView } from '@/shared/transcript-widgets/DiffView';
 import { normalizeTextDiff, type NormalizedDiff } from '@/shared/transcript-widgets/diff';
 import { useDismiss } from '@elmo/ui/dismiss';
+import { keepMenuWhole } from '@elmo/ui/menu-whole';
 import { useReadingPreferences } from '@elmo/ui/reading-preferences';
 import { Tooltip } from '@elmo/ui/Tooltip';
 import { commitFiles, historyRefRoles, historyRevisionMark, historyRows, layoutHistory } from './change-history';
@@ -206,6 +207,9 @@ function HistoryGraph({ spec, graph, selected, select, details, footer, describe
     setMenu(undefined);
     if (how === 'escape') menu?.trigger.focus();
   }, [menuRoot]);
+  // The menu hangs under its row inside the panel: near the panel's end its last lines were cut.
+  const popover = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { if (menu && popover.current) keepMenuWhole(popover.current); }, [menu]);
 
   function choose(item: Commit, binding: BoundChangeAction, trigger: HTMLButtonElement) {
     setMenu(undefined);
@@ -259,7 +263,7 @@ function HistoryGraph({ spec, graph, selected, select, details, footer, describe
                 select(item.id);
                 setMenu(open ? undefined : { id: item.id, trigger: event.currentTarget });
               }}><DotsThree aria-hidden /></button>
-            {open && <div className="fm-changes-popover" role="group" aria-label="Commit actions">
+            {open && <div className="fm-changes-popover" role="group" aria-label="Commit actions" ref={popover}>
               {actions.map(binding => <button key={binding.action.id} type="button" className="fm-overlay-item"
                 disabled={busy || !binding.enabled} data-danger={binding.confirm || undefined}
                 onClick={() => choose(item, binding, menu.trigger)}>{binding.action.label}</button>)}

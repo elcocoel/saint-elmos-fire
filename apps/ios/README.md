@@ -31,13 +31,14 @@ set up ([below](#optional-remote-connection)). No account, no third-party softwa
   and every 3 s easing to 10 s while not. On a network change, connections on an interface that's gone close at once,
   so the page's own recovery starts without waiting on a TCP timeout.
 - **The line.** One line over the page, only when something is wrong for more than 3 s: "Reaching ‹Mac›…" (opening, no
-  route yet), "Reconnecting…" (no network, or no route to the Mac from here: no relay or relay down, and the Mac isn't
-  on this Wi-Fi; the app keeps looking and comes back by itself), "‹Mac› is asleep or offline." (the relay answers
+  route yet), "No network.", "Can't reach your computer. Same Wi-Fi?" (no route to the Mac from here: no relay or relay
+  down, and the Mac isn't on this Wi-Fi; the app keeps looking and comes back by itself), "Local network is off." with Settings (the
+  same, when iOS says it keeps the Wi-Fi from Fire), "‹Mac› is asleep or offline." (the relay answers
   530), "Fire is closed on ‹Mac›." (502), "‹Mac› has a new key. Pair again." (the relay shows another key), and
   "Unpaired" with Pair again. Only those last two offer Forget or Pair again: a network loss never does. The relay's
   status is read with a credential-free GET when its WebSocket fails. Unpaired means 401 `revoked`, or a bare 401 at
   the label's own address. Anywhere else, the relay included, a bare 401 may be an older Mac refusing a label it
-  doesn't hold, so it reads "Reconnecting…" and the app keeps looking.
+  doesn't hold, so it reads as can't reach and the app keeps looking.
   Something full-screen over the page stops the link, and its closing starts it again: the state begins at
   "opening" each time, so the first route that verifies clears the line, the same route as before too (`LineTests`).
 - **Labels the system dials itself.** iOS sends loopback and link-local labels (127.x, ::1, 169.254.x) past any proxy,
@@ -52,7 +53,22 @@ set up ([below](#optional-remote-connection)). No account, no third-party softwa
   screen's own line, on the print this launch came up with. With no Mac paired it is the pairing screen (`PairScreen.swift`):
   the record print, with the camera in a square in its middle. The page says where its print and line stand
   (`FireSplash.places`); the app only draws what a page can't:
-  the camera, Paste, and the line with its button. Once paired, the same page goes on as the launch screen.
+  the camera, the line with its button, and the row under it (Try the demo, Privacy, Contact). Once paired, the same page
+  goes on as the launch screen.
+- **When pairing doesn't go by itself** (`Eye`, `Phone.words`). One line, on one line of the smallest iPhone
+  (`PairingTests`). The camera refused: Settings opens Fire's page there, and the camera is on when the person is back.
+  The camera blocked (Screen Time, a company): the line says so. iOS's own question about the local network is waited
+  for; refused, the line offers Settings too, and the same code goes on by itself on the way back. A code that isn't
+  Fire's, an old one, a computer out of reach: each says so, and the camera keeps reading. A newer code takes the
+  place of one still being tried. Paste is for the Simulator.
+- **Another computer.** "Can't reach your computer. Same Wi-Fi?" offers Pair, over the page and on the launch screen. It
+  opens the pairing screen, with Back in the place of Try the demo. The pairing it has is kept until a new code has paired.
+- **The demo** (`DemoScreen.swift`, `demo/`). Fire's own page, from the app itself, with two made-up chats: `demo.js` answers
+  the page from `answers.json`, which `demo/record.mjs` records from an engine with `demo/demo_home.py` as its app. A
+  message is answered there too: `words.json` holds the chats, and the answers with the words each one waits for. Nothing
+  leaves the phone. What needs a computer is disabled where it stands (`WORKS` and `KEPT` in `demo.js`). The build copies
+  `apps/fire/dist` into the app (`scripts/demo-page.sh`), so run `npm run build` first; record again when the page asks
+  the engine something new.
 - **The camera over the page.** Take Photo covers Fire's page, and the page's line to the Mac stays open behind it: the
   photo goes up as the camera closes (`CoverTests`). The line ends only when the pairing does.
 - **Forget this Mac.** The home-screen quick action (long-press the icon), or Forget in a new-key line. A new
@@ -65,8 +81,10 @@ cd apps/ios && xcodegen          # after changing project.yml; FirePhone.xcodepr
 xcodebuild -project FirePhone.xcodeproj -scheme FirePhone -destination 'platform=iOS Simulator,name=<sim>' \
   CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= test
 xcrun simctl launch <sim> com.dearsaintelmo.fire.phone -silent      # -probe also logs secure context + /api/ws
-# Simulator builds only: -offline stands in for a phone with no network; -no-keys for an iPad without a keyboard; -map <label>=<address> dials a scratch door
-# on loopback for a private label (loopback labels skip the proxy, see above). Reach logs "FirePhone reach: …".
+# Simulator builds only: -offline stands in for a phone with no network; -no-keys for an iPad without a keyboard; -map
+# <label>=<address> dials a scratch door on loopback for a private label (loopback labels skip the proxy, see above).
+# -eye on|refused|blocked stands in for the camera, -network off for a local network refused, -demo opens the demo.
+# Reach logs "FirePhone reach: …".
 xcrun simctl openurl <sim> 'firephone://pair?v=1&h=...'             # pairs without a camera
 ```
 

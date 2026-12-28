@@ -589,7 +589,7 @@ class ConnectionSetup:
         self.raw = {}  # key -> what its last check failed on, for Copy beside the sentence
         self.answered = set()  # the programs that answered once: from then on they are known to start fast
         self.no_window = set()  # the apps that can't be reached and are a program alone here (_windowless)
-        self.signing = {}  # key -> until when a sign-in the person is finishing is watched closely
+        self.signing = {}  # key -> until when a sign-in, or a maker's page, the person is finishing is watched closely
         self.signed_out = set()  # the apps whose own status said nobody is signed in
         self.orca_first = False  # Orca was offered as the first app
         self.locks = {key: asyncio.Lock() for key in NAMES}
@@ -602,6 +602,10 @@ class ConnectionSetup:
         self.running = True
         self._schedule()
 
+    def _looks_again(self, key, action):
+        """Whether setup asks the app again by itself; an update only while the user is at it, on its maker's page."""
+        return action in RECHECK_ACTIONS or action == "update" and time.monotonic() < self.signing.get(key, 0.0)
+
     def _schedule(self):
         if self.timer is not None:
             self.timer.cancel()
@@ -609,7 +613,7 @@ class ConnectionSetup:
         if not self.running:
             return
         due = min((self.next_check[key] for key, (action, _) in self.pending.items()
-                   if key not in self.jobs and not acp_agents.hidden(key) and action in RECHECK_ACTIONS),
+                   if key not in self.jobs and not acp_agents.hidden(key) and self._looks_again(key, action)),
                   default=float("inf"))
         if due < float("inf"):
             self.timer = asyncio.get_running_loop().call_later(max(0, due - time.monotonic()), self.tick)
@@ -631,7 +635,7 @@ class ConnectionSetup:
         if env.get("PATH") == recipe.get("discoveredPath") and "discoveredPath" in recipe:
             app = lib.shipped.get(key) if lib else None
             program = env.get(app.program_env) if app else None
-            if program and program_env(program):
+            if program and "PATH" in program_env(program):
                 env.pop("PATH", None)
         return env
 
@@ -885,7 +889,7 @@ class ConnectionSetup:
                     self.raw[key] = f"{key}: its installer ended, and the app isn’t on this machine"
                 self._set(key, "retry-install" if stopped else "install" if action == "installing" else "update")
                 continue
-            if key not in self.jobs and time.monotonic() >= self.next_check[key] and action in RECHECK_ACTIONS:
+            if key not in self.jobs and time.monotonic() >= self.next_check[key] and self._looks_again(key, action):
                 self.next_check[key] = time.monotonic() + 5  # _set sets the next one when the check ends
                 self._job(key, self.resume(key))
         self._schedule()
@@ -1117,9 +1121,10 @@ class ConnectionSetup:
                         await self.resume(key)
                     self._set(key, "updating", f"Waiting for {NAMES[key]} to update.")
                     self._job(key, self._settled(key, update_agent()))
-                else:
+                else:  # on its maker's page: the button stays, to open it again, and Fire watches for the app meanwhile
                     result["url"] = VENDOR_SETUP[key]
-                    self._set(key, "updating" if action == "update" else "installing", "Finish this in the app")
+                    self.signing[key] = time.monotonic() + SIGNING_WINDOW
+                    self._set(key, "update" if action == "update" else "install")
             else:
                 existing = self._program(key) if action == "update" else None
                 self._set(key, "updating" if existing else "installing", "Waiting for the installer…")

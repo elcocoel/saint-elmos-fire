@@ -104,7 +104,7 @@ test('fetchTree and fetchChatOptions read the two endpoints and surface refusals
   assert.deepEqual(calls, ['/api/tree', '/api/chats/claude_a%20b/options']);
   const refused = async () => new Response(JSON.stringify({ error: 'outside FIRE_ALLOWED_CHATS' }), { status: 403 });
   await assert.rejects(fetchChatOptions('x', refused), /outside FIRE_ALLOWED_CHATS/);
-  await assert.rejects(fetchTree(async () => new Response('nope', { status: 503 })), /answered 503/);
+  await assert.rejects(fetchTree(async () => new Response('nope', { status: 503 })), /That did not work\. Try again\./);
 });
 
 test('nested workspaces: chats inside are listed with their parents, and open their parent', () => {

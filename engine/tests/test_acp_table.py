@@ -7,6 +7,7 @@ import asyncio
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -282,6 +283,113 @@ def test_the_goose_app_is_known_where_its_installer_puts_it(monkeypatch, tmp_pat
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
     connections.desktop._registered_app.cache_clear()
     assert connections.desktop._registered_app("goose", system, -3) == app.resolve()
+
+
+@pytest.mark.parametrize("app, name, program, own", [
+    ("goose", "io.github.block.Goose", "lib/io.github.block.Goose/Goose", "lib/io.github.block.Goose/resources/bin/goose"),
+    ("nod", "io.n8n.Nod", "nod/nod", None)])
+def test_an_app_installed_as_a_flatpak_is_found_with_its_own_folders(root, monkeypatch, tmp_path, app, name, program, own):
+    """Its entry starts flatpak, not the app; and its settings are in the sandbox's folders, wherever its program runs."""
+    home = tmp_path / "home"
+    flatpak = home / ".local/share/flatpak"
+    window = _made(flatpak / "app" / name / "current/active/files" / program)
+    entry = _made(flatpak / "exports/share/applications" / f"{name}.desktop", "[Desktop Entry]\nExec=/bin/sh run app %U\n")
+    monkeypatch.setattr(connections.desktop.Path, "home", staticmethod(lambda: home))
+    monkeypatch.setenv("XDG_DATA_HOME", str(home / ".local/share"))
+    monkeypatch.setenv("XDG_DATA_DIRS", str(flatpak / "exports/share"))
+    connections.desktop._registered_app.cache_clear()
+    try:
+        assert connections.desktop._registered_app(app, "linux", -6) == window
+    finally:
+        connections.desktop._registered_app.cache_clear()
+    assert connections.desktop.desktop_entry(app) == entry
+    if own is None:
+        return
+    inside = _made(flatpak / "app" / name / "current/active/files" / own)
+    monkeypatch.setattr(connections.desktop, "registered_app", lambda wanted: window if wanted == app else None)
+    monkeypatch.setattr(connections.desktop, "node_platform", lambda: "linux")
+    monkeypatch.setattr(connections.desktop, "for_system", lambda *, mac, windows, linux: linux)
+    monkeypatch.setattr(connections, "_which", lambda name: None)
+    assert connections.find_agent(app) == str(inside)
+    kept = home / ".var/app" / name
+    library = Library(root)
+    recipe = library.recipe(app, str(inside))
+    assert (recipe["env"]["XDG_CONFIG_HOME"], recipe["env"]["XDG_DATA_HOME"], recipe["env"]["XDG_STATE_HOME"]) == (
+        str(kept / "config"), str(kept / "data"), str(kept / ".local/state"))
+    # Another copy later: the sandbox's folders go with the Flatpak.
+    after = library.recipe(app, str(_made(home / ".local/bin/goose")), previous=recipe)
+    assert not [key for key in after["env"] if key.startswith("XDG_")]
+
+
+@pytest.mark.parametrize("app, program", [("goose", "Goose.exe"), ("cursor", "Cursor.exe"), ("opencode", "OpenCode.exe"),
+                                          ("claude", "Claude.exe"), ("orca", "Orca.exe")])
+@pytest.mark.parametrize("field, value", [("InstallLocation", "{folder}"), ("DisplayIcon", "{folder}/{program},0"),
+                                          ("DisplayIcon", '"{folder}/{program}"')])
+def test_a_windows_app_in_a_folder_the_user_chose_is_found(monkeypatch, tmp_path, app, program, field, value):
+    """Its installer lets the user choose the folder and writes it down for the system's own list of apps."""
+    import contextlib
+    import types
+
+    window = _made(tmp_path / "D/Tools, mine" / app / program)
+    listed = {"{other}": {"DisplayIcon": str(tmp_path / "gone/Other.exe")}, "{nothing}": {},
+              "{app}": {field: value.format(folder=window.parent, program=program)}}
+    uninstall = connections.desktop.UNINSTALL
+
+    def open_key(hive, name):
+        below = name.removeprefix(uninstall).lstrip("\\")
+        if hive != "user" or not name.startswith(uninstall) or below and below not in listed:
+            raise FileNotFoundError(name)
+        return contextlib.nullcontext(below)
+
+    def read(key, name):
+        if name not in listed[key]:
+            raise FileNotFoundError(name)
+        return listed[key][name], 1
+
+    monkeypatch.setitem(sys.modules, "winreg", types.SimpleNamespace(
+        HKEY_CURRENT_USER="user", HKEY_LOCAL_MACHINE="system", OpenKey=open_key, QueryValueEx=read,
+        QueryInfoKey=lambda key: (len(listed), 0, 0), EnumKey=lambda key, index: list(listed)[index]))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    monkeypatch.setenv("ProgramFiles", str(tmp_path / "programs"))
+    connections.desktop._registered_app.cache_clear()
+    try:
+        assert connections.desktop._registered_app(app, "win32", -6) == window
+    finally:
+        connections.desktop._registered_app.cache_clear()
+
+
+@pytest.mark.parametrize("action", ["install", "update"])
+def test_a_step_on_the_makers_page_keeps_its_button_and_is_seen_when_done(root, monkeypatch, action):
+    """No installer of Fire's for this app: its button opens its maker's page, and stays to open it again."""
+    from fire_engine import connection_setup
+
+    monkeypatch.setenv(acp_agents.TRY_ENV, "copilot")
+    monkeypatch.setattr(connections, "_which", lambda name: None)
+    monkeypatch.setattr(connections.desktop, "registered_app", lambda name: None)
+
+    async def run():
+        homes = Homes(root, root / "engine-state", tick_s=0.05, library=Library(root))
+        setup = connection_setup.ConnectionSetup(homes)
+        checked = asyncio.Event()
+
+        async def resume(key):
+            checked.set()
+
+        try:
+            setup.running = True
+            setup._set("copilot", action)
+            status, answer = await setup.act("copilot", action)
+            assert status == 200 and answer["url"] == connection_setup.VENDOR_SETUP["copilot"]
+            assert setup.pending["copilot"][0] == action
+            row = next(row for row in setup.rows(homes.listing()) if row["id"] == "copilot")
+            assert row["action"] == action and row["reason"] != "Finish this in the app"
+            monkeypatch.setattr(setup, "resume", resume)
+            await asyncio.wait_for(checked.wait(), 10)
+        finally:
+            await setup.close()
+            await homes.close()
+
+    asyncio.run(asyncio.wait_for(run(), 20))
 
 
 def test_the_sign_in_check_is_the_rows_own_command(root, monkeypatch):

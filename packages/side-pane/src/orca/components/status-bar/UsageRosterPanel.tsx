@@ -12,8 +12,10 @@
 //   4. "Usage details & history" and "Manage Accounts…" open Orca (Fire's Open in Orca), and a row whose
 //      provider is signed out offers Orca's sign-in.
 //   5. The host places the panel (fixed, above its trigger), so no clipping parent can cut it.
+//   6. Hover opens a provider's details only for a pointer that hovers (finger-hover.ts).
 import { useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowClockwise, CaretRight, ChartBar } from '@phosphor-icons/react'
+import { hovers } from '@elmo/ui/finger-hover'
 import { SurfaceHead } from '@elmo/ui/SurfaceHead'
 import { useResetCountdownClock } from '../../hooks/useResetCountdownClock'
 import type { ProviderRateLimits } from '../../shared/rate-limit-types'
@@ -292,7 +294,8 @@ export function UsageRosterPanel({
             aria-haspopup="menu"
             aria-expanded={expanded}
             aria-label={`${getProviderDisplayName(p)}: open usage details`}
-            onPointerEnter={() => onOpenProvider(p.provider)}
+            // A finger's tap is the click alone: opened by its press, the click closed it again.
+            onPointerEnter={(event) => { if (hovers(event)) onOpenProvider(p.provider) }}
             onClick={() => onOpenProvider(expanded ? null : p.provider)}
             onKeyDown={(event) => {
               if (event.key === 'ArrowRight') { event.preventDefault(); onOpenProvider(p.provider) }

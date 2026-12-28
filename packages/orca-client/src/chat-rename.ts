@@ -11,6 +11,7 @@
 // list still doesn't show it SETTLE_MS after the app's yes (what flows through leads; nothing is checked here).
 'use client';
 
+import { answered } from './request-error.ts';
 import { useSyncExternalStore } from 'react';
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
@@ -50,7 +51,7 @@ export async function renameChat(sessionId: string, title: string, fetcher: Fetc
   const parsed = (await response.json().catch(() => null)) as Record<string, unknown> | null;
   const body = parsed && typeof parsed === 'object' ? parsed : {};
   if (!response.ok || body.ok === false) {
-    throw new Error(typeof body.error === 'string' && body.error ? body.error : `The companion answered ${response.status}.`);
+    throw new Error(typeof body.error === 'string' && body.error ? body.error : answered(response.status));
   }
 }
 

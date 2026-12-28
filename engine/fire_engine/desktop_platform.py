@@ -930,6 +930,36 @@ def run_as_administrator(program, arguments, timeout):
     return code.value
 
 
+# An app its maker ships as a Flatpak: its id, and its program inside it.
+FLATPAKS = {"nod": ("io.n8n.Nod", "nod/nod"),
+            "goose": ("io.github.block.Goose", "lib/io.github.block.Goose/Goose")}
+
+
+def _flatpak_roots():
+    """Where Flatpak keeps apps: the user's own, then the system's."""
+    return Path.home() / ".local/share/flatpak", Path("/var/lib/flatpak")
+
+
+def _flatpak(app):
+    if app not in FLATPAKS:
+        return None
+    name, program = FLATPAKS[app]
+    return next((path for root in _flatpak_roots()
+                 if (path := root / "app" / name / "current/active/files" / program).is_file()), None)
+
+
+def sandbox_folders(program):
+    """The folders a Flatpak's window keeps its settings and chats in, for its program run outside it: else the user's
+    settings and chats aren't there. {} for any other program."""
+    for root in _flatpak_roots():
+        apps = root / "app"
+        if program and Path(program).is_relative_to(apps):
+            own = Path.home() / ".var/app" / Path(program).relative_to(apps).parts[0]
+            return {"XDG_CONFIG_HOME": str(own / "config"), "XDG_DATA_HOME": str(own / "data"),
+                    "XDG_STATE_HOME": str(own / ".local/state"), "XDG_CACHE_HOME": str(own / "cache")}
+    return {}
+
+
 def desktop_entry(app):
     names = {"hermes": ("hermes.desktop", "com.nousresearch.hermes.desktop"),
              "cursor": ("cursor.desktop", "cursor-url-handler.desktop"),
@@ -952,6 +982,9 @@ def desktop_entry(app):
                         return entry
                 except (OSError, UnicodeError):
                     continue
+    if app in FLATPAKS:
+        return next((entry for root in _flatpak_roots()
+                     if (entry := root / "exports/share/applications" / f"{FLATPAKS[app][0]}.desktop").is_file()), None)
     return None
 
 
@@ -1020,6 +1053,36 @@ def registered_app(app):
     return _registered_app(app, sys.platform, int(time.monotonic() // 5))
 
 
+UNINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall"
+
+
+def _installed_at(exes):
+    """A Windows app in a folder the user chose: its installer wrote it down for the system's own list of apps."""
+    import winreg
+    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        try:
+            with winreg.OpenKey(hive, UNINSTALL) as apps:
+                names = [winreg.EnumKey(apps, index) for index in range(winreg.QueryInfoKey(apps)[0])]
+        except OSError:
+            continue
+        for name in names:
+            try:
+                with winreg.OpenKey(hive, UNINSTALL + "\\" + name) as key:
+                    for field in ("InstallLocation", "DisplayIcon"):
+                        try:
+                            # "C:\Apps\Goose", or the app's own icon: "C:\Apps\Goose\Goose.exe,0"
+                            place = Path(re.sub(r",-?\d+$", "", str(winreg.QueryValueEx(key, field)[0])).strip(' "'))
+                        except OSError:
+                            continue
+                        folder = place.parent if field == "DisplayIcon" else place
+                        if folder.is_absolute() and (path := next((folder / exe for exe in exes
+                                                                   if (folder / exe).is_file()), None)):
+                            return path
+            except OSError:
+                continue
+    return None
+
+
 def _not_made_for(app, system):
     """Whether the app's maker has no desktop app for this system (``desktopApps`` in platform_data.json)."""
     from fire_engine import platform_data
@@ -1082,23 +1145,20 @@ def _registered_app(app, system, _period):
                 if path.is_file():
                     return path
         import winreg
+        exes = extras[app][1:] if app in extras else (
+            {"claude": "Claude.exe", "orca": "Orca.exe", "codex": "ChatGPT.exe", "chatgpt": "ChatGPT.exe"}[app],)
         for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
             try:
-                exe = extras[app][1] if app in extras else {"claude": "Claude.exe", "orca": "Orca.exe", "codex": "ChatGPT.exe", "chatgpt": "ChatGPT.exe"}[app]
+                exe = exes[0]
                 with winreg.OpenKey(hive, r"Software\Microsoft\Windows\CurrentVersion\App Paths" + "\\" + exe) as key:
                     path = Path(winreg.QueryValue(key, None).strip('"'))
                     if path.is_file():
                         return path
             except OSError:
                 pass
-        return None
-    if app == "nod":
-        # Nod for Linux x64: a Flatpak (io.n8n.Nod, its /app/nod/nod), per user or system-wide, or its RPM (/usr/lib/nod).
-        flatpak = "app/io.n8n.Nod/current/active/files/nod/nod"
-        return next((path for path in (Path.home() / ".local/share/flatpak" / flatpak, Path("/var/lib/flatpak") / flatpak,
-                                       Path("/usr/lib/nod/nod")) if path.is_file()), None)
+        return _installed_at(exes)
     entry = desktop_entry(app)
-    if entry:
+    if entry and entry.stem != FLATPAKS.get(app, ("",))[0]:  # a Flatpak's entry starts flatpak, not the app
         try:
             for line in entry.read_text().splitlines():
                 if line.startswith("Exec="):
@@ -1108,6 +1168,11 @@ def _registered_app(app, system, _period):
                         return Path(path).resolve()
         except (ValueError, IndexError, OSError):
             pass
+    if path := _flatpak(app):
+        return path
+    if app == "nod":  # its RPM
+        path = Path("/usr/lib/nod/nod")
+        return path if path.is_file() else None
     if app == "orca":
         path = shutil.which("orca-ide")
         if path:

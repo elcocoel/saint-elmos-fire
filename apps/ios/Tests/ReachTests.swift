@@ -70,9 +70,9 @@ final class ReachTests: XCTestCase {
 
     // MARK: Walking out of the house
 
-    /// Home Wi-Fi, a moment with no network, cellular, home again: a network loss is only "Reconnecting…" and never
+    /// Home Wi-Fi, a moment with no network, cellular, home again: a network loss says only that and never
     /// offers Forget; with a relay the phone is back over it while away, without one it waits for home.
-    func testLeavingHomeIsOnlyReconnecting() async {
+    func testLeavingHomeOffersNothing() async {
         for pairing in [Self.relayed, Self.legacy] {
             let prober = FakeProber()
             prober.set(label, ok)
@@ -83,7 +83,7 @@ final class ReachTests: XCTestCase {
             // The Wi-Fi drops before cellular takes over.
             reach.pathChanged(.none)
             XCTAssertEqual(reach.state, .offline)
-            XCTAssertEqual(reach.state.line("Studio"), "Reconnecting…")
+            XCTAssertEqual(reach.state.line("Studio"), "No network.")
             XCTAssertFalse(reach.state.endsPairing, "no network never offers Forget")
             // Out of the house, on cellular: the label isn't dialled off Wi-Fi.
             prober.set(label, .unreachable)
@@ -93,7 +93,7 @@ final class ReachTests: XCTestCase {
                 XCTAssertEqual(reach.state, .connected(relay), "away over the relay")
             } else {
                 XCTAssertEqual(reach.state, .cantReach)
-                XCTAssertEqual(reach.state.line("Studio"), "Reconnecting…")
+                XCTAssertEqual(reach.state.line("Studio"), "Can't reach your computer. Same Wi-Fi?")
                 XCTAssertFalse(reach.state.endsPairing, "no relay, away: still never Forget")
             }
             // Back in range.
@@ -130,7 +130,7 @@ final class ReachTests: XCTestCase {
             Row(name: "Relay down, at home: Wi-Fi only, no line",
                 results: [label: ok, relay: .unreachable], state: .connected(label)),
             Row(name: "Relay down, away", path: .cellular, results: [relay: .unreachable],
-                state: .cantReach, line: "Reconnecting…"),
+                state: .cantReach, line: "Can't reach your computer. Same Wi-Fi?"),
             Row(name: "Mac asleep (relay 530)", path: .cellular, results: [relay: .unreachable], relayCode: 530,
                 state: .asleep, line: "Studio is asleep or offline."),
             Row(name: "Fire closed on the Mac (relay 502)", path: .cellular, results: [relay: .unreachable],
@@ -153,15 +153,22 @@ final class ReachTests: XCTestCase {
             Row(name: "Local Network denied: relay only, no line",
                 results: [label: .unreachable, relay: ok], state: .connected(relay)),
             Row(name: "No relay, and the Mac isn't on this Wi-Fi", pairing: Self.legacy, results: [label: .unreachable],
-                state: .cantReach, line: "Reconnecting…"),
+                state: .cantReach, line: "Can't reach your computer. Same Wi-Fi?"),
+            Row(name: "No relay, Local Network denied: Settings", pairing: Self.legacy, results: [label: .networkOff],
+                state: .networkOff, line: "Local network is off."),
+            Row(name: "Local Network denied, the relay down too: Settings", results: [label: .networkOff, relay: .unreachable],
+                state: .networkOff, line: "Local network is off."),
+            Row(name: "Local Network denied, relay up: no line", results: [label: .networkOff, relay: ok], state: .connected(relay)),
+            Row(name: "Local Network denied, the Mac asleep: the relay's word", results: [label: .networkOff, relay: .unreachable],
+                relayCode: 530, state: .asleep, line: "Studio is asleep or offline."),
             Row(name: "No relay, on cellular", pairing: Self.legacy, path: .cellular,
-                state: .cantReach, line: "Reconnecting…"),
+                state: .cantReach, line: "Can't reach your computer. Same Wi-Fi?"),
             Row(name: "The phone has no network", path: .none, results: [label: ok, relay: ok],
-                state: .offline, line: "Reconnecting…"),
+                state: .offline, line: "No network."),
             Row(name: "Old Mac: a bare 401 at a Bonjour address is not revoked", bonjour: true,
                 results: [viaBonjour: .unauthorized, label: .unreachable, relay: ok], state: .connected(relay)),
             Row(name: "Old Mac: a bare 401 over the relay is not revoked", path: .cellular,
-                results: [relay: .unauthorized], state: .cantReach, line: "Reconnecting…"),
+                results: [relay: .unauthorized], state: .cantReach, line: "Can't reach your computer. Same Wi-Fi?"),
             Row(name: "Old Mac: a bare 401 at the label's own address is revoked",
                 results: [label: .unauthorized, relay: .unreachable], state: .revoked, line: "Unpaired"),
             Row(name: "421 misdirected: that route is dropped, nothing else", bonjour: true,

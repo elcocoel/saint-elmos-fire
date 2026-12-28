@@ -57,6 +57,10 @@ struct FireScreen: View {
         .onChange(of: line, initial: true) { _, now in
             if !link.shown || now == nil { splash.say(now) } else { splash.giveWay() }
         }
+        .onChange(of: phone.pairingAnew) { _, now in
+            guard link.serves(phone.pairing) else { return }
+            if now { splash.open(pairing: true) } else { splash.back(to: link.painted, line: line) }
+        }
         .onChange(of: link.pageScheme, initial: true) { _, now in phone.pageScheme = now }
         .onChange(of: link.painted) { _, now in if now { Task { await splash.finish() } } }
         .onAppear {
@@ -68,11 +72,13 @@ struct FireScreen: View {
         // The camera over the page takes this view away too, and gives it back: the page keeps its line to the Mac then,
         // for the voice and for the photo that goes up as the camera closes. The line ends with the pairing.
         .onDisappear { if !link.serves(phone.pairing) { link.stop() } }
-        .onChange(of: phase) { _, now in if now == .active { link.wake() } }
+        .onChange(of: phase) { _, now in if now == .active { link.wake(); phone.cameBack() } }
         .onChange(of: phone.pairing) { _, now in if let now { link.update(now) } }
     }
 
-    private var line: FireLink.Line? { phone.pairLine.map { FireLink.Line(text: $0) } ?? link.line }
+    private var line: FireLink.Line? {
+        phone.pairLine.map { FireLink.Line(text: $0, settings: phone.networkOff != nil) } ?? link.line
+    }
 
     private func pill(_ line: FireLink.Line) -> some View {
         LinePill(text: line.text) {
@@ -80,6 +86,10 @@ struct FireScreen: View {
                 PillButton(title: line.revoked ? "Pair again" : "Forget", id: "fire.forget") {
                     if line.revoked { phone.forget() } else { phone.askingToForget = true }
                 }
+            } else if line.settings {
+                PillButton(title: "Settings", id: "fire.settings", action: Phone.openSettings)
+            } else if line.pair {
+                PillButton(title: "Pair", id: "fire.pair") { phone.pairingAnew = true }
             }
         }
         .accessibilityElement(children: .contain)
@@ -101,10 +111,15 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         var text: String
         var forget = false
         var revoked = false
+        /// The way out is in iOS's Settings.
+        var settings = false
+        /// The Mac may be gone for good: another can be paired in its place.
+        var pair = false
     }
 
     let padEdges: PadEdges?
     let keys: Keys?
+    let downloads = Downloads()
     /// The app's build number (CFBundleVersion), digits only.
     static let build: String = {
         let digits = String(((Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? "")
@@ -193,6 +208,10 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         }
         webView.navigationDelegate = self
         webView.uiDelegate = self
+        downloads.trust = { [weak self] challenge in
+            guard let self else { return (.cancelAuthenticationChallenge, nil) }
+            return await self.webView(self.webView, respondTo: challenge)
+        }
         #if DEBUG
             webView.isInspectable = true
         #endif
@@ -339,7 +358,7 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
             line = nil
             return
         }
-        let next = Line(text: text, forget: state.endsPairing, revoked: state == .revoked)
+        let next = Line(text: text, forget: state.endsPairing, revoked: state == .revoked, settings: state == .networkOff, pair: state == .cantReach)
         // Only when something is wrong for more than 3 s.
         lineTimer = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 3_000_000_000)
@@ -383,6 +402,8 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let url = action.request.url else { return .cancel }
+        let from = action.sourceFrame.securityOrigin
+        if Downloads.takes(url, saves: action.shouldPerformDownload, own: ours(host: from.host, port: from.port)) { return .download }
         if url.scheme == "https", ours(host: url.host ?? "", port: url.port ?? 443) { return .allow }
         if ["about", "blob", "data"].contains(url.scheme ?? "") { return .allow }
         // Anything else leaves Fire's page: open it outside, in its own app.
@@ -390,6 +411,10 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
             await UIApplication.shared.open(url)
         }
         return .cancel
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        downloads.receive(download)
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
@@ -503,5 +528,5 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
 }
 
 extension UIViewController {
-    fileprivate var topmost: UIViewController { presentedViewController?.topmost ?? self }
+    var topmost: UIViewController { presentedViewController?.topmost ?? self }
 }

@@ -3,6 +3,7 @@
 //                                  and the agents installed there that can take over
 //   POST /api/chats/{id}/handoff   {agent, prompt}: a NEW Orca chat in the same checkout (a write)
 
+import { answered } from './request-error.ts';
 import type { ModelChoice } from './chat-lifecycle-api';
 
 export type HandoffOptions = Readonly<{ model?: string; effort?: string }>;
@@ -48,7 +49,7 @@ async function body(response: Response): Promise<Record<string, unknown>> {
 }
 
 function failure(parsed: Record<string, unknown>, status: number): Error {
-  const text = typeof parsed.error === 'string' && parsed.error.trim() ? parsed.error : `The companion answered ${status}.`;
+  const text = typeof parsed.error === 'string' && parsed.error.trim() ? parsed.error : answered(status);
   return new Error(text);
 }
 

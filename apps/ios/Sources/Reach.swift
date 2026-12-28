@@ -15,6 +15,8 @@ enum Probe: Equatable {
     /// 421: this listener won't serve the label.
     case misdirected
     case refused
+    /// iOS keeps the Wi-Fi's addresses from Fire: the local network is off for it in Settings.
+    case networkOff
 }
 
 struct ProbeAnswer: Equatable {
@@ -70,6 +72,8 @@ enum ReachState: Equatable {
     case fireClosed
     /// No relay or relay down, and the Mac isn't on this Wi-Fi.
     case cantReach
+    /// The phone's local network is off for Fire, and nothing else reaches the Mac.
+    case networkOff
     /// The relay shows the Mac with a different key.
     case newKey
     /// The Mac says this phone isn't paired.
@@ -78,13 +82,16 @@ enum ReachState: Equatable {
     var connected: Bool { if case .connected = self { return true } else { return false } }
 
     /// The one line over the page; nil when nothing is wrong. A lost network (no network, or no route to the Mac from
-    /// here) is only "Reconnecting…": the rounds keep looking and the page comes back by itself, over the relay when
-    /// away. The Mac asleep or Fire closed says which; only a new key or a revoked pairing asks for anything.
+    /// here) says only that, and offers nothing: the rounds keep looking and the page comes back by itself, over the relay when
+    /// away. The Mac asleep or Fire closed says which; only the local network off, a new key or a revoked pairing
+    /// asks for anything.
     func line(_ mac: String) -> String? {
         switch self {
         case .connected: return nil
         case .searching: return "Reaching \(mac)…"
-        case .offline, .cantReach: return "Reconnecting…"
+        case .offline: return "No network."
+        case .cantReach: return "Can't reach your computer. Same Wi-Fi?"
+        case .networkOff: return "Local network is off."
         case .asleep: return "\(mac) is asleep or offline."
         case .fireClosed: return "Fire is closed on \(mac)."
         case .newKey: return "\(mac) has a new key. Pair again."
@@ -283,6 +290,7 @@ final class Reach {
         var relayFailure: Probe?
         var revoked = false
         var newKey = false
+        var networkOff = false
         var directsLeft: Int
 
         mutating func record(_ route: Route, _ result: Probe, label: Route) -> Step {
@@ -309,6 +317,8 @@ final class Reach {
                 return .stop
             case .wrongKey where route.isRelay:
                 newKey = true
+            case .networkOff where !route.isRelay:
+                networkOff = true
             default:
                 // A direct candidate that fails the pin is another device at that address: dropped quietly.
                 if route.isRelay { relayFailure = result }
@@ -407,10 +417,10 @@ final class Reach {
             switch status {
             case 530: state = .asleep
             case 502: state = .fireClosed
-            default: state = .cantReach
+            default: state = tally.networkOff ? .networkOff : .cantReach
             }
         } else {
-            state = .cantReach
+            state = tally.networkOff ? .networkOff : .cantReach
         }
     }
 }
@@ -456,7 +466,7 @@ final class DoorProber: Prober {
             case .revoked: return .revoked
             case .unauthorized: return .unauthorized
             case .misdirected: return .misdirected
-            case .unreachable: return .unreachable
+            case .unreachable: return !route.isRelay && (tunnel.networkOff || Trial.networkOff) ? .networkOff : .unreachable
             default: return .refused
             }
         } catch {

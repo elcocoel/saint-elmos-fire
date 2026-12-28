@@ -9,7 +9,8 @@
 // passes it straight to Orca's same four calls; the engine's process is the one server, so no pinning. `signal`
 // lets a removed chip stop its upload (then the engine aborts it in Orca). An upload the line cut off (no answer, half an
 // answer, an engine that restarted meanwhile) fails as `AttachmentLineError`, which the same file may be sent again for;
-// a refusal is a plain Error, as before.
+// a refusal is a plain Error, as before. A picture sent from the phone goes without the place it was taken (picture-place.ts).
+import { withoutPlace } from '../picture-place';
 
 /** Orca's limits (agent-session-attachments.ts). */
 export const AGENT_SESSION_ATTACHMENT_MAX_BYTES = 50 * 1024 * 1024;
@@ -89,11 +90,12 @@ async function callRoute<T>(sessionId: string, step: string, body: unknown, { si
 /** One file into Orca's store through the engine: start, the appends in byte order, commit; a failure aborts. */
 export async function uploadAgentSessionAttachment(
   sessionId: string,
-  file: Blob,
+  picked: Blob,
   name: string,
   options: AttachmentUploadOptions = {},
 ): Promise<AgentSessionAttachmentUploadCommitResult> {
-  if (file.size > AGENT_SESSION_ATTACHMENT_MAX_BYTES) throw new Error(overAttachmentLimitReason(name));
+  if (picked.size > AGENT_SESSION_ATTACHMENT_MAX_BYTES) throw new Error(overAttachmentLimitReason(name));
+  const file = await withoutPlace(picked, name);
   const { uploadId } = await callRoute<{ uploadId: string }>(sessionId, 'start', { name, byteLength: file.size }, options);
   try {
     for await (const chunk of browserFileAppends(file)) {

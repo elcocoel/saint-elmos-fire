@@ -2,7 +2,7 @@
 
 import { ArrowClockwise, ArrowCounterClockwise, ArrowDown, ArrowDownLeft, ArrowRight, ArrowUp, ArrowUpRight, CaretDown, CaretRight, Check,
   DotsThree, FileText, GitBranch, Minus, Plus, X } from '@phosphor-icons/react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { surfaceActions } from '@/lib/surface/actions';
 import { orcaChatEndpoint as chatEndpoint } from '@/viewmodels/useSwitchBoardVM';
@@ -10,6 +10,7 @@ import { DiffView } from '@/shared/transcript-widgets/DiffView';
 import { normalizeTextDiff, type NormalizedDiff } from '@/shared/transcript-widgets/diff';
 import { Tooltip } from '@elmo/ui/Tooltip';
 import { useDismiss } from '@elmo/ui/dismiss';
+import { keepMenuWhole } from '@elmo/ui/menu-whole';
 import { ChangeHistory } from './ChangeHistory';
 import type { HomeSectionViewProps } from './HomeSections';
 import { PanelHead } from './PanelHead';
@@ -80,6 +81,9 @@ export function ChangesAndDiffView({ description, home, workspace, centerDetail,
     setMenu(undefined);
     if (how === 'escape') menu?.trigger.focus();
   }, [menuRoot]);
+  // The menu hangs under its row inside the list: near the list's end it was cut.
+  const popover = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { if (menu && popover.current) keepMenuWhole(popover.current); }, [menu]);
 
   useEffect(() => {
     if (!workspaceId) return;
@@ -208,7 +212,7 @@ export function ChangesAndDiffView({ description, home, workspace, centerDetail,
         disabled={busy} onClick={event => setMenu(open ? undefined : { key, trigger: event.currentTarget })}>
         <Icon aria-hidden />
       </button></Tooltip>
-      {open && <div className="fm-changes-popover" role="group" aria-label={label}>{actionButtons(items, title, menu.trigger)}</div>}
+      {open && <div className="fm-changes-popover" role="group" aria-label={label} ref={popover}>{actionButtons(items, title, menu.trigger)}</div>}
     </div>;
   };
 

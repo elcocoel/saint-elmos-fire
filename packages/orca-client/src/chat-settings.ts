@@ -4,6 +4,7 @@
 //   POST /api/chats/{id}/options   agentSession.setOption, a write (permission mode, model, effort, plan, fast)
 //   GET  /api/chats/{id}/where     session.tabs.listAll + worktree.list + repo.list + status.get, read
 // The width is one global setting kept in this browser's localStorage, as Orca's own web client does.
+import { answered } from './request-error.ts';
 import { runCommand } from '@elmo/surface/commands';
 import { hasFallback } from '@elmo/surface/actions';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -85,7 +86,7 @@ async function readJson(response: Response): Promise<Record<string, unknown>> {
 }
 
 function errorOf(body: Record<string, unknown>, status: number): string {
-  return typeof body.error === 'string' && body.error.trim() ? body.error : `The companion answered ${status}.`;
+  return typeof body.error === 'string' && body.error.trim() ? body.error : answered(status);
 }
 
 /** One write to Orca. Answers the chat's options as they read after it. The page runs it as the app's own command,

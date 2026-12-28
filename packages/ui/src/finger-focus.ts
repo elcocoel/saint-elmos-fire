@@ -35,6 +35,11 @@ export function focusOpened(focus: () => void): number | null {
   return requestAnimationFrame(focus);
 }
 
+/** Does a finger's keyboard wait for its field (holdKeyboard)? */
+export function keyboardWaits(): boolean {
+  return !!document.querySelector?.('[data-keyboard-hold]');
+}
+
 /** How long the keyboard waits for a field that never comes. */
 const HOLD_MS = 8000;
 

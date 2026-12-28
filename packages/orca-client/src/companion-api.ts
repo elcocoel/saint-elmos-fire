@@ -4,6 +4,7 @@
 // /api/cancel, /api/voice-id, /api/speech-pipelines, /api/intake-config). This file
 // holds only the companion-only routes ("new"): the Orca chat list,
 // the selection, the typed turn when no voice socket is live, and the one SSE stream.
+import { answered } from './request-error.ts';
 import { useSyncExternalStore } from 'react';
 import { openEventStream } from '@elmo/ui/event-streams';
 
@@ -128,7 +129,7 @@ async function readJson(response: Response): Promise<Record<string, unknown>> {
 function errorOf(body: Record<string, unknown>, status: number): string {
   return typeof body.error === 'string' && body.error.trim()
     ? body.error
-    : `The companion answered ${status}.`;
+    : answered(status);
 }
 
 export async function listChats(fetcher: Fetch = fetch): Promise<{ chats: OrcaChat[]; selected: string | null }> {

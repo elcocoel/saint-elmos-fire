@@ -3,6 +3,8 @@
 // (nothing is sent to Orca); the tree lists it in its workspace's `hidden` fold. "Stop and close" is closeChat
 // (chat-lifecycle-api.ts). With no `doors`, the engine acts on the door that serves the page.
 
+import { answered } from './request-error.ts';
+
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 async function post(path: string, fetcher: Fetch): Promise<Record<string, unknown>> {
@@ -10,7 +12,7 @@ async function post(path: string, fetcher: Fetch): Promise<Record<string, unknow
   const parsed = (await response.json().catch(() => null)) as Record<string, unknown> | null;
   const body = parsed && typeof parsed === 'object' ? parsed : {};
   if (!response.ok || body.ok === false) {
-    throw new Error(typeof body.error === 'string' && body.error ? body.error : `The companion answered ${response.status}.`);
+    throw new Error(typeof body.error === 'string' && body.error ? body.error : answered(response.status));
   }
   return body;
 }

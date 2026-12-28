@@ -1,4 +1,5 @@
 import { askedByFinger, fingerTap } from '@elmo/ui/finger-hold';
+import { keyboardWaits } from '@elmo/ui/finger-focus';
 import { middleClickPasteEnabled, readPrimarySelection, recordPrimarySelection } from '@elmo/ui/primary-selection';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { CaretDown, CaretUp, Copy, MagnifyingGlass, X } from '@phosphor-icons/react';
@@ -332,7 +333,11 @@ export function TerminalEmulator({ home, handle, title, focused, hidden, findReq
       return [row];
     });
   }
-  useEffect(() => { if (focused) emulator.current?.focus(); }, [focused]);
+  // A finger's keyboard waits until this terminal can be typed in: iOS puts it away for a field that is read-only, as a
+  // terminal's is while it connects.
+  const isFocused = useRef(focused);
+  isFocused.current = focused;
+  useEffect(() => { if (focused && !keyboardWaits()) emulator.current?.focus(); }, [focused]);
   useEffect(() => { emulator.current?.textarea?.setAttribute('aria-label', title); }, [title]);
   useEffect(() => {
     if (!find || !query) { search.current?.clearDecorations(); setResults(undefined); return; }
@@ -592,6 +597,7 @@ export function TerminalEmulator({ home, handle, title, focused, hidden, findReq
         writeComplete(() => {
           ready = frame.writable !== false;
           term.options.disableStdin = !ready;
+          if (isFocused.current && keyboardWaits()) term.focus();
           setState(ready ? 'ready' : 'read-only');
           if (ready) { sent = undefined; scheduleFit(); }
           askLive();
@@ -780,7 +786,7 @@ export function TerminalEmulator({ home, handle, title, focused, hidden, findReq
     // The screen keeps a finger's touches to scroll with, so no click comes of a tap: the tap gives it the keyboard.
     const untap = fingerTap(node, () => term.focus());
     node.addEventListener('wheel', tuiWheel, { capture: true, passive: false });
-    if (focused) term.focus();
+    if (focused && !keyboardWaits()) term.focus();
     return () => {
       disposed = true;
       window.clearTimeout(reconnectTimer);

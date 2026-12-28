@@ -2,6 +2,8 @@
 // Server: fire_engine/usage_routes.py. GET /api/usage is Orca's cached rate limits (every provider Orca reads);
 // POST /api/usage/refresh is Orca's refresh ({} every provider now, {stale: true} only what is stale).
 
+import { answered } from './request-error.ts';
+
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 /** The engine's view: Orca's RateLimitState for the eleven providers (Orca's own shape), and presence-only setup facts. */
@@ -23,7 +25,7 @@ export class UsageUnavailable extends Error {}
 async function answer<Limits>(response: Response): Promise<UsageView<Limits>> {
   const parsed = (await response.json().catch(() => null)) as Record<string, unknown> | null;
   if (!response.ok || !parsed || parsed.ok !== true) {
-    const message = parsed && typeof parsed.error === 'string' && parsed.error ? parsed.error : `The companion answered ${response.status}.`;
+    const message = parsed && typeof parsed.error === 'string' && parsed.error ? parsed.error : answered(response.status);
     throw new UsageUnavailable(message);
   }
   if (parsed.off === true) return { rateLimits: {}, configured: {}, readAt: Date.now(), off: true };

@@ -828,6 +828,7 @@ export function OrcaPanel({
   const shown = useMemo(() => withTheirChat(chats.filter((c) => matchesFilter(c, query) || found.has(c.sessionId))), [chats, query, found]);
   const filtering = query.trim() !== '';
   const sidebar = home === ORCA_HOME && workspacePanel ? tree?.sidebar : undefined;
+  const panelKey = <PanelKey orca={home === ORCA_HOME} />;
   // With Orca's organization on, Orca's own code (packages/orca-sidebar) plans the rows from the shipped reads;
   // Fire's folds stand over Orca's collapsed groups and nothing else. Nothing below sorts or filters these rows.
   const orcaMode = orcaOrder && !!sidebar;
@@ -2190,7 +2191,7 @@ export function OrcaPanel({
           </div>
         ) : null}
       </div>}
-      {projectNavigation?.footer ? <div className="fm-project-footer"><PanelKey />{projectNavigation.footer}</div> : <PanelKey />}
+      {projectNavigation?.footer ? <div className="fm-project-footer">{panelKey}{projectNavigation.footer}</div> : panelKey}
       {centerSurface && <div hidden>{centerSurface}</div>}
     </aside>
     </OrcaChildToggle.Provider>
@@ -2199,8 +2200,8 @@ export function OrcaPanel({
 }
 
 /** The panel's key: a pop-over over its foot, closed by Escape, a press outside or its summary. It takes nothing from
- *  the panel, so it never draws again with it. */
-const PanelKey = memo(function PanelKey() {
+ *  the panel, so it never draws again with it. `orca`: the list is Orca's, whose rows alone can be hidden in its sidebar. */
+const PanelKey = memo(function PanelKey({ orca }: { orca: boolean }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDetailsElement>(null);
   useDismiss(open, () => setOpen(false), [root]);
@@ -2220,7 +2221,7 @@ const PanelKey = memo(function PanelKey() {
         <li><span className="fm-key-mark" aria-hidden="true"><AudioQueuedDot /></span>unheard reply</li>
         <li><span className="fm-key-mark" aria-hidden="true"><span className="fm-glyph fm-key-glyph"><ContextRing filled={60} critical={false} /></span></span>context used</li>
         <li><span className="fm-key-mark" aria-hidden="true"><span className="fm-key-branch" /></span>a coordinator's workers</li>
-        <li><span className="fm-key-mark" aria-hidden="true"><span className="fm-hidden-mark"><EyeSlash /></span></span>not in Orca's sidebar</li>
+        {orca && <li><span className="fm-key-mark" aria-hidden="true"><span className="fm-hidden-mark"><EyeSlash /></span></span>not in Orca's sidebar</li>}
       </ul>
     </details>
   );

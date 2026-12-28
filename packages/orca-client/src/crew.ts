@@ -3,6 +3,7 @@
 // first (a Run's coordinator; the chat that started each worker), the user's words last. Every relationship says its
 // source ('home': the app recorded it, here Orca; 'user': named in Fire). A door fetches it on its tree's beat and provides it; the side panel nests workers under
 // their coordinator from it, and the agent's actions read the same.
+import { answered } from './request-error.ts';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { homeOfId } from './offers';
 import type { Fetch } from './orca-tree';
@@ -127,7 +128,7 @@ export const CREW_POLL_MS = 5_000;
 
 export async function fetchCrew(fetcher: Fetch = fetch): Promise<Crew> {
   const response = await fetcher(CREW_URL);
-  if (!response.ok) throw new Error(`The companion answered ${response.status}.`);
+  if (!response.ok) throw new Error(answered(response.status));
   const body = (await response.json()) as { chats?: Crew };
   return body.chats ?? {};
 }

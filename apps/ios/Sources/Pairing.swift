@@ -40,7 +40,7 @@ struct PairingLink: Equatable {
         self.fingerprint = fingerprint
         self.ticket = ticket
         // The Mac's name may come form-encoded ("+" for a space); fp and t are base64url and never carry "+".
-        self.name = value("n")?.replacingOccurrences(of: "+", with: " ") ?? "the Mac"
+        self.name = value("n")?.replacingOccurrences(of: "+", with: " ") ?? "your computer"
     }
 
     init?(text: String) {

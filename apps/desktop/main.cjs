@@ -767,7 +767,8 @@ async function applyUpdate() {
 // Setup couldn't finish (exit 78). Offline: it says so and tries again by itself. Online it is likely the release's
 // own (a broken lock): each launch where that happens counts for the version, and at the second it goes back with the
 // version blocked once the one returned to works. Within a launch, after three tries a version that worked takes
-// over without blame, so a dropped connection never skips a release for good.
+// over without blame, so a dropped connection never skips a release for good. Without the internet an update needs, it
+// takes over at the first try, as on the Mac (engine/start), and the update is offered again.
 async function setupStopped() {
   if (quitting) return;
   epoch++;
@@ -786,7 +787,9 @@ async function setupStopped() {
     count = await store.countSetupFailure(version).catch(() => count);
   }
   const broken = count >= 2;
-  if ((setupFailures >= 3 || broken) && !wentBack && await store.rollback({reject: broken})) {
+  const {good} = store.state;
+  const unreached = reason === said.UNREACHED && !!good && good !== version;
+  if ((setupFailures >= 3 || broken || unreached) && !wentBack && await store.rollback({reject: broken})) {
     wentBack = true; setupFailures = 0; failures = 0; start(); return;
   }
   if (setupFailures >= 3 && online) {

@@ -3,6 +3,8 @@
 // "Not a valid git repository" comes back as NotGitFolder so the page asks "Open as Folder"), Orca's Create new project
 // (repo.create), and for another app the folder itself (its chat starts there). Each answers the workspace to start in.
 
+import { answered } from './request-error.ts';
+
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 export type ProjectWorkspace = Readonly<{
@@ -30,7 +32,7 @@ async function call(path: string, init: RequestInit | undefined, fetcher: Fetch)
   }
   if (!response.ok || body.ok === false) {
     if (body.cancelled === true) return body;
-    throw new Error(typeof body.error === 'string' && body.error ? body.error : `The companion answered ${response.status}.`);
+    throw new Error(typeof body.error === 'string' && body.error ? body.error : answered(response.status));
   }
   return body;
 }

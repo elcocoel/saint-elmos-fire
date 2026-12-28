@@ -135,13 +135,43 @@ precondition(!store.rejected.contains(needsNet))
 precondition(store.setupFailures(own) == 0, "R3: a version that worked through probation starts clean")
 print("3. Offline, setup can't finish: \(Set(lines.map(\.0)).sorted()), then \(own.prefix(6)) took over; \(needsNet.prefix(6)) neither counted nor rejected.")
 
+// 3b. An update without the internet it needs: the real engine/start goes on with the last release by itself, and the
+//     shell names the release that runs, on the page and behind Copy details.
+let lacking = UpdateFixture.version("3")
+let engineStart = try String(contentsOf: URL(fileURLWithPath: "../../engine/start"), encoding: .utf8)
+try stage(lacking, sequence: 10, start: engineStart, name: "lacking")
+func write(_ text: String, _ version: String, _ file: String, executable: Bool = false) throws {
+    let url = store.root.appendingPathComponent(version + "/" + file)
+    try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data(text.utf8).write(to: url)
+    if executable { try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path) }
+}
+try write("", lacking, "engine/fire_engine/__init__.pyc")
+try write("", lacking, "web/index.html")
+try write("#!/bin/bash\nexit 75\n", lacking, "engine/bootstrap", executable: true)  // only the connection was missing
+try write("version=3.12.13\n", own, "engine/bootstrap")
+try write("", own, "engine/requirements.lock")
+let venv = data.appendingPathComponent("rt/.venv")
+try fm.createDirectory(at: venv, withIntermediateDirectories: true)
+let empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+try Data("3.12.13 \(empty)  requirements.lock\n".utf8).write(to: venv.appendingPathComponent(".fire-bootstrap"))
+let runsBefore = starts.count
+precondition(host.apply())
+precondition(host.version == lacking && host.details("").contains("with \(lacking), macOS"), "the update is tried first")
+spin("the last release", timeout: 20) { starts.count == runsBefore + 1 }
+precondition(link("current") == own && starts.last == own, "engine/start went back to \(starts)")
+precondition(host.details("").contains("with \(own), macOS"), "Copy details names the release that runs")
+probation()
+precondition(link("last-good") == own && !store.rejected.contains(lacking), "it counts as working, and the update is offered again")
+print("3b. engine/start went back by itself: the shell names \(own.prefix(6)), not \(lacking.prefix(6)).")
+
 // 4. Online, setup fails (a broken lock): the line says what's true; one launch counts once and blames nothing...
 host.online = true
 let lockA = UpdateFixture.version("e"), lockB = UpdateFixture.version("f")
 try stage(lockA, sequence: 11, start: offline, name: "lock-a")
 lines.removeAll()
 precondition(host.apply())
-spin("the first launch's fallback", timeout: 40) { starts.count == 4 }
+spin("the first launch's fallback", timeout: 40) { starts.count == 5 }
 precondition(starts.last == own && store.setupFailures(lockA) == 1 && !store.rejected.contains(lockA))
 precondition(lines.contains { $0.0 == LaunchLine.setupRetry } && !lines.contains { $0.0 == LaunchLine.offline }, "true words: \(lines)")
 probation()
@@ -152,7 +182,7 @@ try stage(lockB, sequence: 13, start: offline, name: "lock-b")
 lines.removeAll()
 let secondLaunch = Date()
 precondition(host.apply())
-spin("the second launch's fallback", timeout: 20) { starts.count == 5 }
+spin("the second launch's fallback", timeout: 20) { starts.count == 6 }
 precondition(starts.last == own && Date().timeIntervalSince(secondLaunch) < 8, "went back at once")
 probation()
 precondition(store.rejected.contains(lockB), "a release whose setup failed online at two launches is set aside")

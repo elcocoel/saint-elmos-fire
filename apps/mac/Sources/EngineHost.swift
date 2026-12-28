@@ -98,7 +98,8 @@ final class EngineHost {
     private var lastGood: URL { root.appendingPathComponent("last-good") }
     private var previous: URL { root.appendingPathComponent("previous") }
     private var current: URL { root.appendingPathComponent("current") }
-    private(set) var version = ""
+    /// The release that runs: engine/start goes back to the last one by itself when an update lacks the internet.
+    var version: String { versionAt(current)?.lastPathComponent ?? "" }
     private(set) var fallbackReason = ""
     private var process: Process?
     private var restart: DispatchWorkItem?
@@ -187,7 +188,6 @@ final class EngineHost {
             stopped(PayloadError.archive)
             return
         }
-        version = payload.lastPathComponent
         do {
             let child = Process()
             child.executableURL = payload.appendingPathComponent("engine/start")
@@ -233,7 +233,6 @@ final class EngineHost {
             try point(current, at: root.appendingPathComponent(next))
             try FileManager.default.removeItem(at: root.appendingPathComponent("pending"))
         } catch { NSLog("The page update was not applied: %@", error.localizedDescription); return false }
-        version = next
         monitor?.invalidate()
         monitor = nil
         return true
@@ -312,7 +311,7 @@ final class EngineHost {
     func painted() {
         guard monitor == nil, let child = process else { return }
         self.monitor = Timer.scheduledTimer(withTimeInterval: probation, repeats: false) { [weak self] _ in
-            guard let self, self.process === child, let dest = self.versionAt(self.current), dest.lastPathComponent == self.version else { return }
+            guard let self, self.process === child, let dest = self.versionAt(self.current) else { return }
             do {
                 if let old = self.versionAt(self.lastGood), old != dest { try self.point(self.previous, at: old) }
                 try self.point(self.lastGood, at: dest)
@@ -337,7 +336,7 @@ final class EngineHost {
         stop()
         guard let dest = rollback else { leftBehind = nil; status(LaunchLine.failed, true); return }
         do {
-            let left = versionAt(current)?.lastPathComponent ?? version
+            let left = version
             try point(current, at: dest)
             leftBehind = reject ? left : nil
             wentBack = true

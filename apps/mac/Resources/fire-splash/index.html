@@ -84,7 +84,7 @@
           --trim:calc(.1625*var(--say) + .2125*var(--line,10px) - min(var(--room),var(--row)/2));
           --gap:calc(2vh + var(--row-gap,var(--row)) + (max(16px,2.5vh) - var(--foot))/2);
           flex:1 0 auto;min-height:25.4vh;padding:calc(var(--gap) + var(--trim)) 16px
-          calc(var(--gap) - var(--trim) + var(--row) + var(--foot) + var(--under) + var(--room))}
+          calc(var(--gap) - var(--trim) + var(--row) + var(--more,0px) + var(--foot) + var(--under) + var(--room))}
     .mark{width:clamp(84px,min(27vw,17vh),var(--mark,150px))}
     .caption{margin-top:1.8vh;font-size:var(--say)}
     .status{left:16px;width:auto;right:16px;bottom:calc(var(--foot) + var(--under) + var(--room));padding-left:.18em;
@@ -217,6 +217,14 @@
         roomy = height || 0;
         document.documentElement.style.setProperty('--room', roomy + 'px');
         write();
+      },
+      // What the iPhone's and iPad's own line takes over one line's height: under the print, the words grow up by it.
+      more: function(height){
+        var side = document.querySelector('.side'), before = getComputedStyle(side).paddingBottom;
+        document.documentElement.style.setProperty('--more', (height || 0) + 'px');
+        var after = getComputedStyle(side).paddingBottom;
+        if(before !== after && !matchMedia('(prefers-reduced-motion:reduce)').matches)
+          side.animate([{paddingBottom: before}, {paddingBottom: after}], {duration: 160, easing: 'ease-out'});
       },
       // Where the iPhone and iPad put what only they can draw, in the page's own points: over the print, and in the
       // line's place with its type size.

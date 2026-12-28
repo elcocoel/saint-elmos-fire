@@ -73,9 +73,9 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Fire reads the pairing code on the Mac.</string>
+	<string>To scan the code on your computer, and to take photos for a chat.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Fire hears you when you talk to it.</string>
+	<string>When you talk to Fire, the sound goes to your computer.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_firephone._tcp</string>
@@ -89,6 +89,6 @@
 #endif
 	-->
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Fire finds your Mac on this Wi-Fi.</string>
+	<string>To find your computer on this Wi-Fi.</string>
 </dict>
 </plist>

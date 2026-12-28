@@ -88,6 +88,7 @@ final class BoxPickers: NSObject, PHPickerViewControllerDelegate, UIDocumentPick
     }
 
     private func give(_ file: URL, name: String, type: UTType?, chat: String?) async {
+        await Task.detached { PicturePlace.remove(from: file) }.value
         await dock?.bridge?.attach(file, name: name, type: type?.preferredMIMEType ?? "application/octet-stream", chat: chat)
         try? FileManager.default.removeItem(at: file)
     }

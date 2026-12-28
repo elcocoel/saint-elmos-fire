@@ -1,6 +1,7 @@
 // Fire host file: the chat navigator's two reads and its pure merge.
 //   GET /api/chats/{id}/outline              every user message, oldest first (agentSession.conversationOutline)
 //   GET /api/chats/{id}/history?before=SEQ   the items just before a sequence (agentSession.history "before")
+import { answered } from '@elmo/orca-client/request-error';
 import type { ItemView } from '@elmo/orca-client/companion-api';
 import type { NativeChatRailOutlineEntry } from './orca/components/native-chat/viewport/rail/native-chat-message-rail-items';
 
@@ -22,7 +23,7 @@ async function json(response: Response): Promise<Record<string, unknown>> {
   if (!response.ok) {
     const error = parsed && typeof parsed === 'object' && typeof (parsed as { error?: unknown }).error === 'string'
       ? (parsed as { error: string }).error
-      : `The companion answered ${response.status}.`;
+      : answered(response.status);
     throw new Error(error);
   }
   return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};

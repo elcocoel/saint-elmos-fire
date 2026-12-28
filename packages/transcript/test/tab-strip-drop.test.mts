@@ -79,3 +79,11 @@ test('the bar sits on the next tab\'s left edge, or the last tab\'s right edge',
   assert.deepEqual(resolveTabIndicatorEdges(['a', 'b', 'c'], { tabId: 'a', side: 'right' }), [{ visibleTabId: 'b', side: 'left' }]);
   assert.deepEqual(resolveTabIndicatorEdges(['a', 'b', 'c'], { tabId: 'c', side: 'right' }), [{ visibleTabId: 'c', side: 'right' }]);
 });
+
+test('a phone shows one pane: a drop at its edge joins that pane, where a wide window splits', () => {
+  const at = (onePane?: boolean) => resolveDropTarget({
+    activeDrag: drag('x'), geometry: geometry(['a', 'b', 'c']), pointer: { x: 596, y: 200 }, groups, onePane,
+  })?.zone;
+  assert.equal(at(), 'right');
+  assert.equal(at(true), 'center');
+});

@@ -91,6 +91,8 @@ const UNIFORMS = ['levels', 'res', 'time', 'reach', 'bright', 'grain', 'turb', '
 export type WorkingLightView = {
   gl: WebGLRenderingContext;
   canvas: HTMLCanvasElement;
+  /** The processor draws this, not a graphics chip (drawnByProcessor). */
+  slow: boolean;
   u: Record<(typeof UNIFORMS)[number], WebGLUniformLocation | null>;
   bytes: Uint8Array;
   /** The canvas's client size (CSS px), kept by its ResizeObserver (WorkingLight.tsx); null until the first answer.
@@ -104,6 +106,11 @@ export function canvasPixels(view: Pick<WorkingLightView, 'canvas' | 'size'>, dp
   const size = view.size ?? { width: view.canvas.clientWidth, height: view.canvas.clientHeight };
   return { W: Math.max(1, Math.round(size.width * dpr)), H: Math.max(1, Math.round(size.height * dpr)) };
 }
+
+/** Whether a driver's name is one that draws on the processor: Chromium's own (SwiftShader), Windows' (Basic Render, WARP)
+ *  or Linux' (llvmpipe, softpipe), as on a machine without a graphics chip or its driver, and in many virtual machines. The
+ *  browser's failIfMajorPerformanceCaveat misses some of them. */
+export const drawnByProcessor = (renderer: string) => /swiftshader|basic render|\bwarp\b|llvmpipe|softpipe|software/i.test(renderer);
 
 /** One WebGL context for one pane's light, or null when the page has no WebGL (the light then stays unlit). */
 export function setupWorkingLight(canvas: HTMLCanvasElement): WorkingLightView | null {
@@ -127,7 +134,9 @@ export function setupWorkingLight(canvas: HTMLCanvasElement): WorkingLightView |
   for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   const u = Object.fromEntries(UNIFORMS.map((k) => [k, gl.getUniformLocation(pr, k)])) as WorkingLightView['u'];
-  return { gl, canvas, u, bytes: new Uint8Array(0), size: null };
+  const named = gl.getExtension('WEBGL_debug_renderer_info');
+  const slow = drawnByProcessor(String(gl.getParameter(named ? named.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+  return { gl, canvas, slow, u, bytes: new Uint8Array(0), size: null };
 }
 
 /**

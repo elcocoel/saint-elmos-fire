@@ -11,8 +11,8 @@ scope.requestAnimationFrame = (run: () => void) => frames.push(run);
 
 let active: Field | null = null;
 class Field extends EventTarget {
-  style = { cssText: '' }; type = ''; tabIndex = 0; there = false;
-  setAttribute() {}
+  style = { cssText: '' }; type = ''; tabIndex = 0; there = false; marks = new Set<string>();
+  setAttribute(name: string) { this.marks.add(name); }
   focus() { const was = active; active = this; if (was && was !== this) was.dispatchEvent(new Event('blur')); }
   remove() { this.there = false; if (active === this) active = null; }
 }
@@ -20,8 +20,9 @@ const made: Field[] = [];
 scope.document = {
   createElement: () => { const field = new Field(); made.push(field); return field; },
   body: { append: (field: Field) => { field.there = true; } },
+  querySelector: (selector: string) => made.find((field) => field.there && field.marks.has(selector.slice(1, -1))) ?? null,
 };
-const { focusOpened, holdKeyboard, pressedByFinger } = await import('../src/finger-focus.ts');
+const { focusOpened, holdKeyboard, keyboardWaits, pressedByFinger } = await import('../src/finger-focus.ts');
 const press = (pointerType: string) => win.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerType }));
 
 test('a finger: the field has the cursor before the tap is over', () => {
@@ -59,6 +60,16 @@ test('a field that comes after an answer: the keyboard comes with the tap and pa
   const letGo = holdKeyboard();
   letGo();
   assert.equal(active, null, 'no field is coming: the keyboard goes');
+});
+
+test('a field that is not ready can see that the keyboard waits for it', () => {
+  assert.equal(keyboardWaits(), false);
+  press('touch');
+  const letGo = holdKeyboard();
+  assert.equal(keyboardWaits(), true);
+  new Field().focus();
+  assert.equal(keyboardWaits(), false, 'the field took it');
+  letGo();
 });
 
 test('a tap inside a modal dialog: the keyboard is held in that dialog, where a field may take the cursor', () => {

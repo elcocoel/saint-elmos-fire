@@ -12,6 +12,7 @@ import { launchBrowser } from '../../../../tools/test-browser.mjs';
 //   - the light's canvas is clear where unlit (premultiplied, never an opaque sheet), so with the pane's surface missing
 //     for a frame (a tile not painted yet, under load) it still only lights: no dark or white square;
 //   - reduced motion: the mark and the light hold still, and the light beside the x shows instead;
+//   - no graphics chip (the processor draws WebGL): the light shows and stands still;
 //   - focusing the other pane and back: both transcripts stay mounted (the same elements), the reader where they were;
 //   - renaming in place: the tab keeps its width, the field has the label's type and tone, no stroke, no fill, the name
 //     selected; Escape drops it;
@@ -59,12 +60,21 @@ const layout = JSON.stringify({
 
 const browser = await launchBrowser(chromium, { headless: true, args: ['--disable-audio-output', '--js-flags=--max-old-space-size=512'] });
 const errors = [];
-async function open(reducedMotion) {
+// The test browser draws WebGL on the processor, where the light stands still: `chip` answers with a graphics chip's name.
+async function open(reducedMotion, chip = true) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion });
   await context.addInitScript((layout) => {
     localStorage.setItem('fire.home', 'fx');
     localStorage.setItem('fire.split-layout.fx', layout);
   }, layout);
+  await context.addInitScript((chip) => {
+    window.lightDraws = 0;
+    const { drawArrays, getParameter } = WebGLRenderingContext.prototype;
+    WebGLRenderingContext.prototype.drawArrays = function (...args) { window.lightDraws++; return drawArrays.apply(this, args); };
+    if (chip) WebGLRenderingContext.prototype.getParameter = function (name) {
+      return name === 0x9246 ? 'ANGLE (Intel, Intel(R) UHD Graphics 620)' : getParameter.call(this, name); // UNMASKED_RENDERER_WEBGL
+    };
+  }, chip);
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -72,6 +82,7 @@ async function open(reducedMotion) {
   await page.waitForSelector('[data-tab-group-id][data-focused] .se-control-dock', { timeout: 30000 });
   return { context, page };
 }
+const drawsIn = async (page, ms) => { const at = () => page.evaluate(() => window.lightDraws); const before = await at(); await sleep(ms); return await at() - before; };
 const facts = (page) => page.evaluate(([history, other]) => {
   const pane = (id) => document.querySelector(`[data-tab-group-id] [data-tab-id="${id}"]`)?.closest('[data-tab-group-id]');
   const tab = (id) => document.querySelector(`[data-testid="sortable-tab"][data-tab-id="${id}"]`);
@@ -121,6 +132,8 @@ try {
     JSON.stringify(other?.other.light));
   check('with no composer in its pane, its light stands on the pane\'s bottom edge',
     other?.other.light && other.other.light.composerTop === null && Math.abs(other.other.light.bottom - other.other.light.paneBottom) < 1, JSON.stringify(other?.other.light));
+  const moves = await drawsIn(page, 1000);
+  check('on a graphics chip it moves', moves >= 3, `${moves} frames in a second`);
   // The light never paints a sheet (dark squares under load): its canvas is premultiplied and clear where unlit,
   // so when the pane's surface under it is missing for a frame (a tile not painted yet), its own black never shows.
   const pixels = await page.evaluate(() => new Promise((resolve) => {
@@ -255,6 +268,14 @@ try {
   check('reduced motion: the light shows, held still; the mark holds still; the light beside the x shows instead',
     held && held.other.light.canvas && held.other.light.live && held.other.markAnimation === 'none' && held.other.dotShown, JSON.stringify(held?.other));
   await still.context.close();
+
+  // ── no graphics chip ──
+  const plain = await open('no-preference', false);
+  const steady = await waitFor(async () => { const f = await facts(plain.page); return f.other.pane && f.other.light?.opacity === 1 ? f : null; }, 15000);
+  const draws = await drawsIn(plain.page, 1000);
+  check('where the processor draws it, the light shows and stands still: it takes nothing from the app at work',
+    steady && steady.other.light.canvas && steady.other.light.live && draws === 0, `${draws} frames in a second, ${JSON.stringify(steady?.other.light)}`);
+  await plain.context.close();
 } finally {
   await browser.close();
 }

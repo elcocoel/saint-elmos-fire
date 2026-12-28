@@ -151,9 +151,11 @@ final class PageBox: UIView, WKScriptMessageHandler, UIScrollViewDelegate {
 
     /// The page's usage line steps away for the keyboard: the box goes to its other place in the keyboard's own movement.
     @objc private func padKeyboard(_ note: Notification) {
-        guard place != nil, bridge?.dock.isHidden == false, let window, let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+        guard place != nil, let window, let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
         let top = convert(window.convert(end, from: window.screen.coordinateSpace), from: window)
         let docked = note.name == UIResponder.keyboardWillShowNotification && top.maxY >= bounds.height - 1 && bounds.height - top.minY >= 150
+        // Out of sight, under a window of the page's, it goes too: a keyboard that left meanwhile left the box too low.
+        guard bridge?.dock.isHidden == false else { return rest(docked) }
         bridge?.keyboardMoves(docked)
         let seconds = note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0
         let curve = note.userInfo?[UIResponder.keyboardAnimationCurveUserInfoKey] as? UInt ?? 7

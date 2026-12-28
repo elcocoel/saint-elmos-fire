@@ -5,6 +5,8 @@
 // light comes on, and the waves die out as it goes.
 // - One WebGL context per working pane, made when its light comes on and given back once the light has faded out.
 // - Paused while the window or tab is hidden; under reduced motion a steady glow, drawn again only when something changes.
+//   The same steady glow where the processor draws WebGL: a moving light took nearly two whole cores there, and the app at
+//   work beside it had none left (its answers came after a minute instead of a second).
 // - Its colour is the theme's (`--working-light`, else the accent), screened in a dark mode and multiplied in a light one.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { WorkingLightModel } from './working-light-model';
@@ -150,6 +152,7 @@ function runWorkingLight(canvas: HTMLCanvasElement, box: HTMLElement, isOn: () =
   const start = performance.now();
   const model = new WorkingLightModel(workingLightParams, start);
   const motion = reducedMotionQuery();
+  const still = () => light.slow || motion.matches;
   let colour: [number, number, number] = [1, 1, 1];
   let multiply = false;
   let looked = -Infinity;
@@ -197,7 +200,7 @@ function runWorkingLight(canvas: HTMLCanvasElement, box: HTMLElement, isOn: () =
     schedule();
   };
   const schedule = () => {
-    if (!raf && !document.hidden && !motion.matches) raf = requestAnimationFrame(frame);
+    if (!raf && !document.hidden && !still()) raf = requestAnimationFrame(frame);
   };
   const stop = () => {
     if (raf) cancelAnimationFrame(raf);
@@ -208,14 +211,14 @@ function runWorkingLight(canvas: HTMLCanvasElement, box: HTMLElement, isOn: () =
     draw(performance.now(), false);
   };
   const resume = () => {
-    if (motion.matches) { stop(); steady(); return; }
+    if (still()) { stop(); steady(); return; }
     if (document.hidden) { stop(); return; }
     last = performance.now();
     schedule();
   };
   const changed = () => {
     looked = -Infinity;
-    if (motion.matches) steady();
+    if (still()) steady();
   };
   // The canvas's size, read once per resize (an observer's callback runs after layout), never in a frame.
   const resized = () => {
@@ -225,7 +228,7 @@ function runWorkingLight(canvas: HTMLCanvasElement, box: HTMLElement, isOn: () =
 
   const unParams = onWorkingLightParams((key) => {
     if (key === null || key === 'count' || key === 'centre') model.build(workingLightParams().count, performance.now());
-    if (motion.matches) steady();
+    if (still()) steady();
   });
   const themes = new MutationObserver(changed);
   themes.observe(document.documentElement, { attributes: true });

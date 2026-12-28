@@ -4,6 +4,7 @@
 // section, folding done chats older than a day, the filter). Read-only: nothing
 // here writes to Orca.
 
+import { answered } from './request-error.ts';
 import type { ChatTabFacts } from './live-chat-controls';
 import { scopedTree } from './tree-scope';
 
@@ -223,7 +224,7 @@ async function readJson(response: Response): Promise<Record<string, unknown>> {
 }
 
 function errorOf(body: Record<string, unknown>, status: number): string {
-  return typeof body.error === 'string' && body.error.trim() ? body.error : `The companion answered ${status}.`;
+  return typeof body.error === 'string' && body.error.trim() ? body.error : answered(status);
 }
 
 /** A home currently has no tree. Keep its availability apart from a valid, empty snapshot. */

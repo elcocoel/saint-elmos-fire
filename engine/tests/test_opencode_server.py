@@ -659,6 +659,56 @@ def test_a_removed_message_never_waits_again(world):
     run(world, script)
 
 
+def test_a_message_sent_right_after_a_stop_isnt_stopped_by_it(world):
+    """The stop took back a message that hadn't begun, and its second half is still on its way as the user sends the next."""
+    async def script():
+        await world.fire()
+        play = await world.new()
+        world.hold("begins", "/interrupt")
+        assert (await play.chats.send(play.chat, "Count from one to thirty")).ok
+        await world.logged("wakes")
+        stopping = asyncio.create_task(play.chats.cancel(play.chat))
+        await world.logged("answers", "DELETE")
+        world.pieces(1)
+        world.hold("/interrupt")
+        await stopping
+        await until_page(play, idle, "the stop")
+        await world.logged("hears", "/interrupt")
+        await world.told(play.chat, '"type": "idle"', 1)  # the app found nothing to run
+        assert (await play.chats.send(play.chat, "Hello")).ok
+        await world.chance("answers", "POST", "Hello")
+        if world.log("answers", "POST", "Hello"):
+            await _until(lambda: len(world.log("wakes")) == 2, 60, "its turn")
+        world.hold()
+        await world.logged("answers", "/interrupt")
+        await world.logged("answers", "POST", "Hello")
+        world.pieces(None)
+        page = await until_page(play, through("Hello"), "the next turn")
+        assert text(page["items"]).endswith("Here is a short answer."), drawn(page)
+    run(world, script)
+
+
+def test_the_queue_goes_on_with_the_next_right_after_its_first_was_removed(world):
+    """The user removes the first of a stopped queue and resumes before the app's word of the removal is there."""
+    async def script():
+        await world.fire()
+        play = await world.new()
+        assert (await play.chats.send(play.chat, "Count from one to thirty")).ok
+        await _item(play.chats, play.chat, _said("One, two"), "the count")
+        await queue(play, "Not this one", "First of all", "Last of all")
+        await world.has(play.chat, "Not this one", "First of all", "Last of all")
+        await play.chats.cancel(play.chat)
+        page = await until_page(play, lambda page: idle(page) and page["queuePause"], "the pause")
+        world.hold("event session.inbox.cancelled")
+        await play.chats.queued_message(play.chat, "delete", page["queuedMessages"][0]["messageId"])
+        page = await until_page(play, lambda page: queued(page) == ["First of all", "Last of all"], "one less")
+        await play.chats.queued_message(play.chat, "resume", page["queuedMessages"][0]["messageId"])
+        world.hold()
+        page = await until_page(play, through("Last of all"), "the end of the queue")
+        assert [row[1] for row in says(page) if row[0] == "user"] == ["Count from one to thirty", "First of all", "Last of all"]
+    run(world, script)
+
+
 async def heard(world, play, times):
     """Fire has heard all the app said of its queue so far: the reply's next words, said after that, are on the page."""
     world.pieces(4 * times)

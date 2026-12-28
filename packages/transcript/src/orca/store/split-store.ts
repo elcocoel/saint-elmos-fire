@@ -91,6 +91,7 @@ let onePane = false;
 export function setOnePane(on: boolean): void {
   onePane = on;
 }
+export const showsOnePane = (): boolean => onePane;
 
 /** Which Orca workspace a tab belongs to (a chat's, a file's chat's, a terminal's), from the tree the window shows (set
  *  by the host); null when it is not known (another app's chat, a test). */

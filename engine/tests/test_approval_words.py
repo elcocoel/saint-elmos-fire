@@ -34,7 +34,7 @@ FOREIGN = re.compile(r"yes\b.*|no\b.*|(allow|accept|approve|reject|decline) once
     ("Yes, and don't ask again for this command in this session", None, "Allow for session"),
     ("Allow this command for all future sessions", "allow_always", "Always allow"), ("Always allow npm test", "allow_always", "Always allow"),
     ("Allow always", "allow_always", "Always allow"), ("Reject", "reject_once", "Deny"), ("No", "reject_once", "Deny"),
-    ("No, and tell Grok what to do differently", "reject_once", "Deny"), ("Never", "reject_always", "Always deny"),
+    ("No, and tell Grok what to do differently", "reject_once", "Deny and stop"), ("Never", "reject_always", "Always deny"),
     ("No, and don't ask again for this command", "reject_always", "Always deny"),
     # a yes that lasts is never called by the word for once, however plainly the app names it
     ("Yes", "allow_always", "Always allow"), ("Allow", "allow_always", "Always allow"), ("No", "reject_always", "Always deny"),

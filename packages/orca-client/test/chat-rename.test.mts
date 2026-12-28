@@ -29,7 +29,7 @@ test('renameChat posts the name to the engine and says its words when the app sa
   const no = (async () => new Response(JSON.stringify({ ok: false, error: 'Hermes keeps its own names.' }), { status: 503 })) as typeof fetch;
   await assert.rejects(renameChat('hermes~t1', 'New', no), /^Error: Hermes keeps its own names\.$/);
   const bare = (async () => new Response('', { status: 502 })) as typeof fetch;
-  await assert.rejects(renameChat('claude_a', 'New', bare), /The companion answered 502\./);
+  await assert.rejects(renameChat('claude_a', 'New', bare), /That did not work\. Try again\./);
 });
 
 test('the new name shows at once, until the list shows it; a refusal brings the old one back', () => {

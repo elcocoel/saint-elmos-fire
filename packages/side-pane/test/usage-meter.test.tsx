@@ -232,6 +232,12 @@ test('The panel lists every provider, tightest first, with Detailed / Compact an
     'Detailed:false', 'Compact:true', 'Used:true', 'Remaining:false',
   ]);
   act(() => { radios[0].props.onClick(); radios[3].props.onClick(); rows[1].props.onClick(); });
+  // A finger's tap is its click alone: opened by the press too, the click closed it again.
+  const before = seen.length;
+  act(() => { rows[1].props.onPointerEnter({ pointerType: 'touch' }); });
+  assert.equal(seen.length, before, 'a finger opens nothing by coming over it');
+  act(() => { rows[1].props.onPointerEnter({ pointerType: 'mouse' }); });
+  assert.deepEqual(seen.splice(before), ['open:claude'], 'a mouse does');
   const links = r.root.findAll((n) => n.type === 'button' && n.props.role === 'menuitem' && n.props['data-usage-row'] === undefined);
   act(() => { links.forEach((l) => l.props.onClick()); });
   assert.deepEqual(seen, ['mode:verbose', 'display:remaining', 'open:claude', 'usage', 'accounts']);

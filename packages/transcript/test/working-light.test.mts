@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { WorkingLightModel } from '../src/orca/working-light/working-light-model.ts';
+import { drawnByProcessor } from '../src/orca/working-light/working-light-gl.ts';
 import { WORKING_LIGHT_DEFAULTS, WORKING_LIGHT_RANGES } from '../src/orca/working-light/working-light-params.ts';
 
 const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -105,4 +106,13 @@ test('a frame sizes the canvas from the kept size, never a layout read of the ca
   // before the observer's first answer the canvas is read once, as before
   assert.deepEqual(canvasPixels({ canvas, size: null }, 1.5), { W: 1202, H: 360 });
   assert.equal(reads, 2);
+});
+
+test('a driver that draws on the processor is told from a graphics chip by its name', () => {
+  for (const name of ['ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)',
+    'ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11 vs_5_0 ps_5_0)', 'ANGLE (Mesa, llvmpipe (LLVM 17.0.6, 256 bits), OpenGL 4.5)', 'softpipe'])
+    assert.equal(drawnByProcessor(name), true, name);
+  for (const name of ['ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11 vs_5_0 ps_5_0)', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M1)', 'Apple GPU',
+    'ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11)', 'ANGLE (Qualcomm, Qualcomm(R) Adreno(TM) 690 GPU Direct3D11)', 'WebKit WebGL', 'ANGLE (Microsoft, D3D12 (Intel(R) Iris(R) Xe Graphics), OpenGL 4.2)'])
+    assert.equal(drawnByProcessor(name), false, name);
 });

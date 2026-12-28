@@ -102,6 +102,11 @@ export function reasonFromStatus(status: number): string {
   return status === 0 ? 'Fire isn’t answering' : 'That didn’t work';
 }
 
+/** The one line for a request that failed and said nothing of its own. 401 is the phone door's: the phone was taken off. */
+export function answered(status: number): string {
+  return status === 401 ? 'This device is no longer paired.' : 'That did not work. Try again.';
+}
+
 /** The error, with the request it was in the console for whoever looks into it. */
 function failed(label: string, line: string, status: number, reason: string, words = reason): RequestError {
   const details = `${label} (${line}): ${status || 'no answer'}: ${reason}`;

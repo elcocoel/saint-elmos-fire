@@ -11,6 +11,8 @@
 //      tab, the drop goes on the side of the tab the pointer is on (its midpoint), into that pane's group. Fire resolves
 //      it here from the tab dnd-kit reports under the pointer (`overTab`); over the strip's empty space it goes after the
 //      last tab (Orca's closestCenter fallback lands on the nearest tab). Each entry keeps its strip's visible tab ids.
+//   4. Where the window shows one pane (a phone, split-store's setOnePane) no drop opens a split: the tab went into a
+//      pane out of sight.
 
 import { resolvePaneColumnEdgeZone, type PaneColumnSplitTarget } from './tab-drop-zone'
 import type { TabDragItemData, TabDropZone, TabInsertion } from './tab-drag-data'
@@ -114,13 +116,15 @@ export function resolveDropTarget({
   geometry,
   pointer,
   groups,
-  overTab
+  overTab,
+  onePane
 }: {
   activeDrag: TabDragItemData
   geometry: TabGroupPanelGeometrySnapshot
   pointer: { x: number; y: number }
   groups: Record<string, TabGroup>
   overTab?: OverTab | null
+  onePane?: boolean
 }): HoveredTabDropTarget | null {
   const entry = findTabGroupPanelUnderPointer(geometry, pointer)
   if (!entry) {
@@ -136,7 +140,7 @@ export function resolveDropTarget({
     const stripRect = new DOMRect(panelRect.left, panelRect.top, panelRect.width, Math.max(0, bodyRect.top - panelRect.top))
     return { groupId: entry.groupId, zone: 'center', panelRect: stripRect, insert }
   }
-  const zone: PaneColumnSplitTarget['zone'] | null = resolvePaneColumnEdgeZone(entry.panelRect, pointer, {
+  const zone: PaneColumnSplitTarget['zone'] | null = onePane ? null : resolvePaneColumnEdgeZone(entry.panelRect, pointer, {
     bodyRect: entry.bodyRect
   })
   const sourceIsOnlyTab =

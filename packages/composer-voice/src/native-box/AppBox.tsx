@@ -32,6 +32,8 @@ const FIELD = '.se-composer-textarea';
 const DOCK = '[data-widget="control-dock"]';
 /** What the page's dock still shows, over the app's box (app-box.css). */
 const STANDS = '.fm-attach-strip-host, .fm-convert-offer, .se-composer-error';
+/** The rows that scroll sideways when the window can't hold every group or pane (window-group-frame.css). */
+const ROWS = '.fm-window-groups, .fm-panes';
 const NEAR = 32; // ui-gate-ok: where to look, in CSS pixels over the box
 /** How near its foot a chat counts as showing its newest words (follow-the-foot.ts FOOT_THRESHOLD_PX). */
 const FOOT = 64; // ui-gate-ok: a scroll distance in CSS pixels, not a drawn size
@@ -556,7 +558,9 @@ function usePlace(slot: { current: HTMLDivElement | null }, shown: boolean, dock
     const cover = () => {
       const { left: x, top, width, height } = node.getBoundingClientRect();
       const lies = (y: number, ...parts: number[]) => parts.some((part) => {
-        const top_ = document.elementFromPoint(x + width * part, y);
+        const at = x + width * part;
+        if (at < 0 || at >= window.innerWidth) return true; // its pane was scrolled partly out of the window
+        const top_ = document.elementFromPoint(at, y);
         return !!top_ && top_ !== node && !top_.closest('[data-tab-group-body-id]');
       });
       // A list, a notice or a file of the page's stands just over the box: what the app draws there makes way.
@@ -583,12 +587,18 @@ function usePlace(slot: { current: HTMLDivElement | null }, shown: boolean, dock
     if (shell?.parentElement) over.observe(shell.parentElement, { childList: true }); // setup opens beside the window
     if (shell) over.observe(shell, { attributes: true, attributeFilter: ['data-sheet'] });
     scheme.addEventListener('change', soon);
+    // A row of groups or panes scrolls sideways, and the side panel's opening moves it: the box goes with its pane,
+    // which keeps its own width in both.
+    const rows: HTMLElement[] = [];
+    if (pad) for (let row = node.closest<HTMLElement>(ROWS); row; row = row.parentElement?.closest<HTMLElement>(ROWS) ?? null) rows.push(row);
+    for (const row of rows) { row.addEventListener('scroll', soon, { passive: true }); size.observe(row); }
     place();
     cover();
     around(); // the sheet this chat was picked from is still on its way out
     return () => {
       size.disconnect(); theme.disconnect(); over.disconnect();
       scheme.removeEventListener('change', soon);
+      for (const row of rows) row.removeEventListener('scroll', soon);
       cancelAnimationFrame(frame);
       timers.forEach(clearTimeout);
       clearTimeout(again);

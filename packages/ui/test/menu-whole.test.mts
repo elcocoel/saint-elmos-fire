@@ -50,3 +50,17 @@ test('a workspace\'s menu is kept whole when it opens, by the dots, a right clic
   assert.match(pieces, /useLayoutEffect\(\(\) => \{ if \(open && menu\.current\) keepMenuWhole\(menu\.current\); \}, \[open\]\);/);
   assert.match(pieces, /className="fm-ws-menu fm-has-corner-close" role="menu" ref=\{menu\}/);
 });
+
+test('a commit\'s menu is kept whole when it opens, by the dots, a right click or a held finger alike', async () => {
+  const { readFileSync } = await import('node:fs');
+  const history = readFileSync(new URL('../../side-pane/src/ChangeHistory.tsx', import.meta.url), 'utf8');
+  assert.match(history, /useLayoutEffect\(\(\) => \{ if \(menu && popover\.current\) keepMenuWhole\(popover\.current\); \}, \[menu\]\);/);
+  assert.match(history, /aria-label="Commit actions" ref=\{popover\}>/);
+});
+
+test('a changed file\'s menu is kept whole when it opens', async () => {
+  const { readFileSync } = await import('node:fs');
+  const changes = readFileSync(new URL('../../side-pane/src/ChangesAndDiffView.tsx', import.meta.url), 'utf8');
+  assert.match(changes, /useLayoutEffect\(\(\) => \{ if \(menu && popover\.current\) keepMenuWhole\(popover\.current\); \}, \[menu\]\);/);
+  assert.match(changes, /className="fm-changes-popover" role="group" aria-label=\{label\} ref=\{popover\}>/);
+});

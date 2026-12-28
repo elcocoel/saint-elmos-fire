@@ -26,6 +26,7 @@ import type { Active, Over } from '@dnd-kit/core'
 import type { TabGroup } from '../../shared/tab-types'
 import { getDragPointer, recordTabDragPointer } from './tab-drag-pointer'
 import { TabDragPointerSensor } from './tab-drag-pointer-sensor'
+import { showsOnePane } from '../../store/split-store'
 import { isTabDragData, type TabDragItemData } from './tab-drag-data'
 import { resolveTabIndicatorEdges, type TabIndicatorEdge } from './tab-insertion'
 import {
@@ -101,7 +102,7 @@ export function useTabDragSplit({
       return
     }
     const target = resolveDropTarget({
-      activeDrag: dragData, geometry, pointer, groups: groupsRef.current, overTab: overTabOf(event)
+      activeDrag: dragData, geometry, pointer, groups: groupsRef.current, overTab: overTabOf(event), onePane: showsOnePane()
     })
     setHoveredDropTarget((prev) => (sameTarget(prev, target) ? prev : target))
   }, [])
@@ -120,7 +121,7 @@ export function useTabDragSplit({
       const target =
         isTabDragData(dragData) && geometry && pointer
           ? resolveDropTarget({
-              activeDrag: dragData, geometry, pointer, groups: groupsRef.current, overTab: overTabOf(event)
+              activeDrag: dragData, geometry, pointer, groups: groupsRef.current, overTab: overTabOf(event), onePane: showsOnePane()
             })
           : null
       clearDragState()

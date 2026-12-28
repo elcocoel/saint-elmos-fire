@@ -109,6 +109,8 @@ enum FireLook {
         static let label: CGFloat = 10.4, track: CGFloat = 0.572, labelGap: CGFloat = 8
         static let caption: CGFloat = 12, captionGap: CGFloat = 4
         static let field: CGFloat = 16, fieldLine: CGFloat = 22, item: CGFloat = 14
+        /// Body text: its size and line height (`--type-body`).
+        static let body: CGFloat = 15, bodyLine: CGFloat = 22.5
     }
 
     /// The ground of the chat in front: the background, with this much of the text's colour in it.

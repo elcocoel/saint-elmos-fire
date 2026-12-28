@@ -197,12 +197,13 @@ def find_programs(name: str) -> list[str]:
 
 
 def program_env(program):
+    """What a program needs of its environment: the PATH it is on, and the folders of the sandbox it was installed in."""
     search = _shell_paths.get(program)
     folder = Path(program).parent
     if (folder / desktop.for_system(mac="node", windows="node.exe", linux="node")).is_file():
         paths = (search or os.getenv("PATH", "")).split(os.pathsep)
         search = os.pathsep.join([str(folder), *(path for path in paths if path and path != str(folder))])
-    return {"PATH": search} if search else {}
+    return {**desktop.sandbox_folders(program), **({"PATH": search} if search else {})}
 
 
 def rescan():
@@ -580,14 +581,18 @@ class Library:
         app = self.shipped[home_id]
         previous = previous or {}
         env = dict(previous.get("env") or {})
-        path = program_env(program).get("PATH")
+        for name, value in desktop.sandbox_folders(env.get(app.program_env)).items():
+            if env.get(name) == value:
+                del env[name]  # the program before was a Flatpak
+        own = program_env(program)
+        path = own.pop("PATH", None)
         if "PATH" in env and env["PATH"] != previous.get("discoveredPath"):
             path = None  # A profile's explicit PATH wins over discovery.
         elif path is None and env.get(app.program_env) == program:
             path = previous.get("discoveredPath")
         elif path is None and "discoveredPath" in previous:
             env.pop("PATH", None)
-        env.update(PYTHONDONTWRITEBYTECODE="1")
+        env = {**own, **env, "PYTHONDONTWRITEBYTECODE": "1"}
         env[app.program_env] = program
         if path is not None:
             env["PATH"] = path

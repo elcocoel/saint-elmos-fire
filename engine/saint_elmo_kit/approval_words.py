@@ -55,6 +55,7 @@ LASTING = ((re.compile(r"(?:yes, (?:and )?)?(?:allow|accept|approve) (.+) (?:for
 COVERS = {SESSION: "Allow {} for session", ALWAYS: "Always allow {}", NEVER: "Always deny {}"}
 #: A name in what it covers ('tool "ask_page"'): the card says it already.
 QUOTED = re.compile(r'"[^"]*"')
+#: The no after which the app waits for the user: its turn is over (seen in Grok Build 2.0.25, whose turn ends "cancelled").
 NO_TELL = re.compile(r"no, and tell .+ what to do differently", re.I)
 
 
@@ -74,7 +75,9 @@ def _read(name: str, kind: str | None) -> tuple[str, str]:
         return NEVER, ""
     if kind == "allow_once" and (plain in ONCE_WORDS or YES_THIS.fullmatch(said)):
         return ALLOW, ""
-    if kind == "reject_once" and (plain in NO_WORDS or NO_TELL.fullmatch(said)):
+    if kind == "reject_once" and NO_TELL.fullmatch(said):
+        return STOP, ""
+    if kind == "reject_once" and plain in NO_WORDS:
         return DENY, ""
     return name, ""
 

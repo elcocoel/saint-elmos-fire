@@ -47,11 +47,14 @@ let appField = false;
 /** The iPad's app says itself whether the on-screen keyboard is up for it: the page can't tell that from a turned iPad. */
 let appKeyboard: boolean | undefined;
 let look: (() => void) | null = null;
+let letsGo: (() => void) | null = null;
 export function setAppField(on: boolean, up?: boolean): void {
   if (on === appField && up === appKeyboard) return;
+  const gone = appField && !on;
   appField = on;
   appKeyboard = on ? up : undefined;
-  look?.();
+  if (gone) letsGo?.(); // as a field of the page's own lets go: its keyboard is still on the screen
+  else look?.();
 }
 
 const typing = (node: Element | null): boolean =>
@@ -105,6 +108,7 @@ export function useKeyboard(): boolean {
     };
     update();
     look = update;
+    letsGo = away;
     const view = window.visualViewport;
     window.addEventListener('resize', update);
     view?.addEventListener('resize', update);
@@ -112,6 +116,7 @@ export function useKeyboard(): boolean {
     document.addEventListener('focusout', away);
     return () => {
       look = null;
+      letsGo = null;
       clearTimeout(leaving);
       window.removeEventListener('resize', update);
       view?.removeEventListener('resize', update);

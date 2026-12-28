@@ -6,13 +6,15 @@
 // With several groups the header is the group's handle (window-group-drag.ts): hovered it grows a little and fills with
 // the accent, pressed it stays so (selected), dragged it carries the group beside another, whose landing half shows.
 // When the window can't hold every group at its panes' minimum the groups scroll sideways (window-group-frame.css), and
-// the group that takes focus (a chat opened, the voice going there) scrolls into view, whole, on a snap point.
-import { memo, useEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+// the group that takes focus (a chat opened, the voice going there) scrolls into view, whole, on a snap point. On
+// touch its chat in use also comes back whole when another chat opens there and when the row gets narrower (useChatInView).
+import { memo, useEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { X } from '@phosphor-icons/react';
 import { FINGER_HOLD } from '@elmo/ui/finger-hold';
 import TabGroupDropOverlay from '@elmo/transcript/orca/components/tab-group/TabGroupDropOverlay';
 import type { GroupSide } from './window-group-drag';
-import { revealInRow } from './group-snap';
+import { touchLayout } from '@elmo/ui/client-platform';
+import { keepInView, revealInRow, revealInUse } from './group-snap';
 import './window-group-frame.css';
 
 export type GroupStripHandlers = {
@@ -22,13 +24,22 @@ export type GroupStripHandlers = {
   onPointerCancel: (event: ReactPointerEvent<HTMLElement>) => void;
 };
 
-export const WindowGroupFrame = memo(function WindowGroupFrame({ groupKey, name, framed, focused, onFocus, onClose,
+/** On touch: the chat in use of a group (or of a row of panes) comes back whole when another opens there and when the row
+ *  gets narrower. With a mouse the row rests on its groups' starts, and only there. */
+function useChatInView(at: RefObject<HTMLElement | null>, focused: boolean, front: string | null | undefined): void {
+  useEffect(() => { if (focused && at.current && touchLayout()) revealInUse(at.current); }, [at, focused, front]);
+  useEffect(() => (focused && at.current && touchLayout() ? keepInView(at.current) : undefined), [at, focused]);
+}
+
+export const WindowGroupFrame = memo(function WindowGroupFrame({ groupKey, name, framed, focused, front, onFocus, onClose,
   selected, dragging, dropSide, strip, children }: {
   groupKey: string;
   name: string;
   /** More than one group: each draws its frame. */
   framed: boolean;
   focused: boolean;
+  /** The tab in front in its focused pane. */
+  front?: string | null;
   onFocus: (key: string) => void;
   /** Move Back. */
   onClose?: (key: string) => void;
@@ -46,7 +57,7 @@ export const WindowGroupFrame = memo(function WindowGroupFrame({ groupKey, name,
   useEffect(() => {
     const group = frame.current;
     if (!framed || !focused || !group) return;
-    const reveal = () => revealInRow(group);
+    const reveal = () => (touchLayout() ? revealInUse(group) : revealInRow(group));
     reveal();
     // A group that widens while focused (a bot's page arriving beside its chat) is brought into view whole again.
     if (typeof ResizeObserver === 'undefined') return;
@@ -59,6 +70,7 @@ export const WindowGroupFrame = memo(function WindowGroupFrame({ groupKey, name,
     watch.observe(group);
     return () => watch.disconnect();
   }, [framed, focused]);
+  useChatInView(frame, focused, front);
   return (
     <section ref={frame} className="fm-window-group" data-window-group={groupKey} data-framed={framed || undefined}
       data-focused={framed && focused ? '' : undefined} data-selected={framed && selected ? '' : undefined}
@@ -82,3 +94,10 @@ export const WindowGroupFrame = memo(function WindowGroupFrame({ groupKey, name,
     </section>
   );
 });
+
+/** A row of panes with no group around it (no workspace yet): its chat in use comes back whole in the same way. */
+export function PanesInView({ front, children }: { front: string | null; children: ReactNode }) {
+  const panes = useRef<HTMLDivElement>(null);
+  useChatInView(panes, true, front);
+  return <div ref={panes} className="fm-panes flex min-h-0 min-w-0 flex-1 overflow-hidden">{children}</div>;
+}

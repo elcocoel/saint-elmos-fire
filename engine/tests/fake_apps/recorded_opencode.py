@@ -202,6 +202,8 @@ class Server:
     def run(self, sid, stop):
         self.emit("session.execution.started", sessionID=sid)
         outcome, names = "succeeded", {"session": sid, "cwd": self.cwd, "home": self.home}
+        while self.held(f"begins {sid}"):
+            time.sleep(0.02)
         while True:
             with self.lock:
                 waiting = self.state["inbox"][sid]
@@ -277,8 +279,9 @@ class Server:
             log.write(what + "\n")
 
     def held(self, what):
-        """Whether a test holds this back by now: a request before it is taken in, an event before it is told, a step of a
-        turn before it is made. What comes after it on the same line waits behind it."""
+        """Whether a test holds this back by now: a request before it is taken in, an event before it is told, a run
+        before it takes up its first message ("begins"), a step of a turn before it is made. What comes after it on the
+        same line waits behind it."""
         try:
             return any(word in what for word in json.loads(Path(self.home, ".recorded-opencode-held").read_text(encoding="utf-8")))
         except OSError:
@@ -398,17 +401,18 @@ class Server:
         if rest[0] == "inbox":
             if len(rest) == 1:
                 return 200, {"data": state["inbox"][sid]}
-            if not any(item["id"] == rest[1] for item in state["inbox"][sid]):
-                return 404, {"message": "Inbox item not found"}
-            if method == "PATCH" and next(item for item in state["inbox"][sid] if item["id"] == rest[1])["delivery"] == body["delivery"] == "steer":
-                return 409, {"message": f"Pending input cannot change to steer: {rest[1]}"}
-            if method == "DELETE":
-                self.emit("session.inbox.cancelled", sessionID=sid, inboxID=rest[1])
-            else:
-                self.emit("session.inbox.delivery.changed", sessionID=sid, inboxID=rest[1], delivery=body["delivery"])
-                if body["delivery"] == "steer":
-                    self.wake(sid)
-            return 204, None
+            with self.lock:  # looked up and taken out in one go, as the real one does: a run may be about to take it up
+                if not any(item["id"] == rest[1] for item in self.state["inbox"][sid]):
+                    return 404, {"message": "Inbox item not found"}
+                if method == "PATCH" and next(item for item in self.state["inbox"][sid] if item["id"] == rest[1])["delivery"] == body["delivery"] == "steer":
+                    return 409, {"message": f"Pending input cannot change to steer: {rest[1]}"}
+                if method == "DELETE":
+                    self.emit("session.inbox.cancelled", sessionID=sid, inboxID=rest[1])
+                else:
+                    self.emit("session.inbox.delivery.changed", sessionID=sid, inboxID=rest[1], delivery=body["delivery"])
+                    if body["delivery"] == "steer":
+                        self.wake(sid)
+                return 204, None
         if rest[0] in ("permission", "form"):
             if len(rest) == 1:
                 return 200, {"data": [ask for kind, ask, *_ in self.asked.values() if kind == rest[0] and ask["sessionID"] == sid]}

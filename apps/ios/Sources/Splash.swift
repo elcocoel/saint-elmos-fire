@@ -27,8 +27,11 @@ final class Splash: NSObject, ObservableObject, WKNavigationDelegate, WKScriptMe
     @Published private(set) var places: Places?
     /// What there is to say about the Mac, in the line's place.
     @Published private(set) var line: FireLink.Line?
+    /// What the line takes over one line's height; the page gives it from the print's.
+    private var more: CGFloat = 0
     private(set) var view: WKWebView?
-    private var pairing = false
+    /// It is the pairing screen; with a Mac still paired, until another code has paired or the person goes back.
+    private(set) var pairing = false
     private var drawnAt = Date()
     private var began = Date()
 
@@ -53,7 +56,7 @@ final class Splash: NSObject, ObservableObject, WKNavigationDelegate, WKScriptMe
     func open(pairing: Bool) {
         self.pairing = pairing
         (up, gone, drawn, scheme, ground, places, line) = (true, false, false, nil, Self.launchGround, nil, nil)
-        (view, began) = (nil, Date())
+        (view, began, more) = (nil, Date(), 0)
         guard let folder = Self.folder else { return }
         func text(_ name: String) -> String {
             (try? String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)) ?? ""
@@ -75,6 +78,8 @@ final class Splash: NSObject, ObservableObject, WKNavigationDelegate, WKScriptMe
               function look() { return fireLaunch(given[0], given[1], given[2], dark.matches); }
               function tell() { if (window.FireSplash) webkit.messageHandlers.places.postMessage(FireSplash.places()); }
               window.FIRE_LAUNCH = look();
+              // Room under the line for the pairing screen's row (PairScreen.swift), as the Mac keeps for its buttons.
+              if (\(pairing)) document.documentElement.style.setProperty('--room', '\(Newcomer.room)');
               dark.addEventListener('change', function () {
                 if (!window.FireSplash) return;
                 var now = look();
@@ -108,11 +113,35 @@ final class Splash: NSObject, ObservableObject, WKNavigationDelegate, WKScriptMe
         status()
     }
 
+    /// Back from the pairing screen with the Mac still paired: to its page, or to the opening picture while there is none.
+    func back(to page: Bool, line: FireLink.Line?) {
+        guard pairing else { return }
+        if page {
+            pairing = false
+            giveWay()
+        } else {
+            open(pairing: false)
+            say(line)
+        }
+    }
+
     /// The line about the Mac; nil when there is none, and the page says it is starting.
     func say(_ next: FireLink.Line?) {
-        guard up, next != line else { return }
+        guard up, !pairing, next != line else { return }
         line = next
+        if next == nil { grow(by: 0) }
         status()
+    }
+
+    /// The line stands in more lines than one, or in one again.
+    func grow(by height: CGFloat) {
+        guard height != more else { return }
+        more = height
+        tellMore()
+    }
+
+    private func tellMore() {
+        view?.callAsyncJavaScript("FireSplash.more(height)", arguments: ["height": Double(more)], in: nil, in: .page)
     }
 
     /// The page's own line, while the app has none in its place.
@@ -123,6 +152,7 @@ final class Splash: NSObject, ObservableObject, WKNavigationDelegate, WKScriptMe
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         status()
+        if more > 0 { tellMore() }
         webView.callAsyncJavaScript("""
             await document.fonts.ready;
             while (!document.querySelector('.print canvas, .unprinted')) await new Promise(done => setTimeout(done, 8));
@@ -167,7 +197,7 @@ final class Splash: NSObject, ObservableObject, WKNavigationDelegate, WKScriptMe
     }
 
     func giveWay() {
-        guard up else { return }
+        guard up, !pairing else { return }
         up = false
         Task {  // once it has faded
             try? await Task.sleep(nanoseconds: 1_000_000_000)
@@ -233,6 +263,10 @@ struct SplashScreen: View {
                             SplashButton(title: line.revoked ? "Pair again" : "Forget", id: "fire.forget", places: places) {
                                 if line.revoked { phone.forget() } else { phone.askingToForget = true }
                             }
+                        } else if line.settings {
+                            SplashButton(title: "Settings", id: "fire.settings", places: places, action: Phone.openSettings)
+                        } else if line.pair {
+                            SplashButton(title: "Pair", id: "fire.pair", places: places) { phone.pairingAnew = true }
                         }
                     }
                 }
@@ -264,6 +298,7 @@ struct OnSplash<Content: View>: View {
             if let places = splash.places, splash.drawn {
                 let there = abs(places.size.width - room.size.width) < 1 && abs(places.size.height - room.size.height) < 1
                 ZStack(alignment: .topLeading) { content(places) }
+                    .onPreferenceChange(LineGrowth.self) { height in MainActor.assumeIsolated { splash.grow(by: height) } }
                     .frame(width: places.size.width, height: places.size.height, alignment: .topLeading)
                     .opacity(there ? 1 : 0)
                     .animation(there ? .easeOut(duration: 0.2) : nil, value: there)
@@ -275,18 +310,18 @@ struct OnSplash<Content: View>: View {
     }
 }
 
-/// The line in its place on the splash, in the page's own type, with a button beside it when there is something to do.
-/// Two lines at most.
+/// The line in its place on the splash, in calm body text: the chats' own letter, at the size of Fire's body
+/// token, in the quieter text colour its first run gives such a line. A button stands beside it when there is something to do.
 struct SplashLine<Button: View>: View {
     let text: String
     let places: Places
     @ViewBuilder var button: Button
+    @State private var more: CGFloat = 0
 
     private func words(_ text: String) -> some View {
-        Text(text.uppercased())
-            .font(.custom("Syne-Medium", fixedSize: places.type))
-            .tracking(places.type * 0.18)
-            .lineSpacing(places.type * 0.3)
+        Text(text)
+            .font(Font(UIFont.fire(FireLook.Letter.body)))
+            .lineSpacing(FireLook.Letter.bodyLine - UIFont.fire(FireLook.Letter.body).lineHeight)
             .multilineTextAlignment(.center)
             .foregroundStyle(places.status)
             .accessibilityIdentifier("line.text")
@@ -297,17 +332,65 @@ struct SplashLine<Button: View>: View {
             ViewThatFits(in: .horizontal) {
                 words(text).lineLimit(1)
                 // Between its sentences, when each has room on a line of its own.
-                words(text.replacingOccurrences(of: ". ", with: ".\n")).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                words(text).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                words(text.replacingOccurrences(of: ". ", with: ".\n")).fixedSize()
+                Balanced { words(text) }
             }
-            .padding(.leading, places.type * 0.18)
+            .background(GeometryReader { box in Color.clear.preference(key: LineGrowth.self, value: LineGrowth.over(box.size.height)) })
+            .onPreferenceChange(LineGrowth.self) { height in MainActor.assumeIsolated { more = height } }
             button.fixedSize()
         }
-        // A second line or a button reaches evenly over and under the line's place, and moves nothing.
+        // A button reaches evenly over and under the line's place, and moves nothing. The last of two lines stands where one
+        // line does; the first is over it, in the height the page has given (FireSplash.more).
         .frame(height: places.type * 1.5)
+        .offset(y: -more / 2)
         .frame(width: places.foot.width, height: places.foot.maxY, alignment: .bottom)
         .offset(x: places.foot.minX)
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// What the line's words take over one line's height: 0 on one line.
+struct LineGrowth: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+
+    static func over(_ height: CGFloat) -> CGFloat {
+        let one = UIFont.fire(FireLook.Letter.body).lineHeight
+        return max(0, ((height - one) / FireLook.Letter.bodyLine).rounded()) * FireLook.Letter.bodyLine
+    }
+}
+
+/// Wrapped words in lines of about one length: as narrow as they stand in no more lines than they need.
+struct Balanced: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let words = subviews.first else { return .zero }
+        func size(_ width: CGFloat?) -> CGSize { words.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+        guard let room = proposal.width, room.isFinite, size(nil).width > room else { return size(nil) }
+        let high = size(room).height
+        var (narrow, wide) = (CGFloat.zero, room)
+        while wide - narrow > 1 {
+            let width = (narrow + wide) / 2
+            if size(width).height > high + 0.5 { narrow = width } else { wide = width }
+        }
+        return CGSize(width: wide, height: high)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
+    }
+}
+
+/// Words on the splash, in the type of the page's own (the one under the mark).
+struct SplashWords: View {
+    let text: String
+    let places: Places
+
+    var body: some View {
+        Text(text.uppercased())
+            .font(.custom("Syne-Medium", fixedSize: places.type))
+            .tracking(places.type * 0.055)
+            .lineLimit(1)
+            .foregroundStyle(places.text)
     }
 }
 
@@ -355,8 +438,12 @@ final class LaunchTheme: NSObject, WKScriptMessageHandler {
     /// The light or dark the page has now; nil for System.
     private let onMode: (ColorScheme?) -> Void
 
-    init(_ controller: WKUserContentController, onMode: @escaping (ColorScheme?) -> Void) {
+    /// The next launch wears it too; the demo's is gone with the demo.
+    private let keeps: Bool
+
+    init(_ controller: WKUserContentController, keeps: Bool = true, onMode: @escaping (ColorScheme?) -> Void) {
         self.onMode = onMode
+        self.keeps = keeps
         super.init()
         let world = WKContentWorld.world(name: "Fire launch theme")
         controller.add(self, contentWorld: world, name: "fireTheme")
@@ -369,7 +456,7 @@ final class LaunchTheme: NSObject, WKScriptMessageHandler {
         if let mode = (message.body as? [String: Any])?["mode"] as? String {
             onMode(mode == "dark" ? .dark : mode == "light" ? .light : nil)
         }
-        guard let said = message.body as? String, said.utf8.count < 200_000 else { return }
+        guard keeps, let said = message.body as? String, said.utf8.count < 200_000 else { return }
         UserDefaults.standard.set(said, forKey: Self.key)
     }
 

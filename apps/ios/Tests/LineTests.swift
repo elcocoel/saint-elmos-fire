@@ -48,6 +48,16 @@ final class LineTests: XCTestCase {
         XCTAssertEqual(link.line, FireLink.Line(text: "Unpaired", forget: true, revoked: true))
     }
 
+    /// Out of reach may be gone for good: another computer can be paired from the line. Nothing offers to forget this one.
+    func testOutOfReachOffersToPairAnother() async {
+        let link = FireLink(pairing: pairing, prober: FakeProber([:]))
+        defer { link.stop() }
+        link.start()
+        await until(20) { link.reach.state == .cantReach }
+        await pastTheLinesWait()
+        XCTAssertEqual(link.line, FireLink.Line(text: "Can't reach your computer. Same Wi-Fi?", forget: false, pair: true))
+    }
+
     /// Stopped in the middle of a look: what that look still finds doesn't speak for the next start.
     func testStoppedInTheMiddleOfALookLeavesNoLine() async {
         let link = FireLink(pairing: pairing, prober: FakeProber([label: (.verified(ProbeAnswer()), 0.3)]))

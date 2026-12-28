@@ -1,5 +1,6 @@
 'use client';
 
+import { answered } from './request-error.ts';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { chatOptionStore, type LiveOptionFields } from './chat-option-store';
 import type { ChatSettingsOptions } from './chat-settings';
@@ -136,7 +137,7 @@ export function projectedCrew(value: ProjectionSnapshot | null): Crew | null {
 async function snapshot(refresh: boolean, signal?: AbortSignal): Promise<ProjectionSnapshot | null> {
   const response = await fetch(refresh ? `${PATH}?refresh=true` : PATH, { signal });
   if (response.status === 404 || !response.headers.get('content-type')?.includes('application/json')) return null;
-  if (!response.ok) throw new Error(`The companion answered ${response.status}.`);
+  if (!response.ok) throw new Error(answered(response.status));
   const value = await response.json() as ProjectionSnapshot;
   return value.type === 'snapshot' ? value : null;
 }

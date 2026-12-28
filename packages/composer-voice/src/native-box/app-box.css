@@ -29,6 +29,10 @@ html[data-chat-width='full'] .fm-app-box > span { max-width: none; }
 :root[data-app-box] .fm-main [data-tab-group-body-id] .fm-attach-strip-host { display: block; padding: 0 var(--s3); }
 :root[data-app-box] .fm-main [data-tab-group-body-id] .fm-attach-strip { position: static; transform: none; }
 :root[data-app-box] .fm-main [data-tab-group-body-id] .fm-attach-exit { display: none; }
+/* Under a terminal agent's terminal too: its strip keeps its pickers shown at every width and its voice piece floats
+   shown (terminal-voice.css); the app's box has both. */
+:root[data-app-box] .fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] :is(.se-composer-model, .fm-composer-pickers),
+:root[data-app-box] .fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] .se-control-dock-layout > :is([data-widget='status-bar'], [data-widget='voice-controls']) { visibility: hidden; }
 /* What stands there has the chat's own ground behind it, and the chat fades into that: no letters between the chips.
    The app's fade then begins at its box (AppBox.tsx, cover). */
 :root[data-app-box] .fm-main [data-tab-group-body-id] [data-widget='control-dock']:has(.fm-attach-strip-host, .fm-convert-offer, .se-composer-error) {

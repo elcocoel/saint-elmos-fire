@@ -126,6 +126,7 @@ export default function TerminalPane({ target, dismiss, stepTab, chrome = 'windo
 
   async function split(nextDirection: typeof direction) {
     if (busy || isStopped) return;
+    const letGo = holdKeyboard(); // a finger's tap brings the keyboard now; the new terminal takes it when it is there
     setBusy(true);
     setError('');
     try {
@@ -134,7 +135,7 @@ export default function TerminalPane({ target, dismiss, stepTab, chrome = 'windo
       if (typeof created !== 'string' || !created) throw new Error('Missing terminal handle');
       changeLayout(current => ({ ...current, direction: nextDirection, expanded: undefined, active: created,
         handles: [...new Set([...current.handles, created])] }));
-    } catch (refused) { setError(refusal(refused, 'Didn’t split')); }
+    } catch (refused) { letGo(); setError(refusal(refused, 'Didn’t split')); }
     finally { setBusy(false); }
   }
 

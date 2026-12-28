@@ -295,7 +295,7 @@
   z-index: var(--layer-menu);
   display: flex;
   width: var(--overlay-width-menu);
-  max-width: calc(100vw - 2 * var(--space-2));
+  max-width: calc(100dvw - var(--size-rail) - 2 * var(--space-2)); /* it opens beside the rail: what is left of the window */
   flex-direction: column;
   gap: var(--overlay-gap);
   padding: var(--overlay-padding);
@@ -309,7 +309,6 @@
 /* Keep the mode and side panel controls in place as the theme collection grows. */
 .fm-menu.fm-appearance {
   width: calc(var(--overlay-width-panel) + var(--space-3));
-  max-width: calc(100dvw - var(--size-rail) - 2 * var(--space-2));
   max-height: calc(100dvh - 2 * var(--space-2));
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -916,6 +915,9 @@
 /* The pane in view is the one the window's focus is in, whatever it shows (data-in-view): a file in front takes the
    chat's `data-focused` from it, and it stays the one pane. */
 :root[data-phone] .fm-main div:has(> .tab-group-split-resize-handle):has([data-tab-group-id][data-in-view]) > div:not(.tab-group-split-resize-handle):not(:has([data-tab-group-id][data-in-view])) { display: none; }
+/* A workspace with no chat open has no pane at all: its group is the one in view (window-group-frame.tsx), not every
+   other group's panes beside it. */
+:root[data-phone] .fm-main div:has(> .tab-group-split-resize-handle):has([data-window-group][data-focused]) > div:not(.tab-group-split-resize-handle):not(:has([data-window-group][data-focused])) { display: none; }
 /* the pane left in view takes the whole width, whatever its share of the split (an inline flex the split writes) */
 :root[data-phone] .fm-main div:has(> .tab-group-split-resize-handle) > div { flex: 1 1 0% !important; }
 :root[data-phone] .fm-main [data-tab-group-id] { border: 0; opacity: 1 !important; }
@@ -1352,7 +1354,9 @@ button.fm-world-row, summary.fm-world-row { cursor: pointer; }
   .fm-orca-card .fm-row-wrap:hover > .fm-row--workspace > :has(+ [data-orca-part='TitleStatus']):not(.fm-label:has(~ .fm-ws-marks)) { mask-image: linear-gradient(to left, transparent var(--space-4), black var(--space-6)); }
 }
 @media (hover: none) {
-  .fm-orca-card .fm-row-wrap:has(> .fm-row[aria-current='true'] + .fm-row-close) > .fm-row .fm-dot { visibility: hidden; }
+  /* Asked of the row itself: WebKit does not look again at a wrap's :has(row + close) when its row becomes current, and
+     the x then lay over the light until the row was drawn anew. */
+  .fm-orca-card .fm-row-wrap > .fm-row[aria-current='true']:has(+ .fm-row-close) .fm-dot { visibility: hidden; }
 }
 /* The band is shade only, no stroke, on every family all the time: its own paint, the same quiet step off the
    panel's card in every theme (presentation.ts). */

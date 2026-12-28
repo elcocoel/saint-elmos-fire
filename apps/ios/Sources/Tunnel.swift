@@ -69,6 +69,8 @@ final class Tunnel: @unchecked Sendable {
     private let onEvent: @Sendable (TunnelEvent) -> Void
     private let streams = StreamRegistry()
     private var starting = true
+    /// iOS kept the last address on the Wi-Fi from Fire: the local network is off for it in Settings.
+    var networkOff: Bool { queue.sync { streams.networkOff } }
     /// How long a direct route has to open before the next route is tried.
     var directTimeout: TimeInterval = 2
 
@@ -86,7 +88,7 @@ final class Tunnel: @unchecked Sendable {
             listener.newConnectionHandler = { [weak self] client in
                 guard let self else { client.cancel(); return }
                 let key = ObjectIdentifier(client)
-                let stream = TunnelStream(client, authority, book, directTimeout, queue, onEvent) { [weak streams] in
+                let stream = TunnelStream(client, authority, book, directTimeout, queue, onEvent, onNetwork: { [weak streams] in streams?.networkOff = $0 }) { [weak streams] in
                     streams?.active.removeValue(forKey: key)
                 }
                 streams.active[key] = stream
@@ -142,6 +144,7 @@ final class Tunnel: @unchecked Sendable {
 /// Accessed on the tunnel's serial queue.
 private final class StreamRegistry {
     var active: [ObjectIdentifier: TunnelStream] = [:]
+    var networkOff = false
 }
 
 private final class TunnelStream {
@@ -151,6 +154,7 @@ private final class TunnelStream {
     private let directTimeout: TimeInterval
     private let queue: DispatchQueue
     private let onEvent: (TunnelEvent) -> Void
+    private let onNetwork: (Bool) -> Void
     private let onClose: () -> Void
     private var pending: [Route] = []
     private var authorities: [String] {
@@ -165,13 +169,15 @@ private final class TunnelStream {
     private var closed = false
 
     init(_ client: NWConnection, _ authority: String, _ book: RouteBook, _ directTimeout: TimeInterval,
-         _ queue: DispatchQueue, _ onEvent: @escaping (TunnelEvent) -> Void, onClose: @escaping () -> Void) {
+         _ queue: DispatchQueue, _ onEvent: @escaping (TunnelEvent) -> Void,
+         onNetwork: @escaping (Bool) -> Void, onClose: @escaping () -> Void) {
         self.client = client
         self.authority = authority
         self.book = book
         self.directTimeout = directTimeout
         self.queue = queue
         self.onEvent = onEvent
+        self.onNetwork = onNetwork
         self.onClose = onClose
     }
 
@@ -270,6 +276,7 @@ private final class TunnelStream {
     }
 
     private func abandon(_ connection: NWConnection) {
+        if route?.isRelay == false { onNetwork(connection.currentPath?.unsatisfiedReason == .localNetworkDenied) }
         if let route { onEvent(.failed(route)) }
         connection.stateUpdateHandler = nil
         connection.cancel()

@@ -21,6 +21,7 @@ import type { TerminalPaneTarget } from '@elmo/side-pane/TerminalPane';
 import type { ChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { surfaceActions } from '@elmo/surface/actions';
+import { holdKeyboard } from '@elmo/ui/finger-focus';
 import { action, fail, ok } from '@elmo/surface/command-kit';
 
 const TerminalPane = lazy(() => import('@elmo/side-pane/TerminalPane'));
@@ -196,12 +197,14 @@ export type TerminalPlace = { home: string; workspace: string; groupId: string |
 
 /** Open a new terminal as a tab (terminals.create); the pane (or the focused one) shows it. Says why when it can't. */
 export async function openNewTerminal(place: TerminalPlace, notify?: (text: string) => void): Promise<string | null> {
+  const letGo = holdKeyboard(); // a finger's tap brings the keyboard now; the terminal takes it when it is there
   try {
     const id = await createTerminalTab(place.home, place.workspace, place.home === 'orca');
     markFresh(id);
     useSplitStore.getState().openTerminal(id, place.groupId);
     return id;
   } catch {
+    letGo();
     notify?.('The terminal didn’t open');
     return null;
   }

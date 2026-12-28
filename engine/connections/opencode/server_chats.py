@@ -282,7 +282,7 @@ class ServerChats(AcpHome):
         if thread is None:
             return await super().resume_queue(conn, params)
         thread.paused = None
-        first = next((ident for ident, item in thread.waiting.items() if item["type"] == "user"), None)
+        first = next((ident for ident, item in thread.waiting.items() if item["type"] == "user" and ident not in thread.removed), None)
         try:
             if first and thread.run is None:
                 await self.server.go_on(thread, first)

@@ -1,0 +1,45 @@
+{
+  "folder": "bakery",
+  "chats": [
+    {
+      "id": "demo",
+      "title": "Opening hours",
+      "turns": [
+        {
+          "you": "The bakery’s site has the wrong hours. We’re closed on Sunday now.",
+          "tools": [
+            { "name": "Read", "says": "Read hours.md", "input": { "file_path": "hours.md" }, "result": "Sunday 8:00 to 14:00" },
+            { "name": "Edit", "says": "Edited hours.md", "input": { "file_path": "hours.md", "old_string": "Sunday 8:00 to 14:00", "new_string": "Sunday closed" }, "result": "Done" }
+          ],
+          "demo": "Fixed. Sunday says **closed** now."
+        },
+        {
+          "you": "Show me the week.",
+          "demo": "| Day | Open |\n| --- | --- |\n| Monday | closed |\n| Tuesday to Friday | 7:00 to 17:00 |\n| Saturday | 8:00 to 14:00 |\n| Sunday | closed |"
+        },
+        {
+          "you": "Good. I’m off for tea.",
+          "demo": "Enjoy. It goes live when you say so."
+        }
+      ]
+    },
+    {
+      "id": "menu",
+      "title": "Tea menu",
+      "turns": [
+        {
+          "you": "Put oat milk on the tea menu.",
+          "tools": [
+            { "name": "Edit", "says": "Edited menu.md", "input": { "file_path": "menu.md", "old_string": "Milk", "new_string": "Milk or oat milk" }, "result": "Done" }
+          ],
+          "demo": "Done. The line says **Milk or oat milk** now."
+        }
+      ]
+    }
+  ],
+  "answers": [
+    { "when": "\\b(open|opening|closed?|hours?|week|sunday|monday|saturday)\\b", "demo": "We’re open Tuesday to Friday from 7:00 to 17:00, and Saturday from 8:00 to 14:00. Closed on Sunday and Monday." },
+    { "when": "\\b(menu|tea|milk)\\b", "demo": "Tea comes with milk or oat milk." },
+    { "when": "", "demo": "This is a demo, so your message stayed here. Pair your computer, and your own agent answers." }
+  ]
+}

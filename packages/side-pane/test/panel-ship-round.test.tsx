@@ -22,6 +22,7 @@ const observed: object[] = [];
 };
 
 const { OrcaPanel, Dot } = await import('../src/OrcaPanel.tsx');
+const { pickHome } = await import('@elmo/orca-client/homes');
 
 const NOW = 1794785437832;
 const chat = (sessionId: string, extra: Partial<TreeChat> = {}): TreeChat => ({
@@ -94,7 +95,8 @@ test('the Key lists exactly what a row can carry, and nothing else', () => {
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => { renderer = TestRenderer.create(<OrcaPanel tree={null} error={null} selectedId={null} onSelect={() => {}} />); });
   const key = renderer.root.find((n) => n.type === 'details' && n.props.className === 'fm-key');
-  assert.deepEqual(key.findAll((n) => n.type === 'li' && n.props.className !== 'fm-key-close').map(textOf), [
+  const words = () => key.findAll((n) => n.type === 'li' && n.props.className !== 'fm-key-close').map(textOf);
+  assert.deepEqual(words(), [
     'working',
     'working, background',
     'needs you',
@@ -108,5 +110,9 @@ test('the Key lists exactly what a row can carry, and nothing else', () => {
   // the two "needs you" states share one light: the Key draws the permission one, and the row's own tooltip says which
   assert.deepEqual(key.findAll((n) => n.props.className === 'fm-dot').map((n) => [n.props['data-s'], n.props['data-background'] ?? null]),
     [['working', null], ['working', ''], ['blocked', null], ['failed', null]]);
+  // another app's list: no row of it can be missing from Orca's sidebar
+  act(() => pickHome('goose'));
+  assert.equal(words().at(-1), "a coordinator's workers");
+  act(() => pickHome('orca'));
   act(() => renderer.unmount());
 });

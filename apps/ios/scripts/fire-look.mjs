@@ -285,6 +285,8 @@ ${sends.map((name) => `            case "${name}": ${send(`[data-state="${name}"
         static let label: CGFloat = ${n(LABEL.size)}, track: CGFloat = ${n(LABEL.size * LABEL.track)}, labelGap: CGFloat = 8
         static let caption: CGFloat = ${n(px(caption[1]))}, captionGap: CGFloat = ${n(px(of('.fm-picker-trigger', 'gap')))}
         static let field: CGFloat = 16, fieldLine: CGFloat = 22, item: CGFloat = 14
+        /// Body text: its size and line height (\`--type-body\`).
+        static let body: CGFloat = ${n(px('var(--body-medium-size)'))}, bodyLine: CGFloat = ${n(px('var(--body-medium-size)') * Number(tokens['--line-height-normal']))}
     }
 
     /// The ground of the chat in front: the background, with this much of the text's colour in it.

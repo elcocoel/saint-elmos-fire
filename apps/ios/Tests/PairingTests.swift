@@ -59,22 +59,80 @@ final class PairingTests: XCTestCase {
         let paired = Pairing(host: "h", port: 1, fingerprint: "f", token: "t", deviceID: "d", name: "n")
         let phone = Phone(pairing: paired, noteSeconds: 1)
         phone.open(URL(string: "firephone://nothing")!)
-        XCTAssertEqual(phone.pairLine, "Not a Fire pairing link.")
+        XCTAssertEqual(phone.pairLine, "That is not a Fire code.")
         try await Task.sleep(nanoseconds: 1_500_000_000)
         XCTAssertNil(phone.pairLine, "it covers Pair again for as long as it stands")
 
         // Nothing answers on port 1 of this machine.
         let link = try XCTUnwrap(PairingLink(text: "firephone://pair?v=1&h=127.0.0.1&p=1&fp=x&t=y&n=Studio"))
         await phone.pair(link)
-        XCTAssertEqual(phone.pairLine, "Can't reach Studio. Same Wi-Fi?")
+        XCTAssertEqual(phone.pairLine, "Can't reach the new computer.")
         XCTAssertFalse(phone.pairingInFlight, "a new code is taken at once")
         try await Task.sleep(nanoseconds: 1_500_000_000)
         XCTAssertNil(phone.pairLine)
 
         let unpaired = Phone(pairing: nil, noteSeconds: 0.1)
-        unpaired.open(URL(string: "firephone://nothing")!)
+        unpaired.demo = true
+        await unpaired.pair(link)
         try await Task.sleep(nanoseconds: 300_000_000)
-        XCTAssertEqual(unpaired.pairLine, "Not a Fire pairing link.", "the pairing screen keeps its line")
+        XCTAssertEqual(unpaired.pairLine, "Can't reach your computer. Same Wi-Fi?", "the pairing screen keeps its line")
+        unpaired.open(URL(string: "firephone://nothing")!)
+        XCTAssertFalse(unpaired.demo, "a code is answered on the pairing screen")
+        XCTAssertEqual(unpaired.pairLine, "That is not a Fire code.")
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertNil(unpaired.pairLine, "another code's line gives way to what to do")
+    }
+
+    /// A code that comes while an older one is still being tried takes its place, and says how it ended.
+    @MainActor func testANewerCodeTakesTheOlderOnesPlace() async throws {
+        let phone = Phone(pairing: nil, noteSeconds: 0.1)
+        // A documentation address never answers; nothing answers on port 1 of this machine.
+        let dead = try XCTUnwrap(PairingLink(text: "firephone://pair?v=1&h=192.0.2.1&p=8851&fp=x&t=y&n=Gone"))
+        let next = try XCTUnwrap(PairingLink(text: "firephone://pair?v=1&h=127.0.0.1&p=1&fp=x&t=z&n=Studio"))
+        let began = Date()
+        let older = Task { await phone.pair(dead) }
+        try await Task.sleep(nanoseconds: 500_000_000)
+        XCTAssertTrue(phone.pairingInFlight)
+        XCTAssertEqual(phone.codeBeingTried, dead)
+        await phone.pair(next)
+        XCTAssertEqual(phone.pairLine, "Pairing…", "one line until the newest has ended")
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        XCTAssertEqual(phone.codeBeingTried, next, "the dead one held the phone")
+        await older.value
+        XCTAssertLessThan(Date().timeIntervalSince(began), 20)
+        XCTAssertFalse(phone.pairingInFlight)
+        XCTAssertEqual(phone.pairLine, "Can't reach your computer. Same Wi-Fi?")
+    }
+
+    /// What iOS says of the camera, and the way on for each.
+    @MainActor func testEveryAnswerAboutTheCameraHasItsOwnLine() {
+        XCTAssertEqual(Eye(.notDetermined, device: true), .ask)
+        XCTAssertEqual(Eye(.authorized, device: true), .on)
+        XCTAssertEqual(Eye(.notDetermined, device: false), .none)
+        for device in [true, false] {
+            XCTAssertEqual(Eye(.denied, device: device), .refused)
+            XCTAssertEqual(Eye(.restricted, device: device), .blocked)
+        }
+    }
+
+    /// Every line of the pairing screen stands on one line of the smallest iPhone, a button beside it included.
+    @MainActor func testEveryPairingLineFitsTheSmallestIPhone() throws {
+        let type: CGFloat = 10, room: CGFloat = 375 - 32  // the splash's own on an iPhone SE
+        let font = try XCTUnwrap(UIFont(name: "Syne-Medium", size: type)), body = UIFont.fire(FireLook.Letter.body)
+        XCTAssertEqual(body.fontName, "DMSans-Regular")
+        func width(_ text: String) -> CGFloat { (text as NSString).size(withAttributes: [.font: body]).width }
+        func button(_ text: String) -> CGFloat { (text.uppercased() as NSString).size(withAttributes: [.font: font, .kern: type * 0.18]).width + type * 0.18 }
+        let failures: [Door.Failure] = [.ticketUsed, .ticketExpired, .wrongMac, .unreachable, .revoked, .unauthorized, .misdirected, .refused("500")]
+        let alone = [Eye.ask.line, Eye.blocked.line, "Pairing…", "That is not a Fire code."] + failures.flatMap { [Phone.words($0, paired: false), Phone.words($0, paired: true)] }
+        for line in alone { XCTAssertLessThanOrEqual(width(line), room, line) }
+        for line in [Eye.refused.line, "Local network is off."] { XCTAssertLessThanOrEqual(width(line) + 12 + button("Settings") + 28, room, line) }
+    }
+
+    /// Only a second line asks the page for room.
+    func testALineGrowsByWholeLinesOnly() {
+        let one = UIFont.fire(FireLook.Letter.body).lineHeight, line = FireLook.Letter.bodyLine
+        for height in [0, one, one.rounded(.up), one + 1] { XCTAssertEqual(LineGrowth.over(height), 0) }
+        XCTAssertEqual(LineGrowth.over((one + line).rounded(.up)), line)
     }
 
     func testTheCameraReadsTheSameCodeAgainOnceItWasPointedAway() {

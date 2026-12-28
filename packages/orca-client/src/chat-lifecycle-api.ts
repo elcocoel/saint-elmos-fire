@@ -1,6 +1,7 @@
 // Fire host file: close, reopen, start, open in Orca.
 // Server: fire_engine/chat_lifecycle.py.
 
+import { answered } from './request-error.ts';
 import { homeOfId } from './offers';
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
@@ -25,7 +26,7 @@ async function body(response: Response): Promise<Record<string, unknown>> {
 }
 
 function failure(parsed: Record<string, unknown>, status: number): Error {
-  return new Error(typeof parsed.error === 'string' && parsed.error ? parsed.error : `The companion answered ${status}.`);
+  return new Error(typeof parsed.error === 'string' && parsed.error ? parsed.error : answered(status));
 }
 
 async function post(path: string, payload: unknown, fetcher: Fetch): Promise<Record<string, unknown>> {

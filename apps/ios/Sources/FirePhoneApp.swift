@@ -37,7 +37,7 @@ struct Root: View {
     /// ink as one gives way to the other, and the keyboard and the menus go with the page. System is said outright over
     /// the picture: with nothing said, iOS gives the clock the ink that suits what is behind it, and changes it there.
     private var scheme: ColorScheme? {
-        (splash.up ? splash.scheme : phone.pageScheme) ?? (splash.gone ? nil : device)
+        (splash.up && !phone.demo ? splash.scheme : phone.pageScheme) ?? (splash.gone ? nil : device)
     }
 
     /// Read from the screen: what is said to the window reaches its scene too.
@@ -60,16 +60,19 @@ struct Root: View {
                     .opacity(splash.up ? 1 : 0)
                     .animation(still ? nil : .easeOut(duration: 0.7), value: splash.up)
             }
-            if phone.pairing == nil {
+            if phone.pairing == nil || phone.pairingAnew {
                 // Its own place on top: one that leaves falls behind the others and would be cut, not faded.
                 PairScreen(splash: splash).transition(.opacity.animation(.easeOut(duration: 0.25))).zIndex(1)
+                if phone.demo {
+                    DemoScreen().transition(.opacity.animation(.easeOut(duration: 0.25))).zIndex(2)
+                }
             }
         }
         .preferredColorScheme(scheme)
         .onChange(of: phase, initial: true) { _, _ in device = Self.deviceLook }
         // From the pairing screen the same page goes on; any other change of Mac begins a new one.
         .onChange(of: phone.pairing.map { [$0.identity, $0.token] }) { old, now in
-            if old == nil { splash.paired() } else { splash.open(pairing: now == nil) }
+            if old == nil || (now != nil && splash.pairing) { splash.paired() } else { splash.open(pairing: now == nil) }
         }
         .confirmationDialog(
             phone.pairing.map { "Forget \($0.name)?" } ?? "", isPresented: $phone.askingToForget,
@@ -78,7 +81,7 @@ struct Root: View {
             Button("Forget", role: .destructive) { phone.forget() }
                 .accessibilityIdentifier("forget.confirm")
         } message: {
-            Text("Pair again with a new code from the Mac.")
+            Text("Pair again with a new code from your computer.")
         }
         #if !FIRE_STORE
             .alert(
@@ -112,7 +115,13 @@ final class Phone: ObservableObject {
     /// The pairing screen's one line; nil shows the default.
     @Published var pairLine: String?
     @Published private(set) var pairingInFlight = false
+    /// The code that waits for the phone's local network, which is off for Fire: read again on the way back from Settings.
+    @Published private(set) var networkOff: PairingLink?
     @Published var askingToForget = false
+    /// The demo is open, in place of a computer.
+    @Published var demo = Trial.demo
+    /// The pairing screen is open for another Mac. The one paired stays until the new code has paired.
+    @Published var pairingAnew = false
     /// The light or dark Fire's page has on this device; nil for System.
     @Published var pageScheme: ColorScheme?
     #if !FIRE_STORE
@@ -158,18 +167,58 @@ final class Phone: ObservableObject {
 
     /// A firephone:// link, from the camera, the Camera app, a paste or `simctl openurl`.
     func open(_ url: URL) {
+        demo = false  // what becomes of the code is said on the pairing screen
         guard let link = PairingLink(url) else {
-            if url.scheme == "firephone" { say("Not a Fire pairing link.") }
+            if url.scheme == "firephone" { notFires() }
             return
         }
         Task { await pair(link) }
     }
 
-    func pair(_ link: PairingLink) async {
+    /// The camera read some other code. The line goes back to what to do by itself.
+    func notFires() {
         guard !pairingInFlight else { return }
+        networkOff = nil
+        say("That is not a Fire code.", passes: true)
+    }
+
+    /// Fire's own page in Settings, where the camera's and the local network's switches are.
+    static func openSettings() { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
+
+    /// Back in Fire: the local network may be on now.
+    func cameBack() {
+        if let link = networkOff { Task { await pair(link) } }
+    }
+
+    /// The code being tried, and a newer one that came meanwhile: the newest is the one that counts.
+    private var trying: (link: PairingLink, stop: () -> Void)?
+    private var newer: PairingLink?
+    var codeBeingTried: PairingLink? { trying?.link }
+
+
+    func pair(_ link: PairingLink) async {
+        guard !pairingInFlight else {
+            // The same code again changes nothing: it is being tried.
+            guard link != (newer ?? trying?.link) else { return }
+            newer = link
+            trying?.stop()
+            return
+        }
         pairingInFlight = true
-        pairLine = "Pairing with \(link.name)…"
-        defer { pairingInFlight = false }
+        var next: PairingLink? = link
+        while let link = next {
+            newer = nil
+            await attempt(link)
+            next = newer
+        }
+        (trying, newer) = (nil, nil)
+        pairingInFlight = false
+    }
+
+    private func attempt(_ link: PairingLink) async {
+        trying = (link, {})
+        networkOff = nil
+        pairLine = "Pairing…"
         // The first reach on the Wi-Fi may wait on iOS's local network question: try for a little while.
         // The ticket goes the same way the page will: the QR's address, then its relay, through the app's tunnel.
         let tunnel: Tunnel
@@ -181,15 +230,18 @@ final class Phone: ObservableObject {
             tunnel = try Tunnel(authority: authority, book: RouteBook(routes))
             door = Door(host: link.host, port: link.port, fingerprint: link.fingerprint, proxy: try await tunnel.start())
         } catch {
-            say(Self.words(.unreachable, name: link.name))
+            if newer == nil { say(Self.words(.unreachable, paired: pairing != nil)) }
             return
         }
+        trying = (link, door.invalidate)
         defer {
+            trying = (link, {})
             tunnel.stop()
             door.invalidate()
         }
         var last: Door.Failure = .unreachable
-        for attempt in 0..<4 {
+        var tries = 0, asked = false
+        while newer == nil {
             do {
                 let paired = try await door.pair(link, deviceName: UIDevice.current.name, deviceID: Vault.deviceID)
                 if let old = pairing, old.fingerprint != paired.fingerprint {
@@ -198,37 +250,58 @@ final class Phone: ObservableObject {
                 guard Vault.savePairing(paired) else { last = .refused("Keychain"); break }
                 pairLine = nil
                 pairing = paired
+                (demo, pairingAnew) = (false, false)
                 updateShortcut()
                 return
-            } catch let failure as Door.Failure {
-                last = failure
-                guard failure == .unreachable, attempt < 3 else { break }
+            } catch {
+                last = error as? Door.Failure ?? .refused(error.localizedDescription)
+                guard last == .unreachable, newer == nil else { break }
+                // iOS is asking about the local network: the answer is waited for, and then it is tried anew.
+                if !asked, await answered() {
+                    (asked, tries) = (true, 0)
+                    continue
+                }
+                tries += 1
+                guard tries < 4 else { break }
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
-            } catch { last = .refused(error.localizedDescription) }
+            }
         }
-        say(Self.words(last, name: link.name))
+        guard newer == nil else { return }  // it says how it ended
+        if last == .unreachable, tunnel.networkOff || Trial.networkOff {
+            networkOff = link
+            say("Local network is off.")
+        } else {
+            say(Self.words(last, paired: pairing != nil))
+        }
+    }
+
+    /// Whether a question of iOS's stood over Fire, once it is gone.
+    private func answered() async -> Bool {
+        guard UIApplication.shared.applicationState == .inactive else { return false }
+        for _ in 0..<240 where UIApplication.shared.applicationState != .active { try? await Task.sleep(nanoseconds: 250_000_000) }
+        return true
     }
 
     /// How a pairing ended. Over Fire's page the line is a passing note: the paired Mac is still there. Nothing waits
     /// for the note to go, a new code least of all.
-    private func say(_ words: String) {
+    private func say(_ words: String, passes: Bool = false) {
         pairLine = words
-        guard pairing != nil else { return }
+        guard passes || pairing != nil else { return }
         Task {
             try? await Task.sleep(nanoseconds: UInt64(noteSeconds * 1_000_000_000))
-            if pairLine == words { pairLine = nil }
+            // Someone gone to Settings from the note finds the code still waiting.
+            guard pairLine == words, networkOff == nil || UIApplication.shared.applicationState == .active else { return }
+            (pairLine, networkOff) = (nil, nil)
         }
     }
 
-    static func words(_ failure: Door.Failure, name: String) -> String {
+    static func words(_ failure: Door.Failure, paired: Bool) -> String {
         switch failure {
-        case .ticketUsed: return "Code used. Show a new one."
-        case .ticketExpired: return "Code expired. Show a new one."
-        case .wrongMac: return "Not the Mac in the code."
-        case .unreachable: return "Can't reach \(name). Same Wi-Fi?"
-        case .revoked, .unauthorized: return "Unpaired from \(name). Pair again."
-        case .misdirected: return "Can't reach \(name). Same Wi-Fi?"
-        case .refused(let why): return "\(name) said no (\(why))."
+        case .ticketUsed, .ticketExpired, .revoked, .unauthorized: return "That code is old. Scan the new one."
+        // Another key at the code's address: this Wi-Fi has another device there.
+        case .unreachable, .misdirected, .wrongMac:
+            return paired ? "Can't reach the new computer." : "Can't reach your computer. Same Wi-Fi?"
+        case .refused: return "Scan the code again."
         }
     }
 
@@ -251,6 +324,7 @@ final class Phone: ObservableObject {
         let store = pairing?.websiteDataStore ?? .default()
         Vault.pairing = nil
         pairing = nil
+        pairingAnew = false
         pairLine = nil
         LaunchTheme.forget()
         updateShortcut()

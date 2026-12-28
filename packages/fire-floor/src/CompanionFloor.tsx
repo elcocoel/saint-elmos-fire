@@ -117,7 +117,7 @@ import { MAIN_GROUP, claimIn, groupKeys, workspaceIn, type GroupClaim } from '@e
 import { workspaceKeyOf } from '@elmo/orca-windows/generated/windows';
 import { GroupWorkspacesContext, OpenBesideContext, type BesideTarget, type GroupWorkspaces } from '@elmo/side-pane/open-beside';
 import { BotGroupPageToggle, BotGroupSurface, BotItemLinkScope } from '@elmo/side-pane/bot-page/BotGroupSurface';
-import { WindowGroupFrame } from './window-group-frame';
+import { PanesInView, WindowGroupFrame } from './window-group-frame';
 import { useGroupDrag } from './window-group-drag';
 import { botFacts, botHomes, botOfChat, setBotRegistry } from '@elmo/orca-client/bot-space-facts';
 import { writeBot } from '@elmo/orca-client/bot-settings';
@@ -1423,7 +1423,7 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
     const claim = claimIn(windowGroups, key);
     return (
       <WindowGroupFrame key={key} groupKey={key} name={groupName(key)} framed={framed} focused={key === windowGroups.focused}
-        onFocus={split.focusGroup} onClose={framed ? split.moveBack : undefined}
+        front={frontOf(key)} onFocus={split.focusGroup} onClose={framed ? split.moveBack : undefined}
         selected={groupDrag.selected === key} dragging={groupDrag.drop?.key === key}
         dropSide={groupDrag.drop?.target === key ? groupDrag.drop.side : null} strip={groupDrag.strip}>
         {claim?.kind === 'bot' ? (
@@ -1452,9 +1452,9 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
               </div>
             ) : (
               /* Orca's split panes, in a sized flex container (TabGroupSplitNodeTree needs one). */
-              <div className="fm-panes flex min-h-0 min-w-0 flex-1 overflow-hidden">
+              <PanesInView front={split.focusedGroupId ? split.groups[split.focusedGroupId]?.activeTabId ?? null : null}>
                 <TabGroupSplitNodeTree layout={shownLayout!} renderLeaf={renderLeaf} onRatioChange={split.setRatio} rootTouchesBottomEdge />
-              </div>
+              </PanesInView>
             )}
             {findsFiles && searchChat && pickerMode && <FilePicker key={searchChat.sessionId + pickerMode} chat={searchChat.sessionId}
               workspace={searchChat.workspace.id} initialMode={pickerMode} onPick={openMatch} onClose={() => setPickerMode(null)}/>}
