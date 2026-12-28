@@ -34,8 +34,8 @@ if (r.series.length) {
 
 if (r.clips?.length) {
   console.log('### The clips the listener was given, heard again by both libraries\n');
-  head('Said to', 'Clip', 'First sound at', 'Public hears', 'Repaired hears');
-  for (const row of r.clips) for (const c of row.clips) if (typeof c === 'object') line(cell(row.label), s(c.long), s(c.lead), cell(c.public), cell(c.repaired));
+  head('Said to', 'Beside it', 'Took', 'Clip', 'First sound at', 'Public hears', 'Repaired hears');
+  for (const row of r.clips) for (const c of row.clips) if (typeof c === 'object') line(cell(row.label), c.load, s(c.took), s(c.long), s(c.lead), cell(c.public), cell(c.repaired));
   console.log();
 }
 

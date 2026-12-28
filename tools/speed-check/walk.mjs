@@ -261,7 +261,7 @@ function busy(on) {
 
 async function series(voice, sentence, patience, budget, load) {
   const speech = await page.evaluate((name) => { const c = window.__speed.clips[name]; return c.last - c.first; }, sentence);
-  const row = {voice, sentence, load: load ? 'busy' : 'idle', speech: Math.round(speech * 10) / 10, turns: []};
+  const row = {voice, sentence, load: load ? 'busy' : 'idle', speech: Math.round(speech * 10) / 10, began: Date.now(), turns: []};
   result.series.push(row);
   const stop = Math.min(END, Date.now() + budget * 60_000);
   let misses = 0;
@@ -355,31 +355,38 @@ function alone() {
 async function clips() {
   const native = NATIVE(), kept = path.join(OUT, 'clips'), at = path.join(native, '../tools/desktop_speech');
   const line = '        lang = (language or "auto").encode()\n';
-  const own = fs.readFileSync(path.join(HERE, '../../engine/tools/desktop_speech.py'), 'utf8');
-  if (own.split(line).length !== 2) throw new Error('desktop_speech.py is not as it was');
-  fs.writeFileSync(`${at}.py`, own.replace(line, `${line}        import shutil, time\n        shutil.copy(str(audio), ${JSON.stringify(kept.replaceAll('\\', '/'))} + f"/{time.time():.3f}.wav")\n`));
+  const own = fs.readFileSync(path.join(HERE, '../../engine/tools/desktop_speech.py'), 'utf8').replaceAll('\r\n', '\n');
+  const end = '            self.lib.parakeet_capi_free_string(result)\n';
+  if (own.split(line).length !== 2 || own.split(end).length !== 2) throw new Error('desktop_speech.py is not as it was');
+  fs.writeFileSync(`${at}.py`, own
+    .replace(line, `${line}        import shutil, time\n        kept, began = ${JSON.stringify(kept.replaceAll('\\', '/'))} + f"/{time.time():.3f}", time.monotonic()\n        shutil.copy(str(audio), kept + ".wav")\n`)
+    .replace(end, `${end}            Path(kept + ".took").write_text(f"{time.monotonic() - began:.2f}")\n`));
   fs.rmSync(`${at}.pyc`, {force: true});
   fs.mkdirSync(kept, {recursive: true});
   const fast = fs.readdirSync(path.join(HERE, 'repair', TARGET)).find((f) => /-/.test(f)), chosen = path.join(native, fast);
   lay();
   const both = {public: PUBLIC, repaired: path.join(HERE, 'repair', TARGET, fast)};
   for (const [i, which] of ['public', 'repaired', 'public', 'repaired'].entries()) {
-    if (which === 'repaired') fs.copyFileSync(both.repaired, chosen); else { fs.rmSync(chosen, {force: true}); fs.copyFileSync(PUBLIC, path.join(native, `libparakeet.${SUFFIX}`)); }
-    const label = `Light, ${which}, ${i < 2 ? 'first' : 'second'} time`, before = new Set(fs.readdirSync(kept));
+    if (which === 'repaired') for (const f of [fast, `libparakeet.${SUFFIX}`]) fs.copyFileSync(path.join(HERE, 'repair', TARGET, f), path.join(native, f)); else { fs.rmSync(chosen, {force: true}); fs.copyFileSync(PUBLIC, path.join(native, `libparakeet.${SUFFIX}`)); }
+    const label = `Light, ${which}, ${i < 2 ? 'first' : 'second'} time`, before = new Set(fs.readdirSync(kept)), from = result.series.length;
     await open(`${label}`);
-    await talk(label, 120, 20, [1], ['short']);
+    await talk(label, 120, 20);
     library(label);
     await close();
-    const mine = fs.readdirSync(kept).filter((f) => !before.has(f)).map((f) => f.slice(0, -4));
-    (result.clips ??= []).push({label, clips: mine});
+    const mine = fs.readdirSync(kept).filter((f) => f.endsWith('.wav') && !before.has(f)).map((f) => f.slice(0, -4));
+    (result.clips ??= []).push({label, clips: mine.map((at) => {
+      const said = result.series.slice(from).findLast((row) => row.began / 1000 <= Number(at));
+      let took = null; try { took = Number(fs.readFileSync(path.join(kept, `${at}.took`), 'utf8')); } catch { /* ended before it answered */ }
+      return {at, took, load: said?.load, sentence: said?.sentence};
+    })});
     save();
   }
   const model = findModel(DATA);
   const heard = {};
-  for (const [name, file] of Object.entries(both)) heard[name] = JSON.parse(run(WIN ? 'python' : 'python3', [path.join(HERE, 'clips.py'), file, model, kept], {timeout: 900_000}).out.split(/\r?\n/).at(-1));
+  for (const [name, file] of Object.entries(both)) heard[name] = JSON.parse(run(WIN ? 'python' : 'python3', [path.join(HERE, 'clips.py'), file, model, kept], {timeout: 1_800_000}).out.split(/\r?\n/).at(-1));
   for (const row of result.clips) {
-    row.clips = row.clips.map((c) => ({lead: heard.public[c].lead, long: heard.public[c].long, public: heard.public[c].words, repaired: heard.repaired[c].words}));
-    for (const c of row.clips) say(`${row.label}: ${c.long} s, first sound at ${c.lead}; public "${c.public}", repaired "${c.repaired}"`);
+    row.clips = row.clips.filter((c) => c.sentence === 'short' && heard.public[c.at]).map((c) => ({...c, lead: heard.public[c.at].lead, long: heard.public[c.at].long, public: heard.public[c.at].words, repaired: heard.repaired[c.at].words}));
+    for (const c of row.clips) say(`${row.label}, ${c.load}: ${c.long} s, first sound at ${c.lead}, took ${c.took}; public "${c.public}", repaired "${c.repaired}"`);
   }
   save();
 }
@@ -407,12 +414,12 @@ try {
     && await part('Setup', 35, async () => { await setUp(); await arrived('Light', 'kitten'); });
   if (ready) {
     await close();
-    if (RUN.clips) await part('The clips', 90, clips);
+    if (RUN.clips) await part('The clips', 140, clips);
     else await part('Second launch, then Light', 75, async () => { await open('Second launch'); if (VOICES.includes('light')) await talk('Light', 120, 20); library('Light'); });
     await close();
     if (RUN.repair && !RUN.clips) await part('Light with the repair', 60, async () => { lay(); await open('A launch with the repair'); await talk('Light, repaired', 120, 20); library('Light, repaired'); });
     await close();
-    if (RUN.repair && !RUN.clips) await part('The listener by itself', 32, async () => { alone(); });
+    if (RUN.repair) await part('The listener by itself', 32, async () => { alone(); });
     if (VOICES.includes('better')) await part('Better', 75, async () => { await better(); await talk('Better', 240, 30); });
   }
   result.ended = 'by itself';
