@@ -337,6 +337,24 @@ export async function connectHome(id: string, fetcher: Fetch = fetch): Promise<{
   return { id, name: body.name ?? id };
 }
 
+// Beside an app's name, show only the step. The full label names the button for screen readers.
+const AGAIN = 'Try again';
+export const APP_STEPS: Readonly<Record<string, string>> = {
+  connect: 'Connect', reconnect: 'Reconnect', install: 'Get', update: 'Update',
+  'sign-in': 'Sign in', setup: 'Set up', access: 'View access', quota: 'View access',
+  'finish-hermes': 'Finish setup', 'enable-hermes-acp': 'Enable', 'repair-hermes': 'Repair',
+  'open-code': 'Open', 'waiting-code': 'Open', 'open-claude': 'Open', 'open-orca': 'Open',
+  retry: AGAIN, 'retry-install': AGAIN, 'start-orca': AGAIN, opening: AGAIN, 'signing-in': AGAIN,
+};
+
+export function actionButton(action: string | undefined, name: string, step?: string) {
+  if (!action) return;
+  const full = actionLabel(action, name, step);
+  // The engine can ask for setup instead of sign-in, or another download instead of a retry.
+  const label = step === APP_STEPS.setup || step === APP_STEPS.install ? step : APP_STEPS[action];
+  if (full && label) return { label, full };
+}
+
 export function actionLabel(action: string, name: string, step?: string): string | undefined {
   if (step) return `${step} ${name}`;
   switch (action) {
@@ -347,7 +365,7 @@ export function actionLabel(action: string, name: string, step?: string): string
     case 'enable-hermes-acp': return 'Enable Hermes connection';
     case 'repair-hermes': return 'Repair Hermes';
     case 'update': return `Update ${name}`;
-    case 'open-code': return 'Open Code in Claude';
+    case 'open-code': case 'waiting-code': return 'Open Code in Claude';
     case 'open-claude': return 'Open Claude';
     case 'open-orca': return 'Open Orca';
     case 'sign-in':
@@ -355,7 +373,7 @@ export function actionLabel(action: string, name: string, step?: string): string
         OpenCode: 'Connect your provider in OpenCode' } as Record<string, string>)[name]
         ?? `Sign in to ${name}`;
     case 'access': case 'quota': return `View access in ${name === 'Codex' ? 'ChatGPT' : name === 'Claude Code' ? 'Claude' : name}`;
-    case 'opening': case 'waiting-code': case 'signing-in': case 'retry': case 'retry-install': case 'start-orca': return 'Try again';
+    case 'opening': case 'signing-in': case 'retry': case 'retry-install': case 'start-orca': return APP_STEPS[action];
     default: return undefined;
   }
 }

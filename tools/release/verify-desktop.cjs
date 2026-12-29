@@ -64,8 +64,11 @@ const exists = f => fs.access(f).then(() => true, () => false);
     const table = JSON.parse(execFileSync('git', ['-C', repo, 'show', `${commit}:engine/connections/acp/agents.json`]));
     assert.equal(sha(await fs.readFile(path.join(tree, 'engine/connections/acp/agents.json'))),
                  sha(execFileSync('git', ['-C', repo, 'show', `${commit}:engine/connections/acp/agents.json`])), 'agents.json differs from the commit');
-    const lib = target === 'win-x64' ? 'libparakeet.dll' : 'libparakeet.so';
-    for (const f of [lib, 'PARAKEET-LICENSE', 'GGML-LICENSE']) {
+    const pins = JSON.parse(execFileSync('git', ['-C', repo, 'show', `${commit}:apps/desktop/scripts/parakeet-pins.json`]))[target];
+    for (const [f, want] of Object.entries(pins)) {
+      assert.equal(sha(await fs.readFile(path.join(tree, 'engine/native', f))), want, `${f} is not the one the commit names`);
+    }
+    for (const f of ['PARAKEET-LICENSE', 'GGML-LICENSE']) {
       const expected = await fs.readFile(path.join(nativeRoot, target, f));
       assert.equal(sha(await fs.readFile(path.join(tree, 'engine/native', f))), sha(expected), `${f} differs from the signed previous release`);
       assert.equal(sha(await fs.readFile(path.join(prior, 'engine/native', f))), sha(expected), `${f} differs in the previous release`);
@@ -76,7 +79,7 @@ const exists = f => fs.access(f).then(() => true, () => false);
     const count = Array.isArray(table) ? table.length : Object.keys(table.agents || table).length;
     console.log(`${target} shell ${shell} verified manifest and archive signatures, size, digest, compatibility, the manifest from GitHub, and the archive after a 503 from its second GitHub URL. ` +
       `Active stayed ${active.sequence} until simulated restart then switched to ${release.sequence} ${release.version}; core lock matches the commit; ` +
-      `Parakeet library and licenses match the previous signed release; ACP bridge and agents.json (${count} entries) packaged.`);
+      `Parakeet libraries match the commit, their licenses the previous signed release; ACP bridge and agents.json (${count} entries) packaged.`);
   } finally {
     globalThis.fetch = realFetch;
     await fs.rm(root, {recursive: true, force: true});

@@ -9,6 +9,8 @@ import test from 'node:test';
 import { register } from 'node:module';
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
+import acp from '../../../engine/connections/acp/agents.json' with { type: 'json' };
+import updates from '../../saint-elmo-contract/world/homes/update-sources.json' with { type: 'json' };
 
 register(
   'data:text/javascript,' +
@@ -17,6 +19,7 @@ register(
     ),
 );
 
+import { testAppSteps } from '../../orca-client/test/app-steps.fixture';
 import { fakeViewFeed } from '../../ui/test/view-feed.fixture';
 
 const store = new Map<string, string>();
@@ -57,6 +60,7 @@ const { appFailure, appInstalls, appRows, agentApp, FirstRun, keyMove } = await 
 const { pillWords } = await import('../src/DownloadsList.tsx');
 const { AppsFrame, SettleFrame, COPY, setName, gb, agentState } = await import('../src/frames.tsx');
 const { SETUP_LINE } = await import('../src/setup-line.ts');
+const { APP_STEPS, actionLabel } = await import('@elmo/orca-client/homes');
 const { PlainSetup, PLAIN_COPY, plainRow } = await import('../src/PlainSetup.tsx');
 const { edgeAt, FirstRunPanel, FirstRunOverlay } = await import('../src/FirstRunPanel.tsx');
 const { chooserQuery, selectLanguages, listed } = await import('../src/chooser.ts');
@@ -851,18 +855,18 @@ test('only the Claude handoff button starts the Desktop download', () => {
   const row = renderer.root.findByProps({ 'data-app': 'claude-code' });
   assert.equal(row.findAllByType('input').length, 0);
   const button = row.findByType('button');
-  assert.equal(texts(button), 'Open Code in Claude');
+  assert.equal(texts(button), 'Open');
+  assert.equal(button.props['aria-label'], 'Open Code in Claude');
   assert.deepEqual(calls, []);
   act(() => button.props.onClick());
   assert.deepEqual(calls, ['claude-code']);
 });
 
 test('each first-use row offers only its applicable action', async () => {
-  const { actionLabel } = await import('@elmo/orca-client/homes');
   for (const [action, name, expected] of [
     ['connect', 'Claude Code', 'Connect Claude Code'], ['reconnect', 'Orca', 'Reconnect Orca'],
     ['open-code', 'Claude Code', 'Open Code in Claude'], ['open-claude', 'Claude Code', 'Open Claude'],
-    ['open-orca', 'Orca', 'Open Orca'], ['waiting-code', 'Claude Code', 'Try again'],
+    ['open-orca', 'Orca', 'Open Orca'], ['waiting-code', 'Claude Code', 'Open Code in Claude'],
     ['signing-in', 'Codex', 'Try again'],
     ['sign-in', 'Claude Code', 'Continue in Claude'], ['sign-in', 'Codex', 'Sign in with ChatGPT'],
     ['access', 'Codex', 'View access in ChatGPT'], ['quota', 'Claude Code', 'View access in Claude'],
@@ -1155,7 +1159,7 @@ test('page 2 with many apps: every row named, the recommended app first, and the
   const order = renderer.root.findAll((n) => typeof n.type === 'string' && n.props['data-app'] !== undefined).map((n) => n.props['data-app']);
   assert.deepEqual(order, ['claude-code', 'cursor', 'gemini', 'orca', 'goose']);
   const cursor = renderer.root.find((n) => n.props['data-app'] === 'cursor' && typeof n.type === 'string');
-  assert.match(texts(cursor), /^Grok Build Signed out Sign in to Grok Build$/);
+  assert.match(texts(cursor), /^Grok Build Signed out Sign in$/);
   assert.match(texts(renderer.root.findByProps({ role: 'status' })), /Orca · Connected/);
   act(() => renderer.update(draw('claude-code')));
   assert.equal(texts(renderer.root.findByProps({ role: 'status' })), 'Sign in to Claude Code');
@@ -1253,6 +1257,46 @@ test('alpha: an app’s tile stays where it was pressed, from Get to Connected',
   act(() => r.unmount());
 });
 
+test('no step button repeats an app or product name, even in part', () => {
+  const names = [...updates.apps.map(({ name }) => name), ...acp.agents.flatMap(({ name, namesBefore }) => [name, ...(namesBefore ?? [])])];
+  const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  // “Codex in ChatGPT” names two products. The word “in” also belongs in “Sign in”.
+  const products = new Set(names.flatMap(name => words(name.replace(' in ', ' '))));
+  for (const [action, label] of Object.entries(APP_STEPS)) {
+    for (const word of words(label)) assert.ok(!products.has(word), `${action}: “${label}” includes “${word}”`);
+  }
+});
+
+test('both setup pages take their app buttons from the shared steps and keep the full accessible name', (t) => {
+  const apps = testAppSteps(t).map(({ key: id, action, step }): AppRow => ({
+    id, action, step, name: 'Example', agent: 'example', offered: true, connected: false,
+    secondaryAction: id === 'start-orca' ? 'open-orca' : undefined,
+  }));
+  let view!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    view = TestRenderer.create(<>
+      <AppsFrame apps={apps} ticked={new Set()} onToggle={() => {}} onConnect={() => {}}
+        appearance={{ themes: [], current: '', onTheme() {}, modes: [], mode: '', onMode() {} }} nav={nav} />
+      <PlainSetup apps={apps} downloads={[]} getting={new Set()} errors={{}} pressed={new Set()} voices={[]}
+        voice={null} languages={[]} onPress={() => {}} onAction={() => {}} onGet={() => {}} onVoice={() => {}} />
+    </>);
+  });
+  try {
+    for (const app of apps) {
+      const row = view.root.findByProps({ 'data-app': app.id, className: 'fr-row' });
+      const [button, secondary] = row.findAllByType('button');
+      assert.equal(texts(button), APP_STEPS[app.id], app.id);
+      assert.equal(button.props['aria-label'], actionLabel(app.action!, app.name, app.step));
+      if (app.secondaryAction) {
+        assert.equal(texts(secondary), APP_STEPS[app.secondaryAction]);
+        assert.equal(secondary.props['aria-label'], actionLabel(app.secondaryAction, app.name));
+      }
+      const tile = view.root.findByProps({ 'data-app': app.id, className: 'fr-tile' });
+      assert.equal(texts(tile.findByType('button')), APP_STEPS[app.id], app.id);
+    }
+  } finally { act(() => view.unmount()); }
+});
+
 test('alpha: an app’s row says one thing, with one button', () => {
   const row = (extra: Partial<AppRow> = {}): AppRow => ({ id: 'claude-code', name: 'Claude Code', agent: 'claude', offered: true, connected: false, ...extra });
   assert.deepEqual(plainRow(row(), false), { button: { label: 'Connect', does: 'press' } }, 'nothing known yet: its name and Connect');
@@ -1260,10 +1304,12 @@ test('alpha: an app’s row says one thing, with one button', () => {
   assert.deepEqual(plainRow(row({ action: 'joining', offered: true, reason: 'Connecting to the app.' }), true), { state: 'connecting' });
   assert.deepEqual(plainRow(row({ action: 'sign-in', reason: 'Signed out' }), true),
     { line: 'Signed out', button: { label: 'Sign in', full: 'Continue in Claude', does: 'act' } }, 'short on its tile, whole in its name');
-  assert.deepEqual(plainRow(row({ action: 'waiting-code', reason: 'Claude is preparing Code' }), true),
-    { line: 'Claude is preparing Code', button: { label: 'Try again', full: 'Try again', does: 'act' } }, 'what it waits for, never Try again alone');
+  assert.deepEqual(plainRow(row({ action: 'waiting-code', reason: 'Open Code in Claude' }), true),
+    { line: 'Open Code in Claude', button: { label: 'Open', full: 'Open Code in Claude', does: 'act' } });
   assert.deepEqual(plainRow(row({ action: 'open-code', reason: 'Open Code in Claude' }), false),
-    { line: 'Open Code in Claude', button: { label: 'Open Code', full: 'Open Code in Claude', does: 'act' } });
+    { line: 'Open Code in Claude', button: { label: 'Open', full: 'Open Code in Claude', does: 'act' } });
+  assert.equal(plainRow(row({ action: 'open-claude' }), false).button?.label, 'Open');
+  assert.equal(plainRow(row({ id: 'orca', name: 'Orca', agent: 'orca', action: 'open-orca' }), false).button?.label, 'Open');
   assert.equal(plainRow(row({ id: 'hermes', name: 'Hermes', agent: 'hermes', action: 'repair-hermes', reason: 'Hermes needs a repair' }), false).line,
     undefined, 'too long for a tile: its button says it');
   assert.deepEqual(plainRow(row({ id: 'goose', name: 'Goose', agent: 'goose', action: 'sign-in', step: 'Set up', reason: 'Choose a provider in Goose.' }), true),

@@ -81,6 +81,7 @@ Run `discover` for the current list; it is the authority. Today, in Fire:
 | `chat.find`, `speech.step {direction}`, `viewer.zoom {direction}`, `comment.format {mark}`, `comment.submit`, `settings.search` | Find in Chat; the sounding reply's next or previous phrase; the image viewer's zoom; a comment's format and post; Settings' search. |
 | `files.quickOpen`, `files.openMarkdown`, `files.closeAll` | Go to File, Open Markdown, Close File Tabs. |
 | `appearance.menu`, `usage.open`, `usage.refresh`, `models.open`, `setup.open`, `orca.menu` | The rail's and the usage strip's buttons: the Appearance menu, the usage, the models on this machine, Setup, Open in Orca. |
+| `help.report {happened?}` | Open the report about Fire, with “What happened?” filled in for your user to change ([When Fire is the trouble](#when-fire-is-the-trouble)). |
 | `undo` | Undo the last change made through these actions: calls made together are one change. |
 | `voice.openSettings`, `voice.closeSettings` | Voice settings. |
 | `voice.pickBox {box}` | Use a voice engine for every chat. An engine this computer hasn't installed isn't picked; the answer says why. |
@@ -98,6 +99,16 @@ The keys are data too: each row of `fire-shortcuts.json` (in the contract's `wor
 Each connected app's own commands come through the same door, by name: its workspaces, a chat's options and history, its settings. `discover` with `"world": true` adds the ones you may run (`"family": "chats"` gives one family), each with what it acts on and its arguments, and `invoke` runs one, even with no window open. Name what it acts on in `arguments.target`, as `{home, kind, id}`. `COMMANDS.md`, which Fire writes beside this page, lists every command, and whether you may run it, the user confirms it, or it is your user's own. Those answer `action_unavailable`: ask your user to do it in Fire.
 
 Some of the commands you may run take an argument that is your user's own, marked `userArguments`: one that runs something (a terminal's `command` or `env`, a new worktree's setup script or first command), allows something without being asked, or speaks into a chat. With one of them the command answers `refused`, says why, and does nothing. Call it without: a plain terminal, worktree or chat opens as asked. A worktree you make doesn't run its project's setup script. Files and folders whose names start with a dot are your user's own to change here too. To run a command or change such a file, use your own tools, where your app asks your user.
+
+## When Fire is the trouble
+
+Your user says something in Fire is slow, broken or missing: speech takes long, an app's chats don't show, a button does nothing. Then:
+
+1. **Read the facts**: `help.facts`, no arguments. It works with no window open. It answers with this computer, this Fire and its last update, how long the last sentences and phrases took, each connected app with its chats, how long its last list took and its last fault, and the last errors. A fact Fire can't read is `unknown`.
+2. **Try to help**: say what you see in plain words and what your user can do about it. Don't guess past the facts.
+3. **If that isn't enough, offer the report**, and open it when they want it: `help.report {happened}` with what went wrong, in their words and without names, folders or what their chats say. They can change it.
+
+You can't send it, and no command does. Your user reads it and presses Send, or not. Say so, and never say it was sent.
 
 ## Try, propose, and your user fires
 

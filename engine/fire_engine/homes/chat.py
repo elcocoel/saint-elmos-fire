@@ -873,8 +873,14 @@ class HomesChat:
             raise StaleQuestion(STALE_QUESTION)
         request = part["request"]
         given = _given_answers(request, answers) if answers is not None else None
+        # A local sign-in question (acp_dialect.link_question) opens in the bridge.
+        activation = {}
+        if given and given.get("answer", {}).get("value", {}).get("value") == "accept" and any(
+                choice.get("id") == "accept" and str(choice.get("description")).startswith(("https://", "http://"))
+                for q in request.get("questions") or [] if q.get("id") == "answer" for choice in q.get("options") or []):
+            activation = await desktop_platform.activation_for_bridge(home)
         client = home.link.client
-        seq = await client.dispatch(channel, {"type": "chat/inputCompleted", "requestId": request["id"],
+        seq = await client.dispatch(channel, {"type": "chat/inputCompleted", "requestId": request["id"], **activation,
                                               "response": "cancel" if given is None else "accept",
                                               **({"answers": given} if given is not None else {})})
         await _confirm_write(client, seq, "the answer", SETTING_ECHO_S)

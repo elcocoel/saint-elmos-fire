@@ -1,0 +1,14 @@
+{
+  "linux-arm64": {
+    "libparakeet-dotprod.so": "b0dc201a08a265bc3b1b3b67fa88dc43cd6444402b9392bbbba8c852bf8a3f1c",
+    "libparakeet.so": "57651e20246e9c0d2f93574f2c1595fca373f9e09b223dbd84a0220d23562d3c"
+  },
+  "linux-x64": {
+    "libparakeet-avx2.so": "ae253c24f63ae4f1450c843a0c999c725f438c6338f28ec1054467d788e2105b",
+    "libparakeet.so": "b665b7e223f09a75d1433bd876591adc31e45a50799cda3f4a7f69beeceed053"
+  },
+  "win-x64": {
+    "libparakeet-avx2.dll": "535c2972d565f9ed5193b2586bbd6ba38076e4305b5d85b322ac31dc91dd403b",
+    "libparakeet.dll": "27dd531823dfc77a7901081e304ba62326b603e55b30c07c2e30d2d9bea177ed"
+  }
+}

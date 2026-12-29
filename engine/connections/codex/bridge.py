@@ -47,6 +47,7 @@ ORIGINS,SEARCHED=5000,20
 #: What Codex's list is asked for: the user's own chats, and apart from them what an agent began: together they are mostly
 #: that, and the user's chats came after it.
 OWN,BY_AGENTS=['cli','vscode','exec','appServer','unknown'],['subAgent']
+WALK_S=10  # s one list may walk Codex's files; the panel's list waits 20 for its answer
 #: What Codex only does to a thread it has open.
 NEEDS_THREAD=('chat/configChanged','session/titleChanged','chat/isArchivedChanged')
 
@@ -88,7 +89,7 @@ class CodexApp:
     settings={'type':'object','properties':{}}
     def __init__(self,entry):
         global SETUP
-        self.entry=entry;self.writable={};self.shared=set();self.own_turns=set();self.writing=set();self.paths={};self.chats=[];self.rpc=RPC();self.native={};self.turn_ids={};self.configs={};self.locks={};self.metadata={};self.projects={};self.unlisted=set()
+        self.entry=entry;self.writable={};self.shared=set();self.own_turns=set();self.writing=set();self.paths={};self.chats=[];self.rpc=RPC();self.native={};self.turn_ids={};self.configs={};self.locks={};self.metadata={};self.projects={};self.unlisted=set();self.by_table=False
         #: used chats Codex has no thread for any more: their messages stay, and nothing is sent until the person chooses
         #: a new conversation (start_over)
         self.lost=set();self.started_over=lambda cid:None
@@ -208,9 +209,20 @@ class CodexApp:
             if not cursor:break
         self.projects=projects
     async def threads(self,archived,cursor=None,kinds=OWN+BY_AGENTS,**which):
-        """A page of the app's own chats, the last changed first, and where the next one begins."""
-        r=await self.rpc.call('thread/list',{'limit':BATCH,'archived':archived,'cursor':cursor,'sortKey':'updated_at','modelProviders':[],
-                                             'sourceKinds':kinds,**which})
+        """A page of the app's own chats, the last changed first, and where the next one begins. Codex walks the files of its
+        whole history for each hundred it looks at, and goes on after nobody waits any more: few helpers among thousands of
+        chats take minutes. Its own table has the same rows at once, so it is asked for the helpers, and for every list from
+        the first that walks too long."""
+        ask={'limit':BATCH,'archived':archived,'cursor':cursor,'sortKey':'updated_at','modelProviders':[],'sourceKinds':kinds,**which}
+        table={**ask,'useStateDbOnly':True}  # a Codex without that word walks as before
+        r=None
+        if self.by_table or kinds==BY_AGENTS:
+            try:r=await self.rpc.call('thread/list',table)
+            except RuntimeError:pass  # its table can't be read: the files
+        if r is None:
+            try:r=await self.rpc.call('thread/list',ask,WALK_S)
+            except TimeoutError:
+                r=await self.rpc.call('thread/list',table);self.by_table=True
         return r['data'],r.get('nextCursor')
     def remember_thread(self, thread, archived, here=None):
         """Its row, when it isn't here yet. ``here``: the threads that are, for who asks it of many."""

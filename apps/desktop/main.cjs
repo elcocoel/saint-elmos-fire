@@ -299,11 +299,61 @@ function keepAwake(active) {
   if (active && awake == null) awake = powerSaveBlocker.start('prevent-app-suspension');
   if (!active && awake != null) {powerSaveBlocker.stop(awake); awake = null;}
 }
-async function external(raw) {
-  const url = new URL(raw);
-  if (!['https:', 'http:', 'mailto:'].includes(url.protocol) || url.username || url.password) throw Error('Invalid outside link');
-  await shell.openExternal(url.href);
+// Electron hands the focused window's XDG activation token to xdg-open, with no JS
+// accessor for it. For this one synchronous launch use a private receiver. Only a
+// random reply name goes through Electron. The actual opener runs in the engine
+// with its own PATH, arguments and lifetime, even when the desktop issues no token.
+function activationFolder() {
+  const folder = fs.mkdtempSync(path.join(data, 'activation-'));
+  app.on('will-quit', () => fs.rmSync(folder, {force:true, recursive:true}));
+  if (!win && folder.includes(':')) throw Error('Invalid launcher directory');
+  if (!win) fs.writeFileSync(path.join(folder, 'xdg-open'), `#!/bin/sh
+set -eu
+cd "\${0%/*}"
+name=\${1#fire-activation:}
+case "$name" in ''|*[!0-9a-f]*) exit 1 ;; esac
+printf %s "\${XDG_ACTIVATION_TOKEN-}" > "$name.tmp"
+/bin/mv "$name.tmp" "$name"
+`, {mode:0o700,flag:'wx'});
+  return folder;
 }
+
+// Only the broker knows the pid of the engine holding its socket. No target, pid
+// or launch arguments from renderer IPC, navigation or an agent's message.
+async function openInFront({link, showLogs, grant}) {
+  // Native links and the shell's own log folder open here, already in the
+  // foreground process. Only an internal broker request can ask for a grant.
+  if (showLogs) return shell.openPath(logs);
+  if (!grant) {
+    const url = new URL(link);
+    if (!['https:', 'http:', 'mailto:'].includes(url.protocol) || url.username || url.password) throw Error('Invalid outside link');
+    return shell.openExternal(url.href);
+  }
+  const {python, folder, ticket, engine} = grant;
+  if (!folder || typeof ticket !== 'string' || !/^[a-f0-9]{32}$/.test(ticket) ||
+      !Number.isSafeInteger(engine) || engine <= 0 || engine >= 0xffffffff) return;
+  if (pageWindows().some(w => w.isFocused())) {
+    if (win) {
+      // A direct child of the foreground process can pass the right to our engine.
+      const grant = 'import ctypes,sys;sys.exit(not ctypes.windll.user32.AllowSetForegroundWindow(int(sys.argv[1])))';
+      await promisify(execFile)(python, ['-I', '-c', grant, String(engine)], {windowsHide:true, timeout:2000})
+        .catch(() => engineLog('Windows declined foreground permission'));
+    } else {
+      const previous = process.env.PATH;
+      let sent;
+      try {
+        process.env.PATH = folder;
+        sent = shell.openExternal('fire-activation:' + ticket);
+      } finally {
+        if (previous === undefined) delete process.env.PATH;
+        else process.env.PATH = previous;
+      }
+      if (await sent.then(() => true, () => false)) return;
+    }
+  }
+  await fs.promises.writeFile(path.join(folder, ticket), '', {flag:'wx',mode:0o600});
+}
+function external(link) { return openInFront({link}); }
 const CLIPBOARD_WRITE = 'clipboard-sanitized-write';
 function originOf(url) { try {return new URL(url).origin;} catch {return null;} }
 function secureSession() {
@@ -589,11 +639,14 @@ async function launch() {
     const opts = {env,windowsHide:true,timeout:1800000,signal:shutdown.signal};
     const python = await managedPython(run,uv,opts);
     if (quitting) return;
+    let activation = '';
+    try { activation = activationFolder(); }
+    catch { engineLog('Could not prepare the foreground handoff'); }
     const fd = fs.openSync(path.join(logs,'engine.log'),'a',0o600);
     // -I ignores PYTHONUTF8 and a Windows pipe reads in the ANSI code page, so a non-ASCII profile path in the JSON
     // below would arrive mangled; -X utf8 is a flag, not the environment, and reads it as the UTF-8 Node writes.
     try { broker = spawn(python, ['-I',...(win ? ['-X','utf8'] : []),'-u',path.join(resources,'broker.pyc')],{
-      env:{...env,FIRE_SESSION_SECRET:secret},windowsHide:true,stdio:['pipe','pipe',fd]}); }
+      env:{...env,FIRE_SESSION_SECRET:secret,FIRE_ACTIVATION:activation},windowsHide:true,stdio:['pipe','pipe',fd]}); }
     finally { fs.closeSync(fd); }
     let problem;
     stopReason = '';
@@ -602,6 +655,11 @@ async function launch() {
       if (msg.error) { engineLog('Broker: ' + msg.error); problem = msg.said || said.why({message: msg.error}, LINE.failed); return; }
       if (msg.port) {origin = 'http://127.0.0.1:' + msg.port; start(); return;}
       if (msg.generation !== epoch) return;
+      if (msg.foreground) {
+        openInFront({grant:{python, folder:activation, ticket:msg.foreground, engine:msg.engine}})
+          .catch(() => engineLog('Could not hand over foreground permission'));
+        return;
+      }
       if (msg.stopped) { stopReason = msg.stopped; return; }
       if (msg.progress) {
         // The port sentinel ends setup. The plain "Starting…" line that follows only updates the splash.
@@ -822,7 +880,7 @@ async function recover(message, retry = launch) {
     clipboard.writeText(said.details(message, lastOfLog(), about(), os.homedir()));
     recover(message, retry);
   }
-  else if (response === 2) {await shell.openPath(logs); if (!quitting) recover(message, retry);}
+  else if (response === 2) {await openInFront({showLogs:true}); if (!quitting) recover(message, retry);}
   else app.quit();
 }
 ipcMain.handle('fire:command',async (event,m) => {

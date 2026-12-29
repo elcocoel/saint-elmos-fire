@@ -490,6 +490,7 @@ async def vendor_install(home_id, existing=None):
         if app and (path.is_relative_to(app if app.is_dir() else app.parent) or managed_code):
             await open_app(name)
             return
+        managed = None
         if "node_modules" in path.parts:
             manager = shutil.which("npm", path=str(Path(existing).parent) + os.pathsep + os.getenv("PATH", ""))
             if not manager:
@@ -505,7 +506,10 @@ async def vendor_install(home_id, existing=None):
         else:
             # Leave distribution and managed installs with their owner.
             raise RuntimeError("Update this app through its existing software manager.")
-        code, out, err = await command(*args, timeout=release_app.INSTALL_S)
+        if managed:
+            code, out, err = await desktop.open_in_front(*args, kind="manager", run=command, timeout=release_app.INSTALL_S)
+        else:
+            code, out, err = await command(*args, timeout=release_app.INSTALL_S)
     else:
         found = _script(home_id)
         if not found:
@@ -560,7 +564,7 @@ async def open_app(name, page=None):
     await desktop.open_app(name, app, by_path=name in ACP_AGENTS, page=page)
 
 
-async def open_vendor_terminal(args, profile_env, *, app=None):
+async def open_vendor_terminal(args, profile_env, *, app=None, token=None):
     """Run the selected vendor's interactive setup in a native terminal."""
     desktop.refuse_opening("a terminal")
     program = str(args[0])
@@ -568,7 +572,7 @@ async def open_vendor_terminal(args, profile_env, *, app=None):
     argv, env = launch(args, {**os.environ, **program_env(program), **profile_env}, app=app)
     # The Mac's Terminal starts a login shell, so the profile and policy overrides are exported again there.
     exports = {**program_env(program), **profile_env, **update_environment(app, env)}
-    await desktop.open_terminal(argv, env=env, cwd=fire_folder(), exports=exports, run=command)
+    await desktop.open_terminal(argv, env=env, cwd=fire_folder(), exports=exports, run=command, token=token)
 
 
 class ConnectionSetup:
@@ -1059,7 +1063,7 @@ class ConnectionSetup:
             except (OSError, TimeoutError):
                 self._set(key, "open-claude")
             else:
-                self._set(key, "waiting-code", "Claude is preparing Code")
+                self._set(key, "waiting-code", REASONS["open-code"])
         elif action in ("finish-hermes", "opening") and key == "hermes":
             await open_app("hermes")
             self._set(key, "opening", "Finish in Hermes")

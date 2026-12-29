@@ -13,7 +13,7 @@ import { Plugs } from '@phosphor-icons/react';
 import { CornerClose, SurfaceHead } from '@elmo/ui/SurfaceHead';
 import { getLines } from '@elmo/ui/size';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
-import { actionLabel, actOnHome, connectHome, disconnectHome, fetchSetupChat, ORCA_HOME, progressWords, type Home, type SetupChat } from '@elmo/orca-client/homes';
+import { actionButton, actionLabel, actOnHome, connectHome, disconnectHome, fetchSetupChat, ORCA_HOME, progressWords, type Home, type SetupChat } from '@elmo/orca-client/homes';
 
 /** An app on this machine, offered on its own button: a built-in one the user disconnected or one found here (one click,
  *  no paste: its connection comes with Fire), or the first step one needs (Open Code in Claude). The window's empty
@@ -39,20 +39,21 @@ export function BuiltInRow({ home, onDone, quiet, titled }: { home: Home; onDone
       setBusy(false);
     }
   };
-  const label = home.action ? actionLabel(home.action, home.name, home.step) : busy ? 'Connecting' : `Connect ${home.name}`;
+  const button = actionButton(home.action ?? 'connect', home.name, home.step);
+  const secondary = actionButton(home.secondaryAction, home.name);
+  const label = !home.action && busy ? 'Connecting' : button?.label;
   return (
     <div className="fm-connect-builtin" data-home={home.id}>
-      {/* With no button to name it, the app's name comes first: among other apps a reason alone names none. */}
-      {(!label || (home.action === 'signing-in' && !titled)) && <p className={quiet ? 'fm-empty__title' : 'fm-connect-lead'}>{home.name}</p>}
+      {!titled && <p className={quiet ? 'fm-empty__title' : 'fm-connect-lead'}>{home.name}</p>}
       {home.action && getLines(home).map((line) => <p key={line} className={quiet ? 'fm-empty__hint' : 'fm-connect-lead'}>{line}</p>)}
       <div className="fm-connect-actions" data-has-secondary={home.secondaryAction ? true : undefined}
         style={quiet ? { justifyContent: 'center', marginTop: 'var(--space-2)' } : undefined}>
-        {label && <button type="button" className="fm-connect-copy" disabled={busy}
+        {label && <button type="button" className="fm-connect-copy" disabled={busy} aria-label={button?.full}
           onKeyDown={(event) => { if (home.action && ['Enter', ' '].includes(event.key)) event.preventDefault(); }}
           onClick={() => void connect()}>{label}</button>}
-        {home.secondaryAction && actionLabel(home.secondaryAction, home.name) && <button type="button"
+        {secondary && <button type="button" aria-label={secondary.full}
           className="fm-overlay-control" disabled={busy} onClick={() => void connect(true)}>
-          {actionLabel(home.secondaryAction, home.name)}</button>}
+          {secondary.label}</button>}
       </div>
       {error && error !== home.reason && <span className="fm-connect-reason" role="alert">{error}</span>}
     </div>

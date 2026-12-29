@@ -369,9 +369,14 @@ def unix_sockets():
     return kit_answer()
 
 
+_activation = None
+
+
 def inherited_socket():
     """The listening socket the shell handed the engine: on Windows shared through stdin (after the engine says its
     pid, which the share is made for), elsewhere as file descriptor 0."""
+    global _activation
+    _activation = os.environ.pop("FIRE_ACTIVATION", None)
     import socket
     if os.name == "nt":
         import base64
@@ -491,19 +496,100 @@ async def open_with_system(*args, timeout=None, quiet=True):
     returns 0. Linux opens outside Fire (``open_outside``), and what is still running at ``timeout`` (at most
     OUTSIDE_WAIT_S) counts as opened. ``quiet=False`` leaves the command's input and output on the engine's own. With
     FIRE_NO_OPEN nothing starts and the status is 1."""
-    import asyncio
     if not opening_allowed():
         return 1
+    # A deep link must keep both slashes and use the registered app, even
+    # when the caller can also open files. Path() would turn it into a path.
+    if len(args) == 1 and isinstance(args[0], str) and re.match(r"^[A-Za-z][A-Za-z0-9+.-]+://", args[0]):
+        return await open_in_front(args[0])
     if sys.platform != "darwin" and args == ("-a", "Orca"):
         await open_orca_window()  # returns after the launch, never waits for Orca
         return 0
-    if sys.platform == "linux":
-        return await open_outside(*open_command(*args), wait=min(timeout or OUTSIDE_WAIT_S, OUTSIDE_WAIT_S))
+    return await open_in_front(*open_command(*args), kind="system", timeout=timeout, quiet=quiet)
+
+
+def _foreground():
+    """Ask the shell that received the press. No target crosses this pipe. A missing
+    or unfocused shell still allows an ordinary launch, subject to desktop policy."""
+    import secrets
+    ticket = secrets.token_hex(16)
+    reply = Path(_activation) / ticket
+    try:
+        print(f"foreground: {ticket}", flush=True)
+        end = time.monotonic() + 2.5
+        while not reply.exists():
+            if time.monotonic() >= end:
+                return None
+            time.sleep(0.01)
+        return reply.read_text().strip() or None
+    except (OSError, UnicodeError):
+        return None
+    finally:
+        with contextlib.suppress(OSError):
+            reply.unlink()
+
+
+async def activation_for_bridge(home):
+    """For an opener running in a bridge, pass permission before its RPC. On
+    Windows use only a child we own, never a PID supplied by a message."""
+    if not _activation or not opening_allowed():
+        return {}
+    import asyncio
+    token = await asyncio.to_thread(_foreground)
+    if sys.platform == "win32":
+        from fire_engine.homes import handoff
+        if home.proc is not None and home.proc.poll() is None:
+            _Win32().user32.AllowSetForegroundWindow(home.proc.pid)
+        elif (record := home.adopted) and await asyncio.to_thread(handoff.proven, record):
+            _Win32().user32.AllowSetForegroundWindow(record["pid"])
+    return {"activationToken": token} if token else {}
+
+
+async def open_in_front(*args, kind="link", timeout=None, quiet=True, env=None, cwd=None, run=None, token=None):
+    """One handoff for a user request. A command can be the app itself, a system opener
+    is short-lived. Keep the existing wait and process group of each."""
+    import asyncio
+    refuse_opening("an app")
+    if _activation:
+        token = await asyncio.to_thread(_foreground)
+    options = {}
+    if sys.platform == "linux" and isinstance(token, str) and token and "\0" not in token:
+        from fire_engine import platform_data
+        variable = platform_data.cell(("activation",))["method"]
+        options["env"] = {**(os.environ if env is None else env), variable: token}
+    if kind == "manager":
+        return await run(*args, timeout=timeout, **options)
+    if kind == "administrator":
+        return await asyncio.to_thread(_elevate, *args)
+    if kind == "command":
+        from fire_engine.worker_process import group_options
+        options.update(group_options(session=True))
+    elif kind == "terminal" and sys.platform == "win32":
+        subprocess.Popen(args, env=env, cwd=cwd, creationflags=subprocess.CREATE_NEW_CONSOLE)
+        return 0
+    elif kind == "terminal" and sys.platform == "darwin":
+        code, _, _ = await run("/usr/bin/open", "-a", "Terminal", *args)
+        return code
+    elif sys.platform == "linux":
+        if kind == "link":
+            args = ("xdg-open", *args)
+        if kind == "terminal":
+            options.update(wait=0, env=options.get("env", env), cwd=cwd)
+        if kind == "system":
+            options["wait"] = min(timeout or OUTSIDE_WAIT_S, OUTSIDE_WAIT_S)
+        return await open_outside(*args, **options)
+    elif kind != "system":
+        if sys.platform == "win32":
+            await asyncio.to_thread(launch_outside, *args)
+            return 0
+        return await _open_on_mac(*args)
     null = asyncio.subprocess.DEVNULL if quiet else None
-    process = await asyncio.create_subprocess_exec(*open_command(*args), stdin=null, stdout=null, stderr=null)
+    process = await asyncio.create_subprocess_exec(*args, stdin=null, stdout=null, stderr=null, **options)
     try:
         return await asyncio.wait_for(process.wait(), timeout)
     except asyncio.TimeoutError:
+        if kind == "command":
+            return 0  # Long-lived GUI processes keep running outside the request.
         process.kill()
         return -1
 
@@ -541,15 +627,13 @@ async def _open_on_mac(*args):
         raise
 
 
-async def open_link(url):
+async def open_link(url, *, token=None, bundle=None):
     """Open a link (a sign-in page, an app's own scheme) the way this system does, outside Fire. OSError when the
     system can't."""
-    import asyncio
-    refuse_opening("a link")
-    if sys.platform == "win32":
-        await asyncio.to_thread(launch_outside, url)
-        return
-    code = await (_open_on_mac(url) if sys.platform == "darwin" else open_outside("xdg-open", url))
+    if sys.platform == "darwin" and bundle:
+        code = await open_in_front("-b", bundle, kind="app")
+    else:
+        code = await open_in_front(url, token=token)
     if code:
         raise OSError("The link didn’t open")
 
@@ -558,21 +642,20 @@ async def open_app(name, app, *, by_path=False, page=None):
     """Start the user's app ``name`` so it outlives Fire's quit, update and restart. ``app``: registered_app's answer;
     ``by_path``: the Mac opens this one by its bundle's path, not its id; ``page``: the app's own link to one of its pages,
     left out where the app doesn't take it. RuntimeError when it can't."""
-    import asyncio
     refuse_opening("an app")
     if sys.platform == "darwin":
-        code = await _open_on_mac("-a", app, page) if app and page else 1
+        code = await open_in_front("-a", app, page) if app and page else 1
         if code:
-            code = await (_open_on_mac(app) if by_path and app else _open_on_mac("-b", APP_IDS[name]))
+            code = await (open_in_front(app) if by_path and app else open_in_front("-b", APP_IDS[name]))
     elif sys.platform == "win32":
         if app and page:
             try:
-                await asyncio.to_thread(launch_outside, page)
+                await open_in_front(page)
                 return
             except OSError:
                 pass  # no program is registered for the link
         if app and app.is_file():
-            await asyncio.to_thread(launch_outside, app)
+            await open_in_front(app)
             return
         if not app:
             raise RuntimeError("The app isn’t available")
@@ -581,12 +664,12 @@ async def open_app(name, app, *, by_path=False, page=None):
         executable = manifest.find(".//{*}Applications/{*}Application")
         if executable is None:
             raise RuntimeError("The app isn’t available")
-        await asyncio.to_thread(launch_outside, app / executable.attrib["Executable"])
+        await open_in_front(app / executable.attrib["Executable"])
         return
     elif (entry := desktop_entry(name)) and shutil.which("gio"):
-        code = await open_outside("gio", "launch", entry, *([page] if page else []))
+        code = await open_in_front("gio", "launch", entry, *([page] if page else []), kind="app")
     elif app and app.is_file():
-        code = await open_outside(app, *([page] if page and not entry else []))  # an entry's command may be another program
+        code = await open_in_front(app, *([page] if page and not entry else []), kind="app")  # an entry's command may be another program
     else:
         raise RuntimeError("The app isn’t available")
     if code:
@@ -663,8 +746,32 @@ def system_report():
 
 def native_library(name):
     """The payload's own native library ``name`` (engine/native), as packaged: ``lib<name>.dll`` on Windows,
-    ``lib<name>.so`` on Linux. The Mac's payload carries none of these."""
-    return Path(__file__).resolve().parents[1] / "native" / (f"lib{name}.dll" if os.name == "nt" else f"lib{name}.so")
+    ``lib<name>.so`` on Linux. The payload also carries it as ``lib<name>-<level>``, much faster, for a processor
+    with those ``instructions``. The Mac's payload carries none of these."""
+    folder, kind = Path(__file__).resolve().parents[1] / "native", "dll" if os.name == "nt" else "so"
+    fast = folder / f"lib{name}-{instructions()}.{kind}"
+    return fast if fast.is_file() else folder / f"lib{name}.{kind}"
+
+
+#: What Linux calls the instructions each level is built with (apps/desktop/scripts/build-parakeet.sh).
+_LEVELS = {"avx2": {"avx2", "fma", "f16c", "bmi2"}, "dotprod": {"asimddp", "asimdhp", "fphp"}}
+
+
+@functools.cache
+def instructions():
+    """The level of the payload's libraries this processor can run, as the system says: ``avx2`` (with what came with it:
+    FMA, F16C, BMI2), ``dotprod`` on ARM (with half-precision numbers), else ``baseline``, which every processor runs."""
+    if os.name == "nt":
+        import ctypes
+        return "avx2" if ctypes.windll.kernel32.IsProcessorFeaturePresent(40) else "baseline"  # 40: AVX2
+    try:
+        said = Path("/proc/cpuinfo").read_text()
+    except OSError:
+        return "baseline"
+    # A line for each processor. A thread can land on any of them, so only what they all have counts.
+    each = [set(line.split()) for line in re.findall(r"^(?:flags|Features)\s*:(.*)$", said, re.M)]
+    has = set.intersection(*each) if each else set()
+    return next((level for level, needs in _LEVELS.items() if needs <= has), "baseline")
 
 
 def parse_languages(text):
@@ -901,6 +1008,12 @@ def signed_by(program, maker):
 
 
 def run_as_administrator(program, arguments, timeout):
+    """The installer runs in a worker thread. Its consent window gets the same handoff."""
+    import asyncio
+    return asyncio.run(open_in_front(program, arguments, timeout, kind="administrator"))
+
+
+def _elevate(program, arguments, timeout):
     """A program that changes Windows for everyone on it: Windows asks the user first. Its exit code; None: they said no,
     or never answered. Over the window in front, so that the question opens there and not in the taskbar."""
     import ctypes
@@ -1237,7 +1350,7 @@ def file_command(*args):
 # on every stop. A process created with PROC_THREAD_ATTRIBUTE_PARENT_PROCESS takes the job and token of the process
 # named as its parent instead of the creator's (UpdateProcThreadAttribute), so a relay parented to the shell runs
 # outside both; it hands the target to ShellExecuteEx (os.startfile) and exits.
-_RELAY = "import os,sys;os.startfile(sys.argv[1])"
+_RELAY = "import os,sys;os.startfile(sys.argv[1], show_cmd=9)"
 _PROCESS_CREATE_PROCESS = 0x0080
 _PARENT_PROCESS = 0x00020000  # PROC_THREAD_ATTRIBUTE_PARENT_PROCESS
 _EXTENDED_STARTUPINFO_PRESENT, _CREATE_UNICODE_ENVIRONMENT, _CREATE_NO_WINDOW = 0x00080000, 0x00000400, 0x08000000
@@ -1279,6 +1392,7 @@ class _Win32:
         self.kernel32 = kernel = ctypes.WinDLL("kernel32", use_last_error=True)
         self.user32 = user = ctypes.WinDLL("user32", use_last_error=True)
         self.last_error = ctypes.get_last_error
+        user.AllowSetForegroundWindow.argtypes = [w.DWORD]
         user.GetShellWindow.restype = w.HWND
         user.GetShellWindow.argtypes = []
         user.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
@@ -1292,6 +1406,9 @@ class _Win32:
         kernel.DeleteProcThreadAttributeList.argtypes = [ctypes.c_void_p]
         kernel.CreateProcessW.argtypes = [w.LPCWSTR, w.LPWSTR, ctypes.c_void_p, ctypes.c_void_p, w.BOOL, w.DWORD,
                                           ctypes.c_void_p, w.LPCWSTR, ctypes.c_void_p, ctypes.c_void_p]
+        kernel.ResumeThread.argtypes = [w.HANDLE]
+        kernel.ResumeThread.restype = w.DWORD
+        kernel.TerminateProcess.argtypes = [w.HANDLE, w.UINT]
         kernel.WaitForSingleObject.restype = w.DWORD
         kernel.WaitForSingleObject.argtypes = [w.HANDLE, w.DWORD]
         kernel.GetExitCodeProcess.argtypes = [w.HANDLE, ctypes.POINTER(w.DWORD)]
@@ -1343,7 +1460,8 @@ def _spawn_under_shell(argv, cwd, api):
             info.StartupInfo.cb = ctypes.sizeof(info)
             info.lpAttributeList = ctypes.addressof(attributes)
             process = ProcessInformation()
-            flags = _EXTENDED_STARTUPINFO_PRESENT | _CREATE_UNICODE_ENVIRONMENT | _CREATE_NO_WINDOW
+            # CREATE_SUSPENDED: even a fast relay must wait for the foreground grant.
+            flags = _EXTENDED_STARTUPINFO_PRESENT | _CREATE_UNICODE_ENVIRONMENT | _CREATE_NO_WINDOW | 0x4
             line = ctypes.create_unicode_buffer(subprocess.list2cmdline([str(part) for part in argv]))
             if not api.kernel32.CreateProcessW(str(argv[0]), line, None, None, False, flags, None, str(cwd),
                                                ctypes.byref(info), ctypes.byref(process)):
@@ -1355,8 +1473,18 @@ def _spawn_under_shell(argv, cwd, api):
             api.kernel32.DeleteProcThreadAttributeList(attributes)
     finally:
         api.kernel32.CloseHandle(shell)
-    api.kernel32.CloseHandle(process.hThread)
-    return process.hProcess
+    # Ask for foreground permission for this relay alone. Windows can decline (e.g. the
+    # user switched windows). SW_RESTORE requests activation even for a minimised app.
+    try:
+        api.user32.AllowSetForegroundWindow(process.dwProcessId)
+        if api.kernel32.ResumeThread(process.hThread) == 0xFFFFFFFF:
+            error = _win_error(api.last_error())
+            api.kernel32.TerminateProcess(process.hProcess, 1)
+            api.kernel32.CloseHandle(process.hProcess)
+            raise error
+        return process.hProcess
+    finally:
+        api.kernel32.CloseHandle(process.hThread)
 
 
 def launch_outside(target, *, wait=30.0, api=None):
@@ -1376,7 +1504,7 @@ def launch_outside(target, *, wait=30.0, api=None):
     except ShellUnavailable as error:
         import logging
         logging.getLogger(__name__).warning("No shell to open this outside Fire, so it closes with Fire: %s", error)
-        os.startfile(str(target))
+        os.startfile(str(target), show_cmd=9)
         return
     try:
         waited = api.kernel32.WaitForSingleObject(process, int(wait * 1000))
@@ -1486,7 +1614,7 @@ async def pick_folder(start, prompt, timeout):
     return out.strip() or None
 
 
-async def open_terminal(argv, *, env, cwd, exports, run):
+async def open_terminal(argv, *, env, cwd, exports, run, token=None):
     """Open the system's terminal running ``argv`` in ``cwd``, for the user to answer. Windows: a new console. The Mac:
     Terminal with a script that exports ``exports`` again (Terminal starts a login shell), runs ``argv`` and removes
     itself; ``run(*command)`` runs ``open`` and answers (code, out, err). Linux: the first desktop terminal found, outside
@@ -1494,7 +1622,7 @@ async def open_terminal(argv, *, env, cwd, exports, run):
     refuse_opening("a terminal")
     import tempfile
     if sys.platform == "win32":
-        subprocess.Popen(argv, env=env, cwd=cwd, creationflags=subprocess.CREATE_NEW_CONSOLE)
+        await open_in_front(*argv, kind="terminal", env=env, cwd=cwd)
         return
     if sys.platform == "darwin":
         folder = Path(tempfile.mkdtemp(prefix="fire-vendor-"))
@@ -1506,7 +1634,7 @@ async def open_terminal(argv, *, env, cwd, exports, run):
         script.write_text(f"#!/bin/sh\ntrap {shlex.quote(cleanup)} EXIT\n{settings}\n"
                           f"cd {shlex.quote(str(cwd))}\n{shlex.join(argv)}\n")
         try:
-            code, _, _ = await run("/usr/bin/open", "-a", "Terminal", str(script))
+            code = await open_in_front(str(script), kind="terminal", run=run)
             if code:
                 raise OSError("The terminal didn’t open")
         except BaseException:
@@ -1517,7 +1645,7 @@ async def open_terminal(argv, *, env, cwd, exports, run):
                  "konsole": ("-e",)}
     for name, flags in terminals.items():
         if terminal := shutil.which(name, path=env.get("PATH")):
-            await open_outside(terminal, *flags, *argv, wait=0, env=env, cwd=cwd)
+            await open_in_front(terminal, *flags, *argv, kind="terminal", env=env, cwd=cwd, token=token)
             return
     raise OSError("No terminal app found")
 

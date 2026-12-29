@@ -199,12 +199,6 @@ PERMISSION_LABELS = ["Ask before every command", "Ask permissions", "Accept edit
 MANAGED_SETTINGS = claude_managed_folder() / "managed-settings.json"
 
 
-async def _run_opener(*argv: str) -> int:
-    """The system's opener for the Claude app, waited for (15 s): its exit status."""
-    proc = await asyncio.create_subprocess_exec(*argv, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
-    return await asyncio.wait_for(proc.wait(), 15)
-
-
 def users_permission_default(folder: Path) -> str:
     """The user's own permission default for a chat in ``folder``: ``permissions.defaultMode`` from Claude Code's
     settings, as Claude Code resolves it; "default" when none is set, or when it names a mode this bridge doesn't
@@ -2718,15 +2712,11 @@ class ClaudeCodeHome:
                                 "app's window: it is here in Fire."}
         if not desktop_platform.opening_allowed():  # a scratch world or a test never opens the real Claude app
             raise extension_error(NOT_FOUND, "Opening an app is unavailable in this Fire session.", "saint-elmo/unavailable")
-        # The Mac opens Claude by its bundle id, Windows by its link; on Linux the opener starts outside the bridge's
-        # process group, so the app outlives Fire's quit, update and restart (desktop_platform.open_outside).
-        opened = desktop_platform.for_system(mac=lambda: _run_opener("/usr/bin/open", "-b", "com.anthropic.claudefordesktop"),
-                                             windows=lambda: _run_opener("explorer.exe", "claude://"),
-                                             linux=lambda: desktop_platform.open_outside("xdg-open", "claude://"))
-        if await opened() != 0:
-            raise extension_error(NOT_FOUND, desktop_platform.for_system(
-                mac="The Claude app didn’t open", windows="The Claude app didn’t open",
-                linux="The Claude app didn’t open"), "saint-elmo/unavailable")
+        try:
+            await desktop_platform.open_link("claude://", bundle="com.anthropic.claudefordesktop",
+                                             token=params.get("activationToken"))
+        except OSError:
+            raise extension_error(NOT_FOUND, "The Claude app didn’t open", "saint-elmo/unavailable") from None
         hints = {"settings": "See Claude › Settings",
                  "sign-in": "Sign in there",
                  "add-project": "Start a Code chat there"}

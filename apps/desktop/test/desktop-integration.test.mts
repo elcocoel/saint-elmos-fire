@@ -170,3 +170,15 @@ test('Linux\'s main window asks the shell which window it is, and any other page
   assert.equal(run('https://example.com', answer), null);
   assert.equal(run('null', null), null, 'the empty page under the splash');
 });
+
+test('The page cannot grant activation or pass a file or an app scheme to the shell', () => {
+  for (const platform of ['win32', 'linux']) {
+    assert.deepEqual(runShell(platform).seen.refused, ['foreground','openExternal','openExternal','openExternal']);
+  }
+});
+
+test('All native shell opens use the foreground handoff', () => {
+  const script = fs.readFileSync(path.join(shell, 'main.cjs'), 'utf8');
+  const rest = script.replace(/async function openInFront\([\s\S]*?\n\}/, '');
+  assert.doesNotMatch(rest, /shell\.(?:openExternal|openPath|showItemInFolder)\s*\(/);
+});

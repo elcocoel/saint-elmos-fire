@@ -34,6 +34,9 @@ and tool calls. Text deltas are forwarded immediately and retain native item bou
 project/list supplies project names and roots, including empty projects. A folder identifies a workspace.
 Thread project IDs and project roots select its project; unassigned folders remain folder-named projects.
 thread/list supplies all locally available source kinds and archive states. Catalogue refresh: five seconds.
+Codex reads that list by walking its files, which takes longer than linear with a long history (codex-cli 0.179.0: 7 s
+for three helpers among 9,000 chats on a fast Mac). `useStateDbOnly` reads the same rows from its table of threads: the
+helpers are asked for that way, and every list once a walk has taken ten seconds.
 Existing transcripts are read-only from native paths; both modern item_completed and older user_message /
 agent_message events are supported. Their plain formats are unstable. They reveal completed persisted
 items, not every live token or runtime approval inside the desktop's private server. Selected file-backed

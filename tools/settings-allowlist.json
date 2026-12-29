@@ -66,10 +66,8 @@
     { "file": "packages/side-pane/src/bot-page/settings/BotSettingsView.tsx", "rule": "own-control", "line": "type=\"button\" role=\"radio\"",
       "reason": "as above: one of them" },
 
-    { "file": "packages/fire-floor/src/appearance/SupportSettings.tsx", "rule": "own-control", "line": "<input hidden ref={fileInput} type=\"file\"",
-      "reason": "the browser's file chooser, never drawn: a standard button opens it" },
     { "file": "packages/fire-floor/src/appearance/TerminalAppearanceSettings.tsx", "rule": "own-control", "line": "<input hidden type=\"file\"",
-      "reason": "as above" },
+      "reason": "the browser's file chooser, never drawn: a standard button opens it" },
     { "file": "packages/fire-floor/src/notifications/NotificationSettings.tsx", "rule": "own-control", "line": "<input ref={file} type=\"file\"",
       "reason": "as above" },
     { "file": "packages/side-pane/src/SettingsFieldRow.tsx", "rule": "own-control", "line": "<input hidden",

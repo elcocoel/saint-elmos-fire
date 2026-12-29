@@ -11,7 +11,7 @@ from fastapi import Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from fire_engine.boxes.said import why
-from fire_engine import preview_mode, preview_settings
+from fire_engine import desktop_platform, preview_mode, preview_settings
 from fire_engine.app_catalogue import APPS, CATALOGS, says
 from fire_engine.homes import said
 from fire_engine.homes.chat import asks_page, chat_settings_view, page_of
@@ -499,8 +499,10 @@ async def home_command(app, entry, target, arguments):
     if attached is None:
         return 503, {"error": "This home is not connected to Fire."}
     method, operation = entry["homeMethod"].split(" ", 1)
+    activation = await desktop_platform.activation_for_bridge(attached) if operation == "launch" else {}
     try:
         answer = await attached.link.client.request(method, {
+            **activation,
             "operation": operation, "target": target["id"] if target else None, "arguments": arguments,
         }, timeout_s=entry["timeoutSeconds"])
     except HomeRpcError as exc:

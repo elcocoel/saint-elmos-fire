@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from conftest import THROWAWAY, run
+from fire_engine.stacks.base import NOT_HEARD
 from test_pipeline import Harness, _approval_page
 
 KEY = "voice-input:gap"
@@ -84,7 +85,7 @@ def test_nothing_heard_at_all_is_said(manual):
             return h
 
     h = run(scenario())
-    assert [(f["text"], f["reason"]) for f in box(h)] == [("", "That wasn't heard.")]
+    assert [(f["text"], f["reason"]) for f in box(h)] == [("", NOT_HEARD)]
     assert h.chat.sent == []
 
 

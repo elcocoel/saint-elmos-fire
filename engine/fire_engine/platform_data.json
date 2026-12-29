@@ -14,6 +14,12 @@
    "desktop": true
   }
  },
+ "activation": {
+  "mac-arm64": {"method": "open"},
+  "win-x64": {"method": "AllowSetForegroundWindow"},
+  "linux-x64": {"method": "XDG_ACTIVATION_TOKEN"},
+  "linux-arm64": {"method": "XDG_ACTIVATION_TOKEN"}
+ },
  "reasons": {
   "runs-on-asr-latest": {
    "kind": "internal",

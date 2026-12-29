@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check } from '@phosphor-icons/react';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
-import { actionLabel, type AppDownload } from '@elmo/orca-client/homes';
+import { actionButton, APP_STEPS, type AppDownload } from '@elmo/orca-client/homes';
 import { FirstRunPanel } from './FirstRunPanel';
 import { ScrollArea } from '@elmo/ui/ScrollArea';
 import { takesLine } from '@elmo/ui/size';
@@ -37,22 +37,14 @@ export const PLAIN_COPY = {
   copy: 'Copy',
   copied: 'Copied',
   notCopied: 'Couldn’t copy. Select it instead',
-  connect: 'Connect',
   connecting: 'Connecting',
-  get: 'Get',
   /** How the engine's reason begins for an app that is here and lacks something (connection_setup.py, NEEDS_TOOL and NEEDS). */
   needs: 'Needs ',
-  again: 'Try again',
+  again: APP_STEPS.retry,
   timedOut: (name: string) => `${name} hasn’t connected. Ask your AI why`,
   timedOutShort: 'Hasn’t connected. Ask your AI why',
   unanswered: 'Fire didn’t answer',
   unansweredShort: 'Fire didn’t answer',
-  /** A step on its app's own tile: the app is named there, so its button is short (the whole name is its label). */
-  steps: {
-    'sign-in': 'Sign in', install: 'Get', update: 'Update', reconnect: 'Reconnect', access: 'View access', quota: 'View access',
-    'finish-hermes': 'Finish setup', 'enable-hermes-acp': 'Enable', 'repair-hermes': 'Repair',
-    'open-code': 'Open Code', 'open-claude': 'Open Claude', 'open-orca': 'Open Orca',
-  } as Readonly<Record<string, string>>,
 } as const;
 
 const COPIED_MS = 2_000;
@@ -65,8 +57,8 @@ export function plainRow(app: AppRow, pressed: boolean): {
   line?: string; failed?: boolean; state?: 'connecting' | 'connected'; button?: { label: string; full?: string; does: 'press' | 'act' };
 } {
   if (app.connected) return { state: 'connected', ...(app.reason ? { line: app.reason } : {}) };
-  const full = app.action ? actionLabel(app.action, app.name, app.step) : undefined;
-  const step = full ? { label: app.step ?? PLAIN_COPY.steps[app.action!] ?? full, full, does: 'act' as const } : undefined;
+  const button = actionButton(app.action, app.name, app.step);
+  const step = button ? { ...button, does: 'act' as const } : undefined;
   if (app.error) return { line: app.error, failed: true, button: step ?? { label: PLAIN_COPY.again, does: 'press' } };
   // A failure says what went wrong, whatever its button does about it; one that stopped brings what it said (`details`).
   if (step && (FAILED.has(app.action!) || (app.details && app.reason))) return { ...(app.reason ? { line: app.reason, failed: true } : {}), button: step };
@@ -75,7 +67,7 @@ export function plainRow(app: AppRow, pressed: boolean): {
   if (step) return { line: app.action!.includes('hermes') ? undefined : app.reason, button: step };
   if (app.action) return pressed && app.action === 'joining' ? { state: 'connecting' } : { line: app.reason };
   if (pressed || app.words === PLAIN_COPY.connecting) return { state: 'connecting' };
-  if (app.offered) return { button: { label: PLAIN_COPY.connect, does: 'press' } };
+  if (app.offered) return { button: { label: APP_STEPS.connect, does: 'press' } };
   return { line: app.words, ...(app.words && app.details ? { failed: true } : {}), button: { label: PLAIN_COPY.again, does: 'press' } };
 }
 
@@ -184,11 +176,11 @@ export function PlainSetup({ apps, downloads, getting, errors, failures = {}, pr
   const found = apps.filter((app) => app.action !== 'install').sort((a, b) => standing(a) - standing(b));
   const install = apps.filter((app) => app.action === 'install');
   const toInstall = (app: AppRow) => <AppTile key={app.id} id={app.id} agent={app.agent} name={app.name} line={app.error || needsLine(app)} failed={!!app.error}>
-    <AppButton name={app.name} label={PLAIN_COPY.get} onPress={() => onAction(app.id)} /></AppTile>;
+    <AppButton name={app.name} label={APP_STEPS.install} onPress={() => onAction(app.id)} /></AppTile>;
   const onMachine = (app: AppRow) => {
     const row = plainRow(app, pressed.has(app.id));
     return <AppTile key={app.id} id={app.id} agent={app.agent} name={app.name} line={row.line} short={row.line && app.short?.[row.line]} failed={row.failed} works={row.state === 'connected'} details={app.details}
-      also={row.failed && app.with && row.button?.label === PLAIN_COPY.get ? takesLine(app) : undefined}>
+      also={row.failed && app.with && row.button?.label === APP_STEPS.install ? takesLine(app) : undefined}>
       {row.state && <span className="fr-state" data-state={row.state === 'connected' ? 'connected' : 'busy'} role="status">
         {row.state === 'connected' && <Check aria-hidden="true" />}{row.state === 'connected' ? COPY.connected : PLAIN_COPY.connecting}</span>}
       {row.button && <AppButton name={app.name} label={row.button.label} full={row.button.full}
@@ -197,7 +189,7 @@ export function PlainSetup({ apps, downloads, getting, errors, failures = {}, pr
   };
   const toGet = (app: AppDownload) => <AppTile key={app.id} id={app.id} agent={app.agent} name={app.name}
     line={errors[app.id] || takesLine(app)} short={failures[app.id]?.errorShort} failed={!!errors[app.id]} details={failures[app.id]?.errorDetails}>
-    <AppButton name={app.name} label={PLAIN_COPY.get} disabled={getting.has(app.id)} onPress={() => onGet(app.id)} /></AppTile>;
+    <AppButton name={app.name} label={APP_STEPS.install} disabled={getting.has(app.id)} onPress={() => onGet(app.id)} /></AppTile>;
   // Those on this machine first, by where they stand; then those to get.
   const tiles = useOpeningOrder([
     ...found.map((app) => ({ id: app.id, tile: onMachine(app) })), ...install.filter(lacks).map((app) => ({ id: app.id, tile: toInstall(app) })),

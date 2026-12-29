@@ -40,7 +40,7 @@ import numpy as np
 
 from fire_engine.boxes.said import why
 from fire_engine.stacks.base import NOT_HEARD, SOUND_LOST
-from fire_engine import talk_over
+from fire_engine import speech_numbers, talk_over
 from fire_engine.lane import ChatLane
 from fire_engine.orca_chat import SendReceipt
 from fire_engine.resources import run_locked
@@ -298,6 +298,11 @@ class MiniVoicePipeline:
         self._dispatch_manual = dictation_only  # dictation: finals go to the composer, no turn
         self._dispatch_on_flush = False    # push-to-talk: only `flush` dispatches
         self._transcription_queue: asyncio.Queue = asyncio.Queue(maxsize=MAX_TRANSCRIPTION_QUEUE_SIZE)
+        # For speech_numbers.py: when each queued segment was cut, the last one heard, and the one whose answer is awaited
+        # (with its chat and the playback generation before it).
+        self._cut_at: dict[int, float] = {}
+        self._last_heard: speech_numbers.Heard | None = None
+        self._unanswered: tuple[speech_numbers.Heard, str | None, int] | None = None
         self._accumulated_text = ""
         self._voice_input_key: str | None = None
         self._is_accumulating = False
@@ -608,6 +613,11 @@ class MiniVoicePipeline:
         self._heard_at = time.monotonic()  # the floor: the detector's state is fresh
         for chunk in split_audio_into_chunks(audio, CHUNK_SIZE):
             events = self.detector.process_chunk(chunk)
+            if PipelineEvent.SPEECH_END in events:
+                # The detection went back to quiet with this chunk: the next sentence is heard fresh. What it remembered
+                # of a long one kept it from a short first word seconds later. Here and not once the words are sent, when
+                # the user may be speaking again. The lead-in stays: the next word may already have begun in it.
+                self.detector.vad.reset()
             self._voice_id.watch(held=self._dispatch_on_flush)
             if events:
                 await self._handle_events(events)
@@ -663,6 +673,7 @@ class MiniVoicePipeline:
         self.detector.segment_count += 1
         try:
             self._transcription_queue.put_nowait((self.detector.segment_count, segment, self._voice_input_key))
+            self._cut_at[self.detector.segment_count] = time.monotonic()
         except asyncio.QueueFull:
             logger.warning("Transcription queue full")
             self._part_unheard = True
@@ -677,6 +688,7 @@ class MiniVoicePipeline:
     async def _transcription_worker(self) -> None:
         while True:
             segment_id, audio, input_key = await self._transcription_queue.get()
+            cut_at = self._cut_at.pop(segment_id, None)
             self._settling += 1
             try:
                 stt_start = time.monotonic()
@@ -691,6 +703,9 @@ class MiniVoicePipeline:
                 if input_key != self._voice_input_key:
                     continue
                 stt_latency = time.monotonic() - stt_start
+                cut_at = stt_start if cut_at is None else cut_at
+                self._last_heard = speech_numbers.note_heard(speech_numbers.Heard(
+                    len(audio) / SAMPLE_RATE, stt_start - cut_at, stt_latency, cut_at), self.stack_id)
                 await self._send_json({"event": "metrics", "metrics": {"stt": {"latency": stt_latency}}})
                 # The settled pass replaces the tail its segment's live passes drew (no live pass ran since the cut).
                 had_tail, self._live_tail = bool(self._live_tail), ""
@@ -1072,6 +1087,8 @@ class MiniVoicePipeline:
             if missing := self._file_missing():
                 await self._leave_in_message_box(input_key, text, missing)
                 return
+            if self._last_heard is not None:
+                self._unanswered = (self._last_heard, self._conversation_id, self._tts_generation)
             receipt = await self._submit(text, "voice", queue=queues, attachments=staged or None)
             if receipt.ok and staged:
                 await self._attachments_consumed(staged, input_key)
@@ -1180,6 +1197,7 @@ class MiniVoicePipeline:
             if steer_notice is not None:
                 await self._send_json({"event": "hermes", "data": steer_notice})
                 return {"ok": bool(steer_notice.get("delivered")), "notice": steer_notice}
+        self._unanswered = None  # what is spoken next answers this
         logger.info("[voice] typed turn: %s%s", text, f" (+{len(attachments)} attachments)" if attachments else "")
         receipt = await self._submit(text, "typed", queue=queues, attachments=attachments)
         if not receipt.ok:
@@ -1345,6 +1363,11 @@ class MiniVoicePipeline:
             cancelled=lambda: self._muted(generation) or _tts_cancelled(self, generation) or _transport_detached(self),
             **voice,
         )
+        if sent and self._unanswered is not None:
+            asked, chat, before = self._unanswered
+            if generation > before and chat == self._conversation_id:
+                self._unanswered = None
+                asked.answered(time.monotonic())
         if not sent and identity:
             self._log_withheld(generation, identity)
         return sent

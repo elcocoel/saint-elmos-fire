@@ -1,11 +1,29 @@
 #!/bin/bash
 set -eu
 payload="${1:?compiled payload}" target="${2:?target}" native="${3:?native runtime folder}"
-case "$target" in win-x64) exe=libparakeet.dll ;; linux-x64|linux-arm64) exe=libparakeet.so ;; *) exit 2 ;; esac
-test -s "$native/$exe"
+case "$target" in
+    win-x64) libs=(libparakeet.dll libparakeet-avx2.dll) ;;
+    linux-x64) libs=(libparakeet.so libparakeet-avx2.so) ;;
+    linux-arm64) libs=(libparakeet.so libparakeet-dotprod.so) ;;
+    *) exit 2 ;;
+esac
+# The commit names the bytes: a library left over from an older release, or built from something else, stops here.
+python3 -I - "$(dirname "$0")/parakeet-pins.json" "$target" "$native" "${libs[@]}" <<'PY'
+import hashlib, json, sys
+from pathlib import Path
+pins, target, native, *libs = sys.argv[1:]
+want = json.loads(Path(pins).read_text())[target]
+if sorted(want) != sorted(libs):
+    sys.exit(f"parakeet-pins.json names {sorted(want)} for {target}, not {sorted(libs)}")
+for name in libs:
+    file = Path(native, name)
+    if not file.is_file() or hashlib.sha256(file.read_bytes()).hexdigest() != want[name]:
+        sys.exit(f"{file} is not the {name} parakeet-pins.json names for {target}")
+PY
 dest="$payload/engine/native"
 mkdir -p "$dest"
-cp "$native/$exe" "$native/PARAKEET-LICENSE" "$native/GGML-LICENSE" "$dest/"
+for lib in "${libs[@]}"; do cp "$native/$lib" "$dest/"; done
+cp "$native/PARAKEET-LICENSE" "$native/GGML-LICENSE" "$dest/"
 python3 "$(dirname "$0")/fetch-native.py" "$target" "$dest"
 if [[ "$target" == win-x64 ]]; then
     # Microsoft's C++ runtime, app-local: every Fire venv adds this folder (fire_engine/desktop_vcrt.py).

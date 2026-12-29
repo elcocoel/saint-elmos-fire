@@ -112,6 +112,11 @@ const end = Date.now() + 10000;
   if (webContents) {
     const ask = message => heard['fire:command']({sender: webContents, senderFrame: webContents.mainFrame}, {type: 'update.status', ...message});
     await new Promise(done => setTimeout(done, 200));  // what the first window's opening reads and writes
+    seen.refused = [];
+    for (const message of [{type:'foreground',engine:1}, {type:'openExternal',url:'file:///tmp/x'},
+        {type:'openExternal',url:'fire-activation:' + 'a'.repeat(32)}, {type:'openExternal',url:'vendor://settings'}]) {
+      try { await ask(message); } catch { seen.refused.push(message.type); }
+    }
     seen.failed = [await ask(), await ask(), await ask({seen: true}), await ask()].map(status => status.failed ?? null);
   }
   delete seen.page; delete seen.windowsNow;

@@ -1,0 +1,70 @@
+Threads that wait for each other at a barrier spin for 50 microseconds, then sleep until the last one arrives. ggml's own
+barrier spins for as long as it takes: with one busy program beside its four threads on four processors, a two-second
+sentence took 20 s in place of 0.2 (Linux, 28 Dec 2026). Applied by build-parakeet.sh to ggml e705c5fe, for every target.
+
+--- a/src/ggml-cpu/ggml-cpu.c
++++ b/src/ggml-cpu/ggml-cpu.c
+@@ -479,6 +479,7 @@
+     atomic_int n_graph;       // updated when there is work to be done (i.e each graph) holds graph and active thread counts.
+     atomic_int GGML_CACHE_ALIGN n_barrier;
+     atomic_int GGML_CACHE_ALIGN n_barrier_passed;
++    atomic_int GGML_CACHE_ALIGN n_barrier_asleep; // threads that wait at the barrier on the cond.var
+     atomic_int GGML_CACHE_ALIGN current_chunk; // currently processing chunk during Mat_Mul, shared between all the threads.
+ 
+     // these are atomic as an annotation for thread-sanitizer
+@@ -562,6 +563,11 @@
+ };
+ 
+ static struct ggml_state g_state = {0};
++
++// How long a thread spins at a barrier before it sleeps. The threads it waits for are normally there within microseconds.
++// Where they are not, another program has the processor one of them needs, and a thread that goes on spinning keeps the
++// next one from it: one busy program beside four threads on four processors made a graph a hundred times slower.
++#define GGML_BARRIER_SPIN_US 50
+ 
+ void ggml_barrier(struct ggml_threadpool * tp) {
+     int n_threads = atomic_load_explicit(&tp->n_graph, memory_order_relaxed) & GGML_THREADPOOL_N_THREADS_MASK;
+@@ -583,12 +589,34 @@
+ 
+         // exit barrier (full seq-cst fence)
+         atomic_fetch_add_explicit(&tp->n_barrier_passed, 1, memory_order_seq_cst);
++        if (atomic_load_explicit(&tp->n_barrier_asleep, memory_order_seq_cst) > 0) {
++            ggml_mutex_lock(&tp->mutex);
++            ggml_cond_broadcast(&tp->cond);
++            ggml_mutex_unlock(&tp->mutex);
++        }
+         return;
+     }
+ 
+     // wait for other threads
+-    while (atomic_load_explicit(&tp->n_barrier_passed, memory_order_relaxed) == n_passed) {
++    int64_t t_sleep = 0;
++    for (int i = 1; atomic_load_explicit(&tp->n_barrier_passed, memory_order_relaxed) == n_passed; i++) {
+         ggml_thread_cpu_relax();
++        if (i % 64 != 0) {
++            continue;
++        }
++        const int64_t t_now = ggml_time_us();
++        if (t_sleep == 0) {
++            t_sleep = t_now + GGML_BARRIER_SPIN_US;
++        } else if (t_now >= t_sleep) {
++            ggml_mutex_lock_shared(&tp->mutex);
++            atomic_fetch_add_explicit(&tp->n_barrier_asleep, 1, memory_order_seq_cst);
++            while (atomic_load_explicit(&tp->n_barrier_passed, memory_order_seq_cst) == n_passed) {
++                ggml_cond_wait(&tp->cond, &tp->mutex);
++            }
++            atomic_fetch_sub_explicit(&tp->n_barrier_asleep, 1, memory_order_seq_cst);
++            ggml_mutex_unlock_shared(&tp->mutex);
++            break;
++        }
+     }
+ 
+     // exit barrier (full seq-cst fence)
+@@ -3236,6 +3264,7 @@
+         threadpool->n_graph          = 0;
+         threadpool->n_barrier        = 0;
+         threadpool->n_barrier_passed = 0;
++        threadpool->n_barrier_asleep = 0;
+         threadpool->current_chunk    = 0;
+         threadpool->stop             = false;
+         threadpool->pause            = tpp->paused;

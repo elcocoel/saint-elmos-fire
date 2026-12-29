@@ -12,7 +12,6 @@ from fastapi import FastAPI, HTTPException, Request
 
 from fire_engine import desktop_platform
 from fire_engine.desktop_platform import command_arguments
-from fire_engine.worker_process import group_options
 from saint_elmo_kit.registry import write_private_text
 
 ROUTE = "/api/settings/open-in"
@@ -89,14 +88,7 @@ class Preferences:
 
 
 async def launch_command(args: list[str]) -> None:
-    from fire_engine.desktop_platform import refuse_opening
-    refuse_opening("an app")  # a scratch world or a test opens nothing on the screen (FIRE_NO_OPEN)
-    proc = await asyncio.create_subprocess_exec(*args, **group_options(session=True), stdin=asyncio.subprocess.DEVNULL,
-                                               stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
-    try:
-        result = await asyncio.wait_for(proc.wait(), 0.5)
-    except asyncio.TimeoutError:
-        return  # Long-lived GUI processes keep running outside the request.
+    result = await desktop_platform.open_in_front(*args, kind="command", timeout=0.5)
     if result != 0:
         raise OSError("The command failed")
 

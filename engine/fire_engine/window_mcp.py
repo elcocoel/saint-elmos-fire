@@ -60,6 +60,10 @@ TOOLS = ("chats_panes_view", "chats_panes_act")
 #: app connected directly serves Fire only the files of its chats' folders, so one in the temporary folder stays a name.
 PICTURES = ("Fire never loads a picture from the web: to show one, save it in your project folder on this computer first "
             "and show that file.")
+#: What an agent does when Fire itself is the trouble: the facts, then help, then the report only its user can send.
+HELP = ("When they say something in Fire is slow, broken or missing, run help.facts with chats_panes_act (this computer, Fire, "
+        "speech, apps, last errors), try to help, and if that isn't enough offer the report: help.report(happened) opens it "
+        "with what happened filled in. They change it, read it and press Send; you can't send it.")
 INSTRUCTIONS = (
     "You are running inside Fire, the app your user sees this chat in. Fire's window is yours to operate when they "
     "ask: open or show a chat, put a chat beside you (panes.split), hide or bring back chats, rename one, start new "
@@ -67,7 +71,7 @@ INSTRUCTIONS = (
     "chats_panes_act tool for it (chats_panes_view lists what the window offers now); never tell your user you can't change Fire's "
     "window. Act only on what they asked, then tell them the answer's result.said in one short sentence, and that "
     "they can say \"undo\". When ok is false, tell them what didn't happen (code surface_unavailable: no Fire window "
-    "is open). " + PICTURES
+    "is open). " + PICTURES + " " + HELP
 )
 #: Where the rest is written: the guide's folder the engine installs in the app's data folder at start (readable
 #: without the token), else served at Fire's address (fire_engine/homes/connect.py). {where} is one or the other.
@@ -279,7 +283,7 @@ def tools(*, use_window: bool = True) -> list[dict]:
         listing = ("No Fire window answered just now; call chats_panes_view for the actions once one is open. They include "
                    "chats.open(chat), panes.split(chat, pane?, side?), chats.hide(chats), chats.show(chats), "
                    "chats.showOnly(keep), appearance.setMode(mode), appearance.setTheme(theme), layout.switch(name), "
-                   "voice.pickVoice(voice, scope?), controls.inspect(), controls.activate(handle), undo(), view.read().")
+                   "voice.pickVoice(voice, scope?), controls.inspect(), controls.activate(handle), undo(), view.read(), help.report(happened?).")
     listing += _families(everything)
     # The door's brief goes before the list: an app may cut a long description, and the list is in chats_panes_view too.
     if use_window and (words := brief(found)):
@@ -298,7 +302,7 @@ def tools(*, use_window: bool = True) -> list[dict]:
          "description": "Operate Fire's window when your user asks (open a chat, put one beside this chat, hide, "
                         "switch to dark, pick a voice, press a control, undo). Chats are named by title (or a part "
                         "that names one) or id; panes are numbered from 1 (left or top). Answers {ok, code, message, "
-                        "result}: tell your user result.said. " + PICTURES + " " + (_self() if use_window else "") + listing,
+                        "result}: tell your user result.said. " + PICTURES + " " + HELP + " " + (_self() if use_window else "") + listing,
          "inputSchema": {"type": "object", "properties": {
              "action": {"type": "string", "description": "The action's name, e.g. panes.split."},
              "arguments": {"type": "object", "description": "The action's arguments (its schema from chats_panes_view)."},

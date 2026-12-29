@@ -18,6 +18,7 @@ import logging
 import time
 
 from fire_engine import voice_engines
+from fire_engine.speech_numbers import note_spoken
 from fire_engine.stacks.base import NOT_SPOKEN
 
 logger = logging.getLogger(__name__)
@@ -74,6 +75,7 @@ class VoicedSession:
                 await self._send_json({"event": "pipeline_fault", "stage": "tts", "detail": NOT_SPOKEN, "recoverable": True})
                 logger.warning("voice pipeline_fault stage=tts detail=%s", detail)
                 return False
+            note_spoken(tts_latency)
             await self._send_json({"event": "metrics", "metrics": {"tts": {"latency": tts_latency}}})
             if cancelled():
                 logger.info("voice speech withheld generation=%d reason=cancelled", generation)

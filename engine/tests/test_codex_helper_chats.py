@@ -163,6 +163,36 @@ def test_the_users_chats_wait_for_no_batch_of_helpers(root):  # noqa: F811
     asyncio.run(asyncio.wait_for(run(), 60))
 
 
+@pytest.mark.parametrize("trouble, walks", [("FAKE_CODEX_LONG_WALK", 1), ("FAKE_CODEX_NO_TABLE", None)])
+def test_a_history_too_long_to_walk_is_read_from_codex_s_table(root, trouble, walks):  # noqa: F811
+    """Codex walks every file it has for each hundred threads it looks at: a long history took longer than the list waits, over
+    and over. And where its table can't be read, the files say it as before."""
+    threads, log = Threads(root), root / "codex.log"
+    threads.begin("Plan the tour")
+    threads.begin("Run the tests", at=1, source=SPAWN, said={"source": spawned(str(uuid.UUID(int=1)), "subagent"), "thread_source": "subagent"})
+    library = Library(root, shipped=_shipped("codex", _program(root, "codex", "fake_codex.py")))
+    assert library.connect("codex")[0] == 200
+    _with_env(root, "codex", HOME=str(root), FAKE_CODEX_THREADS=str(threads.file), FAKE_LOG=str(log), **{trouble: "1"})
+    homes = Homes(root, root / "engine-state", tick_s=0.05)
+
+    def asked():
+        lists = [m["params"] for m in map(json.loads, log.read_text().splitlines()) if m.get("method") == "thread/list"]
+        return [p for p in lists if not p.get("useStateDbOnly") and "subAgent" not in p["sourceKinds"] and not p["archived"]]
+
+    async def run():
+        await homes.start()
+        try:
+            await _until(lambda: set(_titles(homes)) == {"Plan the tour", "Plan the tour > Run the tests"}, 18, "every row, within the time the list waits")
+            threads.begin("A new chat", at=2)
+            await _until(lambda: "A new chat" in _titles(homes), 8, "the next reading, which waits for no walk")
+            if walks:
+                assert len(asked()) == walks, "a walk that took too long is never asked for again"
+        finally:
+            await homes.close()
+
+    asyncio.run(asyncio.wait_for(run(), 60))
+
+
 def test_a_helper_leaves_the_rows_with_its_chat():
     def left(*rows):
         tree = {"projects": [{"workspaces": [{"chats": [{"sessionId": key, **({"under": under} if under else {})} for key, under in rows]}]}]}

@@ -14,7 +14,7 @@ import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { useAskAgain } from '@elmo/orca-client/ask-again';
 import { workspaceAgentChoices } from '@elmo/orca-client/chat-lifecycle-api';
 import { useCompanionValue } from '@elmo/orca-client/companion-projection';
-import { actionLabel, actOnHome, ORCA_HOME, useHomes, usePickedHome } from '@elmo/orca-client/homes';
+import { actionButton, actOnHome, ORCA_HOME, useHomes, usePickedHome } from '@elmo/orca-client/homes';
 import { homeOfId } from '@elmo/orca-client/offers';
 import type { OrcaTree, TreeStart } from '@elmo/orca-client/orca-tree';
 import { reasonForPeople } from '@elmo/orca-client/request-error';
@@ -122,7 +122,7 @@ export function Welcome({ workspace }: { workspace?: string | null }) {
 
   if (!loaded) return null;
   if (!home) return <p className="font-body text-sm text-[var(--text-secondary)]">Choose a chat</p>;
-  const step = !ready && home.action ? actionLabel(home.action, home.name, home.step) : undefined;
+  const step = !ready ? actionButton(home.action, home.name, home.step) : undefined;
   const addFolder = () => lifecycle?.startIn({ worktreeId: '', name: '', path: null, app });
   const said = ready ? trouble?.reason : home.reason || (home.state === 'starting' ? 'Connecting…' : undefined);
   // The headline, and the one sentence under it: a reason has the ask's place.
@@ -137,9 +137,9 @@ export function Welcome({ workspace }: { workspace?: string | null }) {
         {(step ? getLines({ ...home, reason: sentence }) : [sentence]).map((line) => line && <p key={line} className="fm-welcome-sentence">{line}</p>)}
       </div>
       <div className="fm-window-actions fm-welcome-actions">
-        {!ready ? step && <button type="button" className={PRIMARY} data-welcome-step=""
+        {!ready ? step && <button type="button" className={PRIMARY} data-welcome-step="" aria-label={step.full}
           onClick={() => void actOnHome(app, home.action!).catch((error: unknown) =>
-            lifecycle?.notify?.(error instanceof Error ? error.message : String(error)))}>{step}</button>
+            lifecycle?.notify?.(error instanceof Error ? error.message : String(error)))}>{step.label}</button>
           : trouble?.solve === 'folder' ? <button type="button" className={PRIMARY} data-welcome-folder="" onClick={addFolder}>Add project</button>
             : <>
               {trouble && <button type="button" className={OTHER} data-welcome-folder="" onClick={addFolder}>Add project</button>}

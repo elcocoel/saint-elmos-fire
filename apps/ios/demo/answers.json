@@ -7804,13 +7804,6 @@
     "door": "fire"
    }
   },
-  "GET /api/help/diagnostics": {
-   "status": 200,
-   "body": {
-    "report": null,
-    "destination": null
-   }
-  },
   "GET /api/settings/updates": {
    "status": 200,
    "body": {

@@ -26,6 +26,7 @@ import time
 from functools import partial
 
 from fire_engine import chatterbox
+from fire_engine.speech_numbers import note_spoken
 from fire_engine.stacks.base import NOT_SPOKEN
 from fire_engine.stacks.newest_asr import (
     PARAKEET_UNIFIED,
@@ -80,6 +81,7 @@ class ChatterboxSpeaking:
                 await self._send_json({"event": "pipeline_fault", "stage": "tts", "detail": NOT_SPOKEN, "recoverable": True})
                 logger.warning("voice pipeline_fault stage=tts detail=%s", detail)
                 return False
+            note_spoken(tts_latency)
             await self._send_json({"event": "metrics", "metrics": {"tts": {"latency": tts_latency}}})
             if cancelled():
                 logger.info("voice speech withheld generation=%d reason=cancelled", generation)

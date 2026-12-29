@@ -136,12 +136,17 @@ def main():
 
     def monitor(child, generation):
         waiting_for_socket = os.name == "nt"
+        pid = child.pid
         for line in child.stdout:
             if waiting_for_socket and line.startswith("socket-pid: "):
                 pid = int(line.removeprefix("socket-pid: "))
                 child.stdin.write(base64.b64encode(listener.share(pid)).decode() + "\n")
                 child.stdin.flush()
                 waiting_for_socket = False
+            elif line.startswith("foreground: "):
+                # Only the engine that owns our socket. No process id or launch target from the request.
+                emit(foreground=line[12:].strip(), engine=pid, generation=generation)
+                continue
             elif line.startswith("progress: "):
                 emit(progress=line[10:].strip()[:256], generation=generation)
             elif line.startswith("stopped: "):

@@ -446,7 +446,7 @@ class GeminiHome(AcpHome):
             "GEMINI_CLI_HOME", "GEMINI_CLI_SYSTEM_SETTINGS_PATH", "GEMINI_CLI_SYSTEM_DEFAULTS_PATH",
         ) if key in os.environ}
         try:
-            await open_vendor_terminal([os.environ[program_env(self.agent)]], profile)
+            await open_vendor_terminal([os.environ[program_env(self.agent)]], profile, token=params.get("activationToken"))
         except (OSError, RuntimeError):
             raise RpcError(-32000, "The terminal didn’t open") from None
         return {"opened": True}

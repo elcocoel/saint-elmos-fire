@@ -2,7 +2,8 @@ import { saveEditorSettings, useEditorSettings } from '@elmo/files/editor-settin
 import type { ItemView } from '@elmo/orca-client/companion-api';
 import { OrcaTurnDiffCard } from '@elmo/transcript/orca/components/native-chat/OrcaEditDiff';
 import { orcaTurnDiff } from '@elmo/transcript/orca/shared/native-chat-edit-diff';
-import SupportSettings from './SupportSettings';
+import SupportSettings, { Report } from './SupportSettings';
+import { reportAction } from './report';
 import NotificationSettings from '../notifications/NotificationSettings';
 import KeyboardShortcuts from './KeyboardShortcuts';
 import ConnectedUpdates from './ConnectedUpdates';
@@ -637,6 +638,7 @@ export function FireSettings({ chatItems, open, setOpen, onOpen, workspaceSettin
     window.addEventListener('focus', load);
     return () => window.removeEventListener('focus', load);
   }, []);
+  useEffect(() => surfaceActions.register(reportAction), []);
   // Force Reload's key runs this (the window as data). The user's own: it asks, and only the user answers.
   useEffect(() => surfaceActions.register(action('app.forceReload', 'Ask the user to reload Fire (Force Reload). The user’s own.', {}, [], (_args, context) => {
     if (context.key && !shortcutsEnabled) return fail('unavailable', 'Keyboard shortcuts are off.');
@@ -647,6 +649,7 @@ export function FireSettings({ chatItems, open, setOpen, onOpen, workspaceSettin
   }, { userOnly: 'Only the user can reload Fire.' })), []);
   return <>{open && <SettingsWindow chatItems={chatItems} prefs={prefs} update={update} close={() => { setOpen(false); onClose?.(); }}
     workspaceSettings={workspaceSettings} rail={rail} initialSection={initialSection} notifications={notifications} />}
+    <Report />
     {reload && <ActionConfirm portal={reload.closest('dialog[open]') as HTMLElement | null ?? undefined} destructive={false}
       pending={{ action: { label: 'Force Reload' }, trigger: reload, question: 'Reload Fire?', cancelLabel: 'Cancel' }}
       onClose={() => setReload(undefined)} onConfirm={event => {

@@ -423,9 +423,9 @@ test('Orca disconnected but on this Mac: off the rail, and the + card connects i
     assert.equal(pickedHome(), 'myapp');
     act(() => (addButton(r).props.onClick as () => void)());
     const card = r.root.findByProps({ className: 'fm-menu fm-connect' });
-    assert.match(textOf(card), /Connect Orca/);
+    assert.match(textOf(card), /OrcaConnect/);
     assert.doesNotMatch(textOf(card), /Paste into|Another app/, 'no setup message to paste');
-    const connect = card.findAll((n) => n.type === 'button' && textOf(n) === 'Connect Orca')[0];
+    const connect = card.findAll((n) => n.type === 'button' && textOf(n) === 'Connect' && n.props['aria-label'] === 'Connect Orca')[0];
     await act(async () => { await (connect.props.onClick as () => Promise<void>)(); });
     assert.deepEqual(posted, ['/api/homes/orca/connect']);
     assert.equal(pickedHome(), 'orca', 'picked: the user asked for its chats');
@@ -460,7 +460,7 @@ test("the only app can't be reached: the panel says its reason, not that no app 
     // A connection that comes with Fire has its own button, beside its own reason.
     answer = { homes: [{ ...app, reason: 'My App didn’t answer. Try again.', action: 'retry' }], setup: { message: MESSAGE } };
     await act(async () => { viewFeed.emit('homes'); });
-    assert.equal(line(), 'My App didn’t answer. Try again.Try again');
+    assert.equal(line(), 'My AppMy App didn’t answer. Try again.Try again');
   } finally {
     act(() => r.unmount());
   }
@@ -480,7 +480,7 @@ test('Orca closed: the panel says that it is not open, beside its own button', a
   });
   await settle();
   try {
-    assert.equal(textOf(r.root.findByProps({ className: 'fm-empty' })), `${error}Open Orca`);
+    assert.equal(textOf(r.root.findByProps({ className: 'fm-empty' })), `Orca${error}Open`);
   } finally {
     act(() => r.unmount());
   }
@@ -494,7 +494,7 @@ test('an app that waits for its sign-in is named, so its line is not read with t
   ] };
   const r = await mount();
   try {
-    assert.match(textOf(r.root.findByProps({ className: 'fm-empty' })), /Connect One.*TwoFinish signing inTry again/);
+    assert.match(textOf(r.root.findByProps({ className: 'fm-empty' })), /OneUse this agent in Fire\.ConnectTwoFinish signing inTry again/);
   } finally {
     act(() => r.unmount());
   }

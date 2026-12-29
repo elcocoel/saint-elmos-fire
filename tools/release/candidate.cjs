@@ -81,7 +81,7 @@ const PACKAGES = {
 // docs, the AUR recipe and the payload's own scripts, plus what builder.cjs and package.sh take from elsewhere. A new
 // file in apps/desktop counts until it is listed here as not the app's.
 const DESKTOP_APP = ['apps/desktop', 'apps/mac/Resources/fire-splash', 'THIRD-PARTY-NOTICES.md', 'engine/fire_engine/boxes/uv-desktop.json'];
-const NOT_THE_APP = /^apps\/desktop\/(tests?\/|packaging\/(README\.md$|aur\/)|scripts\/(build-parakeet\.sh|fetch-native\.py|lock\.sh|native-pins\.json|publish\.sh|sign-payload\.py|target-payload\.sh|vcrt-LICENSE\.txt)$)/;
+const NOT_THE_APP = /^apps\/desktop\/(tests?\/|packaging\/(README\.md$|aur\/)|scripts\/(build-parakeet\.sh|ggml-barrier\.patch|parakeet-pins\.json|threadpool_oversubscription\.c|fetch-native\.py|lock\.sh|native-pins\.json|publish\.sh|sign-payload\.py|target-payload\.sh|vcrt-LICENSE\.txt)$)/;
 // The install identity Windows and Linux installs are found by (apps/desktop/builder.cjs and package.json).
 const IDENTITY = {appId: 'com.elementarycomplexity.fire', installFolder: 'fire-desktop', executableName: 'Fire'};
 

@@ -246,6 +246,36 @@ def test_each_utterance_has_its_own_key():
     assert len({f["correlationKey"] for f in s.named("utterance")}) == 2
 
 
+def test_the_detection_forgets_a_turn_when_it_ends_and_not_in_a_pause():
+    """What it remembers of long speech kept it from a short first word after some quiet. The stand-in Silero counts the
+    chunks it remembers. Cleared with the chunk that ends the turn, never at a pause; the lead-in is kept."""
+
+    async def scenario():
+        async with Session("I want to see the", "tests") as s:
+            await s.send("start")
+            s.clear()
+            detector, remembered, lead_in = s.pipeline.detector, [], []
+
+            async def play(probability, count):
+                for _ in range(count):
+                    await s.play(probability)
+                    remembered.append(round(float(detector.vad.state.max()) * 100))
+                    lead_in.append(len(detector.buffer.pre_buffer))
+
+            await play(SPEECH, 40)
+            await play(SILENCE, 14)  # a pause: the segment is cut, the turn goes on
+            await play(SPEECH, 40)
+            assert not s.named("speech_end")
+            await play(SILENCE, 130)
+            return remembered, [n for n, f in s.log if f["event"] == "speech_end"], lead_in
+
+    remembered, ended, lead_in = run(scenario())
+    assert len(ended) == 1
+    end = ended[0]
+    assert remembered == [*range(1, end), *range(0, 224 - end + 1)]
+    assert lead_in[end - 1] == lead_in[end - 2] > 0
+
+
 def test_a_frame_may_hold_several_chunks_and_a_rest_is_dropped():
     """8 chunks and 100 samples a frame: the same chunks heard, the 100 samples gone, one state a frame."""
 

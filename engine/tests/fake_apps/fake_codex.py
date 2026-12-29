@@ -5,7 +5,9 @@ written to ``$FAKE_LOG`` (one JSON line each) so a test can read what the bridge
 ``wait`` keeps its turn going until words are steered into it or it is stopped, with the items codex-cli 0.179.0 sends:
 ``wait-older`` as a Codex that doesn't name the steered message, ``wait-refused`` as one that refuses the words.
 ``$FAKE_CODEX_SILENT`` names a file of methods, one per line, that are not answered while they stand in it
-(they are at the first message after that). ``$FAKE_CODEX_ONE_BATCH``: only the first batch of a list is answered."""
+(they are at the first message after that). ``$FAKE_CODEX_ONE_BATCH``: only the first batch of a list is answered.
+``$FAKE_CODEX_LONG_WALK``: a list read from Codex's files is never answered, only one from its table.
+``$FAKE_CODEX_NO_TABLE``: its table can't be read."""
 
 import json
 import os
@@ -132,6 +134,11 @@ def main() -> None:
         method, params = message["method"], message.get("params") or {}
         if method == "thread/list" and params.get("cursor") and os.environ.get("FAKE_CODEX_ONE_BATCH"):
             continue  # a slow machine: the first batch of a reading has come, and the next is still on its way
+        if method == "thread/list" and not params.get("useStateDbOnly") and os.environ.get("FAKE_CODEX_LONG_WALK"):
+            continue
+        if method == "thread/list" and params.get("useStateDbOnly") and os.environ.get("FAKE_CODEX_NO_TABLE"):
+            send({"id": message["id"], "error": {"code": -32603, "message": "failed to list threads from state database"}})
+            continue
         for late in [held for held in unanswered if not silent(held["method"])]:
             unanswered.remove(late)
             send({"id": late["id"], "result": answer(late["method"], late.get("params") or {})})

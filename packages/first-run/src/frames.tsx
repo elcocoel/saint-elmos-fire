@@ -5,7 +5,7 @@ import { CornerClose } from '@elmo/ui/SurfaceHead';
 import { useDismiss } from '@elmo/ui/dismiss';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, Check, Cpu, Memory, Microphone, Pause, Play, SpeakerHigh, TextT } from '@phosphor-icons/react';
-import { actionLabel, type AppDownload } from '@elmo/orca-client/homes';
+import { actionButton, type AppDownload } from '@elmo/orca-client/homes';
 import { gb, receiptSize, takesLine } from '@elmo/ui/size';
 import { DisclosureSummary } from '@elmo/ui/DisclosureSummary';
 import { AppearanceChoice } from '@elmo/ui/AppearanceChoice';
@@ -501,17 +501,19 @@ function AppState({ app }: { app: AppRow }) {
 }
 
 function RowAction({ app, onAction, primary }: { app: AppRow; onAction?: (id: string, secondary?: boolean) => void; primary?: boolean }) {
-  const label = app.action && actionLabel(app.action, app.name, app.step);
-  if (!label) return null;
+  const button = actionButton(app.action, app.name, app.step);
+  if (!button) return null;
+  const secondary = actionButton(app.secondaryAction, app.name);
+  // The first install stands alone in the footer, away from the app's name.
   const rowStyle = 'fm-overlay-control fm-overlay-control--row';
   const buttonStyle = primary ? 'fm-overlay-control fm-overlay-control--prominent fm-overlay-control--primary fr-button--primary'
     : rowStyle + (app.secondaryAction ? ' fm-overlay-control--primary' : '');
   return <>
-    <button type="button" className={buttonStyle}
+    <button type="button" className={buttonStyle} aria-label={button.full}
       onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') event.preventDefault(); }}
-      onClick={(event) => { if (!event || event.detail < 2) onAction?.(app.id); }}>{label}{primary && <ArrowRight aria-hidden="true" />}</button>
-    {app.secondaryAction && actionLabel(app.secondaryAction, app.name) && <button type="button" className={rowStyle}
-      onClick={() => onAction?.(app.id, true)}>{actionLabel(app.secondaryAction, app.name)}</button>}
+      onClick={(event) => { if (!event || event.detail < 2) onAction?.(app.id); }}>{primary ? button.full : button.label}{primary && <ArrowRight aria-hidden="true" />}</button>
+    {secondary && <button type="button" className={rowStyle} aria-label={secondary.full}
+      onClick={() => onAction?.(app.id, true)}>{secondary.label}</button>}
   </>;
 }
 

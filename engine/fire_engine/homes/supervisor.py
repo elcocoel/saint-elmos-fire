@@ -39,7 +39,7 @@ import threading
 import time
 import uuid
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
@@ -279,14 +279,27 @@ class HomeLink:
         self.below: str | None = None  # where the bridge's own list goes on, when it was too long to read whole
         self.sought: OrderedDict[str, None] = OrderedDict()  # what the user looked for: shown however old it is
         self._rest: asyncio.Task | None = None
+        self.listing: dict = {}  # the last list of chats asked for: {seconds, failed}; the home keeps it past this link
 
     async def open(self) -> None:
         await self.client.connect()
         self.client.listeners.append(self._heard)
-        listed = await self.client.request("listSessions", {"channel": ROOT, "limit": TREE_MAX_CHATS}) or {}
+        listed = await self._list({"channel": ROOT, "limit": TREE_MAX_CHATS}) or {}
         self._put(listed.get("items"))
         if listed.get("nextCursor"):
             self._rest = asyncio.create_task(self._read_rest(listed["nextCursor"]), name=f"homes-rest-{self.home_id}")
+
+    async def _list(self, params: dict):
+        """``listSessions``, with how long it took and how it failed kept for a report (support_facts.py)."""
+        began = time.monotonic()
+        failed = None
+        try:
+            return await self.client.request("listSessions", params)
+        except Exception as exc:
+            failed = type(exc).__name__
+            raise
+        finally:
+            self.listing.update(seconds=time.monotonic() - began, failed=failed)
 
     def _put(self, items) -> list[str]:
         """Rows of ``listSessions`` whose chat isn't here yet (one that is came later, as a notification)."""
@@ -300,7 +313,7 @@ class HomeLink:
         Its own list is as long as what it shows; an app that hands over every chat it ever had is not read to the end."""
         for _ in range(REST_PAGES):
             try:
-                listed = await self.client.request("listSessions", {"channel": ROOT, "limit": TREE_MAX_CHATS, "cursor": cursor}) or {}
+                listed = await self._list({"channel": ROOT, "limit": TREE_MAX_CHATS, "cursor": cursor}) or {}
             except (ConnectionError, TimeoutError, HomeRpcError) as exc:
                 logger.info("homes: %s's older chats didn't read (%s)", self.home_id, exc)
                 return
@@ -314,7 +327,7 @@ class HomeLink:
     async def look_further(self) -> bool:
         """The user goes looking in this app's old chats, a batch further down. What comes is in the tree from then on.
         True: there is more below."""
-        answer = await self.client.request("listSessions", {"channel": ROOT, "limit": TREE_MAX_CHATS, "_meta": {OLDER: True}}) or {}
+        answer = await self._list({"channel": ROOT, "limit": TREE_MAX_CHATS, "_meta": {OLDER: True}}) or {}
         found = self._found(answer.get("items"))
         if self.below and len(self.sessions) < self.room + TREE_MAX_CHATS:
             await self._read_rest(self.below)
@@ -332,7 +345,7 @@ class HomeLink:
 
     async def find(self, words: str) -> list[str]:
         """The app's chats with these words, the ones it found itself among them."""
-        answer = await self.client.request("listSessions", {"channel": ROOT, "limit": TREE_MAX_CHATS, "_meta": {FIND: words}}) or {}
+        answer = await self._list({"channel": ROOT, "limit": TREE_MAX_CHATS, "_meta": {FIND: words}}) or {}
         items = answer.get("items") or []
         if FIND not in (answer.get("_meta") or {}):  # a bridge that doesn't know the question answers with all it lists
             items = [s for s in items if isinstance(s, dict) and matches(str(s.get("title") or ""), words)]
@@ -353,7 +366,7 @@ class HomeLink:
 
     async def walk(self, step: str = "") -> tuple[list[dict], str]:
         """Every chat the app has, a batch at a time and newest first, none of it shown: the batch at ``step`` and the next."""
-        answer = await self.client.request("listSessions", {"channel": ROOT, "limit": TREE_MAX_CHATS, "_meta": {WALK: step}}) or {}
+        answer = await self._list({"channel": ROOT, "limit": TREE_MAX_CHATS, "_meta": {WALK: step}}) or {}
         return ([s for s in answer.get("items") or [] if isinstance(s, dict) and isinstance(s.get("resource"), str)],
                 str(answer.get("nextCursor") or ""))
 
@@ -454,6 +467,7 @@ class Home:
     next_link: float = 0.0
     link_retries: int = 0
     link: HomeLink | None = None
+    listing: dict = field(default_factory=dict)  # how long its last list of chats took, and how it failed (HomeLink._list)
     last_error: dict | None = None  # what the bridge last sent back when something didn't work: {text, at}
     setup_session: str | None = None  # the agent's own chat (entry setup.chat), once its bridge lists it
     adopted: dict | None = None  # a bridge an earlier engine started and left running: its ownership record
@@ -1341,6 +1355,7 @@ class Homes:
                         on_answer=lambda home_id=home.id: self.note_answer(home_id),
                         on_summary=self._summary_changed, on_tree=self._tree_changed, on_setup=self.on_setup,
                         on_usage=self._usage_changed)
+        link.listing = home.listing
         try:
             await link.open()
         except Exception as exc:  # noqa: BLE001

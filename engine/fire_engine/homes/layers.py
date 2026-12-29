@@ -680,7 +680,9 @@ class Layers:
         home_id, home = found
         self._need(home_id, home, "reveal")
         channel = await self._channel(home, session_id) if session_id else ROOT
-        answer = await self._ask(home_id, home, "x-saint-elmo/reveal", {"channel": channel, "action": action}) or {}
+        activation = await desktop_platform.activation_for_bridge(home)
+        answer = await self._ask(home_id, home, "x-saint-elmo/reveal",
+                                 {"channel": channel, "action": action, **activation}) or {}
         name = self._name(home_id, home)
         return {"ok": True, "action": action, "selected": answer.get("selected"),
                 "hint": str(answer.get("hint") or f"Opening {name}.")}

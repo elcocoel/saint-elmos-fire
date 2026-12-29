@@ -1,109 +1,112 @@
-import hashlib
-import json
+"""The report's exchange (fire_engine/support_feedback.py): opened and sent by the person alone, exactly as it was shown,
+once, to one address; nothing of it is kept."""
 from types import SimpleNamespace
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from fire_engine.support_feedback import endpoint, mount
+from fire_engine import support_feedback
+from fire_engine.support_feedback import RELEASED, endpoint, inbox, mount
+
+INBOX, REPORT = "https://support.invalid/fire", "/api/help/report"
+AGENT = {"Authorization": "Bearer agent"}
 
 
-def support(tmp_path, *, fail=False):
-    calls = []
+def support(tmp_path, *, fail=False, destination=INBOX):
+    calls, reads = [], []
     app = FastAPI()
     app.state.lane = SimpleNamespace(allowed=None)
     app.state.chat_voices = SimpleNamespace(state_root=tmp_path)
 
-    def transport(destination, payload, method="POST"):
-        calls.append((destination, payload, method))
+    def transport(address, payload):
+        calls.append((address, payload))
         if fail:
             raise OSError("scratch transport failed")
-        return "SCRATCH-42"
 
-    mount(app, destination="https://support.invalid/fire", transport=transport)
-    return TestClient(app), calls
+    async def facts(_app):
+        reads.append(1)
+        return {"format": 2, "read": len(reads)}
 
-
-def test_diagnostics_freezes_reviews_and_deletes_only_the_confirmed_reference(tmp_path):
-    client, calls = support(tmp_path)
-    route = "/api/help/diagnostics"
-    assert client.get(route).json() == {"report": None, "destination": "https://support.invalid/fire"}
-    assert client.post(route, json={"action": "create"}).status_code == 422
-    assert client.post(route, headers={"Authorization": "Bearer agent"},
-                       json={"action": "create", "confirmed": True}).status_code == 403
-    result = client.post(route, json={"action": "create", "confirmed": True}).json()["report"]
-    file = tmp_path / "support" / "diagnostics.json"
-    assert file.stat().st_mode & 0o777 == 0o600
-    assert hashlib.sha256(file.read_bytes()).hexdigest() == result["revision"]
-    assert json.loads(result["contents"])["application"] == "Fire"
-    assert "home" not in json.loads(result["contents"])
-    assert client.post(route, json={"action": "discard", "revision": "stale", "confirmed": True}).status_code == 409
-    request = {"kind": "diagnostics", "message": "Scratch diagnostics", "diagnosticRevision": result["revision"]}
-    reviewed = client.post("/api/help/feedback/review", json=request).json()
-    assert reviewed["payload"]["attachments"] == [{"name": result["name"], "contents": result["contents"]}]
-    assert reviewed["destination"] == "https://support.invalid/fire"
-    assert calls == []
-    assert client.post("/api/help/feedback/send", json={"id": reviewed["id"], "confirmed": False}).status_code == 422
-    response = client.post("/api/help/feedback/send", json={"id": reviewed["id"], "confirmed": True})
-    assert response.json() == {"sent": True, "reference": "SCRATCH-42"}
-    assert calls == [("https://support.invalid/fire", reviewed["payload"], "POST")]
-    sent = client.get(route).json()["report"]
-    assert sent["reference"] == "SCRATCH-42"
-    assert sent["status"] == "sent"
-    assert client.post("/api/help/feedback/send", json={"id": reviewed["id"], "confirmed": True}).status_code == 409
-    assert client.post(route, json={"action": "delete", "confirmed": True, "revision": sent["revision"]}).status_code == 200
-    assert calls[-1] == ("https://support.invalid/fire", {"reference": "SCRATCH-42"}, "DELETE")
-    assert not file.exists()
+    mount(app, destination=destination, transport=transport, facts=facts)
+    return TestClient(app), calls, reads
 
 
-def test_feedback_rejects_extra_destinations_and_retains_an_ambiguous_file(tmp_path):
-    client, calls = support(tmp_path, fail=True)
-    review = "/api/help/feedback/review"
-    send = "/api/help/feedback/send"
-    body = {"kind": "crash", "message": "Scratch crash\nDetails as typed.", "reference": "TEST-1",
-            "attachments": [{"name": "scratch.txt", "contents": "Reviewed\ntext."}]}
-    assert client.post(review, json={**body, "destination": "https://other.invalid/"}).status_code == 409
-    assert client.post(review, json={**body, "attachments": [{"name": "../private.txt", "contents": "x"}]}).status_code == 409
-    draft = client.post(review, json=body).json()
-    assert draft["payload"] == body
-    assert client.post(send, json={"id": draft["id"], "confirmed": True}).status_code == 502
-    assert client.post(send, json={"id": draft["id"], "confirmed": True}).status_code == 409
-    assert len(calls) == 1
+def test_the_person_sends_what_was_shown_once_and_nothing_is_kept(tmp_path):
+    client, calls, reads = support(tmp_path)
+    assert reads == []  # nothing read before it is opened
+    opened = client.post(REPORT).json()
+    assert opened["facts"] == {"format": 2, "read": 1} and opened["destination"] == INBOX and calls == []
+    client.get("/api/help/facts")  # an agent reads newer facts: what the person was shown is what goes
+    said = {"id": opened["id"], "message": "Speech is slow", "confirmed": True}
+    assert client.post(f"{REPORT}/send", json={**said, "confirmed": False}).status_code == 422
+    assert client.post(f"{REPORT}/send", json={**said, "facts": {"more": 1}}).status_code == 422
+    assert client.post(f"{REPORT}/send", json=said).json() == {"sent": True}
+    assert calls == [(INBOX, {"message": "Speech is slow", "facts": {"format": 2, "read": 1}})]
+    assert client.post(f"{REPORT}/send", json=said).status_code == 409 and len(calls) == 1
+    assert list(tmp_path.iterdir()) == []
 
 
-def test_diagnostics_discard_invalidates_frozen_attachments(tmp_path):
-    client, calls = support(tmp_path)
-    route = "/api/help/diagnostics"
-    file = client.post(route, json={"action": "create", "confirmed": True}).json()["report"]
-    draft = client.post("/api/help/feedback/review", json={
-        "kind": "feedback", "message": "Scratch note", "diagnosticRevision": file["revision"],
-    }).json()
-    assert client.post(route, json={"action": "discard", "confirmed": True, "revision": file["revision"]}).status_code == 200
-    assert client.post("/api/help/feedback/send", json={"id": draft["id"], "confirmed": True}).status_code == 409
+def test_where_to_answer_goes_only_when_it_is_filled_in(tmp_path):
+    client, calls, _ = support(tmp_path)
+
+    def send(**fields):
+        return client.post(f"{REPORT}/send", json={"id": client.post(REPORT).json()["id"], "message": "Broken", "confirmed": True, **fields})
+    assert send(answerTo="  ").status_code == 200 and "answerTo" not in calls[-1][1]
+    assert send(answerTo=" me@example.com ").status_code == 200 and calls[-1][1]["answerTo"] == "me@example.com"
+    assert send(answerTo="me").json() == {"detail": "Check the email"}
+    assert send(message=" ").json() == {"detail": "Say what happened"} and send(message="x" * 8001).status_code == 409
+    assert len(calls) == 2
+
+
+def test_an_agent_reads_the_facts_and_nothing_else(tmp_path):
+    client, calls, _ = support(tmp_path)
+    assert client.get("/api/help/facts", headers=AGENT).json() == {"facts": {"format": 2, "read": 1}}
+    opened = client.post(REPORT).json()
+    assert client.post(REPORT, headers=AGENT).status_code == 403
+    assert client.post(f"{REPORT}/send", headers=AGENT, json={"id": opened["id"], "message": "x", "confirmed": True}).status_code == 403
     assert calls == []
 
 
-def test_feedback_requires_the_configured_https_destination():
-    assert endpoint("https://support.invalid/fire") == "https://support.invalid/fire"
-    for url in ("http://support.invalid/fire", "https://name:user@support.invalid/fire",
-                "https://support.invalid:0/fire", "https://support.invalid/fire?destination=elsewhere"):
-        assert endpoint(url) is None
+def test_an_answer_that_never_came_is_not_tried_again_by_itself(tmp_path):
+    client, calls, _ = support(tmp_path, fail=True)
+    said = {"id": client.post(REPORT).json()["id"], "message": "x", "confirmed": True}
+    assert client.post(f"{REPORT}/send", json=said).json() == {"detail": "Maybe not sent"}
+    assert client.post(f"{REPORT}/send", json=said).status_code == 409 and len(calls) == 1
 
 
-def test_only_reviewed_attachment_bytes_are_delivered(tmp_path):
-    client, calls = support(tmp_path)
-    review = "/api/help/feedback/review"
-    encoded = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1kAAAAASUVORK5CYII="
-    image = {"name": "scratch.png", "mediaType": "image/png", "base64": encoded}
-    text = {"name": "scratch.txt", "contents": "\ufeffA"}
-    body = {"kind": "feedback", "message": "Scratch attachments", "attachments": [image, text]}
-    assert client.post(review, json={**body, "attachments": [{**image, "mediaType": "image/svg+xml"}]}).status_code == 409
-    assert client.post(review, json={**body, "attachments": [{**image, "base64": "invalid"}]}).status_code == 409
-    assert client.post(review, content=b" " * (768 * 1024 + 1)).status_code == 413
-    draft = client.post(review, json=body).json()
-    assert draft["payload"]["attachments"] == [image, text]
-    assert calls == []
-    result = client.post("/api/help/feedback/send", json={"id": draft["id"], "confirmed": True})
-    assert result.status_code == 200
-    assert calls[0][1]["attachments"] == [image, text]
-    assert calls[0][1]["attachments"][1]["contents"].encode("utf-8") == b"\xef\xbb\xbfA"
+def test_a_report_goes_nowhere_without_an_inbox(tmp_path, monkeypatch):
+    monkeypatch.delenv("FIRE_FEEDBACK_URL", raising=False)
+    client, calls, _ = support(tmp_path, destination=None)
+    opened = client.post(REPORT).json()
+    assert opened["destination"] is None and opened["facts"]
+    assert client.post(f"{REPORT}/send", json={"id": opened["id"], "message": "x", "confirmed": True}).status_code == 409 and calls == []
+
+
+def test_only_an_installed_release_has_the_real_address(tmp_path, monkeypatch):
+    installed = {"FIRE_PAYLOAD_VERSION": "abc"}
+    assert inbox({}) is None and inbox(installed) is None  # this checkout, whatever its environment says
+    monkeypatch.setattr(support_feedback, "RELEASE", tmp_path / "release.json")
+    support_feedback.RELEASE.write_text("{}")
+    assert inbox({}) is None and inbox(installed) == RELEASED == endpoint(RELEASED)
+    assert inbox({**installed, "FIRE_FEEDBACK_URL": INBOX}) == INBOX and inbox({**installed, "FIRE_FEEDBACK_URL": ""}) is None
+
+
+@pytest.mark.parametrize("status", [200, 202, 204])
+def test_only_a_200_is_sent(monkeypatch, status):
+    class Answer:
+        def __enter__(self): return self
+        def __exit__(self, *_): return None
+    Answer.status = status
+    monkeypatch.setattr(support_feedback, "build_opener", lambda *_: SimpleNamespace(open=lambda *_, **__: Answer()))
+    if status == 200:
+        support_feedback.send_feedback(INBOX, {})
+    else:
+        with pytest.raises(OSError):
+            support_feedback.send_feedback(INBOX, {})
+
+
+@pytest.mark.parametrize("address", ["http://support.invalid/fire", "https://support.invalid", "https://user:key@support.invalid/x",
+                                     "https://support.invalid/x?key=1", "https://support.invalid/x#y", "https:// support.invalid/x", "", None])
+def test_only_a_plain_https_address_is_an_inbox(address):
+    assert endpoint(address) is None and endpoint(INBOX) == INBOX

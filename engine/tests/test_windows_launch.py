@@ -35,10 +35,11 @@ class Win32:
         self.create_error, self.waited, self.exit_code = create_error, waited, exit_code
         self.calls, self.closed, self.error, self.attributes = [], [], 0, None
         self.user32 = SimpleNamespace(GetShellWindow=self.GetShellWindow,
+                                      AllowSetForegroundWindow=lambda pid: self.calls.append(("allow", pid)),
                                       GetWindowThreadProcessId=self.GetWindowThreadProcessId)
         self.kernel32 = SimpleNamespace(**{name: getattr(self, name) for name in (
             "OpenProcess", "InitializeProcThreadAttributeList", "UpdateProcThreadAttribute",
-            "DeleteProcThreadAttributeList", "CreateProcessW", "WaitForSingleObject", "GetExitCodeProcess",
+            "DeleteProcThreadAttributeList", "CreateProcessW", "ResumeThread", "WaitForSingleObject", "GetExitCodeProcess",
             "CloseHandle")})
 
     def last_error(self):
@@ -86,7 +87,12 @@ class Win32:
         if self.create_error:
             self.error = self.create_error
             return 0
+        information._obj.dwProcessId = 4321
         information._obj.hProcess, information._obj.hThread = PROCESS, THREAD
+        return 1
+
+    def ResumeThread(self, handle):
+        self.calls.append(("resume", handle))
         return 1
 
     def WaitForSingleObject(self, handle, milliseconds):
@@ -110,7 +116,7 @@ class Win32:
 @pytest.fixture
 def no_startfile(monkeypatch):
     opened = []
-    monkeypatch.setattr(os, "startfile", lambda target: opened.append(target), raising=False)
+    monkeypatch.setattr(os, "startfile", lambda target, *, show_cmd: opened.append((target, show_cmd)), raising=False)
     return opened
 
 
@@ -145,10 +151,10 @@ def test_the_relay_is_a_child_of_the_shell_with_no_breakaway_and_no_inherited_ha
     assert application == str(pythonw) and Path(application).is_absolute()  # no search for the relay's program
     assert process_attributes is None and thread_attributes is None and environment is None
     assert inherit is False and listed and cb == size
-    assert flags == 0x00080000 | 0x00000400 | 0x08000000  # EXTENDED_STARTUPINFO_PRESENT, unicode env, no console
+    assert flags == 0x00080000 | 0x00000400 | 0x08000000 | 0x4  # extended, unicode, no console, suspended
     assert not flags & 0x01000000  # never CREATE_BREAKAWAY_FROM_JOB: Fire's job is not asked to let anything go
-    assert line == subprocess.list2cmdline([str(pythonw), "-I", "-c", "import os,sys;os.startfile(sys.argv[1])",
-                                            TARGET])
+    assert line == subprocess.list2cmdline([str(pythonw), "-I", "-c", desktop._RELAY, TARGET])
+    assert api.calls.index(("allow", 4321)) < api.calls.index(("resume", THREAD))
     assert cwd == str(Path.home())  # a payload folder is never the cwd of an app that outlives it
     assert ("DeleteProcThreadAttributeList",) in api.calls
     assert ("WaitForSingleObject", PROCESS, 30000) in api.calls and ("GetExitCodeProcess", PROCESS) in api.calls
@@ -158,10 +164,10 @@ def test_the_relay_is_a_child_of_the_shell_with_no_breakaway_and_no_inherited_ha
 
 def test_the_relay_hands_its_one_argument_to_shell_execute(monkeypatch):
     opened = []
-    monkeypatch.setattr(os, "startfile", opened.append, raising=False)
+    monkeypatch.setattr(os, "startfile", lambda target, *, show_cmd: opened.append((target, show_cmd)), raising=False)
     monkeypatch.setattr(sys, "argv", ["-c", "claude://code/new"])
     exec(compile(desktop._RELAY, "<relay>", "exec"), {})
-    assert opened == ["claude://code/new"]
+    assert opened == [("claude://code/new", 9)]
 
 
 def test_the_relay_is_the_base_windowless_interpreter_when_there_is_one(pythonw, monkeypatch):
@@ -197,7 +203,7 @@ def test_a_failed_wait_is_an_error(pythonw, no_startfile):
                          ids=["no shell window", "no shell process", "shell refused", "parent refused"])
 def test_without_a_shell_to_parent_it_opens_as_before_inside_fire(pythonw, no_startfile, api, caplog):
     desktop.launch_outside(TARGET, api=api)
-    assert no_startfile == [TARGET]
+    assert no_startfile == [(TARGET, 9)]
     assert "closes with Fire" in caplog.text and TARGET not in caplog.text
     assert SHELL_HANDLE in api.closed or not any(call[0] == "CreateProcessW" for call in api.calls)
 
@@ -207,7 +213,7 @@ def test_the_fallback_log_never_holds_the_link(pythonw, no_startfile, caplog):
     desktop.launch_outside(link, api=Win32(window=0))
     desktop.launch_outside(link, api=Win32(opened=0))
     desktop.launch_outside(link, api=Win32(create_error=5))
-    assert no_startfile == [link] * 3 and len(caplog.records) == 3
+    assert no_startfile == [(link, 9)] * 3 and len(caplog.records) == 3
     for secret in ("oauth-secret-4711", "st-0815", "client_id", "auth.example.invalid"):
         assert secret not in caplog.text
 

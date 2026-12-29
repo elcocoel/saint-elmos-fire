@@ -45,9 +45,9 @@ function scratch({dataExit = 0, boundaryExit = 0, guards} = {}) {
   for (const [k, v] of [['user.email', 'fixture@example.test'], ['user.name', 'fixture'], ['commit.gpgsign', 'false']]) sh(r, 'git', 'config', k, v);
   sh(r, 'git', 'add', '-A'); sh(r, 'git', 'commit', '-qm', 'fixture');
   const native = path.join(root, 'native');
-  for (const [t, lib] of [['win-x64', 'libparakeet.dll'], ['linux-x64', 'libparakeet.so'], ['linux-arm64', 'libparakeet.so']]) {
+  for (const [t, ...libs] of [['win-x64', 'libparakeet.dll', 'libparakeet-avx2.dll'], ['linux-x64', 'libparakeet.so', 'libparakeet-avx2.so'], ['linux-arm64', 'libparakeet.so', 'libparakeet-dotprod.so']]) {
     fs.mkdirSync(path.join(native, t), {recursive: true});
-    for (const f of [lib, 'PARAKEET-LICENSE', 'GGML-LICENSE']) fs.writeFileSync(path.join(native, t, f), `${t} ${f}`);
+    for (const f of [...libs, 'PARAKEET-LICENSE', 'GGML-LICENSE']) fs.writeFileSync(path.join(native, t, f), `${t} ${f}`);
   }
   const marks = path.join(root, 'builder-ran.txt'), outParent = path.join(root, 'gate');
   const stage = (env = {}) => {
@@ -71,6 +71,17 @@ test('all four targets pass: the folder appears once, with provenance and the gu
   assert.ok(files.includes('provenance.json') && files.includes('guards'));
   const g = JSON.parse(fs.readFileSync(path.join(s.outParent, 'stage/guards/guards.json'), 'utf8'));
   assert.deepEqual(g.guards.map(x => [x.name, x.status]), [['platform-data', 'pass'], ['platform-boundary', 'pass']]);
+});
+
+test('a missing library of either level stops the stage before any builder', () => {
+  for (const [t, lib] of [['win-x64', 'libparakeet-avx2.dll'], ['linux-x64', 'libparakeet-avx2.so'], ['linux-arm64', 'libparakeet-dotprod.so']]) {
+    const s = scratch();
+    fs.rmSync(path.join(s.native, t, lib));
+    const r = s.stage();
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, new RegExp(`Missing native input: .*${t}/${lib}`));
+    assert.deepEqual(s.ran(), []);
+  }
 });
 
 test('a failing fourth target leaves no stage folder and no partial sibling', () => {

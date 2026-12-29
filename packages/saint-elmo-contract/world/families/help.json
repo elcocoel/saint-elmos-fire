@@ -1,0 +1,20 @@
+{
+  "family": "help",
+  "title": "Help with Fire itself: what an agent reads to help with something slow, broken or missing, and the report its user can send",
+  "status": "done",
+  "gate": false,
+  "claims": [],
+  "entities": [],
+  "commands": [
+    {"name": "help.facts", "authority": "engine", "target": "none", "effect": "read", "engine": "GET /api/help/facts", "status": "done",
+     "note": "Read when asked, never before: this computer, this Fire, the last speech timings, the connected apps and the last errors, from the fixed list in engine/fire_engine/support_facts.py. No words, titles, names or paths."},
+    {"name": "help.report", "authority": "door", "target": "none", "effect": "write", "agency": true, "undo": false, "engine": "POST /api/surface",
+     "ui": {"file": "packages/fire-floor/src/appearance/report.ts", "uses": "'help.report'"}, "status": "done",
+     "note": "Opens the report with its first field filled in. Sending is only the user's: no command does it."}
+  ],
+  "events": [],
+  "localControls": {},
+  "later": {},
+  "out": {},
+  "notes": []
+}

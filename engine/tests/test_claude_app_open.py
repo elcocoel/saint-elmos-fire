@@ -1,4 +1,4 @@
-"""Opening the Claude app from Fire: the Mac by its bundle id, Windows by its link, Linux outside the bridge's group."""
+"""Opening the Claude app from Fire: the shared link opener on every desktop."""
 import asyncio
 import importlib.util
 from pathlib import Path
@@ -33,7 +33,7 @@ class Child:
 
 @pytest.mark.parametrize(("system", "argv", "detached"), [
     ("darwin", ("/usr/bin/open", "-b", "com.anthropic.claudefordesktop"), False),
-    ("win32", ("explorer.exe", "claude://"), False),
+    ("win32", ("claude://",), False),
     ("linux", ("xdg-open", "claude://"), True),
 ])
 def test_the_app_opens_the_systems_way(bridge, monkeypatch, system, argv, detached):
@@ -45,6 +45,7 @@ def test_the_app_opens_the_systems_way(bridge, monkeypatch, system, argv, detach
 
     monkeypatch.setattr(sys, "platform", system)
     monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
+    monkeypatch.setattr(bridge.desktop_platform, "launch_outside", lambda url: spawned.append(((url,), {})))
     answer = asyncio.run(bridge.ClaudeCodeHome.x_reveal(object(), None, {}))
     assert answer == {"ok": True, "action": "show", "selected": None, "hint": "Claude is open"}
     (args, kwargs), = spawned

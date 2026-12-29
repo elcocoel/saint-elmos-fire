@@ -7,8 +7,10 @@
 #   The edition (engine/fire_engine/editions.json) is alpha unless FIRE_EDITION says dev; provenance.json records it, and
 #   candidate.cjs assembles a release only from an alpha stage: every release on fire-releases is alpha.
 #   Every release carries all four targets at the same commit and sequence; there is no Mac-only stage.
-#   <native root>/{win-x64,linux-x64,linux-arm64}/ hold libparakeet.{dll,so}, PARAKEET-LICENSE, GGML-LICENSE, taken from the
-#   previous signed release (tar -xzf payload-<target>-<version>.tar.gz ./engine/native/<file>).
+#   <native root>/{win-x64,linux-x64,linux-arm64}/ hold libparakeet.{dll,so}, the faster libparakeet-avx2 (x64) or -dotprod (arm64),
+#   PARAKEET-LICENSE and GGML-LICENSE, taken from the previous signed release (tar -xzf payload-<target>-<version>.tar.gz
+#   ./engine/native/<file>), or built anew (apps/desktop/scripts/build-parakeet.sh). Their sha256 must be the commit's
+#   (apps/desktop/scripts/parakeet-pins.json).
 # Before any builder runs: native inputs present, release tooling identical to the commit (committed-sources.sh) and every
 # guard in the commit's tools/release/guards.json passing from a clean export (candidate.cjs guards; all strict).
 # All or none: the payloads, provenance.json and guards/ are written in a hidden sibling and appear at <output folder> only
@@ -27,8 +29,12 @@ export FIRE_RELEASE="${FIRE_RELEASE:-}"
 [[ ! -e "$out" ]] || { echo "Output exists: $out" >&2; exit 1; }
 native="$(cd "$native" && pwd -P)"
 for t in win-x64 linux-x64 linux-arm64; do
-    lib=libparakeet.so; [[ "$t" == win-x64 ]] && lib=libparakeet.dll
-    for f in "$lib" PARAKEET-LICENSE GGML-LICENSE; do
+    case "$t" in
+        win-x64) libs=(libparakeet.dll libparakeet-avx2.dll) ;;
+        linux-x64) libs=(libparakeet.so libparakeet-avx2.so) ;;
+        linux-arm64) libs=(libparakeet.so libparakeet-dotprod.so) ;;
+    esac
+    for f in "${libs[@]}" PARAKEET-LICENSE GGML-LICENSE; do
         [[ -s "$native/$t/$f" ]] || { echo "Missing native input: $native/$t/$f" >&2; exit 1; }
     done
 done

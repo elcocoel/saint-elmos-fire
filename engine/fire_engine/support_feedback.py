@@ -1,15 +1,15 @@
-"""Owner-reviewed diagnostics and feedback. Only the configured Fire service can receive reports."""
+"""The one report a person can choose to send. It reaches the makers as a mail; nothing of it is kept.
+
+An agent, and the page, may read the facts (``GET /api/help/facts``). Only the person's own window opens and sends a
+report: opening freezes the facts it shows, and Send sends those, the person's words and, if they gave one, the
+address to answer at. Nothing else, and never twice."""
 from __future__ import annotations
 
 import asyncio
-from base64 import b64decode
-from binascii import Error as DecodeError
 from collections import OrderedDict
-from datetime import datetime, timezone
-from hashlib import sha256
 import json
 import os
-from pathlib import Path
+import re
 import time
 from urllib.parse import urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, HTTPSHandler, Request as OutboundRequest
@@ -17,8 +17,11 @@ from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request
 
-from fire_engine import desktop_platform
-from saint_elmo_kit.registry import write_private_text
+from fire_engine import desktop_platform, support_facts
+
+#: Where an installed release sends, and the file only a release has. A checkout and a test have neither, so no address.
+RELEASED = "https://www.elementarycomplexity.com/api/fire/report"
+RELEASE = support_facts.ENGINE.parent / "web" / "release.json"
 
 
 def endpoint(value: str | None) -> str | None:
@@ -40,213 +43,92 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def send_feedback(destination: str, payload: dict, method: str = "POST") -> str | None:
+def inbox(env=os.environ) -> str | None:
+    """Where a report goes: ``FIRE_FEEDBACK_URL`` when set, else ``RELEASED`` in an installed release, else nowhere."""
+    return endpoint(env.get("FIRE_FEEDBACK_URL", RELEASED if env.get("FIRE_PAYLOAD_VERSION", "").strip() and RELEASE.is_file() else None))
+
+
+def send_feedback(destination: str, payload: dict) -> None:
+    """A 200 is sent; anything else is an OSError."""
     data = json.dumps(payload, ensure_ascii=False).encode()
-    request = OutboundRequest(destination, data=data, method=method, headers={"Content-Type": "application/json"})
+    request = OutboundRequest(destination, data=data, headers={"Content-Type": "application/json"})
     secure = HTTPSHandler(context=desktop_platform.download_tls_context())
     with build_opener(NoRedirect(), secure).open(request, timeout=15) as result:
-        raw = result.read(8193)
-        if len(raw) > 8192:
-            return None
-        try:
-            receipt = json.loads(raw) if raw else {}
-        except ValueError:
-            return None
-        reference = receipt.get("reference") if isinstance(receipt, dict) else None
-        return reference if isinstance(reference, str) and reference.isprintable() and len(reference) <= 120 else None
+        if result.status != 200:
+            raise OSError(f"the inbox answered {result.status}")
 
 
-TEXT_LIMIT = 32 * 1024
-IMAGE_LIMIT = 256 * 1024
-REVIEW_LIMIT = 768 * 1024
+MESSAGE_MAX, ADDRESS_MAX = 8000, 254
+#: How long an opened report can be sent as it was shown, and how many are kept open.
+OPEN_S, OPEN_MOST = 3600, 8
 
 
-def attachment_data(file) -> dict:
-    if not isinstance(file, dict):
-        raise ValueError("Choose a text file or image.")
-    name = file.get("name")
-    if not isinstance(name, str) or not name.isprintable() or len(name) > 120 or "/" in name or "\\" in name:
-        raise ValueError("Choose a file with a valid name.")
-    if set(file) == {"name", "contents"}:
-        contents = file["contents"]
-        if (not name.lower().endswith((".txt", ".json", ".log", ".md"))
-                or not isinstance(contents, str) or "\x00" in contents or len(contents.encode()) > TEXT_LIMIT):
-            raise ValueError("Text files up to 32 KB")
-        return {"name": name, "contents": contents}
-    if set(file) != {"name", "mediaType", "base64"}:
-        raise ValueError("Choose a text file or image.")
-    media_type, encoded = file["mediaType"], file["base64"]
-    if not isinstance(encoded, str) or len(encoded) > (IMAGE_LIMIT + 2) // 3 * 4:
-        raise ValueError("Images up to 256 KB")
-    try:
-        body = b64decode(encoded, validate=True)
-    except (DecodeError, ValueError) as exc:
-        raise ValueError("This image can’t be read") from exc
-    matches = ((media_type == "image/png" and body.startswith(b"\x89PNG\r\n\x1a\n"))
-               or (media_type == "image/jpeg" and body.startswith(b"\xff\xd8\xff"))
-               or (media_type == "image/webp" and body.startswith(b"RIFF") and body[8:12] == b"WEBP"))
-    if not matches or len(body) > IMAGE_LIMIT:
-        raise ValueError("PNG, JPEG or WebP, up to 256 KB")
-    return {"name": name, "mediaType": media_type, "base64": encoded}
+def written(body: dict) -> dict:
+    """What the person wrote, checked: what happened, and where to answer them when they filled that in."""
+    message, address = body.get("message"), body.get("answerTo", "")
+    if not isinstance(message, str) or not message.strip() or len(message) > MESSAGE_MAX or "\x00" in message:
+        raise ValueError("Say what happened")
+    if not isinstance(address, str) or len(address) > ADDRESS_MAX or address.strip() and not re.fullmatch(r"[^\s@]+@[^\s@]+", address.strip()):
+        raise ValueError("Check the email")
+    return {"message": message, **({"answerTo": address.strip()} if address.strip() else {})}
 
 
 class Reports:
-    def __init__(self, root: Path, destination: str | None, transport=send_feedback):
-        self.file = root / "support" / "diagnostics.json"
+    def __init__(self, destination: str | None, transport=send_feedback):
         self.destination = destination
         self.transport = transport
         self.lock = asyncio.Lock()
-        self.drafts: OrderedDict[str, tuple[float, dict, str | None]] = OrderedDict()
+        self.opened: OrderedDict[str, tuple[float, dict]] = OrderedDict()
 
-    def read(self) -> dict | None:
-        if not self.file.is_file() or self.file.is_symlink():
-            return None
-        with self.file.open("rb") as stream:
-            raw = stream.read(8193)
-        if len(raw) > 8192:
-            raise ValueError("The file is too large")
-        record = json.loads(raw)
-        if (not isinstance(record, dict) or record.get("name") != "fire-diagnostics.json"
-                or record.get("status") not in ("ready", "sent") or not isinstance(record.get("contents"), str)):
-            raise ValueError("Invalid diagnostic file.")
-        return {**record, "revision": sha256(raw).hexdigest()}
-
-    def create(self, payload: str | None) -> dict:
-        content = {"version": 1, "application": "Fire", "createdAt": datetime.now(timezone.utc).isoformat(),
-                   **desktop_platform.system_report()}
-        if isinstance(payload, str) and len(payload) <= 128 and payload.isascii():
-            content["payload"] = payload
-        record = {"name": "fire-diagnostics.json", "status": "ready", "contents": json.dumps(content, indent=2) + "\n"}
-        return self.save(record)
-
-    def save(self, record: dict) -> dict:
-        value = {key: val for key, val in record.items() if key != "revision"}
-        data = json.dumps(value, ensure_ascii=False) + "\n"
-        self.file.parent.mkdir(parents=True, exist_ok=True)
-        write_private_text(self.file, data)
-        return {**value, "revision": sha256(data.encode()).hexdigest()}
-
-    def review(self, request: dict) -> dict:
-        kind = request.get("kind")
-        message = request.get("message")
-        reference = request.get("reference", "")
-        if (set(request) - {"kind", "message", "reference", "diagnosticRevision", "attachments"}
-                or kind not in ("feedback", "crash", "diagnostics")
-                or not isinstance(message, str) or not message.strip() or len(message) > 8000
-                or not isinstance(reference, str) or len(reference) > 120
-                or "\x00" in message or reference and not reference.isprintable()):
-            raise ValueError("Enter a report and an optional reference.")
-        revision = request.get("diagnosticRevision")
-        attachment = self.read() if revision is not None else None
-        if revision is not None and (not attachment or attachment["revision"] != revision):
-            raise ValueError("The file changed. Review it again")
-        if kind == "diagnostics" and not attachment:
-            raise ValueError("Create the file first")
-        files = request.get("attachments", [])
-        if not isinstance(files, list) or len(files) > 2:
-            raise ValueError("Two attachments at most")
-        attachments = [attachment_data(file) for file in files]
-        if attachment:
-            attachments.append({"name": attachment["name"], "contents": attachment["contents"]})
-        payload = {"kind": kind, "message": message, "reference": reference, "attachments": attachments}
-        self.drafts = OrderedDict((key, value) for key, value in self.drafts.items() if value[0] > time.monotonic())
-        while len(self.drafts) >= 8:
-            self.drafts.popitem(last=False)
+    def open(self, facts: dict) -> dict:
+        now = time.monotonic()
+        self.opened = OrderedDict((key, one) for key, one in self.opened.items() if one[0] > now)
+        while len(self.opened) >= OPEN_MOST:
+            self.opened.popitem(last=False)
         identifier = uuid4().hex
-        self.drafts[identifier] = (time.monotonic() + 900, payload, revision)
-        return {"id": identifier, "destination": self.destination, "payload": payload}
+        self.opened[identifier] = (now + OPEN_S, facts)
+        return {"id": identifier, "destination": self.destination, "facts": facts}
 
-    async def submit(self, identifier: str) -> str | None:
+    async def send(self, body: dict) -> None:
+        words = written(body)
         if self.destination is None:
-            raise ValueError("There is no Fire feedback destination.")
-        lookup = self.drafts.get(identifier)
-        if not lookup or lookup[0] <= time.monotonic():
-            raise ValueError("Review the report again.")
-        _, payload, revision = lookup
-        attachment = self.read() if revision is not None else None
-        if revision is not None and (not attachment or attachment["revision"] != revision):
-            raise ValueError("The file changed. Review it again")
-        # No retries after an ambiguous network response. A new review is required before sending again.
-        del self.drafts[identifier]
-        reference = await asyncio.to_thread(self.transport, self.destination, payload)
-        if attachment:
-            self.save({**attachment, "status": "sent", "reference": reference, "destination": self.destination})
-        return reference
+            raise ValueError("Can’t be sent from here")
+        until, facts = self.opened.get(body["id"], (0.0, {}))
+        if until <= time.monotonic():
+            raise ValueError("Open the report again")
+        del self.opened[body["id"]]  # one try: after an answer that never came, the person decides again
+        await asyncio.to_thread(self.transport, self.destination, {**words, "facts": facts})
 
 
-def mount(app: FastAPI, *, destination=None, transport=send_feedback):
+def mount(app: FastAPI, *, destination=None, transport=send_feedback, facts=support_facts.report):
     def owner(request: Request) -> Reports:
         if "authorization" in request.headers or getattr(app.state.lane, "allowed", None) is not None:
-            raise HTTPException(403, "Open Help in the owner’s Fire window.")
+            raise HTTPException(403, "Only the user can, in Fire’s own window.")
         store = getattr(app.state, "support_reports", None)
         if store is None:
-            root = app.state.chat_voices.state_root
-            store = Reports(root, endpoint(destination or os.getenv("FIRE_FEEDBACK_URL")), transport)
+            store = Reports(endpoint(destination) or inbox(), transport)
             app.state.support_reports = store
         return store
 
-    @app.get("/api/help/diagnostics")
-    async def diagnostics(request: Request):
-        store = owner(request)
-        async with store.lock:
-            try:
-                record = await asyncio.to_thread(store.read)
-                return {"report": record, "destination": store.destination}
-            except (ValueError, OSError):
-                raise HTTPException(409, "The file can’t be read") from None
+    @app.get("/api/help/facts")
+    async def read_facts():
+        return {"facts": await facts(app)}
 
-    @app.post("/api/help/diagnostics")
-    async def diagnostic_action(request: Request, body: dict):
+    @app.post("/api/help/report")
+    async def open_report(request: Request):
         store = owner(request)
-        action = body.get("action")
-        if set(body) - {"action", "revision", "confirmed"} or body.get("confirmed") is not True:
-            raise HTTPException(422, "Confirm the diagnostic file action.")
-        async with store.lock:
-            try:
-                previous = await asyncio.to_thread(store.read)
-                if action == "create" and previous is None:
-                    return {"report": await asyncio.to_thread(store.create, os.getenv("FIRE_PAYLOAD_VERSION"))}
-                if (previous and body.get("revision") == previous["revision"]
-                        and (action, previous["status"]) in (("discard", "ready"), ("delete", "sent"), ("deleteLocal", "sent"))):
-                    if action == "delete":
-                        if not previous.get("reference") or not store.destination or store.destination != previous.get("destination"):
-                            raise HTTPException(409, "Only the local file can be removed.")
-                        try:
-                            await asyncio.to_thread(store.transport, store.destination, {"reference": previous["reference"]}, "DELETE")
-                        except OSError:
-                            raise HTTPException(502, "Maybe not deleted. Look again") from None
-                    await asyncio.to_thread(store.file.unlink)
-                    return {"report": None}
-                raise HTTPException(409, "The file changed. Review it again")
-            except (ValueError, OSError):
-                raise HTTPException(409, "The file didn’t change") from None
+        return store.open(await facts(app))
 
-    @app.post("/api/help/feedback/review")
-    async def review(request: Request):
+    @app.post("/api/help/report/send")
+    async def send_report(request: Request, body: dict):
         store = owner(request)
-        raw = bytearray()
-        async for chunk in request.stream():
-            if len(raw) + len(chunk) > REVIEW_LIMIT:
-                raise HTTPException(413, "Attachments are too large")
-            raw.extend(chunk)
+        if set(body) - {"id", "message", "answerTo", "confirmed"} or not isinstance(body.get("id"), str) or body.get("confirmed") is not True:
+            raise HTTPException(422, "Confirm the report.")
         async with store.lock:
             try:
-                body = json.loads(raw)
-                if not isinstance(body, dict):
-                    raise ValueError("Enter a report.")
-                return await asyncio.to_thread(store.review, body)
-            except (ValueError, OSError) as exc:
-                raise HTTPException(409, str(exc)) from None
-
-    @app.post("/api/help/feedback/send")
-    async def submit(request: Request, body: dict):
-        store = owner(request)
-        if set(body) != {"id", "confirmed"} or not isinstance(body["id"], str) or body["confirmed"] is not True:
-            raise HTTPException(422, "Confirm the reviewed report.")
-        async with store.lock:
-            try:
-                return {"sent": True, "reference": await store.submit(body["id"])}
+                await store.send(body)
             except ValueError as exc:
                 raise HTTPException(409, str(exc)) from None
             except OSError:
                 raise HTTPException(502, "Maybe not sent") from None
+        return {"sent": True}

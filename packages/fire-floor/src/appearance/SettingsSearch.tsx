@@ -22,7 +22,7 @@ const categoryKeywords: Record<string, string> = {
   ].join(' '),
   connections: 'phone mobile pairing connection lan relay machine qr devices',
   privacy: 'session history indexing search computer',
-  support: 'versions channel stable beta delay releases servers app update getting started setup diagnostics feedback crash changelog analytics agents activity usage providers restart quit force reload developer tools',
+  support: 'versions channel stable beta delay releases servers app update getting started setup diagnostics feedback report problem crash changelog analytics agents activity usage providers restart quit force reload developer tools',
 };
 
 export type SettingsTab = { value: string; label: string; owner?: string; keywords?: string;

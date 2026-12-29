@@ -129,7 +129,11 @@ class Question:
         reply = self.accept(action.get("answers") or {}) if action.get("response") == "accept" else self.decline
         if self.link and reply != self.decline:
             try:
-                await open_link(self.link)
+                token = action.get("activationToken")
+                if token:
+                    await open_link(self.link, token=token)
+                else:
+                    await open_link(self.link)
             except OSError as exc:  # no browser took it: the server hears that nobody saw its page
                 logger.warning("a link was not opened: %s", exc)
                 return self.cancel

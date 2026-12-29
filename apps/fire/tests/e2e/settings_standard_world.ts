@@ -170,7 +170,6 @@ const gets: Record<string, unknown> = {
   '/api/settings/updates': { apps: names.map(([id, name], index) => ({ id, home: id, name, installed: { version: `1.${index}.0` }, mappedVersion: '1', hold: index % 2 ? 'external' : 'held', reason: 'Made up' })) },
   '/api/settings/updates/latest': { versions: Object.fromEntries(names.map(([id]) => [id, '2.0.0'])) },
   '/api/settings/updates/servers': { servers: [{ id: 'far', name: 'Far machine', managed: true }] },
-  '/api/help/diagnostics': { report: { name: 'fire-diagnostics.json', contents: '{}', revision: hash, status: 'ready' }, destination: 'Fire support' },
   '/api/shortcuts/file': { name: 'keybindings.json', contents: '{}', signature: hash, actions: { reveal: 'Show the file' } },
   '/api/notifications/history': { notices: [{ id: 'n-one', home: 'orca', kind: 'finished', message: 'The build is done', hidden: false, at }] },
   '/api/notifications/machines': { machines: [] },

@@ -74,6 +74,7 @@ SUITES: dict[str, Suite] = {
     "model-places": Suite("apps/fire/tests/e2e/test_model_places.py", "every place that chooses a model draws the message box's picker: the same fonts, sizes, gaps and colours, light and dark, wide and on a phone, and what is chosen there lands"),
     "choice-cards": Suite("apps/fire/tests/e2e/test_choice_cards.py", "one of a few with a comment each (Quality, the English listener, the voice engines, what a hand-off carries) is setup's card in every place: the same fonts, sizes and gaps, words and button centred, light and dark, wide and on a phone, and a press lands"),
     "updating-line": Suite("apps/fire/tests/e2e/test_updating_line.py", "applying an update: one line, \"Updating, back in a moment\", in the window's centre until the new page; a failed apply gives way to its error; in Chromium and WebKit, light and dark (toy app, no tokens)"),
+    "report": Suite("apps/fire/tests/e2e/test_report.py", "the report about Fire: an agent opens it filled in, the person reads all of it, sends it; a stand-in inbox; Chromium, light and dark, 1440, 760 and 390 (toy app, no tokens)"),
     "release-row": Suite("apps/fire/tests/e2e/test_release_row.py", "which Fire this is and what waits: Settings' version row and the rail's update link for the Mac, Windows and Linux app and one too old to replace itself, Check, Release notes, the internet off; in Chromium, light and dark, wide and 390 (toy app, no tokens)"),
     "opening": Suite("apps/fire/tests/e2e/test_opening.py", "Fire opens on its splash until the chat on screen works: nothing connected, an app and Orca that take 15 s, two apps, one that can't, one that never answers, one that drops and returns (a stand-in shell, toy apps, no tokens)"),
     "voice-download": Suite("apps/fire/tests/e2e/test_voice_download.py", "the voice's download in the downloads pill: how far, checking, ready only once the picked voice's check passed, seen once, Retry (the real queue over a played clock, toy app, no model, no sound, no tokens)"),
@@ -461,6 +462,9 @@ RULES: list[tuple[tuple[str, ...], object]] = [
       "packages/fire-floor/src/appearance/MessageBoxSetting.tsx", "apps/fire/tests/e2e/*app_box*"), {"app-box": ()}),
     # applying an update: the window's one line while Fire restarts or reloads into it
     (("apps/fire/tests/e2e/*updating_line*",), {"updating-line": ()}),
+    (("apps/fire/tests/e2e/report_e2e.mjs", "apps/fire/tests/e2e/test_report.py", "packages/fire-floor/src/appearance/report.ts",
+      "packages/fire-floor/src/appearance/SupportSettings.tsx", "engine/fire_engine/support_f*.py", "engine/fire_engine/computer_facts.py",
+      "engine/fire_engine/trouble.py"), {"report": ()}),
     (("apps/fire/tests/e2e/*release_row*", "packages/fire-floor/src/appearance/release.ts"), {"release-row": ()}),
     (("packages/fire-floor/src/appearance/ReleaseUpdates.tsx",), {"release-row": (), "updating-line": (), "fire-e2e": ("load",)}),
     (("packages/side-pane/src/update-link.ts", "packages/side-pane/src/UpdateLink.tsx", "packages/side-pane/src/UpdatingLine.tsx"),

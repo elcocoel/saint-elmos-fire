@@ -8,7 +8,8 @@ import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { LifecycleContext, type ChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { useCompanionProjection } from '@elmo/orca-client/companion-projection';
-import { pickHome } from '@elmo/orca-client/homes';
+import { testAppSteps } from '../../orca-client/test/app-steps.fixture';
+import { actionLabel, pickHome } from '@elmo/orca-client/homes';
 
 register('data:text/javascript,' + encodeURIComponent("export async function load(url, context, next) { return url.endsWith('.css') ? { format: 'module', source: 'export default {};', shortCircuit: true } : next(url, context); }"));
 const { ASK_AGAIN_MS } = await import('@elmo/orca-client/ask-again');
@@ -135,6 +136,20 @@ test('while the old chats are still coming the press waits for the folder, then 
   } finally { await w.close(); }
 });
 
+test('the disconnected welcome uses the shared step under the title and keeps the full accessible name', async (t) => {
+  pickHome(MADE_UP.id);
+  const w = world({ ...connected(MADE_UP), state: 'unreachable' }, {});
+  try {
+    await w.open();
+    for (const { key, label, action, step } of testAppSteps(t)) {
+      await w.homeIs({ action, step });
+      assert.equal(w.title(), MADE_UP.name);
+      assert.equal(w.buttons()[0].children.join(''), label, key);
+      assert.equal(w.buttons()[0].props['aria-label'], actionLabel(action, MADE_UP.name, step));
+    }
+  } finally { await w.close(); }
+});
+
 test('an app to install says what comes along before the press', async () => {
   pickHome(MADE_UP.id);
   const w = world({ id: MADE_UP.id, name: MADE_UP.name, agent: MADE_UP.id, state: 'available', action: 'install', reason: 'Install it to connect it here.', with: ['Node.js'], bytes: 349e6 }, {});
@@ -191,7 +206,8 @@ test('a chat that cannot start says the one reason, with the button that solves 
   try {
     await signedOut.open();
     assert.deepEqual([signedOut.title(), signedOut.sentence()], [MADE_UP.name, `${MADE_UP.name} is signed out.`]);
-    await signedOut.press(`Sign in to ${MADE_UP.name}`);
+    assert.equal(signedOut.buttons()[0].props['aria-label'], `Sign in to ${MADE_UP.name}`);
+    await signedOut.press('Sign in');
     assert.ok(signedOut.asked.includes(`POST /api/homes/${MADE_UP.id}/action/sign-in`));
   } finally { await signedOut.close(); }
 });
