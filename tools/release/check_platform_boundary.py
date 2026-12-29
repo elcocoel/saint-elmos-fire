@@ -56,6 +56,8 @@ PLATFORM_LAYER = {
     "engine/fire_engine/machine_readings.py": "process, memory, swap and GPU figures from each system's own source: "
                                             "libproc, sysctl, ps and mactop on the Mac, /proc, NVML and DRM on Linux, "
                                             "psutil, PDH and NVML on Windows",
+    "engine/fire_engine/this_machine.py": "the one reading of the processors: sysctl on the Mac, kernel32 on Windows, /proc and "
+                                          "/sys on Linux",
     "engine/fire_engine/computer_facts.py": "what this computer is, for a report: sysctl and system_profiler on the Mac, the "
                                             "registry and kernel32 on Windows, /proc, /sys and lspci on Linux",
     "packages/ui/src/client-platform.ts": "the page's platform layer: reads the browser's platform name and user agent "

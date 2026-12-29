@@ -262,13 +262,13 @@ function streamTransport(orca) {
         }
         let parsed
         try {
-          parsed = orca.RuntimeRpcEnvelopeSchema.safeParse(orca.parseRemoteRuntimeJsonText(opened.text))
+          parsed = orca.parseRuntimeRpcEnvelope(orca.parseRemoteRuntimeJsonText(opened.text))
         } catch {
           end(problem('invalid_runtime_response', 'Orca sent a reply this link can’t read.'))
           return
         }
-        if (!parsed.success || '_keepalive' in parsed.data) return
-        const response = parsed.data
+        if (!parsed || '_keepalive' in parsed) return
+        const response = parsed
         if (response.id === requestId) {
           deliver(() => callbacks.onResponse(response))
           return
@@ -384,7 +384,6 @@ const STREAM_PIECES = {
   'remote-runtime/remote-runtime-client-framing.js': ['withRemoteRuntimeFramingFallback'],
   'remote-runtime/remote-runtime-sealed-frame.js': ['readSealedFrame', 'acceptSealedReady', 'openSealedFrame'],
   'remote-runtime/remote-runtime-memory-limits.js': ['serializeRemoteRuntimeRpcRequest', 'REMOTE_RUNTIME_MAX_WEBSOCKET_FRAME_BYTES'],
-  'remote-runtime/rpc/runtime-rpc-envelope.js': ['RuntimeRpcEnvelopeSchema'],
   'remote-runtime/requests/remote-runtime-request-frames.js': ['parseRemoteRuntimeJsonText'],
   'remote-runtime/remote-runtime-client-capabilities.js': ['remoteRuntimeClientCapabilities'],
   'remote-runtime/remote-runtime-connect-bound.js': ['remoteRuntimeConnectOptions', 'remoteRuntimeConnectFailureMessage'],
@@ -392,11 +391,20 @@ const STREAM_PIECES = {
   'remote-runtime/remote-runtime-client-error.js': ['RemoteRuntimeClientError']
 }
 
+// Orca's check of a reply: the reply's known fields, or null. A function since 1.4.327, a schema before.
+const ENVELOPE_CHECK = [
+  ['remote-runtime/rpc/runtime-rpc-envelope-parse.js'],
+  ['remote-runtime/rpc/runtime-rpc-envelope.js', 'RuntimeRpcEnvelopeSchema', schema => message => {
+    const checked = schema.safeParse(message)
+    return checked.success ? checked.data : null
+  }]
+]
+
 // And the ones the current-requests reader reads with.
 const READER_PIECES = {
   'agent-session/requests/agent-session-current-requests-capability.js': ['AGENT_SESSION_CURRENT_REQUESTS_CLIENT_CAPABILITY'],
   'agent-session/journal/agent-session-journal-schemas.js': ['isAdmissibleAgentJournalRenderItem']
 }
 
-module.exports = { CHAT_CAPABILITIES, STREAM_PIECES, READER_PIECES, currentRequestsReader, streamTransport,
+module.exports = { CHAT_CAPABILITIES, STREAM_PIECES, ENVELOPE_CHECK, READER_PIECES, currentRequestsReader, streamTransport,
   terminalProtocol, jiraImageFrame }

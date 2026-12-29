@@ -50,30 +50,36 @@ async def run_locked(lock: asyncio.Lock, work: Callable[[], object]):
             raise
 
 
-def listen_on_one_thread(model: str) -> None:
-    """Load ``model`` (its path in voice/config.py) for voice/vad.py with one thread. The models that hear every chunk
-    are tiny: more threads answer no sooner, and between two chunks the helpers spin. On a 4-processor Windows machine
-    that took more than two processors for as long as Fire listened, to silence too."""
-    import onnxruntime as ort
-
+def load_listening(part: str, model: str) -> None:
+    """Load ``model`` (its path in voice/config.py), with what the rules give ``part``, before voice/vad.py loads it with
+    numbers of its own: it keeps each model once. Every model that hears each chunk, or is asked in a pause, goes this way."""
+    from fire_engine import speech_engines
+    from fire_engine.speech_rules import given
     from voice import vad
 
     folder = os.getenv("FIRE_MODELS")
     path = (Path(folder) / Path(model).relative_to("models") if folder
             else Path(vad.__file__).parent.parent / model)
     if path.exists():  # missing: the detector itself says so
-        options = ort.SessionOptions()
-        options.intra_op_num_threads = 1
-        vad.load_cached_onnx_session(str(path), sess_options=options)
+        vad.load_cached_onnx_session(str(path), sess_options=speech_engines.onnxruntime(given(part)))
 
 
 def _turn_detection() -> None:
-    from voice.config import SILERO_VAD_MODEL
+    import sys
+
+    from fire_engine import speech_engines
+    from fire_engine.speech_rules import given
+    from voice.config import EOU_MODEL, SILERO_VAD_MODEL
     from voice.vad import EndOfUtteranceDetector, SileroVAD
 
-    listen_on_one_thread(SILERO_VAD_MODEL)
+    load_listening("voice-detection", SILERO_VAD_MODEL)
+    load_listening("end-of-turn", EOU_MODEL)
     SileroVAD()
     EndOfUtteranceDetector()
+    # Before each ask end of turn prepares its sound with numpy, or with PyTorch where Voice ID brought it.
+    speech_engines.numpy(given("sums"))
+    if "torch" in sys.modules:
+        speech_engines.torch(given("sums"))
 
 
 async def load_turn_detection() -> None:

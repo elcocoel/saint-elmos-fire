@@ -328,6 +328,16 @@ def no_chatterbox_default_from_another_test(monkeypatch):
     monkeypatch.setattr(chatterbox, "_store", None)
 
 
+@pytest.fixture(autouse=True)
+def onnx_sessions_are_onnx_runtimes_own_again():
+    """Kitten's worker replaces ONNX Runtime's session for its whole program (speech_engines.onnxruntime_inside). In a test that
+    program is this one: what was replaced is put back."""
+    yield
+    ort = sys.modules.get("onnxruntime")
+    while hasattr(getattr(ort, "InferenceSession", None), "__wrapped__"):
+        ort.InferenceSession = ort.InferenceSession.__wrapped__
+
+
 @pytest.fixture(scope="session", autouse=True)
 def never_open_apps(tmp_path_factory):
     """No test opens an app: the app relauncher's opener is a recorder for the whole session (update_routes refuses the

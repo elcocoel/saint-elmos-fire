@@ -39,6 +39,7 @@ import asyncio
 import logging
 import threading
 import time
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -80,6 +81,19 @@ def fetch_encoder() -> threading.Event:
     from fire_engine.boxes import libraries, steps
 
     return libraries.ensure_in_background(_layout(), "voice-id", steps.find_uv())
+
+
+def _signature(part: str, speech: np.ndarray) -> np.ndarray:
+    """A voice's signature from this speech, worked out with what the rules give ``part`` of Voice ID."""
+    if not _vid.encoder_available():
+        return _vid.compute_embedding(speech)  # it says itself what is missing
+    from fire_engine import speech_engines
+    from fire_engine.speech_rules import given
+    speech_engines.torch(given(part))
+    try:
+        return _vid.compute_embedding(speech)
+    finally:
+        speech_engines.torch(given("sums"))  # what a thread that begins later is given
 
 
 def bring_back() -> bool:
@@ -254,11 +268,11 @@ class VoiceIdController:
         if self.detector.voice_id_strategy == "faithful_pvad":
             return self._install_ecapa_verifier(emb)
         try:
-            from fire_engine.resources import listen_on_one_thread
+            from fire_engine.resources import load_listening
             from voice.config import PVAD_MODEL_DIR
             from voice.vad import PersonalizedVAD
 
-            listen_on_one_thread(f"{PVAD_MODEL_DIR}/pvad.onnx")
+            load_listening("voice-id-live", f"{PVAD_MODEL_DIR}/pvad.onnx")
             self.detector.set_speaker_gate(PersonalizedVAD(speaker_embedding=emb))
             logger.info("Voice ID gate active for %s", _vid.principal_slug(self._principal))
             return True
@@ -312,7 +326,7 @@ class VoiceIdController:
     def _verifier(self, embedding):
         from voice.voice_id_verifier import EcapaOnsetVerifier
 
-        return EcapaOnsetVerifier(embedding, threshold=_vid.get_threshold(self._state_root, self._principal))
+        return EcapaOnsetVerifier(embedding, encoder=partial(_signature, "voice-id-check"), threshold=_vid.get_threshold(self._state_root, self._principal))
 
     def _follow(self, arrived: threading.Event) -> None:
         """The encoder's libraries are on their way: when they are here, this session's gate starts, and the page hears
@@ -394,10 +408,11 @@ class VoiceIdController:
 
     def _judge(self, speech: np.ndarray) -> "tuple[str | None, np.ndarray | None, Proof | None]":
         """Off the event loop: why this speech can't be used, or its signature and the gate it has to open."""
-        why = unusable(speech)
+        learn = partial(_signature, "voice-id-learning")
+        why = unusable(speech, learn)
         if why:
             return why, None, None
-        candidate = _vid.compute_embedding(speech)
+        candidate = learn(speech)
         return None, candidate, Proof(self._verifier(candidate))
 
     async def _proven(self, passed: bool) -> None:

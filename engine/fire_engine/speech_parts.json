@@ -1,0 +1,1189 @@
+{
+ "about": [
+  "Every part of the voice loop, one entry each: what runs it on each platform, what it can use, how long it may take, and the times it passed. speech_rules.py turns this and one reading of the machine into the part's settings; tools/release/check_platform_data.py refuses a part without an entry; one without a time is not known, never passed.",
+  "work: 'ask' is a small question, asked again and again while others work; 'listen' is a listener's work; 'answer' is other longer work a person waits for. most: the threads beyond which the model gains nothing (measured), or null. levels: the payload carries a library for each level of instructions. cuda: its PyTorch runs on an NVIDIA card where the driver allows. limit: seconds Fire waits for one answer, null where nothing waits with a limit; start: for its first.",
+  "keeps: what a part keeps against the rules, with the numbers that say why."
+ ],
+ "numbers": {
+  "ask": 2,
+  "few": 4
+ },
+ "rules": {
+  "graphics": {
+   "says": "A part that runs on the graphics is told no number of threads: its work isn't on the processor's cores.",
+   "source": "https://ml-explore.github.io/mlx/build/html/usage/quick_start.html"
+  },
+  "a small question": {
+   "says": "Two threads, and one where there are two fast cores (cores are counted, not processors: two cores that show as four processors get one): the question is asked again and again while the listener makes the words, and more threads would take its processors. Not where the listener works on the graphics.",
+   "measured": "Whole turns on 4 cores (20 each), long sentence, middle and worst: as shipped 2.75 and 9.52 s, one thread 1.95 and 3.30, two 1.73 and 2.56, five 1.98 and 3.12. On 2 cores (Linux x64, 10 each) one thread and two are the same: 3.20 and 3.19 s, 4.42 as shipped. On Windows x64 with 2 cores and 4 processors one thread took 3.60 s, two 3.94, as shipped 3.94."
+  },
+  "a thread for each fast core": {
+   "says": "A listener, and a small question where it isn't held to fewer, gets as many threads as the fast cores this program may use. A core that shows as two processors counts once, a slow core not at all while there are four fast ones.",
+   "measured": "Nemotron Unified on 8 cores of one kind: 0.57 s with 8 threads, 0.67 with 5, 0.80 with 4.",
+   "source": "https://docs.openvino.ai/2026/openvino-workflow/running-inference/inference-devices-and-modes/cpu-device/performance-hint-and-thread-scheduling.html"
+  },
+  "a thread for each core": {
+   "says": "The voices, and learning a voice, count every core this program may use, slow ones too, up to their own most.",
+   "unproven": "As in 0.2.114, where they had every core. Not measured on a chip with fast and slow cores: nobody gets less there without a measurement."
+  },
+  "slow cores fill up where the fast ones are few": {
+   "says": "Where the fast cores this program may use are fewer than four and there are slow ones, slow ones fill up to four threads for a listener. A small question counts from that number.",
+   "source": "https://docs.openvino.ai/2026/openvino-workflow/running-inference/inference-devices-and-modes/cpu-device/performance-hint-and-thread-scheduling.html",
+   "unproven": "Not measured: no Windows or Linux machine of ours has fast and slow cores. The maker uses the fast ones alone only while there are fewer than two slow ones for each. The listeners had four threads in 0.2.114."
+  },
+  "half the processors where the cores are not told": {
+   "says": "The system doesn't say which processors share a core: they are taken as pairs.",
+   "unproven": "A guess on the safe side; no machine of ours hides its cores."
+  },
+  "one processor stays free": {
+   "says": "One processor is left for the sound that comes in, the window and the user's other programs. Not by a part whose threads sleep while they wait: the system can give its processors to the others.",
+   "measured": "Whisper on 4 ARM cores beside a busy program: 11.4 s with 3 threads, 14.3 with 4. Kitten, whose threads sleep, on the same four: 2.63 s alone with 4, 3.29 with 3, as shipped 2.60; beside a busy program 3.85 with 4, as shipped 4.69."
+  },
+  "no more than the model can use": {
+   "says": "Beyond its own number a model gains nothing from more threads (most, in its entry).",
+   "measured": "Parakeet: 0.41 s with 4 threads, 0.38 with 8. Kitten on a Mac: 0.91 s with 8, 0.89 with 17. The engine's sums: 4.4 ms with 1 thread, 9.3 with 8."
+  },
+  "no spinning after the work": {
+   "says": "A small question's threads spin only while it is worked on: it is asked again in a moment, and between two asks the processors belong to the others.",
+   "measured": "After one ask as shipped its threads held 0.25 processor-seconds (Linux x64); with this, none, and the ask took as long. Whole turns on 4 cores with two threads: 1.73 s, 1.84 where they spin on.",
+   "source": "https://github.com/microsoft/onnxruntime/blob/v1.32.0/include/onnxruntime/core/session/onnxruntime_session_options_config_keys.h#L223-L262"
+  },
+  "threads sleep while they wait": {
+   "says": "The threads of longer work sleep while they wait for each other: spinning is work the listener and the user's other programs can't do meanwhile.",
+   "measured": "Kitten beside one busy program on 8 cores: 0.92 s, 1.72 as shipped; alone 1.09 and 1.04. On a Mac 0.84 beside it with 17 threads asleep, 1.91 where they spin.",
+   "source": "https://learn.arm.com/learning-paths/servers-and-cloud-computing/onnx-on-azure/benchmarking/"
+  },
+  "kept as it was": {
+   "says": "An entry keeps an older setting on the platforms it names, with the numbers that say why (keeps).",
+   "measured": "The entry's own numbers: keeps.why."
+  }
+ },
+ "machines": {
+  "linux-x64": {
+   "what": "Linux, 2 cores with 4 processors, a server's virtual machine",
+   "platform": "linux-x64",
+   "turns": true
+  },
+  "windows-x64": {
+   "what": "Windows, 2 cores with 4 processors, a server's virtual machine",
+   "platform": "win-x64",
+   "turns": true
+  },
+  "linux-arm64": {
+   "what": "Linux on ARM, 4 cores, a server's virtual machine",
+   "platform": "linux-arm64",
+   "turns": true
+  },
+  "windows-on-arm": {
+   "what": "Windows on ARM, 4 cores, the x64 program translated",
+   "platform": "win-x64",
+   "turns": true
+  },
+  "linux-arm64-8": {
+   "what": "Linux on ARM, held to 8 processors of a Mac",
+   "platform": "linux-arm64",
+   "turns": false
+  },
+  "mac": {
+   "what": "A Mac with an M5 Max",
+   "platform": "mac-arm64"
+  },
+  "fast-and-slow": {
+   "what": "An Intel or AMD laptop with fast and slow cores",
+   "platform": "win-x64",
+   "unknown": "none of the machines we can run has them; the rules count the fast ones, from what the system says"
+  },
+  "many-cores-x64": {
+   "what": "Four or more cores of Intel or AMD",
+   "platform": "win-x64",
+   "unknown": "the free machines have two; that a listener gains up to eight threads is measured on ARM"
+  },
+  "without-avx2": {
+   "what": "A processor without AVX2",
+   "platform": "win-x64",
+   "unknown": "every x64 machine we can run has it"
+  },
+  "snapdragon": {
+   "what": "A Windows laptop with a Snapdragon",
+   "platform": "win-x64",
+   "unknown": "only a server's ARM chip"
+  },
+  "battery": {
+   "what": "A laptop on battery, or with Fire's window hidden",
+   "platform": "win-x64",
+   "unknown": "a server has neither"
+  },
+  "nvidia": {
+   "what": "An NVIDIA graphics card",
+   "platform": "win-x64",
+   "unknown": "no machine of ours has one"
+  }
+ },
+ "turns": {
+  "linux-x64": {
+   "alone": [
+    2.89,
+    3.11
+   ],
+   "busy": [
+    3.84,
+    4.19
+   ],
+   "before": {
+    "alone": [
+     4.07,
+     5.89
+    ],
+    "busy": [
+     5.05,
+     5.24
+    ]
+   },
+   "run": "GitHub run 52585511216, 29 December 2026; a sentence of 11.7 s; turns before and now, alone 10 and 10, busy 10 and 10"
+  },
+  "windows-x64": {
+   "alone": [
+    3.98,
+    4.07
+   ],
+   "busy": [
+    4.57,
+    4.66
+   ],
+   "before": {
+    "alone": [
+     4.21,
+     6.04
+    ],
+    "busy": [
+     4.84,
+     5.0
+    ]
+   },
+   "run": "GitHub run 52585511216, 29 December 2026; a sentence of 11.7 s; turns before and now, alone 10 and 10, busy 10 and 4"
+  },
+  "linux-arm64": {
+   "alone": [
+    4.45,
+    4.6
+   ],
+   "busy": [
+    3.75,
+    3.88
+   ],
+   "before": {
+    "alone": [
+     4.96,
+     5.47
+    ],
+    "busy": [
+     4.5,
+     4.62
+    ]
+   },
+   "run": "GitHub run 52585511216, 29 December 2026; a sentence of 11.7 s; turns before and now, alone 10 and 10, busy 10 and 10"
+  },
+  "windows-on-arm": {
+   "alone": [
+    15.0,
+    15.5
+   ],
+   "busy": [
+    16.8,
+    17.3
+   ],
+   "before": {
+    "alone": [
+     19.2,
+     19.8
+    ],
+    "busy": [
+     20.6,
+     20.9
+    ]
+   },
+   "run": "GitHub run 52568445899, 29 December 2026; a sentence of 11.7 s; turns before and now, alone 5 and 10, busy 5 and 10"
+  }
+ },
+ "parts": {
+  "voice-detection": {
+   "what": "Voice detection, on every piece of sound",
+   "engine": {
+    "mac-arm64": "onnxruntime",
+    "win-x64": "onnxruntime",
+    "linux-x64": "onnxruntime",
+    "linux-arm64": "onnxruntime"
+   },
+   "work": "ask",
+   "most": 1,
+   "limit": null,
+   "start": null,
+   "times": {
+    "mac": {
+     "alone": [
+      0.00309,
+      0.00413
+     ],
+     "busy": [
+      0.00307,
+      0.00464
+     ],
+     "before": {
+      "alone": [
+       0.00266,
+       0.00385
+      ],
+      "busy": [
+       0.00315,
+       0.00465
+      ]
+     },
+     "run": "29 December 2026, files only, 20 turns"
+    },
+    "linux-arm64-8": {
+     "alone": [
+      0.00683,
+      0.00989
+     ],
+     "busy": [
+      0.00315,
+      0.00351
+     ],
+     "before": {
+      "alone": [
+       0.00708,
+       0.0111
+      ],
+      "busy": [
+       0.00283,
+       0.00395
+      ]
+     },
+     "run": "29 December 2026, a container on a Mac, 20 turns"
+    },
+    "linux-x64": {
+     "alone": [
+      0.0027,
+      0.0029
+     ],
+     "busy": [
+      0.0027,
+      0.0028
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "windows-x64": {
+     "alone": [
+      0.0065,
+      0.0067
+     ],
+     "busy": [
+      0.0064,
+      0.0066
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "linux-arm64": {
+     "alone": [
+      0.0067,
+      0.0068
+     ],
+     "busy": [
+      0.0065,
+      0.0066
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "windows-on-arm": {
+     "alone": [
+      0.017,
+      0.018
+     ],
+     "busy": [
+      0.017,
+      0.0177
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    }
+   }
+  },
+  "end-of-turn": {
+   "what": "End of turn, asked in a pause",
+   "engine": {
+    "mac-arm64": "onnxruntime",
+    "win-x64": "onnxruntime",
+    "linux-x64": "onnxruntime",
+    "linux-arm64": "onnxruntime"
+   },
+   "work": "ask",
+   "most": 6,
+   "limit": null,
+   "start": null,
+   "times": {
+    "mac": {
+     "alone": [
+      0.0116,
+      0.029
+     ],
+     "busy": [
+      0.0122,
+      0.0242
+     ],
+     "before": {
+      "alone": [
+       0.0109,
+       0.039
+      ],
+      "busy": [
+       0.0106,
+       0.0258
+      ]
+     },
+     "run": "29 December 2026, files only, 20 turns"
+    },
+    "linux-arm64-8": {
+     "alone": [
+      0.0336,
+      0.037
+     ],
+     "busy": [
+      0.0211,
+      0.0234
+     ],
+     "before": {
+      "alone": [
+       0.0239,
+       0.0284
+      ],
+      "busy": [
+       0.0207,
+       0.0536
+      ]
+     },
+     "run": "29 December 2026, a container on a Mac, 20 turns"
+    },
+    "linux-x64": {
+     "alone": [
+      0.0265,
+      0.0268
+     ],
+     "busy": [
+      0.0267,
+      0.0303
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "windows-x64": {
+     "alone": [
+      0.0785,
+      0.0796
+     ],
+     "busy": [
+      0.0781,
+      0.089
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "linux-arm64": {
+     "alone": [
+      0.0344,
+      0.0347
+     ],
+     "busy": [
+      0.0344,
+      0.0346
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "windows-on-arm": {
+     "alone": [
+      0.334,
+      0.335
+     ],
+     "busy": [
+      0.333,
+      0.338
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    }
+   }
+  },
+  "sums": {
+   "what": "The engine's own sums: end of turn's sound is prepared with them before each ask",
+   "engine": {
+    "mac-arm64": "torch",
+    "win-x64": "numpy",
+    "linux-x64": "numpy",
+    "linux-arm64": "numpy"
+   },
+   "work": "ask",
+   "most": 1,
+   "limit": null,
+   "start": null,
+   "times": {
+    "mac": {
+     "alone": [
+      0.00176,
+      0.00277
+     ],
+     "busy": [
+      0.00157,
+      0.00221
+     ],
+     "before": {
+      "alone": [
+       0.00181,
+       0.00646
+      ],
+      "busy": [
+       0.00189,
+       0.00353
+      ]
+     },
+     "run": "29 December 2026, files only, 20 turns"
+    },
+    "linux-arm64-8": {
+     "alone": [
+      0.00419,
+      0.00601
+     ],
+     "busy": [
+      0.00204,
+      0.00247
+     ],
+     "before": {
+      "alone": [
+       0.00859,
+       0.012
+      ],
+      "busy": [
+       0.00375,
+       0.00413
+      ]
+     },
+     "run": "29 December 2026, a container on a Mac, 20 turns"
+    },
+    "linux-x64": {
+     "alone": [
+      0.0026,
+      0.0027
+     ],
+     "busy": [
+      0.003,
+      0.0034
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "windows-x64": {
+     "alone": [
+      0.004,
+      0.0042
+     ],
+     "busy": [
+      0.004,
+      0.0042
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "linux-arm64": {
+     "alone": [
+      0.004,
+      0.0041
+     ],
+     "busy": [
+      0.0042,
+      0.0042
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "windows-on-arm": {
+     "alone": [
+      0.0092,
+      0.0094
+     ],
+     "busy": [
+      0.009,
+      0.0092
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    }
+   }
+  },
+  "voice-id-live": {
+   "what": "Voice ID on every piece of sound",
+   "engine": {
+    "mac-arm64": "onnxruntime",
+    "win-x64": "onnxruntime",
+    "linux-x64": "onnxruntime",
+    "linux-arm64": "onnxruntime"
+   },
+   "work": "ask",
+   "most": 1,
+   "limit": null,
+   "start": null,
+   "times": {
+    "mac": {
+     "alone": [
+      0.0426,
+      0.0535
+     ],
+     "busy": [
+      0.0378,
+      0.0559
+     ],
+     "before": {
+      "alone": [
+       0.0432,
+       0.0575
+      ],
+      "busy": [
+       0.0335,
+       0.0533
+      ]
+     },
+     "run": "29 December 2026, files only, 20 turns"
+    },
+    "linux-arm64-8": {
+     "alone": [
+      0.046,
+      0.0552
+     ],
+     "busy": [
+      0.0309,
+      0.038
+     ],
+     "before": {
+      "alone": [
+       0.046,
+       0.0515
+      ],
+      "busy": [
+       0.031,
+       0.0353
+      ]
+     },
+     "run": "29 December 2026, a container on a Mac, 20 turns"
+    },
+    "linux-x64": {
+     "alone": [
+      0.0301,
+      0.0307
+     ],
+     "busy": [
+      0.0301,
+      0.0326
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "windows-x64": {
+     "alone": [
+      0.112,
+      0.112
+     ],
+     "busy": [
+      0.114,
+      0.121
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "linux-arm64": {
+     "alone": [
+      0.0659,
+      0.0761
+     ],
+     "busy": [
+      0.0655,
+      0.0657
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "windows-on-arm": {
+     "alone": [
+      0.374,
+      0.39
+     ],
+     "busy": [
+      0.368,
+      0.371
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    }
+   }
+  },
+  "voice-id-check": {
+   "what": "Voice ID's check of who speaks",
+   "engine": {
+    "mac-arm64": "torch",
+    "win-x64": "torch",
+    "linux-x64": "torch",
+    "linux-arm64": "torch"
+   },
+   "work": "ask",
+   "most": 2,
+   "limit": null,
+   "start": null,
+   "times": {
+    "mac": {
+     "alone": [
+      0.014,
+      0.0216
+     ],
+     "busy": [
+      0.0154,
+      0.0216
+     ],
+     "before": {
+      "alone": [
+       0.0143,
+       0.0204
+      ],
+      "busy": [
+       0.015,
+       0.0227
+      ]
+     },
+     "run": "29 December 2026, files only, 20 turns"
+    },
+    "linux-arm64-8": {
+     "alone": [
+      0.0417,
+      0.0469
+     ],
+     "busy": [
+      0.0329,
+      0.0384
+     ],
+     "before": {
+      "alone": [
+       0.043,
+       0.052
+      ],
+      "busy": [
+       0.199,
+       0.267
+      ]
+     },
+     "run": "29 December 2026, a container on a Mac, 20 turns"
+    },
+    "linux-x64": {
+     "alone": [
+      0.0879,
+      0.0895
+     ],
+     "busy": [
+      0.0902,
+      0.0951
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "windows-x64": {
+     "alone": [
+      0.148,
+      0.155
+     ],
+     "busy": [
+      0.149,
+      0.161
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "linux-arm64": {
+     "alone": [
+      0.113,
+      0.114
+     ],
+     "busy": [
+      0.113,
+      0.114
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "windows-on-arm": {
+     "alone": [
+      0.179,
+      0.182
+     ],
+     "busy": [
+      0.176,
+      0.193
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    }
+   }
+  },
+  "voice-id-learning": {
+   "what": "Voice ID learning a voice",
+   "engine": {
+    "mac-arm64": "torch",
+    "win-x64": "torch",
+    "linux-x64": "torch",
+    "linux-arm64": "torch"
+   },
+   "work": "answer",
+   "most": 6,
+   "limit": null,
+   "start": null,
+   "times": {
+    "mac": {
+     "alone": [
+      0.0582,
+      0.181
+     ],
+     "busy": [
+      0.0538,
+      0.0578
+     ],
+     "before": {
+      "alone": [
+       0.0566,
+       0.126
+      ],
+      "busy": [
+       0.0539,
+       0.093
+      ]
+     },
+     "run": "29 December 2026, files only, 20 turns"
+    },
+    "linux-arm64-8": {
+     "alone": [
+      0.122,
+      0.145
+     ],
+     "busy": [
+      0.162,
+      0.202
+     ],
+     "before": {
+      "alone": [
+       0.118,
+       0.137
+      ],
+      "busy": [
+       0.196,
+       0.315
+      ]
+     },
+     "run": "29 December 2026, a container on a Mac, 20 turns"
+    },
+    "linux-x64": {
+     "alone": [
+      0.223,
+      0.234
+     ],
+     "busy": [
+      0.343,
+      0.357
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "windows-x64": {
+     "alone": [
+      0.403,
+      0.413
+     ],
+     "busy": [
+      0.51,
+      0.597
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "linux-arm64": {
+     "alone": [
+      0.537,
+      0.539
+     ],
+     "busy": [
+      0.579,
+      0.61
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "windows-on-arm": {
+     "alone": [
+      0.702,
+      0.761
+     ],
+     "busy": [
+      0.704,
+      0.762
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    }
+   }
+  },
+  "unified": {
+   "what": "Listener, Nemotron Unified",
+   "engine": {
+    "mac-arm64": "mlx",
+    "win-x64": "parakeet.cpp",
+    "linux-x64": "parakeet.cpp",
+    "linux-arm64": "parakeet.cpp"
+   },
+   "work": "listen",
+   "most": 8,
+   "levels": true,
+   "limit": 30,
+   "start": 120,
+   "times": {
+    "linux-arm64-8": {
+     "alone": [
+      0.524,
+      0.532
+     ],
+     "busy": [
+      0.496,
+      0.519
+     ],
+     "before": {
+      "alone": [
+       0.511,
+       0.666
+      ],
+      "busy": [
+       0.484,
+       0.532
+      ]
+     },
+     "run": "29 December 2026, a container on a Mac, 20 turns"
+    },
+    "linux-x64": {
+     "alone": [
+      1.17,
+      1.23
+     ],
+     "busy": [
+      2.11,
+      2.17
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "windows-x64": {
+     "alone": [
+      2.33,
+      2.36
+     ],
+     "busy": [
+      3.46,
+      3.54
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "linux-arm64": {
+     "alone": [
+      1.92,
+      1.93
+     ],
+     "busy": [
+      1.96,
+      1.97
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "windows-on-arm": {
+     "alone": [
+      9.39,
+      9.41
+     ],
+     "busy": [
+      9.46,
+      9.73
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    }
+   }
+  },
+  "parakeet": {
+   "what": "Listener, Parakeet",
+   "engine": {
+    "mac-arm64": "mlx",
+    "win-x64": "sherpa-onnx",
+    "linux-x64": "sherpa-onnx",
+    "linux-arm64": "sherpa-onnx"
+   },
+   "work": "listen",
+   "most": 4,
+   "limit": 30,
+   "start": 120,
+   "times": {
+    "linux-arm64-8": {
+     "alone": [
+      0.389,
+      0.423
+     ],
+     "busy": [
+      0.376,
+      0.41
+     ],
+     "before": {
+      "alone": [
+       0.397,
+       0.414
+      ],
+      "busy": [
+       0.379,
+       0.406
+      ]
+     },
+     "run": "29 December 2026, a container on a Mac, 20 turns"
+    },
+    "linux-x64": {
+     "alone": [
+      0.495,
+      0.512
+     ],
+     "busy": [
+      0.799,
+      0.815
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "windows-x64": {
+     "alone": [
+      1.33,
+      1.62
+     ],
+     "busy": [
+      1.88,
+      1.95
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "linux-arm64": {
+     "alone": [
+      0.595,
+      0.616
+     ],
+     "busy": [
+      0.615,
+      0.631
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "windows-on-arm": {
+     "alone": [
+      4.89,
+      4.95
+     ],
+     "busy": [
+      4.98,
+      5.05
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    }
+   }
+  },
+  "whisper": {
+   "what": "Listener, Whisper",
+   "engine": {
+    "mac-arm64": "mlx",
+    "win-x64": "ctranslate2",
+    "linux-x64": "ctranslate2",
+    "linux-arm64": "ctranslate2"
+   },
+   "work": "listen",
+   "most": 4,
+   "limit": 60,
+   "start": 120,
+   "keeps": {
+    "threads": 4,
+    "why": "0.2.114's number, its library's own. 4 ARM cores: 8.7 s alone with 4 threads, 10.9 with the 3 of the rules; on Windows on ARM it needs 47 of its 60 s. Beside a busy program 3 is better, 11.4 against 14.3 s: one of the two would have got slower."
+   },
+   "times": {
+    "linux-arm64": {
+     "alone": [
+      8.69,
+      9.48
+     ],
+     "busy": [
+      14.3,
+      15.4
+     ],
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    }
+   }
+  },
+  "kitten": {
+   "what": "Voice, Kitten (Light)",
+   "engine": {
+    "mac-arm64": "onnxruntime",
+    "win-x64": "onnxruntime",
+    "linux-x64": "onnxruntime",
+    "linux-arm64": "onnxruntime"
+   },
+   "work": "answer",
+   "most": 8,
+   "limit": 120,
+   "start": 180,
+   "times": {
+    "mac": {
+     "alone": [
+      0.79,
+      0.91
+     ],
+     "busy": [
+      0.803,
+      1.03
+     ],
+     "before": {
+      "alone": [
+       0.808,
+       1.13
+      ],
+      "busy": [
+       0.796,
+       1.04
+      ]
+     },
+     "run": "29 December 2026, files only, 20 turns"
+    },
+    "linux-arm64-8": {
+     "alone": [
+      0.887,
+      0.896
+     ],
+     "busy": [
+      0.898,
+      0.925
+     ],
+     "before": {
+      "alone": [
+       0.906,
+       0.962
+      ],
+      "busy": [
+       1.7,
+       1.8
+      ]
+     },
+     "run": "29 December 2026, a container on a Mac, 20 turns"
+    },
+    "linux-x64": {
+     "alone": [
+      1.39,
+      1.42
+     ],
+     "busy": [
+      1.55,
+      2.19
+     ],
+     "before": {
+      "alone": [
+       1.33,
+       1.37
+      ],
+      "busy": [
+       1.44,
+       2.25
+      ]
+     },
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "windows-x64": {
+     "alone": [
+      3.3,
+      3.36
+     ],
+     "busy": [
+      4.64,
+      4.81
+     ],
+     "before": {
+      "alone": [
+       3.44,
+       3.63
+      ],
+      "busy": [
+       4.46,
+       4.76
+      ]
+     },
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    },
+    "linux-arm64": {
+     "alone": [
+      2.63,
+      2.68
+     ],
+     "busy": [
+      3.85,
+      3.87
+     ],
+     "before": {
+      "alone": [
+       2.6,
+       2.66
+      ],
+      "busy": [
+       4.69,
+       4.98
+      ]
+     },
+     "run": "GitHub run 52568445899, 29 December 2026, 10 turns"
+    }
+   }
+  },
+  "chatterbox": {
+   "what": "Voice, Chatterbox (Better)",
+   "engine": {
+    "mac-arm64": "mlx",
+    "win-x64": "torch",
+    "linux-x64": "torch",
+    "linux-arm64": "torch"
+   },
+   "cuda": true,
+   "work": "answer",
+   "most": null,
+   "limit": 90,
+   "start": 300,
+   "keeps": {
+    "waits": "spin",
+    "why": "Asleep it was never timed; it waits as in 0.2.114."
+   }
+  },
+  "kokoro": {
+   "what": "Voice, Kokoro",
+   "engine": {
+    "mac-arm64": "mlx",
+    "win-x64": "onnxruntime",
+    "linux-x64": "onnxruntime",
+    "linux-arm64": "onnxruntime"
+   },
+   "work": "answer",
+   "most": null,
+   "limit": null,
+   "start": null
+  },
+  "voxcpm2": {
+   "what": "Voice, VoxCPM2",
+   "engine": {
+    "mac-arm64": "mlx",
+    "win-x64": "torch",
+    "linux-x64": "torch",
+    "linux-arm64": "torch"
+   },
+   "cuda": true,
+   "work": "answer",
+   "most": null,
+   "limit": 120,
+   "start": 600,
+   "keeps": {
+    "waits": "spin",
+    "why": "Asleep it was never timed; it waits as in 0.2.114."
+   }
+  },
+  "fish": {
+   "what": "Voice, Fish",
+   "engine": {
+    "mac-arm64": "mlx",
+    "win-x64": "speech.cpp",
+    "linux-x64": "speech.cpp",
+    "linux-arm64": "speech.cpp"
+   },
+   "work": "answer",
+   "most": null,
+   "limit": 120,
+   "start": 900
+  }
+ }
+}

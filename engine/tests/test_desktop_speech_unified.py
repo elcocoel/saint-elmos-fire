@@ -73,6 +73,7 @@ def speech(monkeypatch, tmp_path):
     (model / "nemotron-labs-unified-asr-0.6b-q8_0.gguf").write_bytes(b"GGUF")
     monkeypatch.setattr(desktop_speech, "snapshot", lambda box: model)
     monkeypatch.setattr(desktop_speech.atexit, "register", lambda *args: None)
+    machine(monkeypatch, desktop_speech, 4, 8)
     return desktop_speech
 
 
@@ -217,7 +218,7 @@ def test_linux_and_mac_keep_the_path_entry_even_for_a_unicode_path(monkeypatch, 
 
 def test_the_pcm_abi_declared_on_windows_is_the_exported_one(monkeypatch, speech):
     lib = install(monkeypatch, speech, windows=True)
-    speech.Unified("model.gguf")
+    speech.Unified("model.gguf", speech.given("unified"))
     # char* parakeet_capi_transcribe_pcm_lang(parakeet_ctx*, const float*, int, int, int, const char*)
     assert lib.parakeet_capi_transcribe_pcm_lang.argtypes == [
         ctypes.c_void_p, ctypes.POINTER(ctypes.c_float), ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_char_p]
@@ -232,9 +233,9 @@ def test_only_windows_switches(speech):
 
 
 def machine(monkeypatch, speech, cores, processors):
-    from fire_engine import desktop_platform
-    monkeypatch.setattr(speech.os, "cpu_count", lambda: processors)
-    monkeypatch.setattr(desktop_platform, "physical_cores", lambda: cores)
+    from fire_engine import this_machine
+    made = this_machine.Machine("linux", "x64", None, None, (), processors or 1, tuple(this_machine.Core((n,)) for n in range(cores or 0)))
+    monkeypatch.setattr(this_machine, "this", lambda: made)
 
 
 @pytest.mark.parametrize("cores, processors, threads", [
@@ -249,10 +250,27 @@ def test_a_small_machine_keeps_a_processor_for_everything_else(monkeypatch, tmp_
     assert lib.parakeet_capi_set_concurrency.calls == [(0xC0FFEE, 2, threads)]
 
 
-@pytest.mark.parametrize("cores, processors", [(4, 8), (6, 12), (8, 8), (None, 16)])
-def test_a_larger_machine_listens_on_four(monkeypatch, tmp_path, speech, cores, processors):
-    """Told as well when the number is four: told nothing, the library works on eight."""
+@pytest.mark.parametrize("cores, processors, threads", [(4, 8, 4), (6, 12, 6), (8, 8, 7), (12, 24, 8), (None, 16, 8)])
+def test_a_larger_machine_listens_on_its_cores_up_to_eight(monkeypatch, tmp_path, speech, cores, processors, threads):
+    """Always told: told nothing, the library works on eight, also on four cores."""
     machine(monkeypatch, speech, cores, processors)
     lib = install(monkeypatch, speech, windows=False)
     worker(speech)
-    assert lib.parakeet_capi_set_concurrency.calls == [(0xC0FFEE, 2, 4)]
+    assert lib.parakeet_capi_set_concurrency.calls == [(0xC0FFEE, 2, threads)]
+
+
+def test_a_new_model_of_an_engine_fire_has_needs_only_its_entry(monkeypatch, tmp_path, speech):
+    """An entry, and the folder of its files: no code. The rules give it its settings like any other part's."""
+    import sys
+    from types import SimpleNamespace
+
+    from fire_engine import speech_rules
+    made = []
+    monkeypatch.setitem(sys.modules, "faster_whisper", SimpleNamespace(WhisperModel=lambda folder, **options: made.append((folder, options))))
+    with pytest.raises(KeyError):
+        speech.Recognizer("murmur", tmp_path)
+    entry = {**speech_rules.parts()["whisper"], "most": 2, "keeps": None}
+    parts = {**speech_rules.parts(), "murmur": entry}
+    monkeypatch.setattr(speech_rules, "parts", lambda: parts)
+    speech.Recognizer("murmur", tmp_path)
+    assert made == [(str(tmp_path), {"compute_type": "int8", "local_files_only": True, "device": "cpu", "cpu_threads": 2})]

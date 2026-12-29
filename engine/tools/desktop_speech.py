@@ -13,6 +13,8 @@ if str(ENGINE) not in sys.path:
     sys.path.insert(0, str(ENGINE))
 
 import fire_engine  # noqa: E402,F401  switches ONNX Runtime's telemetry off, before a backend loads it
+from fire_engine import speech_engines  # noqa: E402
+from fire_engine.speech_rules import given  # noqa: E402  what each part is given on this machine
 
 
 def snapshot(box):
@@ -54,16 +56,6 @@ def fire_wav(audio):
     return np.ascontiguousarray(mono / frames.shape[1], dtype=np.float32), rate
 
 
-def hearing_threads():
-    """How many threads a listener works on: four, never more than the machine's cores, and one processor always stays
-    free. Its threads wait for each other by spinning, so with more of them than cores each holds a processor and gets
-    nothing done: four on two cores took minutes over a three-second clip, one takes 7.6 s. A core that shows as two
-    processors (most small laptops: two cores, four processors) counts once."""
-    from fire_engine.desktop_platform import physical_cores
-    processors = os.cpu_count() or 1
-    return max(1, min(4, physical_cores() or processors // 2, processors - 1))
-
-
 class Unified:
     """Keep the CPU model loaded for the entire JSON-lines worker session."""
     #: Windows' libparakeet.dll opens a WAV with narrow fopen, which reads the path in the ANSI code page, so the UTF-8
@@ -73,7 +65,7 @@ class Unified:
     windows = ansi_native_paths()
     del ansi_native_paths
 
-    def __init__(self, model):
+    def __init__(self, model, settings):
         from fire_engine.desktop_platform import native_library  # the very file the engine's load check asked about
         self.lib = ctypes.CDLL(str(native_library("parakeet")))
         ptr, string = ctypes.c_void_p, ctypes.c_char_p
@@ -93,12 +85,7 @@ class Unified:
         if not self.context:
             raise RuntimeError("Could not load the installed Nemotron Unified GGUF")
         atexit.register(self.lib.parakeet_capi_free, self.context)
-        # Always told: left alone, the library works on a number of its own (eight in the commit Fire pins). The number is
-        # set through its pool of helpers for several requests at once, which stands from two up; the worker asks one
-        # thing at a time, so the second never works.
-        self.lib.parakeet_capi_set_concurrency.argtypes = [ptr, ctypes.c_int, ctypes.c_int]
-        self.lib.parakeet_capi_set_concurrency.restype = ctypes.c_int
-        self.lib.parakeet_capi_set_concurrency(self.context, 2, hearing_threads())
+        speech_engines.parakeet_cpp(settings, self.lib, self.context)
 
     def transcribe(self, audio, language):
         lang = (language or "auto").encode()
@@ -117,48 +104,59 @@ class Unified:
             self.lib.parakeet_capi_free_string(result)
 
 
+def samples_of(audio):
+    import soundfile as sf
+    return sf.read(audio, dtype="float32")
+
+
+class Transducer:
+    """A NeMo transducer in sherpa-onnx's four files."""
+
+    def __init__(self, folder, settings):
+        import sherpa_onnx
+        self.model = sherpa_onnx.OfflineRecognizer.from_transducer(
+            tokens=str(folder / "tokens.txt"), encoder=str(folder / "encoder.int8.onnx"),
+            decoder=str(folder / "decoder.int8.onnx"), joiner=str(folder / "joiner.int8.onnx"),
+            model_type="nemo_transducer", **speech_engines.sherpa_onnx(settings))
+
+    def transcribe(self, audio, language=None):
+        samples, rate = samples_of(audio)
+        stream = self.model.create_stream()
+        stream.accept_waveform(rate, samples)
+        self.model.decode_stream(stream)
+        return stream.result.text
+
+
+class Whisper:
+    def __init__(self, folder, settings):
+        from faster_whisper import WhisperModel
+        self.model = WhisperModel(str(folder), compute_type="int8", local_files_only=True, **speech_engines.ctranslate2(settings))
+
+    def transcribe(self, audio, language=None):
+        samples, rate = samples_of(audio)
+        if rate != 16000 or samples.ndim != 1:
+            raise ValueError("Whisper expects a mono 16 kHz segment")
+        segments, _ = self.model.transcribe(samples, language=language, beam_size=1)
+        return "".join(s.text for s in segments if s.no_speech_prob <= 0.6)
+
+
+#: The engines a listener can run on here: a new model in the format of one of them needs its recipe and its entry, no code.
+LISTENERS = {"parakeet.cpp": lambda folder, settings: Unified(next(folder.glob("*.gguf")), settings), "ctranslate2": Whisper, "sherpa-onnx": Transducer}
+
+
 class Recognizer:
-    def __init__(self, box):
-        self.box = box
-        self.folder = snapshot(box)
-        if box == "unified":
-            self.model = Unified(next(self.folder.glob("*.gguf")))
-        if box == "whisper":
-            from faster_whisper import WhisperModel
-            self.model = WhisperModel(str(self.folder), device="cpu", compute_type="int8", local_files_only=True)
-        if box == "parakeet":
-            import sherpa_onnx
-            self.model = sherpa_onnx.OfflineRecognizer.from_transducer(
-                tokens=str(self.folder / "tokens.txt"), encoder=str(self.folder / "encoder.int8.onnx"),
-                decoder=str(self.folder / "decoder.int8.onnx"), joiner=str(self.folder / "joiner.int8.onnx"),
-                model_type="nemo_transducer", num_threads=hearing_threads(), provider="cpu")
+    def __init__(self, box, folder=None):
+        settings = given(box)
+        self.model = LISTENERS[settings.engine](Path(folder) if folder else snapshot(box), settings)
 
     def generate(self, audio, language=None):
-        if self.box == "whisper":
-            import soundfile as sf
-            samples, rate = sf.read(audio, dtype="float32")
-            if rate != 16000 or samples.ndim != 1:
-                raise ValueError("Whisper expects a mono 16 kHz segment")
-            segments, _ = self.model.transcribe(samples, language=language, beam_size=1)
-            text = "".join(s.text for s in segments if s.no_speech_prob <= 0.6)
-        elif self.box == "parakeet":
-            import soundfile as sf
-            samples, rate = sf.read(audio, dtype="float32")
-            stream = self.model.create_stream()
-            stream.accept_waveform(rate, samples)
-            self.model.decode_stream(stream)
-            text = stream.result.text
-        elif self.box == "unified":
-            text = self.model.transcribe(audio, language)
-        else:
-            args = ["--language", language] if language else []
-            text = command("nemo-speech", "transcribe", audio, "--model", next(self.folder.glob("*.gguf")), *args)
-        return SimpleNamespace(text=text)
+        return SimpleNamespace(text=self.model.transcribe(audio, language))
 
 
-def asr(box):
+def asr(box, folder=None):
+    """``folder``: a model's files that are no voice box of Fire's yet, to take its times before it becomes one."""
     from mlx_asr_worker import serve
-    return serve(box, loader=Recognizer)
+    return serve(box, loader=Recognizer, load_kwargs={"folder": folder} if folder else None)
 
 
 class Kokoro:
@@ -167,7 +165,10 @@ class Kokoro:
         fit_windows()  # before kokoro_onnx: a non-ASCII profile folder made espeak exit the engine (Windows)
         from kokoro_onnx import Kokoro as Model
         folder = Path(os.environ["FIRE_MODELS"]) / "kokoro"
-        self.model = Model(str(folder / "kokoro-v1.0.onnx"), str(folder / "voices-v1.0.bin"))
+        import onnxruntime as ort
+        network = ort.InferenceSession(str(folder / "kokoro-v1.0.onnx"), speech_engines.onnxruntime(given("kokoro")),
+                                       providers=["CPUExecutionProvider"])
+        self.model = Model.from_session(network, str(folder / "voices-v1.0.bin"))
 
     def generate(self, text, voice, speed, lang_code):
         languages = {"a":"en-us","b":"en-gb","p":"pt-br","e":"es","f":"fr-fr","i":"it","h":"hi",
@@ -178,6 +179,7 @@ class Kokoro:
 
 class Chatterbox:
     def __init__(self):
+        speech_engines.torch(given("chatterbox"), worker=True)
         import torch
         from chatterbox import mtl_tts as mtl
         folder = snapshot("chatterbox")
@@ -212,6 +214,7 @@ class Chatterbox:
 
 class Vox:
     def __init__(self, model):
+        speech_engines.torch(given("voxcpm2"), worker=True)
         import torch
         from voxcpm import VoxCPM
         self.model = VoxCPM.from_pretrained(model, local_files_only=True, load_denoiser=False, optimize=False,
@@ -238,5 +241,10 @@ class Fish:
                 voice = Path(folder) / "ref.voice.gguf"
                 command("speech", "voice", self.model, request["ref"], voice, "--transcript", request["ref_text"])
                 args = ["--add-voice", f"ref={voice}", "--voice", "ref"]
-            command("speech", "tts", self.model, *args, "--seed", request.get("seed", 42), "-o", out, "--", request["text"])
+            command("speech", "tts", self.model, *args, "--seed", request.get("seed", 42), "-o", out,
+                    *speech_engines.speech_cpp(given("fish")), "--", request["text"])
             return sf.read(out, dtype="float32")
+
+
+if __name__ == "__main__":  # desktop_speech.py <its entry in speech_parts.json> <the folder of its files>
+    raise SystemExit(asr(*sys.argv[1:]))

@@ -101,8 +101,9 @@ function load() {
   ], () => {
     // 1.4.291 bundles its stream client into the app; its handshake and sealed channel are still shipped.
     const orca = pieces(streams.STREAM_PIECES)
-    const WebSocket = orca && orcaModule('ws')
-    return WebSocket ? streams.streamTransport({ ...orca, WebSocket }) : undefined
+    const parseRuntimeRpcEnvelope = find('parseRuntimeRpcEnvelope', value => value !== undefined, streams.ENVELOPE_CHECK)
+    const WebSocket = orca && parseRuntimeRpcEnvelope && orcaModule('ws')
+    return WebSocket ? streams.streamTransport({ ...orca, parseRuntimeRpcEnvelope, WebSocket }) : undefined
   })
   got.sendRemoteRuntimeRequest = capability('sendRemoteRuntimeRequest', fn, [
     // The socket transport takes an extra status validator before the abort signal.

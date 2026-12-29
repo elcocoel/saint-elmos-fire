@@ -753,25 +753,11 @@ def native_library(name):
     return fast if fast.is_file() else folder / f"lib{name}.{kind}"
 
 
-#: What Linux calls the instructions each level is built with (apps/desktop/scripts/build-parakeet.sh).
-_LEVELS = {"avx2": {"avx2", "fma", "f16c", "bmi2"}, "dotprod": {"asimddp", "asimdhp", "fphp"}}
-
-
-@functools.cache
 def instructions():
-    """The level of the payload's libraries this processor can run, as the system says: ``avx2`` (with what came with it:
+    """The level of the payload's libraries this processor can run (this_machine.py): ``avx2`` (with what came with it:
     FMA, F16C, BMI2), ``dotprod`` on ARM (with half-precision numbers), else ``baseline``, which every processor runs."""
-    if os.name == "nt":
-        import ctypes
-        return "avx2" if ctypes.windll.kernel32.IsProcessorFeaturePresent(40) else "baseline"  # 40: AVX2
-    try:
-        said = Path("/proc/cpuinfo").read_text()
-    except OSError:
-        return "baseline"
-    # A line for each processor. A thread can land on any of them, so only what they all have counts.
-    each = [set(line.split()) for line in re.findall(r"^(?:flags|Features)\s*:(.*)$", said, re.M)]
-    has = set.intersection(*each) if each else set()
-    return next((level for level, needs in _LEVELS.items() if needs <= has), "baseline")
+    from fire_engine.this_machine import this
+    return this().level
 
 
 def parse_languages(text):
@@ -821,28 +807,6 @@ def linux_chip():
     rows = (line.partition(":") for line in said.splitlines())
     names = [value.strip() for field, _, value in rows if field.strip() == "Model name"]
     return ", ".join(dict.fromkeys(name for name in names if name not in ("", "-"))) or None
-
-
-def physical_cores(cpus=Path("/sys/devices/system/cpu")):
-    """How many processor cores this machine has, two threads on one core counted once: Windows' own list, Linux' /sys.
-    None where it can't be read."""
-    if sys.platform == "win32":
-        import ctypes
-        import struct
-        ask, size = ctypes.windll.kernel32.GetLogicalProcessorInformation, ctypes.c_ulong(0)
-        ask(None, ctypes.byref(size))
-        rows = ctypes.create_string_buffer(size.value)
-        if not size.value or not ask(rows, ctypes.byref(size)):
-            return None
-        # One 32-byte row for each core, cache and node: its processors' mask, then what it is (0: a core).
-        return sum(kind == 0 for _, kind in struct.iter_unpack("QI20x", rows.raw[:size.value])) or None
-    cores = set()
-    for folder in cpus.glob("cpu[0-9]*/topology"):
-        try:
-            cores.add(tuple((folder / name).read_text().strip() for name in ("physical_package_id", "core_id")))
-        except OSError:
-            pass  # switched off
-    return len(cores) or None
 
 
 def machine_settings():

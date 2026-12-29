@@ -125,8 +125,26 @@ def test_the_sidecar_stands_in_for_what_1_4_291_bundled_into_the_app(tmp_path):
 
 
 @needs_node
+def test_the_sidecar_takes_the_reply_check_1_4_327_made_a_function(tmp_path):
+    _orca_1_4_291(tmp_path)
+    (tmp_path / "remote-runtime/rpc/runtime-rpc-envelope.js").unlink()
+    _write(tmp_path, {"remote-runtime/rpc/runtime-rpc-envelope-parse.js": "exports.parseRuntimeRpcEnvelope = () => null"})
+    assert _sidecar(tmp_path, tmp_path / "no-offer") == (4, {"t": "no-offer"})
+
+
+@needs_node
+def test_both_forms_of_the_reply_check_answer_alike():
+    script = ("const [now, [, , before]] = require(process.argv[1]).ENVELOPE_CHECK;"
+              "const check = before({safeParse: m => m.ok ? {success: true, data: {id: m.id}} : {success: false}});"
+              "console.log(JSON.stringify([now.length, check({ok: true, id: 'a', more: 1}), check({})]))")
+    run = subprocess.run([NODE, "-e", script, Path(orca_live.SIDECAR).with_name("orca_live_streams.cjs")], capture_output=True, text=True, check=True)
+    assert json.loads(run.stdout) == [1, {"id": "a"}, None]
+
+
+@needs_node
 @pytest.mark.parametrize("gone, missing", [
     ("remote-runtime/remote-runtime-client-framing.js", "subscribeRemoteRuntimeRequest"),
+    ("remote-runtime/rpc/runtime-rpc-envelope.js", "subscribeRemoteRuntimeRequest"),
     ("node_modules/ws/index.js", "subscribeRemoteRuntimeRequest"),
     ("agent-session/journal/agent-session-journal-schemas.js", "createAgentSessionCurrentRequestsReader"),
     ("agent-session/requests/agent-session-current-requests-capability.js", "createAgentSessionCurrentRequestsReader"),

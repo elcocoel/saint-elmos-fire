@@ -275,7 +275,9 @@ def check_engine_calls(engine: Path, catalog: dict, owner: dict, families: dict)
         return []
     namespaces = {method.split(".")[0] for method in catalog}
     world_commands = {c["name"] for family in families.values() for c in family.get("commands", [])}
-    other_names = (world_commands - catalog.keys()) | {"orchestration.db", "github.com"}
+    # A file, a site, the speech program Fish runs on, and ONNX Runtime's own option names.
+    other_names = (world_commands - catalog.keys()) | {"orchestration.db", "github.com", "speech.cpp",
+                                                       "session.force_spinning_stop", "session.intra_op.allow_spinning"}
     errors = []
     for path in sorted(engine.rglob("*")):
         if path.suffix not in {".py", ".cjs"}:

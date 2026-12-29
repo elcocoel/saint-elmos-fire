@@ -9,7 +9,8 @@ from types import SimpleNamespace as Fake
 
 import pytest
 
-from fire_engine import computer_facts, speech_numbers, support_facts, trouble
+import made_up_machines
+from fire_engine import computer_facts, speech_numbers, support_facts, this_machine, trouble
 from fire_engine.homes.supervisor import Home
 
 #: Everything a report may hold, written out. A new fact is a decision: it goes here and in ALLOWED, and in what the user is told.
@@ -24,6 +25,7 @@ detection.model detection.runsOn detection.threads
 endOfTurn.mode endOfTurn.model endOfTurn.runsOn endOfTurn.threads endOfTurn.sureAt endOfTurn.longestWaitSeconds
 voiceId.state voiceId.model voiceId.runsOn voiceId.strictness voiceId.turnedAway voiceId.turnedAwayAt
 playback.kind
+settings.part settings.runsOn settings.threads settings.waits settings.build
 fire.version fire.build fire.desktopApp fire.installed fire.lastUpdate fire.lastUpdateAt fire.freeDiskGb fire.runningHours
 speech.listener speech.language speech.listenerModel speech.listenerLibrary speech.listenerLibraryVersion speech.listenerLibraryDigest
 speech.listenerRunsOn speech.listenerThreads speech.voiceEngine speech.voice speech.voiceModel speech.voiceLibrary
@@ -67,6 +69,13 @@ def write(root, path, text):
     file = root / path
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text(text, encoding="utf-8")
+
+
+def read_the_processors(monkeypatch, root, system):
+    """The one reading of the processors (this_machine.py), of a made-up machine that says what is in ``root`` and no more."""
+    for name, stand_in in {"_system": lambda: system, "ROOT": root, "_sysctl": lambda _name: "", "_windows": lambda: None}.items():
+        monkeypatch.setattr(this_machine, name, stand_in)
+    monkeypatch.setattr(this_machine, "this", this_machine.read)
 
 
 def forget():
@@ -239,6 +248,7 @@ def test_a_linux_laptop(tmp_path, monkeypatch):
     for name, text in {"AC/type": "Mains", "AC/online": "0", "BAT0/type": "Battery", "BAT0/status": "Discharging",
                        "hidpp_battery_0/type": "Battery", "hidpp_battery_0/scope": "Device", "hidpp_battery_0/status": "Discharging"}.items():
         write(tmp_path, f"sys/class/power_supply/{name}", text + "\n")
+    read_the_processors(monkeypatch, tmp_path, "linux")
     monkeypatch.setattr(computer_facts, "_run", lambda *argv: "00:02.0 VGA compatible controller: Intel Corporation Lunar Lake [Intel Arc Graphics 130V / 140V] (rev 04)\n")
     monkeypatch.setattr(computer_facts.platform, "release", lambda: "6.14.0-37-generic")
     monkeypatch.setenv("XDG_CURRENT_DESKTOP", "ubuntu:GNOME")
@@ -264,16 +274,15 @@ def test_an_amd_processor_whose_name_has_a_slash_is_named(tmp_path, monkeypatch)
     assert told["processor"] == "AMD Ryzen 5 7640U with Radeon 760M Graphics"
 
 
-def test_a_windows_laptop(monkeypatch):
+def test_a_windows_laptop(tmp_path, monkeypatch):
     monkeypatch.setattr(computer_facts, "_system", lambda: "windows")
     registry = {"SystemManufacturer": "LENOVO", "SystemFamily": "ThinkPad X1 Carbon Gen 13", "SystemProductName": "21NSCTO1WW"}
     monkeypatch.setattr(computer_facts, "_registry", lambda key, value: registry.get(value, "Intel(R) Arc(TM) 140V GPU" if key.endswith("0000") else ""))
     monkeypatch.setattr(computer_facts.desktop_platform, "windows_chip", lambda: "Intel(R) Core(TM) Ultra 7 258V")
     monkeypatch.setattr(computer_facts.platform, "release", lambda: "11")
     monkeypatch.setattr(computer_facts.platform, "version", lambda: "10.0.26200")
-    record = lambda kind: (0).to_bytes(4, "little") + (48).to_bytes(4, "little") + bytes([1, kind]) + bytes(38)
     monkeypatch.setattr(computer_facts, "_windows_power", lambda: (0, 1))
-    monkeypatch.setattr(computer_facts, "_windows_cores", lambda: computer_facts.core_records(record(1) * 4 + record(0) * 4))
+    made_up_machines.lay(monkeypatch, tmp_path, "intel, mixed, windows")
     told = support_facts.checked({"computer": computer_facts.computer()})["computer"]
     assert (told["maker"], told["model"], told["processor"]) == ("LENOVO", "ThinkPad X1 Carbon Gen 13, 21NSCTO1WW", "Intel(R) Core(TM) Ultra 7 258V")
     assert (told["cores"], told["fastCores"], told["lowPowerCores"]) == (8, 4, 4)
@@ -284,13 +293,10 @@ def test_a_windows_laptop(monkeypatch):
     assert computer_facts.power() == {"power": None, "powerSaving": False}
 
 
-def test_a_macs_cores_have_the_names_the_system_gives_them(monkeypatch):
-    monkeypatch.setattr(computer_facts, "_system", lambda: "mac")
-    said = {"hw.physicalcpu": "18", "hw.nperflevels": "2", "hw.perflevel0.name": "Super", "hw.perflevel0.physicalcpu": "6",
-            "hw.perflevel1.name": "Performance", "hw.perflevel1.physicalcpu": "12"}
-    monkeypatch.setattr(computer_facts, "_sysctl", lambda name: said.get(name, ""))
+def test_a_macs_cores_have_the_names_the_system_gives_them(tmp_path, monkeypatch):
+    made_up_machines.lay(monkeypatch, tmp_path, "apple, m5")
     assert computer_facts.cores() == {"cores": 18, "coreKinds": [{"kind": "Super", "cores": 6}, {"kind": "Performance", "cores": 12}]}
-    said.clear()
+    read_the_processors(monkeypatch, tmp_path, "mac")
     assert computer_facts.cores() == {"cores": None}
 
 
@@ -410,6 +416,7 @@ def test_a_computer_that_tells_nothing_is_unknown_and_never_an_error(tmp_path, m
     monkeypatch.setattr(computer_facts, "_windows_device", lambda way: None)
     for system in ("mac", "windows", "linux"):
         monkeypatch.setattr(computer_facts, "_system", lambda system=system: system)
+        read_the_processors(monkeypatch, tmp_path, system)
         told = support_facts.checked({"computer": computer_facts.computer()})["computer"]
         assert set(computer_facts.sound_devices().values()) == {None}, system
         assert told["power"] == told["powerSaving"] == "unknown", system

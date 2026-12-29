@@ -21,6 +21,8 @@ FACTS = {
     "endOfTurn": {"mode": "open", "model": "Smart Turn v3", "runsOn": "processor", "threads": 2, "sureAt": 0.9, "longestWaitSeconds": 6},
     "voiceId": {"state": "on", "model": "ECAPA-TDNN", "runsOn": "processor", "strictness": 0.4, "turnedAway": 3, "turnedAwayAt": "2026-12-28T08:00Z"},
     "playback": {"kind": "Bluetooth"},
+    "settings": [{"part": "end-of-turn", "runsOn": "processor", "threads": 1, "waits": "stop"},
+                 {"part": "unified", "runsOn": "processor", "threads": 4, "waits": "stop", "build": "avx2"}],
     "fire": {"version": "0.2.113", "build": "7ddea87bf", "desktopApp": "0.2.110", "installed": "deb", "lastUpdate": "worked",
              "lastUpdateAt": "2026-12-27T09:30Z", "freeDiskGb": 212.4, "runningHours": 5.5},
     "speech": {"listener": "parakeet", "language": "en", "listenerModel": "parakeet-unified 1a2b3c4d", "listenerLibrary": "sherpa-onnx",
@@ -51,7 +53,7 @@ def test_the_facts_here_are_ones_a_report_can_hold():
 
 def test_what_says_nothing_is_one_line():
     nothing = support_text.report(checked({name: None for name in ALLOWED}))
-    assert "unknown" not in nothing and "### Playback\n\nUnknown\n\n## Last sentences\n\nUnknown\n\n## Apps\n\nUnknown\n" in nothing
+    assert "unknown" not in nothing and "### Playback\n\nUnknown\n\n## Settings\n\nUnknown\n\n## Last sentences\n\nUnknown\n\n## Apps\n\nUnknown\n" in nothing
     some = support_text.report({**FACTS, "microphone": {}, "playback": {}, "speech": {**FACTS["speech"], "lastHeard": []}, "apps": [], "trouble": []})
     assert "### Microphone\n\nUnknown\n\n###" in some and "### Answer\n\nUnknown\n\n###" in some and "### Playback\n\nUnknown\n\n##" in some
     assert some.endswith("## Last sentences\n\nNone\n\n## Apps\n\nNone\n\n## Errors\n\nNone\n")
@@ -60,7 +62,7 @@ def test_what_says_nothing_is_one_line():
 def test_the_report_follows_the_loop_in_the_order_it_happens():
     assert headings(support_text.report(FACTS)) == [
         "# Fire report", "## Hardware", "## Software", "## Voice", "### Microphone", "### Hearing speech", "### End of turn", "### Voice ID",
-        "### Speech to text", "### Answer", "### Text to speech", "### Playback", "## Last sentences", "## Apps", "## Errors"]
+        "### Speech to text", "### Answer", "### Text to speech", "### Playback", "## Settings", "## Last sentences", "## Apps", "## Errors"]
 
 
 def test_a_sentence_is_a_row_with_a_time_a_step():

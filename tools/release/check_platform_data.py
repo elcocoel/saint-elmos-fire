@@ -23,6 +23,7 @@ entries that are open today stand in OPEN_WORK below, which only gets shorter. T
 
 usage: check_platform_data.py [--repo DIR]   (DIR: the repo whose data files are read; the constants come from this one)
        check_platform_data.py --weekly [--repo DIR]
+The parts of the voice loop have a check of their own, run from here: check_speech_parts.py.
 Exit 0: complete. Exit 1: faults. Nothing is read from the network or the machine: only the repo's files.
 --weekly prints what is impossible today, the longest unchecked first: open each address, then write today's date in
 "checked", or, when it has become possible, build it. It never fails a release.
@@ -642,13 +643,22 @@ def main(argv: list[str]) -> int:
     if "--weekly" in argv:
         print("\n".join(Check(repo).weekly()), end="")
         return 0
-    faults = check(repo)
-    for line in faults:
-        print(line)
-    if faults:
-        print(f"{len(faults)} fault(s) in engine/fire_engine/platform_data.json", file=sys.stderr)
+    def refused(name: str, faults: list[str]) -> bool:
+        for line in faults:
+            print(line)
+        if faults:
+            print(f"{len(faults)} fault(s) in engine/fire_engine/{name}", file=sys.stderr)
+        return bool(faults)
+
+    if refused("platform_data.json", check(repo)):
         return 1
     print("platform data: every item has an entry or a reason on every platform")
+    sys.path.insert(0, str(HERE))
+    from check_speech_parts import Speech
+    speech = Speech(repo)
+    if refused("speech_parts.json", speech.run()):
+        return 1
+    print("\n".join(["speech parts: every part has its entry. Not known, for want of a time or of such a machine:", *speech.unknown()]))
     return 0
 
 

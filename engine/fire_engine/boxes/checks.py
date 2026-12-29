@@ -54,8 +54,11 @@ def clip(name: str) -> np.ndarray:
 def check_load(layout: Layout, recipe: rc.Recipe) -> dict:
     import onnxruntime as ort
 
-    for name in ("silero_vad.onnx", "smart_turn_v3.onnx", "pvad/pvad.onnx"):
-        ort.InferenceSession(str(layout.models / name), providers=["CPUExecutionProvider"])
+    from fire_engine import speech_engines
+    from fire_engine.speech_rules import given
+
+    for part, name in (("voice-detection", "silero_vad.onnx"), ("end-of-turn", "smart_turn_v3.onnx"), ("voice-id-live", "pvad/pvad.onnx")):
+        ort.InferenceSession(str(layout.models / name), speech_engines.onnxruntime(given(part)), providers=["CPUExecutionProvider"])
     from transformers import WhisperFeatureExtractor  # turn detection's (voice.vad.EndOfUtteranceDetector)
 
     features = WhisperFeatureExtractor(chunk_length=8)(clip("check.wav"), sampling_rate=16_000, return_tensors="np")

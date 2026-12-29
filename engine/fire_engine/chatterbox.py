@@ -26,6 +26,7 @@ Setup: the Chatterbox voice box (``fire_engine/boxes``): the model, its S3 token
 from __future__ import annotations
 
 
+from fire_engine import speech_rules
 from fire_engine.desktop_platform import mlx_runtimes
 from fire_engine.worker_process import group_options, readline
 
@@ -416,7 +417,7 @@ class ChatterboxTTS:
     box = "chatterbox"
 
     def __init__(self, *, python_path: Path | None = None, worker_path: Path | None = None,
-                 startup_timeout_s: float = 300, response_timeout_s: float = 90) -> None:
+                 startup_timeout_s: float | None = None, response_timeout_s: float | None = None) -> None:
         if python_path is None:
             from fire_engine.stacks.newest_asr import asr_latest_python
 
@@ -427,8 +428,9 @@ class ChatterboxTTS:
                 python_path = Layout.for_engine().python("chatterbox")
         self.python_path = python_path
         self.worker_path = worker_path or WORKER
-        self.startup_timeout_s = startup_timeout_s
-        self.response_timeout_s = response_timeout_s
+        start, answer = speech_rules.limits(self.box)
+        self.startup_timeout_s = startup_timeout_s or start
+        self.response_timeout_s = response_timeout_s or answer
         self.status = "idle"
         self._process: subprocess.Popen[str] | None = None
         self._lock = threading.Lock()

@@ -13,7 +13,7 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 import numpy as np
 import pytest
@@ -163,6 +163,7 @@ def ears(monkeypatch):
     monkeypatch.setitem(VAD_FACTORIES, "silero", lambda settings: _LoudIsSpeech())  # no model file needed
     monkeypatch.setattr(voice_id_controller, "Proof", proof)
     monkeypatch.setattr(voice_id, "encoder_available", lambda: True)
+    monkeypatch.setattr("fire_engine.speech_engines.torch", lambda given, worker=False: None)  # the encoder is made up, so its PyTorch too
     monkeypatch.setattr(voice_id, "compute_embedding", lambda audio, sample_rate=SAMPLE_RATE, **kw: who["recorded"])
     return who
 
@@ -443,7 +444,7 @@ def test_faithful_gate_uses_the_tenant_selected_threshold(root):
             patch("voice.voice_id_verifier.EcapaOnsetVerifier") as verifier, \
             patch("fire_engine.voice_id_controller.threading.Thread"):
         controller.install_gate(detector)
-    verifier.assert_called_once_with(embedding, threshold=0.37)
+    verifier.assert_called_once_with(embedding, encoder=ANY, threshold=0.37)
 
 
 def test_faithful_gate_reads_the_threshold_file(root):

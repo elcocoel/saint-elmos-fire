@@ -27,6 +27,13 @@ def _sentences(rows: list[tuple], listener: str, engine: str | None, *, behind=(
     return out
 
 
+def _settings(ears: str, engine: str | None, threads: int | None) -> list[dict]:
+    one = {"runsOn": "processor", "threads": 1}
+    asked = [{"part": "voice-detection", **one}, {"part": "end-of-turn", **one, "threads": 2, "waits": "stop"}, {"part": "sums", **one}]
+    listener = {"part": ears, "runsOn": "processor", "threads": threads, "build": "avx2"} if threads else {"part": ears, "runsOn": "graphics"}
+    return [*asked, listener, *([{"part": engine, "runsOn": "processor", "threads": 4, "waits": "sleep"}] if engine else [])]
+
+
 def _phrases(times: list[float], engine: str) -> list[dict]:
     return [{"seconds": one, "characters": 38 + 7 * (index % 5), "at": f"2026-12-29T09:{10 + 2 * index}Z", "voiceEngine": engine, "version": "0.2.113",
              "windowInFront": True} for index, one in enumerate(times)]
@@ -39,7 +46,7 @@ def _facts(computer: dict, sound: tuple, speech: dict, apps: list, trouble: list
         "microphone": {"kind": sound[0], "allowed": "allowed", "soundComingIn": True},
         "detection": {"model": "Silero VAD", "runsOn": "processor", "threads": 1},
         "endOfTurn": {"mode": "open", "model": "Smart Turn v3", "runsOn": "processor", "threads": None, "sureAt": 0.9, "longestWaitSeconds": 6},
-        "voiceId": who, "playback": {"kind": sound[1]},
+        "voiceId": who, "playback": {"kind": sound[1]}, "settings": _settings(ears, engine, speech.get("listenerThreads")),
         "fire": {"version": "0.2.113", "build": "7ddea87bf", "desktopApp": "0.2.110", "installed": installed, "lastUpdate": "worked",
                  "lastUpdateAt": "2026-12-28T17:20Z", "freeDiskGb": 212.4, "runningHours": 16.7},
         "speech": {"language": "en", "listenerModel": _models().get(ears), "voiceModel": _models().get(engine), **speech},

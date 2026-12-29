@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from fire_engine import desktop_platform as dp
+from fire_engine import desktop_platform as dp, this_machine
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "apps" / "desktop" / "scripts"
@@ -52,19 +52,14 @@ X64, ARM = "flags\t\t: fpu sse4_2 avx f16c fma bmi1 avx2 bmi2\nvmx flags\t: vnmi
     (ARM + "Features\t: fp asimd\n", "baseline"),  # two kinds of core, and one lacks it
     ("Features\t: fp asimd\n", "baseline"),
     (None, "baseline")])
-def test_what_linux_says_of_its_processor(monkeypatch, said, level):
-    def read_text(path):
-        assert str(path) == "/proc/cpuinfo"
-        if said is None:
-            raise FileNotFoundError(path)
-        return said
-    monkeypatch.setattr(dp, "os", SimpleNamespace(name="posix"))
-    monkeypatch.setattr(Path, "read_text", read_text)
-    dp.instructions.cache_clear()
-    try:
-        assert dp.instructions() == level
-    finally:
-        dp.instructions.cache_clear()
+def test_what_linux_says_of_its_processor(tmp_path, monkeypatch, said, level):
+    monkeypatch.setattr(this_machine, "_system", lambda: "linux")
+    monkeypatch.setattr(this_machine, "ROOT", tmp_path)
+    if said is not None:
+        (tmp_path / "proc").mkdir()
+        (tmp_path / "proc" / "cpuinfo").write_text(said)
+    monkeypatch.setattr(this_machine, "this", this_machine.read)
+    assert dp.instructions() == level
 
 
 @pytest.mark.parametrize("target", sorted(PINS))

@@ -358,9 +358,11 @@ def test_kokoro_fits_espeak_before_kokoro_onnx(monkeypatch, tmp_path):
             if name != "Kokoro":
                 raise AttributeError(name)
             order.append("kokoro_onnx")
-            return lambda *paths: order.append("model")
+            return types.SimpleNamespace(from_session=lambda *made: order.append("model"))
 
     monkeypatch.setitem(sys.modules, "kokoro_onnx", Kokoro("kokoro_onnx"))
+    monkeypatch.setitem(sys.modules, "onnxruntime", types.SimpleNamespace(InferenceSession=lambda *a, **k: None))
+    monkeypatch.setattr(desktop_speech.speech_engines, "onnxruntime", lambda given: None)
     monkeypatch.setenv("FIRE_MODELS", str(tmp_path))
     desktop_speech.Kokoro()
     assert order == ["fit", "kokoro_onnx", "model"]

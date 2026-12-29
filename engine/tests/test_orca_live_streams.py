@@ -120,8 +120,7 @@ const orca = {
   openSealedFrame: (h, frame) => typeof frame === 'string' ? { kind: 'text', text: frame } : { kind: 'binary', bytes: frame },
   serializeRemoteRuntimeRpcRequest: ({ requestId, method, params }) => JSON.stringify({ id: requestId, method, params }),
   REMOTE_RUNTIME_MAX_WEBSOCKET_FRAME_BYTES: 1,
-  RuntimeRpcEnvelopeSchema: { safeParse: value => value && typeof value.id === 'string' || value?._keepalive
-    ? { success: true, data: value } : { success: false } },
+  parseRuntimeRpcEnvelope: value => value && typeof value.id === 'string' || value?._keepalive ? value : null,
   parseRemoteRuntimeJsonText: JSON.parse,
   remoteRuntimeClientCapabilities: caps => ['base', ...caps],
   remoteRuntimeConnectOptions: options => options,

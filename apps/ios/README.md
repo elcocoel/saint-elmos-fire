@@ -71,6 +71,9 @@ set up ([below](#optional-remote-connection)). No account, no third-party softwa
   the engine something new.
 - **The camera over the page.** Take Photo covers Fire's page, and the page's line to the Mac stays open behind it: the
   photo goes up as the camera closes (`CoverTests`). The line ends only when the pairing does.
+- **Save to Photos.** iOS's own menu, on a held picture in a page an agent made (`ChatVisuals.tsx`; Fire's own pictures
+  open no menu of iOS's). iOS asks with `NSPhotoLibraryAddUsageDescription`, and ends the app if that line is missing
+  (`StoreBuildTests`). Fire adds pictures and never reads the library: photos for a chat come through iOS's picker.
 - **Forget this Mac.** The home-screen quick action (long-press the icon), or Forget in a new-key line. A new
   `firephone://` link, from the Camera app, a paste or `simctl openurl`, pairs again and replaces the old pairing.
 

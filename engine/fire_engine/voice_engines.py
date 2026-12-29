@@ -231,9 +231,6 @@ class WorkerEngine(Engine):
     """An engine that speaks through ``tools/tts_worker.py`` (``family``) on its box's venv."""
 
     family = ""
-    #: Seconds to wait for the worker's "ready" (a cold load of Fish's 24 GB reads for a while).
-    startup_timeout_s = 600.0
-    response_timeout_s = 120.0
 
     def model_text(self, text: str) -> str:
         """The phrase as this model is given it: the user's text and the agent's stay as written."""
@@ -426,7 +423,6 @@ KITTEN_VOICES = Path(__file__).resolve().parent / "boxes" / "kitten_voices.json"
 class KittenEngine(WorkerEngine):
     id, label, prefix, family = "kitten", "KittenTTS 2 mini", "kitten:", "kitten"
     description = "KittenTTS 2 mini voice"
-    startup_timeout_s = 180.0
 
     @property
     def languages(self) -> frozenset[str]:
@@ -454,7 +450,6 @@ class KittenEngine(WorkerEngine):
 class FishEngine(WorkerEngine):
     id, label, prefix, clones, family = "fish", "Fish Audio Drama 3", "fish:", True, "fish"
     description = "Fish Audio Drama 3 4-bit voice"
-    startup_timeout_s = 900.0
 
     @property
     def languages(self) -> frozenset[str]:
@@ -753,10 +748,9 @@ class WorkerTTS(chatterbox.ChatterboxTTS):
 
     def __init__(self, engine: WorkerEngine, *, python_path: Path, model: Path, on_start=None,
                  worker_path: Path | None = None) -> None:
-        super().__init__(python_path=python_path, worker_path=worker_path or TTS_WORKER,
-                         startup_timeout_s=engine.startup_timeout_s, response_timeout_s=engine.response_timeout_s)
         self.engine = engine
         self.box = engine.id
+        super().__init__(python_path=python_path, worker_path=worker_path or TTS_WORKER)
         self.model = model
         self.on_start = on_start
 

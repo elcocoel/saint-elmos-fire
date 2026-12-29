@@ -18,8 +18,9 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fire_engine import acp_agents, computer_facts, desktop_platform, speech_numbers, trouble
+from fire_engine import acp_agents, computer_facts, desktop_platform, speech_numbers, speech_rules, trouble
 from fire_engine.orca_home import ROW as ORCA
+from fire_engine.this_machine import LEVELS
 
 logger = logging.getLogger(__name__)
 
@@ -169,6 +170,9 @@ ALLOWED: dict = {
     "voiceId": {"state": one_of("on", "off", "no recording"), "model": one_of(SPEAKER), "runsOn": _PART, "strictness": number(1),
                 "turnedAway": number(10**9), "turnedAwayAt": moment},
     "playback": {"kind": _KIND},
+    "settings": [{"part": one_of(*speech_rules.parts()), "runsOn": _PART, "threads": number(1024),
+                  "waits": one_of(speech_rules.SPIN, speech_rules.STOP, speech_rules.SLEEP),
+                  "build": one_of(*LEVELS)}],
     "fire": {
         "version": version, "build": digest, "desktopApp": version,
         "installed": one_of("app", "nsis", "appimage", "deb", "rpm", "checkout"),
@@ -375,8 +379,7 @@ def speech(state_root: Path, chats=None, chat: str | None = None) -> dict:
            "setupChecks": [{"name": name, "seconds": one.get("took_s"), "at": _when(one.get("at")), "version": one.get("release")}
                            for name, one in list(speech_numbers.checks.items())]}
     if out["listenerRunsOn"] == "processor":
-        from tools.desktop_speech import hearing_threads
-        out["listenerThreads"] = None if ears == "whisper" else hearing_threads()  # Whisper's library picks its own number
+        out["listenerThreads"] = speech_rules.given(ears).threads
     store = voice_engines.stores(state_root).get(engine)
     chosen = store.default_voice() if store is not None else None
     if chosen:
@@ -427,6 +430,18 @@ def voice_id() -> dict:
     count = away.get("count", 0) if away.get("release") == speech_numbers.release() else 0
     return {"state": "on", "model": SPEAKER, "runsOn": "processor", "strictness": kept.get_threshold(root, LOCAL_PRINCIPAL),
             "turnedAway": count, **({"turnedAwayAt": _when(away.get("at"))} if count else {})}
+
+
+def settings() -> list[dict]:
+    """What the rules give each part that listens or speaks here now (speech_rules.py)."""
+    from fire_engine import voice_boxes
+    here = {*voice_boxes.current(speech_numbers.pipeline)}
+    out = []
+    for name in (one for one in speech_rules.parts() if one in here or one not in (*_LISTENERS_ARE, *_ENGINES_ARE)):
+        one = speech_rules.given(name)
+        out.append({"part": name, "runsOn": one.runs_on,
+                    **{key: value for key, value in (("threads", one.threads), ("waits", one.waits), ("build", one.build)) if value is not None}})
+    return out
 
 
 # ── the microphone ──────────────────────────────────────────────────────────────────
@@ -550,12 +565,12 @@ async def read(app, browser: str | None = None) -> dict:
 
     pipeline = getattr(app.state, "voice_pipeline", lambda: None)()
     chat = getattr(pipeline, "conversation_id", None)
-    computer, ours, (heard_by, played), detects, ends, who, spoken, orca, found = await asyncio.gather(
+    computer, ours, (heard_by, played), detects, ends, who, spoken, given, orca, found = await asyncio.gather(
         group(computer_facts.computer), group(fire, root), sounds(), group(detection), group(end_of_turn, pipeline),
-        group(voice_id), group(speech, state_root, getattr(app.state, "chat_speech", None), chat), group(_orca, app), group(errors))
+        group(voice_id), group(speech, state_root, getattr(app.state, "chat_speech", None), chat), group(settings), group(_orca, app), group(errors))
     connected = await group(apps, homes_of(app))
     return {"format": FORMAT, "createdAt": _minute(time.time()), "computer": computer, "fire": ours, "microphone": heard_by,
-            "detection": detects, "endOfTurn": ends, "voiceId": who, "speech": spoken, "playback": played,
+            "detection": detects, "endOfTurn": ends, "voiceId": who, "speech": spoken, "playback": played, "settings": given,
             "apps": None if connected is None else [*(orca or []), *connected], "trouble": found}
 
 

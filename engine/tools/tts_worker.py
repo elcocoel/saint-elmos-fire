@@ -213,8 +213,12 @@ def load(family: str, model: str):
             import kitten_np_g2p
 
             kitten_np_g2p.install()
+        from fire_engine import speech_engines
+        from fire_engine.speech_rules import given
         from kittenml import KittenTTS
 
+        speech_engines.numpy(given("sums"))
+        speech_engines.onnxruntime_inside(given("kitten"))
         return KittenVoice(KittenTTS(model))
     raise ValueError(f"unknown voice family {family!r}")
 

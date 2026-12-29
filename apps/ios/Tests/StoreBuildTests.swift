@@ -45,6 +45,15 @@ final class StoreBuildTests: XCTestCase {
         XCTAssertNil(list["UIRequiresFullScreen"], "the iPad shares its screen")
     }
 
+    /// iOS ends an app that asks for one of these without a line of its own. The last is asked by iOS's own menu on a picture
+    /// in a page an agent made: "Save to Photos".
+    func testEveryQuestionIOSAsksHasItsLine() {
+        for key in ["NSCameraUsageDescription", "NSMicrophoneUsageDescription", "NSLocalNetworkUsageDescription", "NSPhotoLibraryAddUsageDescription"] {
+            XCTAssertFalse((Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "").isEmpty, key)
+        }
+        XCTAssertNil(Bundle.main.object(forInfoDictionaryKey: "NSPhotoLibraryUsageDescription"), "Fire adds pictures and reads none")
+    }
+
     /// Read from the file: the running device sees only its own.
     func testAnIPadStandsAllFourWaysAndAnIPhoneThree() throws {
         let list = try XCTUnwrap(NSDictionary(contentsOf: Bundle.main.bundleURL.appending(path: "Info.plist")))

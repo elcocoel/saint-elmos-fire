@@ -78,7 +78,7 @@ Local and never committed: `.venv*`, `node_modules/`, `state/`, `engine/models/`
 |---|---|
 | generic | `tools/check-generic.mjs`: no home folder path in shipped files |
 | boundary | `tools/check-boundary.mjs`: every file is one `.publication-boundary` allows, and none holds a key or a token |
-| platform-data | `tools/release/check_platform_data.py`: every platform has an entry or a reason |
+| platform-data | `tools/release/check_platform_data.py`: every platform has an entry or a reason, and every part of the voice loop its entry (one without a time is listed as not known) |
 | platform-boundary | `tools/release/check_platform_boundary.py`: feature code never checks the operating system |
 | tokens | `packages/tokens/src/emit.ts --check`: tokens fresh, text contrast at least 4.5:1 |
 | literals | `tools/ui-gate/check-literals.mjs`: no raw colours, sizes or durations on lines added since `main` |

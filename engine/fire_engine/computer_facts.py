@@ -15,24 +15,16 @@ import subprocess
 import time
 from pathlib import Path
 
-from fire_engine import desktop_platform
+from fire_engine import desktop_platform, this_machine
+from fire_engine.this_machine import _number, _run
 
 #: Linux's file system (a test points it at a made-up one).
 ROOT = Path("/")
 #: What makers leave where a name should be.
 _BLANK = re.compile(r"(?i)to be filled|default string|system (?:manufacturer|product|version)|not (?:applicable|specified|available)"
                     r"|^(?:none|n/a|invalid|unknown|o\.?e\.?m\.?|x+|0+|-+)$")
-#: The instruction sets that decide how fast speech runs, as they are named here, and Linux's word for each.
-INSTRUCTIONS = {
-    "sse4_2": "sse4_2", "avx": "avx", "f16c": "f16c", "fma": "fma", "avx2": "avx2", "avx_vnni": "avx_vnni",
-    "avx_vnni_int8": "avx_vnni_int8", "avx512f": "avx512f", "avx512_vnni": "avx512_vnni", "avx512_bf16": "avx512_bf16",
-    "amx_int8": "amx_int8", "neon": "asimd", "dotprod": "asimddp", "i8mm": "i8mm", "fp16": "asimdhp", "bf16": "bf16",
-    "sve": "sve", "sve2": "sve2", "sme": "sme"}
-_MAC_INSTRUCTIONS = {"dotprod": "FEAT_DotProd", "i8mm": "FEAT_I8MM", "fp16": "FEAT_FP16", "bf16": "FEAT_BF16",
-                     "sme": "FEAT_SME"}
-#: Windows' numbers for them (IsProcessorFeaturePresent, winnt.h).
-_WINDOWS_INSTRUCTIONS = {"sse4_2": 38, "avx": 39, "avx2": 40, "avx512f": 41, "dotprod": 43, "neon": 19, "sve": 46,
-                         "sve2": 47, "bf16": 68, "i8mm": 66}
+#: The instruction sets a report names.
+INSTRUCTIONS = tuple(name for name in this_machine.INSTRUCTIONS if name != "bmi2")
 _BIOS = r"HARDWARE\DESCRIPTION\System\BIOS"
 _DISPLAYS = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
 
@@ -40,15 +32,6 @@ _DISPLAYS = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08
 def _system() -> str:
     """"mac", "windows" or "linux"."""
     return desktop_platform.for_system(mac="mac", windows="windows", linux="linux")
-
-
-def _run(*argv: str) -> str:
-    """What a program of the system's prints; "" when it isn't there, fails or takes longer than five seconds."""
-    try:
-        done = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, timeout=5, env={**os.environ, "LC_ALL": "C"})
-    except (OSError, subprocess.SubprocessError):
-        return ""
-    return desktop_platform.tool_text(done.stdout) if done.returncode == 0 else ""
 
 
 def _read(path: str) -> str:
@@ -75,13 +58,6 @@ def _registry(key: str, value: str, hive: str = "HKEY_LOCAL_MACHINE") -> str:
 def _user_registry(key: str, value: str) -> str:
     """A value under HKEY_CURRENT_USER."""
     return _registry(key, value, "HKEY_CURRENT_USER")
-
-
-def _number(text) -> int | None:
-    try:
-        return int(text)
-    except (TypeError, ValueError):
-        return None
 
 
 def _name(text: str) -> str | None:
@@ -121,85 +97,18 @@ def processor() -> str | None:
     return _name(name.replace(" w/ ", " with "))  # AMD's own writing; a slash is never let into the report
 
 
-def _listed(text: str) -> set[int]:
-    """The processors a Linux list names: "0-3,8"."""
-    out: set[int] = set()
-    for part in filter(None, text.split(",")):
-        first, _, last = part.partition("-")
-        if first.isdigit() and (not last or last.isdigit()):
-            out.update(range(int(first), int(last or first) + 1))
-    return out
-
-
-def _linux_cores() -> dict:
-    """Cores counted once however many threads each runs. Which are fast: Intel's own two lists, else ARM's capacities."""
-    folder = ROOT / "sys/devices/system/cpu"
-    core_of: dict[int, tuple] = {}
-    for one in folder.glob("cpu[0-9]*"):
-        number = _number(one.name[3:])
-        at = f"sys/devices/system/cpu/{one.name}/topology"
-        place = (_read(f"{at}/physical_package_id"), _read(f"{at}/core_id"))
-        if number is not None and place[1]:
-            core_of[number] = place
-    total = len(set(core_of.values())) or None
-    low = _listed(_read("sys/devices/cpu_atom/cpus")) | _listed(_read("sys/devices/cpu_lowpower/cpus"))
-    if not low:
-        room = {number: _number(_read(f"sys/devices/system/cpu/cpu{number}/cpu_capacity")) for number in core_of}
-        most = max((size for size in room.values() if size), default=0)
-        low = {number for number, size in room.items() if size and size < most}
-    slow = len({core_of[number] for number in low if number in core_of})
-    return {"cores": total, "fastCores": total - slow if total and slow else None, "lowPowerCores": slow or None}
-
-
-def _windows_cores() -> dict:
-    """GetLogicalProcessorInformationEx(RelationProcessorCore): one record a core, with its efficiency class (more is faster)."""
-    ask, size = ctypes.windll.kernel32.GetLogicalProcessorInformationEx, ctypes.c_ulong(0)
-    ask(0, None, ctypes.byref(size))
-    rows = ctypes.create_string_buffer(size.value)
-    if not size.value or not ask(0, rows, ctypes.byref(size)):
-        return {}
-    return core_records(rows.raw[:size.value])
-
-
-def core_records(raw: bytes) -> dict:
-    """The classes in Windows' records: relationship (4 bytes), length (4), flags (1), efficiency class (1), …"""
-    classes, at = [], 0
-    while at + 10 <= len(raw):
-        length = int.from_bytes(raw[at + 4:at + 8], "little")
-        if length < 10:
-            break
-        classes.append(raw[at + 9])
-        at += length
-    fast = sum(kind == max(classes) for kind in classes) if classes else 0
-    slow = len(classes) - fast
-    return {"cores": len(classes) or None, "fastCores": fast if slow else None, "lowPowerCores": slow or None}
-
-
 def cores() -> dict:
-    system = _system()
-    if system == "mac":
-        # Apple names its kinds itself ("Performance", "Efficiency", since the M5 "Super"): its word, never Fire's.
-        levels = range(_number(_sysctl("hw.nperflevels")) or 0)
-        kinds = [{"kind": _sysctl(f"hw.perflevel{level}.name") or None,
-                  "cores": _number(_sysctl(f"hw.perflevel{level}.physicalcpu"))} for level in levels]
-        return {"cores": _number(_sysctl("hw.physicalcpu")), **({"coreKinds": kinds} if kinds else {})}
-    return _windows_cores() if system == "windows" else _linux_cores()
+    """How many, and which kinds: the Mac's with Apple's own names, else the fast ones and the others where they differ."""
+    machine = this_machine.this()
+    fast = sum(core.fast for core in machine.cores)
+    if machine.kinds:
+        return {"cores": len(machine.cores) or None, "coreKinds": [{"kind": kind, "cores": count} for kind, count in machine.kinds]}
+    return {"cores": len(machine.cores) or None, **({} if machine.system == "mac" else {
+        "fastCores": fast if machine.mixed else None, "lowPowerCores": len(machine.cores) - fast if machine.mixed else None})}
 
 
 def instructions() -> list[str] | None:
-    system = _system()
-    if system == "mac":
-        if desktop_platform.machine_arch() == "arm64":
-            return ["neon", *(name for name, key in _MAC_INSTRUCTIONS.items() if _sysctl(f"hw.optional.arm.{key}") == "1")]
-        flags = f"{_sysctl('machdep.cpu.features')} {_sysctl('machdep.cpu.leaf7_features')}".lower().replace("avx1.0", "avx").replace("sse4.2", "sse4_2")
-    elif system == "windows":
-        present = ctypes.windll.kernel32.IsProcessorFeaturePresent
-        return [name for name, number in _WINDOWS_INSTRUCTIONS.items() if present(number)]
-    else:
-        found = re.search(r"(?m)^(?:flags|Features)\s*:\s*(.+)$", _read("proc/cpuinfo"))
-        flags = found[1] if found else ""
-    has = set(flags.split())
-    return [name for name, word in INSTRUCTIONS.items() if word in has] if has else None
+    return [name for name in this_machine.this().instructions if name in INSTRUCTIONS] or None
 
 
 def memory() -> dict:

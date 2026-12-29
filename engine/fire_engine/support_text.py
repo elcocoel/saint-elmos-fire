@@ -208,6 +208,13 @@ def _sentences(speech: dict) -> list[str]:
             *(f"| {' | '.join(str(cell).replace(' ', NBSP) for cell in line)} |" for line in lines)]
 
 
+def _setting(one: dict) -> tuple:
+    """Fire's own rules for this part here: "End of turn: processor, 1 thread, stop"."""
+    label = _box(one["part"])
+    return label if label != one["part"] else label.replace("-", " ").capitalize().replace("Voice id", "Voice ID"), ", ".join(filter(None, (
+        one["runsOn"], _count(one["threads"], "thread") if "threads" in one else None, one.get("waits"), one.get("build"))))
+
+
 def _app(one: dict) -> tuple:
     line = [one["state"], f"version {one['version']}", f"chats {one['chats']}"]
     if "lastListSeconds" in one:
@@ -245,6 +252,7 @@ def report(facts: dict) -> str:
              ("## Hardware", _lines(_hardware(facts)) if _group(facts, "computer") else ["Unknown"]),
              ("## Software", _lines(_software(facts))), ("## Voice", []),
              *((f"### {name}", _lines(rows)) for name, rows in _loop(facts)),
+             ("## Settings", _many(facts.get("settings"), _setting)),
              ("## Last sentences", _sentences(_group(facts, "speech"))),
              ("## Apps", _many(facts.get("apps"), _app)), ("## Errors", _many(facts.get("trouble"), _error))]
     return "\n\n".join("\n\n".join(filter(None, (heading, "\n".join(lines)))) for heading, lines in parts) + "\n"

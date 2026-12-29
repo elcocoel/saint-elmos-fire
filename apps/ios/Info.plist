@@ -76,6 +76,8 @@
 	<string>To scan the code on your computer, and to take photos for a chat.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>When you talk to Fire, the sound goes to your computer.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>To save pictures from a chat.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_firephone._tcp</string>

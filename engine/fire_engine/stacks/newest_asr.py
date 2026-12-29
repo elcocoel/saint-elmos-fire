@@ -45,6 +45,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
+from fire_engine import speech_rules
 from fire_engine.desktop_platform import mlx_runtimes
 from fire_engine.stacks.pvad import FIRE_RECIPE, PvadSession
 from voice.nemotron_sibling import NemotronSiblingTranscriber
@@ -157,8 +158,6 @@ class NewestAsr:
     #: What the worker loads: a Hugging Face repo id (from the local cache) or a local folder.
     model: str
     worker: Path
-    startup_timeout_s: float
-    response_timeout_s: float
     #: Its voice box (fire_engine/boxes/recipes), or None for a recogniser that is no box.
     box: str | None = None
     #: True: told the chat's language on every turn, English included (v1's ears: the Unified card advises it; the
@@ -188,8 +187,6 @@ PARAKEET_UNIFIED = NewestAsr(
     model=str(Path(os.environ.get("FIRE_MODELS") or SERVER / "models").expanduser().resolve()
               / "parakeet-unified-en-0.6b-mlx"),
     worker=TOOLS / "asr_worker_parakeet_unified.py",
-    startup_timeout_s=120,
-    response_timeout_s=30,
     box="parakeet",
 )
 
@@ -204,8 +201,6 @@ UNIFIED = NewestAsr(
     transcriber="nemotron_unified",
     model="mlx-community/nemotron-labs-unified-asr-0.6b-8bit",
     worker=TOOLS / "asr_worker_unified.py",
-    startup_timeout_s=120,
-    response_timeout_s=30,
     box="unified",
     told_language=True,
     install_hint="download it in Voice settings",
@@ -219,8 +214,6 @@ WHISPER = NewestAsr(
     transcriber="whisper",
     model="mlx-community/whisper-large-v3-turbo-asr-8bit",
     worker=TOOLS / "asr_worker_whisper.py",
-    startup_timeout_s=120,
-    response_timeout_s=60,
     box="whisper",
     told_language=True,
     install_hint="download it in Voice settings",
@@ -327,11 +320,12 @@ class NewestAsrStack:
         return transcriber
 
     def make_transcriber(self) -> NemotronSiblingTranscriber:
+        start, answer = speech_rules.limits(self.asr.box)
         transcriber = Ears(
             python_path=asr_latest_python(),
             worker_path=self.asr.worker,
-            startup_timeout_s=self.asr.startup_timeout_s,
-            response_timeout_s=self.asr.response_timeout_s,
+            startup_timeout_s=start,
+            response_timeout_s=answer,
         )
         # What the recogniser offers while the user speaks, whichever box opens a session on it (Kokoro, Chatterbox).
         transcriber.live_words = self.asr.live
