@@ -1,8 +1,7 @@
 {
-  "name": "Public Fire v0.2.112",
-  "version": "e70f2487ae1d3e55575d664bb5a3bc6f302aee85",
-  "windows": "https://github.com/elcocoel/fire-releases/releases/download/v0.2.112/Fire-Setup-x64.exe",
-  "linux": "https://github.com/elcocoel/fire-releases/releases/download/v0.2.112/fire-desktop_0.2.13_amd64.deb",
-  "repair": true,
-  "clips": true
+  "name": "Fire v0.2.113, candidate",
+  "version": "7ddea87bf643bbad5b9e5c09e6a33ede80fcaa59",
+  "windows": "https://github.com/elcocoel/fire-releases/releases/download/v0.2.113-candidate/Fire-Setup-x64.exe",
+  "linux": "https://github.com/elcocoel/fire-releases/releases/download/v0.2.113-candidate/fire-desktop_0.2.14_amd64.deb",
+  "repair": false
 }
