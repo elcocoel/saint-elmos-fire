@@ -2,8 +2,10 @@
 // MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
 // Changes: Orca's Tailwind classes become the fm-pz-* classes of pan-zoom-image.css (Fire's tokens);
 // the cursor is a data attribute there. The behaviour, the sizing (the box is sized, not scaled, so an SVG
-// redraws sharply) and the props are Orca's.
+// redraws sharply) and the props are Orca's. A finger holds the canvas (finger-hold.css): resting there for a pinch, it
+// selects no words around it.
 import type React from 'react';
+import { FINGER_HOLD } from '../../../finger-hold';
 import type { PanZoomSize } from '../../shared/pan-zoom-view';
 import type { PanZoomViewport } from './use-pan-zoom-viewport';
 
@@ -38,6 +40,7 @@ export function PanZoomImageSurface({
       data-cursor={src && cursor ? cursor : undefined}
       className={['fm-pz-canvas', className].filter(Boolean).join(' ')}
       style={background ? { backgroundColor: background } : undefined}
+      {...FINGER_HOLD}
       {...canvasHandlers}
     >
       {src ? (

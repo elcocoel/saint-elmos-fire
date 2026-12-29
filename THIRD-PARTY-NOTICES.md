@@ -408,7 +408,7 @@ Tokyo Night, `tokyo-night.json`, takes its values from folke's edition: https://
 
 ## Fonts
 
-Fire's page carries Syne, DM Sans and DM Mono (`packages/composer-voice/lift/public/fonts/`), and the Mac, Windows, Linux and iPhone apps carry Syne for the launch screen (`apps/mac/Resources/fire-splash/brand/`, `apps/ios/Resources/`).
+Fire's page carries Syne, DM Sans (Regular, Medium, SemiBold and Bold) and DM Mono (`packages/composer-voice/lift/public/fonts/`), and the Mac, Windows, Linux and iPhone apps carry Syne for the launch screen (`apps/mac/Resources/fire-splash/brand/`, `apps/ios/Resources/`).
 
 ```text
 Copyright 2020 The DM Mono Project Authors (https://www.github.com/googlefonts/dm-mono)

@@ -1,6 +1,7 @@
 // Ported from stablyai/orca @ ccd4592: src/renderer/src/components/editor/use-pan-zoom-viewport.ts
 // MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
-// Changes: the shared geometry's import path only (../../shared/pan-zoom-view). React 18 runs it as is.
+// Changes: the shared geometry's import path (../../shared/pan-zoom-view); React 18 runs it as is. And a pinch of two
+// fingers on a touch screen, which sends no wheel event as a trackpad's pinch does: the same zoom, at the fingers.
 import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getPinchZoomFactor, getWheelDeltaPixels } from './image-viewer-zoom'
@@ -23,7 +24,15 @@ type ZoomStep = (zoom: number, fitScale: number) => number
 /** Movement under this many pixels still counts as a click. */
 const CLICK_SLOP = 4
 
-type PointerGesture = { start: PanZoomPoint; last: PanZoomPoint; pan: boolean; alt: boolean }
+type PointerGesture = { start: PanZoomPoint; last: PanZoomPoint; pan: boolean; alt: boolean; pinched?: boolean }
+
+/** Where two fingers are: the point between them and how far apart they stand. */
+function pinchOf(fingers: ReadonlyMap<number, PanZoomPoint>): { middle: PanZoomPoint; apart: number } | null {
+  const [a, b] = [...fingers.values()]
+  return a && b
+    ? { middle: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, apart: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) }
+    : null
+}
 
 // Pinch zoom back to the fit lands near, not on, 1.
 const FIT_ZOOM_EPSILON = 1e-3
@@ -77,6 +86,8 @@ export function usePanZoomViewport({
   // State, not a ref: a dialog's portal canvas mounts after this component's first effects.
   const [canvas, setCanvas] = useState<HTMLDivElement | null>(null)
   const gestureRef = useRef<PointerGesture | null>(null)
+  // The fingers on the canvas, the first two of them.
+  const fingersRef = useRef(new Map<number, PanZoomPoint>())
   const [viewport, setViewport] = useState<PanZoomSize | null>(null)
   // null is the fitted view, so it follows the canvas as it resizes.
   const [manualView, setManualView] = useState<PanZoomView | null>(null)
@@ -252,7 +263,15 @@ export function usePanZoomViewport({
     [atFit, fit, fitIsActualSize, geometry]
   )
 
-  const endDrag = useCallback(() => {
+  const endDrag = useCallback((event: { pointerId: number }) => {
+    const fingers = fingersRef.current
+    const lifted = fingers.delete(event.pointerId)
+    const [left] = fingers.values()
+    if (left) {
+      // One finger of a pinch is still down: it drags on from where it is, and its leaving is no click.
+      if (lifted) gestureRef.current = { start: left, last: left, pan: true, alt: false, pinched: true }
+      return
+    }
     gestureRef.current = null
     setDragging(false)
   }, [])
@@ -262,8 +281,20 @@ export function usePanZoomViewport({
         if (event.button !== 0 || !geometry) {
           return
         }
+        const fingers = fingersRef.current
+        // A third finger changes nothing.
+        if (event.pointerType === 'touch' && fingers.size > 1) {
+          return
+        }
         event.currentTarget.setPointerCapture(event.pointerId)
         const point = { x: event.clientX, y: event.clientY }
+        if (event.pointerType === 'touch') {
+          fingers.set(event.pointerId, point)
+          if (fingers.size > 1) {
+            gestureRef.current = null
+            return
+          }
+        }
         // Touch and pen have no Alt key, so they keep dragging to pan.
         const pan = event.altKey || event.pointerType === 'touch' || event.pointerType === 'pen'
         gestureRef.current = { start: point, last: point, pan, alt: event.altKey }
@@ -271,6 +302,30 @@ export function usePanZoomViewport({
       },
       onPointerMove: (event) => {
         setAltHeld(event.altKey)
+        const fingers = fingersRef.current
+        if (fingers.has(event.pointerId)) {
+          const from = pinchOf(fingers)
+          fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+          const to = pinchOf(fingers)
+          if (from && to) {
+            if (!geometry) {
+              return
+            }
+            const rect = event.currentTarget.getBoundingClientRect()
+            const onCanvas = ({ x, y }: PanZoomPoint): PanZoomPoint => ({ x: x - rect.left, y: y - rect.top })
+            setManualView((current) => {
+              const view = current ? settleView(current, geometry) : getFittedPanZoomView(geometry.content)
+              return zoomViewAt({
+                ...geometry,
+                view,
+                nextZoom: view.zoom * (to.apart / from.apart),
+                anchor: onCanvas(from.middle),
+                target: onCanvas(to.middle)
+              })
+            })
+            return
+          }
+        }
         const gesture = gestureRef.current
         if (!gesture?.pan || !geometry) {
           return
@@ -294,8 +349,8 @@ export function usePanZoomViewport({
       },
       onPointerUp: (event) => {
         const gesture = gestureRef.current
-        endDrag()
-        if (!gesture || gesture.alt) {
+        endDrag(event)
+        if (!gesture || gesture.alt || gesture.pinched) {
           return
         }
         const moved = Math.hypot(event.clientX - gesture.start.x, event.clientY - gesture.start.y)

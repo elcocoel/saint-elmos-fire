@@ -18,6 +18,7 @@ import { readSavedDraft, writeDraft } from '../draft-keeper';
 import { useSelectedDraft } from '../draft-store';
 import { withVoiceHome } from '../voice-home';
 import { frameLatest } from '@elmo/ui/frame-latest';
+import { watchPlace } from '@elmo/ui/watch-place';
 import { heardOf } from '@elmo/transcript/orca-transcript';
 import { PERMISSION_CHOSEN } from '@elmo/transcript/orca/components/native-chat/ChatSettingsPicker';
 import { setBoxKeeper, takeFront, toApp, useBoxNow, type AppWord, type Caret } from './app-box';
@@ -30,8 +31,10 @@ import './app-box.css';
 
 const FIELD = '.se-composer-textarea';
 const DOCK = '[data-widget="control-dock"]';
-/** What the page's dock still shows, over the app's box (app-box.css). */
-const STANDS = '.fm-attach-strip-host, .fm-convert-offer, .se-composer-error';
+/** Where the chat ends and what stands between it and the app's box begins (AppGround). */
+const GROUND = ':scope > .fm-app-ground';
+/** The page's dock is never lower than its own top line, also when nothing in it stands there. */
+const LINE = 1; // ui-gate-ok: a measured height in CSS pixels, not a drawn size
 /** The rows that scroll sideways when the window can't hold every group or pane (window-group-frame.css). */
 const ROWS = '.fm-window-groups, .fm-panes';
 const NEAR = 32; // ui-gate-ok: where to look, in CSS pixels over the box
@@ -399,10 +402,10 @@ function Front({ vm, height, under, pad }: { vm: FloorViewModel; height: number 
     return () => { out(); tellFrame.cancel(); toApp({ word: 'level', wave: [], part: 0 }); };
   }, [shown, isListening, voiceSignal, dock]);
 
-  usePlace(slot, shown, dock, pad);
+  usePlace(slot, shown, pad);
   useAppKeys(dock, shown && pad);
   useEffect(() => () => holdsPanes(false), []);
-  useUnder(slot, shown && under);
+  useStands(slot, shown, under);
   useFoot(shown && pad);
   return <div ref={slot} className="fm-app-box" data-under={shown && under ? '' : undefined} aria-hidden="true" style={shown ? { height } : undefined} hidden={!shown} />;
 }
@@ -442,28 +445,45 @@ function useDock(slot: { current: HTMLDivElement | null }): HTMLElement | null {
 }
 
 /**
- * The chat runs on under the app's box, which is glass: its view reaches down to the box's foot, with as much room at its
- * end, so the newest words still rest above the box and every distance to the chat's foot stays what it was.
+ * First of all that stands between the chat and the app's box, and the ground under it: what comes after it, up to the box,
+ * lies over the chat (app-box.css).
  */
-function useUnder(slot: { current: HTMLDivElement | null }, on: boolean): void {
+export function AppGround() {
+  return useBoxNow().height === null ? null : <div className="fm-app-ground" aria-hidden="true" />;
+}
+
+/**
+ * What stands between the chat and the app's box gets the ground it lies on. With a box of glass (`under`) the chat runs on
+ * under both: its view reaches down to the box's foot, with as much room at its end, so the newest words still rest above
+ * all of it and every distance to the chat's foot stays what it was.
+ */
+function useStands(slot: { current: HTMLDivElement | null }, shown: boolean, under: boolean): void {
   useLayoutEffect(() => {
-    const column = slot.current?.parentElement;
-    if (!on || !column) return;
-    let host: HTMLElement | null = null, words: HTMLElement | null = null, told = -1;
+    const box = slot.current, column = box?.parentElement;
+    if (!shown || !box || !column) return;
+    let host: HTMLElement | null = null, words: HTMLElement | null = null, told = -1, high = -1;
     const clear = () => {
-      host?.style.removeProperty('margin-bottom');
+      for (const name of ['margin-bottom', 'flex']) host?.style.removeProperty(name);
       for (const name of ['padding-bottom', 'scroll-padding-bottom']) words?.style.removeProperty(name);
     };
     const lay = () => {
-      let under = 0;
-      for (let at = host?.nextElementSibling; at; at = at.nextElementSibling) under += (at as HTMLElement).offsetHeight ?? 0;
-      if (!host || !words || under === told) return;
+      const ground = column.querySelector<HTMLElement>(GROUND);
+      if (!ground) return;
+      let stands = false;
+      for (let at = ground.nextElementSibling; at && at !== box; at = at.nextElementSibling) stands ||= (at as HTMLElement).offsetHeight > LINE;
+      ground.toggleAttribute('data-stands', stands);
+      const top = ground.offsetTop, room = box.offsetTop - top;
+      if (room !== high) { high = room; ground.style.setProperty('--fm-app-stands', `${room}px`); }
+      const low = room + box.offsetHeight;
+      if (!under || !host || !words || low === told) return;
       // A chat at its newest words stays at them while the box grows; one scrolled up keeps its place.
-      const grown = told < 0 ? 0 : under - told;
+      const grown = told < 0 ? 0 : low - told;
       const fromFoot = words.scrollHeight - words.scrollTop - words.clientHeight - Math.max(0, grown);
-      told = under;
-      host.style.marginBottom = `${-under}px`;
-      words.style.paddingBottom = words.style.scrollPaddingBottom = `${under}px`;
+      told = low;
+      // What it reaches down it takes from nobody: where the room is short, a card gives way as it does without a box of glass.
+      host.style.marginBottom = `${-low}px`;
+      host.style.flex = `1 0 ${low}px`;
+      words.style.paddingBottom = words.style.scrollPaddingBottom = `${low}px`;
       if (grown && fromFoot <= FOOT) words.scrollTop = words.scrollHeight - words.clientHeight - Math.max(0, fromFoot);
     };
     const size = new ResizeObserver(lay);
@@ -483,7 +503,7 @@ function useUnder(slot: { current: HTMLDivElement | null }, on: boolean): void {
     tree.observe(column, { childList: true });
     find();
     return () => { size.disconnect(); tree.disconnect(); clear(); };
-  }, [on]);
+  }, [shown, under]);
 }
 
 /**
@@ -520,7 +540,7 @@ function useFoot(on: boolean): void {
  * Where the app's box stands, the colours it takes, and whether something of the page lies over its place. On an iPad
  * (`pad`) that is a pane's place, told again for every pane, also while the keyboard is up.
  */
-function usePlace(slot: { current: HTMLDivElement | null }, shown: boolean, dock: HTMLElement | null, pad: boolean): void {
+function usePlace(slot: { current: HTMLDivElement | null }, shown: boolean, pad: boolean): void {
   useLayoutEffect(() => {
     const node = slot.current;
     if (!shown || !node) return;
@@ -529,6 +549,7 @@ function usePlace(slot: { current: HTMLDivElement | null }, shown: boolean, dock
     probe.hidden = true;
     node.append(probe);
     const shell = node.closest<HTMLElement>('.fm-shell');
+    const ground = node.parentElement?.querySelector(GROUND);
     let foot = -1, at = '', strip = 0, look = '', covered = '', frame = 0;
     let again: ReturnType<typeof setTimeout> | undefined;
     const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -564,7 +585,7 @@ function usePlace(slot: { current: HTMLDivElement | null }, shown: boolean, dock
         return !!top_ && top_ !== node && !top_.closest('[data-tab-group-body-id]');
       });
       // A list, a notice or a file of the page's stands just over the box: what the app draws there makes way.
-      const over = lies(top + height / 2, 0.1, 0.9), near = !!dock?.querySelector(STANDS) || lies(top - NEAR, 0.1, 0.5, 0.9), told = `${over} ${near}`;
+      const over = lies(top + height / 2, 0.1, 0.9), near = !!ground?.hasAttribute('data-stands') || lies(top - NEAR, 0.1, 0.5, 0.9), told = `${over} ${near}`;
       if (told !== covered) { covered = told; toApp({ word: 'covered', on: over, near }); }
       // The user has no message box while it is covered, so nothing may leave it so: it looks again until it is free.
       clearTimeout(again);
@@ -579,7 +600,8 @@ function usePlace(slot: { current: HTMLDivElement | null }, shown: boolean, dock
     const size = new ResizeObserver(soon);
     size.observe(node);
     if (shell) size.observe(shell);
-    if (dock) size.observe(dock); // out of sight: its height changes with what it still shows over the box
+    const stands = new MutationObserver(soon);
+    if (ground) stands.observe(ground, { attributes: true, attributeFilter: ['data-stands'] });
     const theme = new MutationObserver(soon);
     theme.observe(root, { attributes: true });
     const over = new MutationObserver(around);
@@ -592,11 +614,17 @@ function usePlace(slot: { current: HTMLDivElement | null }, shown: boolean, dock
     const rows: HTMLElement[] = [];
     if (pad) for (let row = node.closest<HTMLElement>(ROWS); row; row = row.parentElement?.closest<HTMLElement>(ROWS) ?? null) rows.push(row);
     for (const row of rows) { row.addEventListener('scroll', soon, { passive: true }); size.observe(row); }
+    // With the other panel open too the chat has no width left to give: as this one opens, the pane moves and nothing
+    // changes its size. It is heard a whole pixel at a time, so its last place is read once it rests.
+    let rests: ReturnType<typeof setTimeout> | undefined;
+    const unwatch = pad ? watchPlace(node, () => { soon(); clearTimeout(rests); rests = setTimeout(soon, 200); }) : undefined; // ui-gate-ok: a wait, not a drawn duration
     place();
     cover();
     around(); // the sheet this chat was picked from is still on its way out
     return () => {
-      size.disconnect(); theme.disconnect(); over.disconnect();
+      unwatch?.();
+      clearTimeout(rests);
+      size.disconnect(); stands.disconnect(); theme.disconnect(); over.disconnect();
       scheme.removeEventListener('change', soon);
       for (const row of rows) row.removeEventListener('scroll', soon);
       cancelAnimationFrame(frame);
@@ -604,5 +632,5 @@ function usePlace(slot: { current: HTMLDivElement | null }, shown: boolean, dock
       clearTimeout(again);
       probe.remove();
     };
-  }, [shown, dock, pad]);
+  }, [shown, pad]);
 }

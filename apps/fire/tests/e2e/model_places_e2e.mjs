@@ -1,9 +1,10 @@
 // The model picker is one component: in every place that chooses a model it computes to the message box's look (font, sizes,
 // gaps, colours), light and dark, wide and 390, and what is chosen there lands. Headless, in a made-up world.
+// The new automation's window, first, in Chromium and WebKit: whole on a phone, with its keyboard up, a tablet and a laptop.
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
+import { chromium, webkit } from 'playwright-core';
 import { createServer } from 'vite';
 import { launchBrowser } from '../../../../tools/test-browser.mjs';
 
@@ -25,6 +26,23 @@ const server = await createServer({ root, configFile: path.join(root, 'vite.conf
 await server.listen();
 const html = await server.transformIndexHtml('/places', '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="root"></div><script type="module" src="/tests/e2e/model_places_fixture.tsx"></script></body></html>');
 const address = new URL('places', server.resolvedUrls.local[0]).href;
+for (const engine of [chromium, webkit]) {
+  const drawn = await launchBrowser(engine, { headless: true });
+  try {
+    for (const [width, height] of [[390, 844], [390, 500], [1024, 1366], [1280, 800]]) {
+      const page = await drawn.newPage({ viewport: { width, height }, reducedMotion: 'reduce', locale: 'en-US' });
+      await page.route('**/places', route => route.fulfill({ contentType: 'text/html', body: html }));
+      await page.goto(`${address}#automation`);
+      const dialog = page.getByRole('dialog', { name: 'New automation', exact: true });
+      await dialog.waitFor({ state: 'attached', timeout: 60_000 });
+      const [frame, head, foot] = await Promise.all([dialog, dialog.getByRole('heading', { name: 'New automation', exact: true }), dialog.locator('.fm-list-form-actions')].map(part => part.boundingBox()));
+      const at = `New automation in ${engine.name()}, ${width}x${height}: the window is ${Math.round(frame.width)}x${Math.round(frame.height)}`;
+      assert.ok(frame.y >= 0 && frame.y + frame.height <= height, `${at}, not on the screen`);
+      assert.ok(head.y >= frame.y && foot.height > 0 && foot.y > head.y && foot.y + foot.height <= frame.y + frame.height + 1, `${at}, and its title or buttons are out of it`);
+      await page.close();
+    }
+  } finally { await drawn.close(); }
+}
 const browser = await launchBrowser(chromium, { headless: true });
 try {
   for (const colorScheme of ['light', 'dark']) for (const width of [1280, 390]) {
@@ -68,6 +86,18 @@ try {
         await page.locator('[data-new-bot-agent]').click();
         await page.locator('[data-new-bot-picture]').click();
         assert.ok(await inside('[data-new-bot-picker]'), `${at}: its picture menu too`);
+        await page.locator('[data-new-bot-picture]').click();
+        // A tablet on its side with its keyboard up leaves 390 px: the window's body scrolls to Create, and a menu is whole over it.
+        await page.setViewportSize({ width, height: 390 });
+        const create = page.locator('[data-new-bot-create]');
+        await create.evaluate(node => { const body = node.closest('.fm-window-body'); body.scrollTop = body.scrollHeight; });
+        assert.ok(await create.evaluate(node => node.getBoundingClientRect().bottom <= node.closest('.fm-window').getBoundingClientRect().bottom), `${at}: the window scrolls to Create`);
+        for (const menu of ['host', 'agent', 'project']) {
+          await page.locator(`[data-new-bot-${menu}]`).click();
+          const box = await page.locator('.fm-new-bot .fm-popover').evaluate(node => { const { top, bottom } = node.getBoundingClientRect(); return { top, bottom, screen: innerHeight }; });
+          assert.ok(box.top >= 0 && box.bottom <= box.screen, `${at}: the ${menu} menu stands in a short screen (${JSON.stringify(box)})`);
+          await page.locator(`[data-new-bot-${menu}]`).click();
+        }
       }
       assert.deepEqual(errors, [], at);
       await page.close();

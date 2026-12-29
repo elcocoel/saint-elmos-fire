@@ -33,10 +33,10 @@ ASK_S = 5.0
 # ── the checks: each gives the value to send, or None ───────────────────────────────
 
 
-def number(most: float):
+def number(most: float, digits: int = 2):
     def check(value):
         ok = isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value <= most
-        return round(value, 2) if ok else None
+        return round(value, digits) if ok else None
     return check
 
 
@@ -91,6 +91,11 @@ def desktop_name(value):
     return next((known[part] for part in reversed(parts) if part in known), "another desktop" if parts else None)
 
 
+def core_kind(value):
+    """The system's own word for a kind of core: "Performance", "Super"."""
+    return value if isinstance(value, str) and re.fullmatch(r"[A-Z][a-z]{2,19}", value) else None
+
+
 def app_name(value):
     return value if value in app_names().values() else ANOTHER_APP if value else None
 
@@ -116,6 +121,11 @@ def voice(value):
     return value if value == OWN_VOICE or value in _shipped_voices() else None
 
 
+def language(value):
+    from fire_engine.chat_speech import LANGUAGES
+    return value if value in {one.code for one in LANGUAGES} else None
+
+
 def library(value):
     fixed = {name for row in (*_LIBRARIES.values(), *_DESKTOP_LIBRARIES.values()) for name in row[:1]}
     return value if value in fixed or isinstance(value, str) and re.fullmatch(r"(?:lib)?parakeet[a-z0-9_.-]{0,24}\.(?:dll|so)", value) else None
@@ -123,12 +133,17 @@ def library(value):
 
 ANOTHER_APP = "another app"
 OWN_VOICE = "own recording"
-_LISTENERS = one_of("unified", "parakeet", "whisper")
-_ENGINES = one_of("kokoro", "kitten", "chatterbox", "voxcpm2", "fish")
+_LISTENERS_ARE = ("unified", "parakeet", "whisper")
+_ENGINES_ARE = ("kokoro", "kitten", "chatterbox", "voxcpm2", "fish")
+_LISTENERS, _ENGINES = one_of(*_LISTENERS_ARE), one_of(*_ENGINES_ARE)
 _PART = one_of("processor", "graphics")
+_KIND = one_of(computer_facts.BUILT_IN, computer_facts.USB, computer_facts.BLUETOOTH, computer_facts.OTHER, computer_facts.NONE)
+_MODE = one_of("open", "push-to-talk", "dictation")
+#: The models that listen beside the listener, by the names their makers give them.
+DETECTION, TURNS, SPEAKER = "Silero VAD", "Smart Turn v3", "ECAPA-TDNN"
 
 #: The report's own version, for the inbox that reads it.
-FORMAT = 2
+FORMAT = 3
 
 #: Every fact a report may hold. A dictionary is a group, a list holds many of the same, "[]" of a check many values.
 #: A new fact begins here; test_support_facts.py fails for one that is read but not listed.
@@ -137,12 +152,23 @@ ALLOWED: dict = {
     "computer": {
         "maker": hardware, "model": hardware, "processor": hardware,
         "architecture": one_of("arm64", "aarch64", "x86_64", "amd64"),
-        "cores": number(4096), "fastCores": number(4096), "lowPowerCores": number(4096), "threads": number(8192),
+        "cores": number(4096), "fastCores": number(4096), "lowPowerCores": number(4096),
+        "coreKinds": [{"kind": core_kind, "cores": number(4096)}], "threads": number(8192),
         "instructions": [one_of(*computer_facts.INSTRUCTIONS)],
         "busyPercent": number(100), "memoryGb": number(65536), "memoryFreeGb": number(65536), "graphics": [hardware],
         "system": hardware, "systemVersion": version, "kernel": version, "desktop": desktop_name,
         "windowSystem": one_of("wayland", "x11"),
+        "power": one_of(computer_facts.BATTERY, computer_facts.PLUGGED_IN), "powerSaving": yes_no,
     },
+    "microphone": {
+        "kind": _KIND, "allowed": one_of(computer_facts.ALLOWED, computer_facts.REFUSED, computer_facts.NOT_ASKED), "soundComingIn": yes_no,
+    },
+    "detection": {"model": one_of(DETECTION), "runsOn": _PART, "threads": number(1024)},
+    "endOfTurn": {"mode": _MODE, "model": one_of(TURNS), "runsOn": _PART, "threads": number(1024), "sureAt": number(1),
+                  "longestWaitSeconds": number(60)},
+    "voiceId": {"state": one_of("on", "off", "no recording"), "model": one_of(SPEAKER), "runsOn": _PART, "strictness": number(1),
+                "turnedAway": number(10**9), "turnedAwayAt": moment},
+    "playback": {"kind": _KIND},
     "fire": {
         "version": version, "build": digest, "desktopApp": version,
         "installed": one_of("app", "nsis", "appimage", "deb", "rpm", "checkout"),
@@ -150,13 +176,20 @@ ALLOWED: dict = {
         "freeDiskGb": number(10**7), "runningHours": number(10**6),
     },
     "speech": {
-        "listener": _LISTENERS, "listenerModel": model, "listenerLibrary": library, "listenerLibraryVersion": version,
+        "listener": _LISTENERS, "language": language, "listenerModel": model, "listenerLibrary": library, "listenerLibraryVersion": version,
         "listenerLibraryDigest": digest, "listenerRunsOn": _PART, "listenerThreads": number(1024),
         "voiceEngine": _ENGINES, "voice": voice, "voiceModel": model, "voiceLibrary": library,
         "voiceLibraryVersion": version, "voiceRunsOn": _PART,
         "lastHeard": [{"soundSeconds": number(86400), "waitedSeconds": number(86400), "wordsSeconds": number(86400),
-                       "answerSeconds": number(86400)}],
-        "lastSpokenSeconds": [number(86400)],
+                       "voiceIdSeconds": number(86400), "mode": _MODE, "endOfTurnSeconds": number(86400),
+                       "endOfTurnBy": one_of(speech_numbers.BY_MODEL, speech_numbers.BY_WAIT), "endOfTurnAsks": number(10**6),
+                       "endOfTurnAskSeconds": number(86400, 3), "agentSeconds": number(86400),
+                       "voiceSeconds": number(86400), "answerSeconds": number(86400), "playbackSeconds": number(86400),
+                       "gaps": number(10**6), "stoppedBy": one_of("barge", "operator"), "at": moment, "listener": _LISTENERS,
+                       "voiceEngine": _ENGINES, "version": version, "windowInFront": yes_no}],
+        "lastSpoken": [{"seconds": number(86400), "characters": number(10**6), "at": moment, "voiceEngine": _ENGINES,
+                        "version": version, "windowInFront": yes_no}],
+        "setupChecks": [{"name": one_of(*_LISTENERS_ARE, *_ENGINES_ARE), "seconds": number(86400), "at": moment, "version": version}],
     },
     "apps": [{"name": app_name, "version": version,
               "state": one_of("connected", "not connected", "starting", "reconnecting", "unreachable", "available"),
@@ -227,9 +260,15 @@ def last_update(payloads: Path) -> dict:
     return {"lastUpdate": "went back" if back else "worked" if good == current else "not yet confirmed", "lastUpdateAt": at}
 
 
+def version_began(payloads: Path) -> str:
+    """When the running version was put in place; without a record of it (a checkout), when this engine started."""
+    at = last_update(payloads).get("lastUpdateAt")
+    return at if at else _minute(_BEGAN)
+
+
 def fire(root: Path, env=os.environ) -> dict:
     build = env.get("FIRE_PAYLOAD_VERSION", "").strip()
-    out = {"version": _json(ENGINE.parent / "web" / "release.json").get("release"), "build": build or None,
+    out = {"version": speech_numbers.release(), "build": build or None,
            "desktopApp": env.get("FIRE_SHELL_VERSION"),
            "installed": desktop_platform.app_format(env.get("FIRE_UV"), env) or desktop_platform.for_system(
                mac="app", windows=None, linux=None) if build else "checkout",
@@ -308,15 +347,33 @@ def _runs(box: str | None, who: str) -> dict:
     return out
 
 
-def speech(state_root: Path) -> dict:
+def _when(stamp) -> str | None:
+    return _minute(stamp) if isinstance(stamp, (int, float)) else None
+
+
+def _sentence(one: speech_numbers.Heard) -> dict:
+    """A step the sentence had no part in stays away; what should be there and isn't is unknown."""
+    steps = {"voiceIdSeconds": one.id_s, "endOfTurnSeconds": one.end_s, "endOfTurnBy": one.end_by,
+             "endOfTurnAsks": one.asks, "endOfTurnAskSeconds": one.ask_s, "agentSeconds": one.agent_s,
+             "voiceSeconds": one.voice_s, "answerSeconds": one.answer_s, "playbackSeconds": one.play_s, "stoppedBy": one.stopped,
+             "voiceEngine": one.voice, "gaps": None if one.play_s is None else one.gaps}
+    return {"soundSeconds": one.sound_s, "waitedSeconds": one.waited_s, "wordsSeconds": one.words_s, "mode": one.mode,
+            **{name: value for name, value in steps.items() if value is not None},
+            "at": _when(one.at), "listener": one.listener, "version": one.release, "windowInFront": one.front}
+
+
+def speech(state_root: Path, chats=None, chat: str | None = None) -> dict:
+    """``chats``: the chats' languages (chat_speech.ChatSpeech); ``chat``: the one voice is in now."""
     from fire_engine import voice_boxes, voice_engines
     ears, engine = voice_boxes.current(speech_numbers.pipeline)
     models = _models()
-    out = {"listener": ears, "listenerModel": models.get(ears), **_runs(ears, "listener"),
+    out = {"listener": ears, "language": chats.language_for(chat) if chats is not None else None, "listenerModel": models.get(ears), **_runs(ears, "listener"),
            "voiceEngine": engine, "voice": None, "voiceModel": models.get(engine), **_runs(engine, "voice"),
-           "lastHeard": [{"soundSeconds": one.sound_s, "waitedSeconds": one.waited_s, "wordsSeconds": one.words_s,
-                          **({} if one.answer_s is None else {"answerSeconds": one.answer_s})} for one in list(speech_numbers.heard)],
-           "lastSpokenSeconds": list(speech_numbers.spoken)}
+           "lastHeard": [_sentence(one) for one in list(speech_numbers.heard)],
+           "lastSpoken": [{"seconds": one.took_s, "characters": one.characters, "at": _when(one.at), "voiceEngine": one.voice,
+                           "version": one.release, "windowInFront": one.front} for one in list(speech_numbers.spoken)],
+           "setupChecks": [{"name": name, "seconds": one.get("took_s"), "at": _when(one.get("at")), "version": one.get("release")}
+                           for name, one in list(speech_numbers.checks.items())]}
     if out["listenerRunsOn"] == "processor":
         from tools.desktop_speech import hearing_threads
         out["listenerThreads"] = None if ears == "whisper" else hearing_threads()  # Whisper's library picks its own number
@@ -325,6 +382,78 @@ def speech(state_root: Path) -> dict:
     if chosen:
         out["voice"] = chosen if chosen in _shipped_voices() else OWN_VOICE
     return out
+
+
+# ── the steps around them ───────────────────────────────────────────────────────────
+
+
+def _session(session) -> dict:
+    """What an onnxruntime session runs on, as it says itself; 0 threads is the library's own choice, which it doesn't tell."""
+    if session is None:
+        return {"runsOn": None, "threads": None}
+    return {"runsOn": "processor" if session.get_providers()[0] == "CPUExecutionProvider" else "graphics",
+            "threads": session.get_session_options().intra_op_num_threads or None}
+
+
+def _loaded(path: str):
+    """The session of a model of the voice detection's, when it is loaded (voice/vad.py loads each once)."""
+    from voice import vad
+    return next((one for file, one in list(vad._ONNX_SESSION_CACHE.items()) if Path(file).name == Path(path).name), None)
+
+
+def detection() -> dict:
+    from voice.config import SILERO_VAD_MODEL
+    return {"model": DETECTION, **_session(_loaded(SILERO_VAD_MODEL))}
+
+
+def end_of_turn(pipeline) -> dict:
+    from fire_engine.talk_over import speaking_mode
+    from voice.config import EOU_MODEL, resolve_intake
+    setting = resolve_intake()["eou"]
+    last = speech_numbers.heard[-1].mode if speech_numbers.heard else None
+    return {"mode": speaking_mode(pipeline) if pipeline is not None else last, "model": TURNS, **_session(_loaded(EOU_MODEL)),
+            "sureAt": setting["confidence"], "longestWaitSeconds": setting["fallback_quiet_s"]}
+
+
+def voice_id() -> dict:
+    """Whether it is on, and how often it turned a voice away. Nothing of a recording, and no number made from one."""
+    from fire_engine.voice_id_controller import LOCAL_PRINCIPAL, voice_id_state_root
+    from voice import voice_id as kept
+    root, away = voice_id_state_root(), dict(speech_numbers.turned_away)
+    if not kept.embedding_path(root, LOCAL_PRINCIPAL).exists():
+        return {"state": "no recording"}
+    if not kept.is_enabled(root, LOCAL_PRINCIPAL):
+        return {"state": "off"}
+    count = away.get("count", 0) if away.get("release") == speech_numbers.release() else 0
+    return {"state": "on", "model": SPEAKER, "runsOn": "processor", "strictness": kept.get_threshold(root, LOCAL_PRINCIPAL),
+            "turnedAway": count, **({"turnedAwayAt": _when(away.get("at"))} if count else {})}
+
+
+# ── the microphone ──────────────────────────────────────────────────────────────────
+
+#: Sound that came in within this time is coming in now: a listening page sends some thirty pieces a second.
+SOUND_WITHIN_S = 2.0
+#: The browser's words for its own permission, from a page that isn't in the desktop app.
+_BROWSER = {"granted": computer_facts.ALLOWED, "denied": computer_facts.REFUSED, "prompt": computer_facts.NOT_ASKED}
+
+
+def sound(pipeline) -> bool | None:
+    """Whether sound comes in, from what Fire holds of the last moment anyway; None while it isn't listening."""
+    heard_at = getattr(pipeline, "_heard_at", None)
+    if heard_at is None or time.monotonic() - heard_at > SOUND_WITHIN_S:
+        return None
+    pieces = list(pipeline.detector.buffer.pre_buffer)
+    return any(bool(piece.any()) for piece in pieces) if pieces else None
+
+
+def microphone(pipeline, browser: str | None, kind: str | None, env=os.environ) -> dict:
+    """What Fire and the system know of it. Nothing here opens a microphone. ``browser``: the page's own answer."""
+    allowed = _BROWSER.get(browser or "")
+    if allowed is None and env.get("FIRE_SHELL_VERSION"):
+        allowed = computer_facts.microphone_allowed()
+    if allowed is None and any(one.cut_at for one in list(speech_numbers.heard)):  # a sentence since this start
+        allowed = computer_facts.ALLOWED
+    return {"kind": kind, "allowed": allowed, "soundComingIn": sound(pipeline)}
 
 
 # ── connected apps ──────────────────────────────────────────────────────────────────
@@ -400,7 +529,7 @@ def _logs(root: Path) -> list[Path]:
     return [*([Path(engine) / "engine.log"] if engine else []), *(root / "logs" / f"{app}.log" for app in app_names())]
 
 
-async def read(app) -> dict:
+async def read(app, browser: str | None = None) -> dict:
     """Every fact as it was read, before the list; ``report`` is what may be sent."""
     state_root = Path(app.state.chat_voices.state_root)
     root = Path(os.environ.get("FIRE_DIR") or state_root.parent)
@@ -412,12 +541,23 @@ async def read(app) -> dict:
             logger.warning("report: %s didn't read", what.__name__, exc_info=True)
             return None
 
-    computer, ours, spoken, orca, found = await asyncio.gather(
-        group(computer_facts.computer), group(fire, root), group(speech, state_root), group(_orca, app), group(trouble.last, _logs(root)))
+    def errors():
+        return trouble.last(_logs(root), os.environ.get("FIRE_PAYLOAD_VERSION", "").strip() or None, version_began(root / "payload"))
+
+    async def sounds():
+        kinds = await group(computer_facts.sound_devices) or {}
+        return await group(microphone, pipeline, browser, kinds.get("microphone")), {"kind": kinds.get("speaker")}
+
+    pipeline = getattr(app.state, "voice_pipeline", lambda: None)()
+    chat = getattr(pipeline, "conversation_id", None)
+    computer, ours, (heard_by, played), detects, ends, who, spoken, orca, found = await asyncio.gather(
+        group(computer_facts.computer), group(fire, root), sounds(), group(detection), group(end_of_turn, pipeline),
+        group(voice_id), group(speech, state_root, getattr(app.state, "chat_speech", None), chat), group(_orca, app), group(errors))
     connected = await group(apps, homes_of(app))
-    return {"format": FORMAT, "createdAt": _minute(time.time()), "computer": computer, "fire": ours, "speech": spoken,
+    return {"format": FORMAT, "createdAt": _minute(time.time()), "computer": computer, "fire": ours, "microphone": heard_by,
+            "detection": detects, "endOfTurn": ends, "voiceId": who, "speech": spoken, "playback": played,
             "apps": None if connected is None else [*(orca or []), *connected], "trouble": found}
 
 
-async def report(app) -> dict:
-    return checked(await read(app))
+async def report(app, browser: str | None = None) -> dict:
+    return checked(await read(app, browser))

@@ -21,6 +21,7 @@
 //      once a frame. Blocks are joined by the line break the whole message puts between them, so the page is the
 //      same as drawing it whole. Without `growing` a message is drawn whole, as before.
 //   5. Code takes the theme's colours (@elmo/composer-voice/code-colours.css) in place of highlight.js's github.css.
+//   6. Bold is bold (29 Dec): `**…**` was drawn in medium, lighter than the heading it stood in.
 'use client';
 
 import { createContext, Fragment, memo, useContext, useEffect, useMemo, useState, type ReactNode, type MouseEventHandler } from 'react';
@@ -111,7 +112,7 @@ const MD_COMPONENTS: Components = {
   p: ({ children }) => (
     <p className="mb-3 font-body text-body-md leading-relaxed text-[var(--text-primary)] last:mb-0">{children}</p>
   ),
-  strong: ({ children }) => <strong className="font-medium text-[var(--text-primary)]">{children}</strong>,
+  strong: ({ children }) => <strong className="font-bold text-[var(--text-primary)]">{children}</strong>,
   em: ({ children }) => <em className="italic">{children}</em>,
   a: ({ children, href }) => {
     const isExternal = typeof href === 'string' && /^https?:\/\//i.test(href);

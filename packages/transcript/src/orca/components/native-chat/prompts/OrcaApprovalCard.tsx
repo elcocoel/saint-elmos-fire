@@ -28,6 +28,8 @@
 //   - Orca's line for the user's own words (1.4.315), "what to change" on a plan and "what to do instead" on any other
 //     request, in Fire's question field and on a row of its own over the choices: Enter sends the words with the choice that says no, Escape clears them, and
 //     while there are any that choice and Cancel are the only buttons. A choice that wants words puts the cursor there.
+//   - The rest of a double-click that began on another request does nothing here: the next request takes the answered one's
+//     place at once, and the user has not read it.
 //   - Keeps Fire's `data-widget-body="consent-approval"` and `data-consent-choice` marks, so what finds Fire's card
 //     (the e2e) finds this one.
 'use client';
@@ -151,7 +153,7 @@ export function OrcaApprovalCard({
   });
 
   return (
-    <TranscriptRequestCard data-widget-body="consent-approval" title={shown.title} mark={<ShieldWarning />}
+    <TranscriptRequestCard data-widget-body="consent-approval" asks={consent.requestId} whole title={shown.title} mark={<ShieldWarning />}
       end={onCancel && <button className="fm-transcript-action" type="button" aria-label="Cancel request" title="Cancel request"
         disabled={submitting} onClick={() => void submit(onCancel)}><X aria-hidden /></button>}
       answers={<>

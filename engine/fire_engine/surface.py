@@ -64,6 +64,8 @@ class SurfacePage:
     door: str
     tab: str
     seen: float
+    #: Whether its window is in front, as the page last said; None: it didn't say.
+    front: bool | None = None
     queue: asyncio.Queue = field(default_factory=asyncio.Queue)
 
 
@@ -124,6 +126,16 @@ class SurfaceRelay:
                 page.seen = self._tick()
                 hit = True
         return hit
+
+    def look(self, page: SurfacePage, front: object) -> None:
+        """The page's window came to the front, or left it."""
+        if isinstance(front, bool):
+            page.front = front
+
+    def in_front(self) -> bool | None:
+        """Whether a window of Fire's is in front now; None when no page has said."""
+        said = [page.front for page in self._pages if page.front is not None]
+        return any(said) if said else None
 
     def page_for(self, door: str, tab: str | None = None) -> SurfacePage | None:
         pages = [p for p in self._pages if p.door == door and (tab is None or p.tab == tab)]
@@ -398,6 +410,8 @@ def mount(app, relay: SurfaceRelay, lane, *, door: str) -> None:
                     relay.working(message["id"])
                 elif message.get("type") == "claim":
                     relay.claim(door, page_tab)
+                elif message.get("type") == "front":
+                    relay.look(page, message.get("front"))
         except WebSocketDisconnect:
             pass
         finally:

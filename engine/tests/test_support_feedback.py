@@ -24,9 +24,9 @@ def support(tmp_path, *, fail=False, destination=INBOX):
         if fail:
             raise OSError("scratch transport failed")
 
-    async def facts(_app):
-        reads.append(1)
-        return {"format": 2, "read": len(reads)}
+    async def facts(_app, browser=None):
+        reads.append(browser)
+        return {"format": 3, "createdAt": f"2026-12-29T10:0{len(reads)}Z"}
 
     mount(app, destination=destination, transport=transport, facts=facts)
     return TestClient(app), calls, reads
@@ -35,14 +35,15 @@ def support(tmp_path, *, fail=False, destination=INBOX):
 def test_the_person_sends_what_was_shown_once_and_nothing_is_kept(tmp_path):
     client, calls, reads = support(tmp_path)
     assert reads == []  # nothing read before it is opened
-    opened = client.post(REPORT).json()
-    assert opened["facts"] == {"format": 2, "read": 1} and opened["destination"] == INBOX and calls == []
+    opened = client.post(REPORT, json={"microphone": "granted"}).json()
+    assert reads == ["granted"] and opened["destination"] == INBOX and calls == []
+    assert opened["report"].startswith("# Fire report\n\n- **Made:** 2026-12-29 10:01 UTC\n")
     client.get("/api/help/facts")  # an agent reads newer facts: what the person was shown is what goes
     said = {"id": opened["id"], "message": "Speech is slow", "confirmed": True}
     assert client.post(f"{REPORT}/send", json={**said, "confirmed": False}).status_code == 422
     assert client.post(f"{REPORT}/send", json={**said, "facts": {"more": 1}}).status_code == 422
     assert client.post(f"{REPORT}/send", json=said).json() == {"sent": True}
-    assert calls == [(INBOX, {"message": "Speech is slow", "facts": {"format": 2, "read": 1}})]
+    assert calls == [(INBOX, {"message": "Speech is slow\n\n" + opened["report"], "facts": {"format": 3}})]
     assert client.post(f"{REPORT}/send", json=said).status_code == 409 and len(calls) == 1
     assert list(tmp_path.iterdir()) == []
 
@@ -61,7 +62,7 @@ def test_where_to_answer_goes_only_when_it_is_filled_in(tmp_path):
 
 def test_an_agent_reads_the_facts_and_nothing_else(tmp_path):
     client, calls, _ = support(tmp_path)
-    assert client.get("/api/help/facts", headers=AGENT).json() == {"facts": {"format": 2, "read": 1}}
+    assert client.get("/api/help/facts", headers=AGENT).json() == {"facts": {"format": 3, "createdAt": "2026-12-29T10:01Z"}}
     opened = client.post(REPORT).json()
     assert client.post(REPORT, headers=AGENT).status_code == 403
     assert client.post(f"{REPORT}/send", headers=AGENT, json={"id": opened["id"], "message": "x", "confirmed": True}).status_code == 403
@@ -79,7 +80,7 @@ def test_a_report_goes_nowhere_without_an_inbox(tmp_path, monkeypatch):
     monkeypatch.delenv("FIRE_FEEDBACK_URL", raising=False)
     client, calls, _ = support(tmp_path, destination=None)
     opened = client.post(REPORT).json()
-    assert opened["destination"] is None and opened["facts"]
+    assert opened["destination"] is None and opened["report"]
     assert client.post(f"{REPORT}/send", json={"id": opened["id"], "message": "x", "confirmed": True}).status_code == 409 and calls == []
 
 

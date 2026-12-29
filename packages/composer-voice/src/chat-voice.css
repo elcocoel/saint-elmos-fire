@@ -81,7 +81,7 @@
 .fm-popover--voice { overflow-y: auto; overscroll-behavior: contain; }
 .fm-popover--voice .fm-voice-picker { min-height: 0; gap: var(--rhythm-group); }
 .fm-popover--voice .fm-voice-section { gap: var(--rhythm-label); padding: 0; }
-.fm-popover--voice .fm-voice-section:first-child { display: grid; grid-template-columns: 1fr 2fr; align-items: center; }
+.fm-popover--voice .fm-voice-picker > .fm-voice-section:first-child { display: grid; grid-template-columns: 1fr 2fr; align-items: center; }
 .fm-popover--voice .fm-voice-language-trigger,
 .fm-popover--voice .fm-voice-language,
 .fm-popover--voice .fm-voice-fold { min-height: var(--space-8); }

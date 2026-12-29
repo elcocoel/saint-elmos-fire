@@ -1,8 +1,8 @@
 """The one report a person can choose to send. It reaches the makers as a mail; nothing of it is kept.
 
 An agent, and the page, may read the facts (``GET /api/help/facts``). Only the person's own window opens and sends a
-report: opening freezes the facts it shows, and Send sends those, the person's words and, if they gave one, the
-address to answer at. Nothing else, and never twice."""
+report: opening freezes the text it shows (support_text.py), and Send sends that, the person's words and, if they gave one,
+the address to answer at. Nothing else, and never twice."""
 from __future__ import annotations
 
 import asyncio
@@ -17,7 +17,7 @@ from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request
 
-from fire_engine import desktop_platform, support_facts
+from fire_engine import desktop_platform, speech_numbers, support_facts, support_text
 
 #: Where an installed release sends, and the file only a release has. A checkout and a test have neither, so no address.
 RELEASED = "https://www.elementarycomplexity.com/api/fire/report"
@@ -78,7 +78,7 @@ class Reports:
         self.destination = destination
         self.transport = transport
         self.lock = asyncio.Lock()
-        self.opened: OrderedDict[str, tuple[float, dict]] = OrderedDict()
+        self.opened: OrderedDict[str, tuple[float, str]] = OrderedDict()
 
     def open(self, facts: dict) -> dict:
         now = time.monotonic()
@@ -86,21 +86,28 @@ class Reports:
         while len(self.opened) >= OPEN_MOST:
             self.opened.popitem(last=False)
         identifier = uuid4().hex
-        self.opened[identifier] = (now + OPEN_S, facts)
-        return {"id": identifier, "destination": self.destination, "facts": facts}
+        shown = support_text.report(facts)
+        self.opened[identifier] = (now + OPEN_S, shown)
+        return {"id": identifier, "destination": self.destination, "report": shown}
 
     async def send(self, body: dict) -> None:
         words = written(body)
         if self.destination is None:
             raise ValueError("Can’t be sent from here")
-        until, facts = self.opened.get(body["id"], (0.0, {}))
+        until, shown = self.opened.get(body["id"], (0.0, ""))
         if until <= time.monotonic():
             raise ValueError("Open the report again")
         del self.opened[body["id"]]  # one try: after an answer that never came, the person decides again
-        await asyncio.to_thread(self.transport, self.destination, {**words, "facts": facts})
+        # The inbox makes the mail of ``message``, with the address and ``facts`` under it: the whole text goes in the first.
+        await asyncio.to_thread(self.transport, self.destination, {
+            **words, "message": f"{words['message'].strip()}\n\n{shown}", "facts": {"format": support_facts.FORMAT}})
 
 
 def mount(app: FastAPI, *, destination=None, transport=send_feedback, facts=support_facts.report):
+    speech_numbers.keep_in(app.state.chat_voices.state_root)
+    surface = lambda: getattr(app.state, "surface", None)  # noqa: E731 - mounted after this
+    speech_numbers.in_front = lambda: surface().in_front() if surface() is not None else None
+
     def owner(request: Request) -> Reports:
         if "authorization" in request.headers or getattr(app.state.lane, "allowed", None) is not None:
             raise HTTPException(403, "Only the user can, in Fire’s own window.")
@@ -115,9 +122,11 @@ def mount(app: FastAPI, *, destination=None, transport=send_feedback, facts=supp
         return {"facts": await facts(app)}
 
     @app.post("/api/help/report")
-    async def open_report(request: Request):
+    async def open_report(request: Request, body: dict | None = None):
+        """``microphone``: what the browser says of its permission, from a page that isn't in the desktop app."""
         store = owner(request)
-        return store.open(await facts(app))
+        browser = (body or {}).get("microphone")
+        return store.open(await facts(app, browser if isinstance(browser, str) else None))
 
     @app.post("/api/help/report/send")
     async def send_report(request: Request, body: dict):

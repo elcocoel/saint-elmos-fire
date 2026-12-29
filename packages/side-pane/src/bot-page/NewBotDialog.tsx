@@ -8,7 +8,7 @@
 'use client';
 
 import { createPortal, flushSync } from 'react-dom';
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import {
   CaretDown, CaretLeft, CaretRight, Check, CoatHanger, Desktop, ImageSquare, MagnifyingGlass, PencilSimple, Plus, Robot,
   ShieldCheck, SpinnerGap, X,
@@ -25,6 +25,7 @@ import { useDismiss } from '@elmo/ui/dismiss';
 import { focusOpened, pressedByFinger } from '@elmo/ui/finger-focus';
 import { appleKeyboard } from '@elmo/ui/client-platform';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
+import { usePopoverPlace, type PopoverAlign, type PopoverSide } from '@elmo/ui/orca/components/native-chat/NativeChatPopover';
 import { AgentModels, LOADING_MODELS, ModelBody } from '@elmo/transcript/orca/components/native-chat/ModelPicker';
 import { BotAvatar } from './BotAvatar';
 import { agentLabel } from './settings/BotSettingsView';
@@ -36,6 +37,7 @@ export function NewBotDialog({ onClose, onCreated }: { onClose: () => void; onCr
   const title = useId();
   const frame = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const pictureAt = useRef<HTMLSpanElement>(null);
   const [opened] = useState(() => firstPicture());
   const [draft, setDraft] = useState<NewBotForm>(() => ({ name: '', purpose: '', picture: opened, pick: null, projectId: null }));
   const [read, setRead] = useState<NewBotRead | null>(null);
@@ -114,7 +116,7 @@ export function NewBotDialog({ onClose, onCreated }: { onClose: () => void; onCr
       <SurfaceHead id={title} title={label('bots.new.title')} icon={<Robot aria-hidden />} onClose={() => { if (!creating) onClose(); }} />
       <form ref={form} className="fm-window-body fm-new-bot-body" onSubmit={(event) => void submit(event)} onKeyDown={onKey} noValidate>
         <div className="fm-new-bot-head">
-          <span className="fm-new-bot-picture">
+          <span className="fm-new-bot-picture" ref={pictureAt}>
             {draft.picture.upload
               ? <span className="fm-bot-avatar fm-new-bot-tile"><img src={`data:image/png;base64,${draft.picture.upload}`} alt="" /></span>
               : <span className="fm-new-bot-tile-wrap"><BotAvatar large bot={{ id: 'new', name: draft.name || '?', avatar: { kind: 'mascot', ...tile } as never }} /></span>}
@@ -123,7 +125,7 @@ export function NewBotDialog({ onClose, onCreated }: { onClose: () => void; onCr
               <PencilSimple aria-hidden />
             </button>
             {open === 'picture' ? (
-              <PicturePicker picture={draft.picture} onChange={(picture) => change({ picture })} onFile={take}
+              <PicturePicker anchor={pictureAt} picture={draft.picture} onChange={(picture) => change({ picture })} onFile={take}
                 said={intakeSaid} onClose={() => setOpen(null)} />
             ) : null}
           </span>
@@ -166,13 +168,27 @@ export function NewBotDialog({ onClose, onCreated }: { onClose: () => void; onCr
   </div>, document.body);
 }
 
+/** Where a menu of this window stands: beside what opened it, over the window's edge where it is taller, so the window's
+ *  body can scroll under a phone's keyboard without cutting it. With no room on its own side it takes the other. */
+function useMenuPlace(open: boolean, anchor: RefObject<HTMLElement | null>, panel: RefObject<HTMLElement | null>,
+  side: Exclude<PopoverSide, 'right'>, align: PopoverAlign, gap: number): React.CSSProperties {
+  const under = usePopoverPlace(open, anchor, panel, align, null, gap, 'bottom');
+  const over = usePopoverPlace(open, anchor, panel, align, null, gap, 'top');
+  if (!open || !under || !over || !('top' in under) || !('bottom' in over)) return {};
+  const tall = panel.current?.scrollHeight ?? 0;
+  const roomUnder = window.innerHeight - under.top - gap;
+  const up = side === 'top' ? over.maxHeight >= tall || over.maxHeight >= roomUnder : roomUnder < tall && over.maxHeight > roomUnder;
+  return up ? { left: over.left, bottom: over.bottom, maxHeight: over.maxHeight } : { left: under.left, top: under.top, maxHeight: under.maxHeight };
+}
+
 /** The picture's popover (BotPicturePicker, new bot): the mascots one by one, the tile's color, the outfit, an upload. */
-function PicturePicker({ picture, onChange, onFile, said, onClose }: {
-  picture: NewBotPicture; onChange: (picture: NewBotPicture) => void; onFile: (file: Blob | undefined) => void;
+function PicturePicker({ anchor, picture, onChange, onFile, said, onClose }: {
+  anchor: RefObject<HTMLElement>; picture: NewBotPicture; onChange: (picture: NewBotPicture) => void; onFile: (file: Blob | undefined) => void;
   said: string | null; onClose: () => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const [outfits, setOutfits] = useState(false);
+  const place = useMenuPlace(true, anchor, panel, 'bottom', 'start', 8);
   useDismiss(true, onClose, [panel, '[data-new-bot-picture]']);
   const total = NEW_BOT.mascots.length;
   const at = (offset: number) => (picture.mascot + offset + total) % total;
@@ -181,7 +197,7 @@ function PicturePicker({ picture, onChange, onFile, said, onClose }: {
     <BotAvatar large={large} bot={{ id: 'new', name: '?', avatar: { kind: 'mascot', ...pictureTile({ ...picture, mascot }) } as never }} />
   );
   return (
-    <div className="fm-popover fm-new-bot-picker" ref={panel} role="dialog" aria-label={label('bots.new.picture')} data-new-bot-picker="">
+    <div className="fm-popover fm-new-bot-picker" ref={panel} style={place} role="dialog" aria-label={label('bots.new.picture')} data-new-bot-picker="">
       <div className="fm-new-bot-carousel">
         <button type="button" className="fm-ws-action" aria-label={label('bots.new.previousPicture')} data-new-bot-mascot-step="-1"
           onClick={() => show(at(-1))}><CaretLeft aria-hidden /></button>
@@ -237,17 +253,19 @@ function Field({ label: name, children, error }: { label: string; children: Reac
 /** Host (BotRunsOnPicker): where the bot runs. Fire is paired with this machine's Orca, so it offers that one host. */
 function HostField({ read, open, onOpen, disabled }: { read: NewBotRead | null; open: boolean; onOpen: (open: boolean) => void; disabled: boolean }) {
   const panel = useRef<HTMLDivElement>(null);
+  const anchor = useRef<HTMLSpanElement>(null);
+  const place = useMenuPlace(open, anchor, panel, 'bottom', 'start', 4);
   useDismiss(open, () => onOpen(false), [panel, '[data-new-bot-host]']);
   const name = hostLabel(read);
   return (
     <Field label={label('bots.new.computer')}>
-      <span className="fm-new-bot-menu-anchor">
+      <span className="fm-new-bot-menu-anchor" ref={anchor}>
         <button type="button" className="fm-picker-trigger fm-new-bot-trigger" aria-haspopup="menu" aria-expanded={open}
           data-new-bot-host="" disabled={disabled} onClick={() => onOpen(!open)}>
           <Desktop aria-hidden /><span className="fm-picker-trigger-label">{name}</span><CaretDown className="fm-picker-chevron" aria-hidden />
         </button>
         {open ? (
-          <div className="fm-popover fm-new-bot-menu" ref={panel} role="menu">
+          <div className="fm-popover fm-new-bot-menu" ref={panel} style={{ ...place, minWidth: anchor.current?.offsetWidth }} role="menu">
             <button type="button" role="menuitemradio" aria-checked className="fm-overlay-item" onClick={() => onOpen(false)}>
               <Desktop aria-hidden /><span className="fm-overlay-item-name">{name}</span><Check aria-hidden />
             </button>
@@ -264,6 +282,8 @@ function AgentField({ read, pick, blocks, disabled, open, onOpen, onPick }: {
   open: boolean; onOpen: (open: boolean) => void; onPick: (pick: NewBotAgentPick) => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  const anchor = useRef<HTMLSpanElement>(null);
+  const place = useMenuPlace(open, anchor, panel, 'top', 'end', 4);
   const [models, setModels] = useState<Record<string, NewBotModel[] | 'loading' | 'failed'>>({});
   useDismiss(open, () => onOpen(false), [panel, '[data-new-bot-agent]']);
   const agents = read?.agentChoices?.agents ?? [];
@@ -295,7 +315,7 @@ function AgentField({ read, pick, blocks, disabled, open, onOpen, onPick }: {
   const usable = !!read?.agentChoices && agents.length > 0;
   return (
     <Field label={label('bots.new.agent')} error={error}>
-      <span className="fm-new-bot-menu-anchor">
+      <span className="fm-new-bot-menu-anchor" ref={anchor}>
         <button type="button" className="fm-picker-trigger fm-new-bot-trigger" aria-haspopup="dialog" aria-expanded={open}
           aria-invalid={!!blocks || undefined} data-new-bot-agent="" data-chat-default={chosenDefault && usable ? '' : undefined}
           disabled={disabled} onClick={() => { if (usable) onOpen(!open); }}>
@@ -304,7 +324,7 @@ function AgentField({ read, pick, blocks, disabled, open, onOpen, onPick }: {
           {usable ? <CaretDown className="fm-picker-chevron" aria-hidden /> : null}
         </button>
         {open ? (
-          <div className="fm-popover fm-new-bot-agent-menu" ref={panel} role="dialog" aria-label={label('bots.new.agent')} data-new-bot-agent-menu="">
+          <div className="fm-popover fm-new-bot-agent-menu" ref={panel} style={place} role="dialog" aria-label={label('bots.new.agent')} data-new-bot-agent-menu="">
             <button type="button" role="menuitemradio" aria-checked={chosenDefault} className="fm-overlay-item fm-new-bot-chat-default"
               data-new-bot-chat-default="" onClick={() => { onPick('chat-default'); onOpen(false); }}>
               <span className="fm-new-bot-dot" aria-hidden /><span className="fm-overlay-item-name">{label('bots.new.chatDefault')}</span>
@@ -375,6 +395,8 @@ function ProjectField({ read, projectId, disabled, open, onOpen, onPick }: {
   onOpen: (open: boolean) => void; onPick: (projectId: string | null) => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  const anchor = useRef<HTMLSpanElement>(null);
+  const place = useMenuPlace(open, anchor, panel, 'bottom', 'start', 4);
   const [query, setQuery] = useState('');
   useDismiss(open, () => onOpen(false), [panel, '[data-new-bot-project]']);
   const projects = useMemo(() => hostProjects(read), [read]);
@@ -382,7 +404,7 @@ function ProjectField({ read, projectId, disabled, open, onOpen, onPick }: {
   const shown = projects.filter((project) => project.displayName.toLowerCase().includes(query.trim().toLowerCase()));
   const pick = (id: string | null) => { onPick(id); onOpen(false); setQuery(''); };
   return (
-    <span className="fm-new-bot-menu-anchor fm-new-bot-project">
+    <span className="fm-new-bot-menu-anchor fm-new-bot-project" ref={anchor}>
       {linked ? (
         <span className="fm-new-bot-chip" data-new-bot-project-chip={linked.id}>
           <button type="button" className="fm-new-bot-chip-name" data-new-bot-project="" disabled={disabled} onClick={() => onOpen(!open)}>
@@ -398,7 +420,7 @@ function ProjectField({ read, projectId, disabled, open, onOpen, onPick }: {
         </button>
       )}
       {open ? (
-        <div className="fm-popover fm-new-bot-menu" ref={panel} role="dialog" aria-label={label('bots.new.linkProject')} data-new-bot-project-menu="">
+        <div className="fm-popover fm-new-bot-menu" ref={panel} style={{ ...place, minWidth: anchor.current?.offsetWidth }} role="dialog" aria-label={label('bots.new.linkProject')} data-new-bot-project-menu="">
           <label className="fm-model-search">
             <MagnifyingGlass aria-hidden />
             <input type="search" autoFocus value={query} placeholder={label('bots.new.searchProjects')}

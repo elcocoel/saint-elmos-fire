@@ -242,7 +242,7 @@ def machine(monkeypatch, speech, cores, processors):
     (2, 4, 2),  # most small laptops
     (4, 4, 3), (None, 4, 2), (None, None, 1)])
 def test_a_small_machine_keeps_a_processor_for_everything_else(monkeypatch, tmp_path, speech, cores, processors, threads):
-    """The library's four threads spin while they wait: on two cores nothing else ran, and the check never ended."""
+    """The library's threads spin while they wait: on two cores nothing else ran, and the check never ended."""
     machine(monkeypatch, speech, cores, processors)
     lib = install(monkeypatch, speech, windows=False)
     worker(speech)
@@ -250,8 +250,9 @@ def test_a_small_machine_keeps_a_processor_for_everything_else(monkeypatch, tmp_
 
 
 @pytest.mark.parametrize("cores, processors", [(4, 8), (6, 12), (8, 8), (None, 16)])
-def test_a_larger_machine_listens_as_it_did(monkeypatch, tmp_path, speech, cores, processors):
+def test_a_larger_machine_listens_on_four(monkeypatch, tmp_path, speech, cores, processors):
+    """Told as well when the number is four: told nothing, the library works on eight."""
     machine(monkeypatch, speech, cores, processors)
     lib = install(monkeypatch, speech, windows=False)
     worker(speech)
-    assert lib.parakeet_capi_set_concurrency.calls == []
+    assert lib.parakeet_capi_set_concurrency.calls == [(0xC0FFEE, 2, 4)]

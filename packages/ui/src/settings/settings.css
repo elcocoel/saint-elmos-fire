@@ -67,8 +67,9 @@
 .fm-settings-window { box-sizing: border-box; inline-size: min(36rem, calc(100% - var(--space-8))); overflow: visible; margin: auto; padding: 0; } /* ui-gate-ok: a dialog's measure */
 .fm-settings-window:not([open]) { display: none; }
 .fm-settings-window::backdrop { background: var(--overlay-backdrop); }
-.fm-settings-window > .fm-settings-root { display: flex; flex-direction: column; min-block-size: 0; overflow: hidden; border-radius: inherit; }
+.fm-settings-window > .fm-settings-root { display: flex; flex: 0 1 auto; flex-direction: column; min-block-size: 0; overflow: hidden; border-radius: inherit; }
 .fm-settings-window .fm-settings-page-content { overflow: auto; inline-size: 100%; padding: var(--overlay-panel-padding); }
+.fm-settings-window .fm-settings-pending { flex: none; padding-inline: var(--overlay-panel-padding); }
 
 /* One question before something happens: its line, what it is about, its answers. */
 :is(.fm-settings-root, .fm-settings-window) .fm-world-confirm:has(.fm-status-confirm-preview) { flex-wrap: wrap; max-inline-size: min(22rem, calc(100vw - 4 * var(--space-4))); } /* ui-gate-ok: a control's widest measure */

@@ -79,6 +79,21 @@ export function markKeyboard(up: boolean): void {
   else root.removeAttribute('data-keyboard');
 }
 
+/** The keyboard takes its room after the field got the focus, so a field low in a list or a window is under it by then,
+ *  and iOS brings it back only at the first letter. A field that shows whole stays where it is; a tall one is left to
+ *  iOS, which knows the line the cursor is on. The window's own height (100dvh) follows the page's a frame or two behind,
+ *  and only then has the list its new height; where the window keeps its height (Safari) the browser moves the page. */
+function showField(frames = 60): void {
+  const field = document.activeElement;
+  if (!field || !typing(field) || field.getBoundingClientRect().height > window.innerHeight / 2) return;
+  const shell = document.querySelector<HTMLElement>('.fm-shell');
+  if (shell && shell.offsetHeight > pageNow().height + 1) {
+    if (frames > 0) requestAnimationFrame(() => showField(frames - 1));
+    return;
+  }
+  (field.closest('.fm-row') ?? field).scrollIntoView?.({ block: 'nearest' });
+}
+
 let led = false;
 /** While Fire for iPhone's keyboard is up for the message box, the page's own movement sets the mark (typing-motion.ts). */
 export function setKeyboardLed(on: boolean): void { led = on; }
@@ -90,13 +105,18 @@ export function useKeyboard(): boolean {
     if (typeof window.matchMedia !== 'function' || typeof document === 'undefined' || !document.addEventListener) return;
     let watch: KeyboardWatch | null = null;
     let left = -LEAVING_MS;
+    let shown = Infinity; // the page's height at the last look
     let leaving: ReturnType<typeof setTimeout> | undefined;
     const update = () => {
       if (led) return;
-      watch = watchKeyboard(watch, { ...pageNow(), leaving: performance.now() - left < LEAVING_MS });
+      const before = watch?.up ? shown : Infinity;
+      const now = pageNow();
+      shown = now.height;
+      watch = watchKeyboard(watch, { ...now, leaving: performance.now() - left < LEAVING_MS });
       if (appKeyboard !== undefined) watch = { ...watch, up: appKeyboard };
       markKeyboard(watch.up);
       setUp(watch.up);
+      if (watch.up && !appField && shown < before) requestAnimationFrame(() => showField()); // once what makes room for it has
     };
     // Focus moving from one field to the next passes through the page: read it once the next field has it.
     // The keyboard it leaves is gone when the page has its height back ("resize"), or after LEAVING_MS at the latest.

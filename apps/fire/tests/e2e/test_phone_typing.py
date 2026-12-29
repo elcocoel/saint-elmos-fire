@@ -19,3 +19,8 @@ def test_the_first_tap_on_every_control_of_the_box_works_with_the_cursor_in_it(f
 def test_the_phones_fields_take_words_and_never_zoom_the_window(fixture_engine):
     driver = Path(__file__).with_name("phone_fields_e2e.mjs")
     subprocess.run(["node", "--max-old-space-size=768", str(driver), fixture_engine], check=True, timeout=300)
+
+
+def test_what_a_finger_opens_stands_whole_on_the_screen(fixture_engine):
+    driver = Path(__file__).with_name("phone_whole_e2e.mjs")
+    subprocess.run(["node", "--max-old-space-size=768", "--import", "tsx", str(driver), fixture_engine], check=True, timeout=300)

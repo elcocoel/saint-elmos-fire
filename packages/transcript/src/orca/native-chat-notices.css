@@ -470,9 +470,9 @@
 .fm-agent-card-prose { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 
 /* ─── The card a user is asked with (RequestCard.tsx; Orca's NativeChatApprovalCard in this card's language) ──
-   One type scale: the question is a section title, a step above everything under it, and its size says so by itself, for
-   the family's semibold draws as regular. All the rest shares one size. On a phone a field has 16 (under it an iPhone
-   zooms the window into the field: shell.css) and so have the options beside it; the words and buttons are a step smaller.
+   One type scale: the question is a section title, a step above everything under it. All the rest shares one size.
+   On a phone a field has 16 (under it an iPhone zooms the window into the field: shell.css) and so have the options
+   beside it; the words and buttons are a step smaller.
    The inter-agent card's box, head and body; the shield in its avatar slot; the request's title as the head's words;
    the detail as the tool run's command block (native-chat-tool-run.css .fm-tool-line-command); the choices as
    Orca's buttons (text-sm semibold, px-4 py-1.5), the primary in the accent as the queue's Save and the hand-off's
@@ -482,7 +482,7 @@
    scrolls. So nothing in it has a height or a scroller of its own. */
 .fm-approval-card { display: flex; min-height: 0; flex-direction: column; overflow: auto; } /* whole, where not even its ends fit */
 /* The column's own end stands under it. Where a phone's keyboard leaves the chat a few lines, the chat scrolls instead. */
-.fm-transcript-viewport .fm-approval-card { max-height: max(calc(100cqh - var(--space-8) * 2 - var(--space-2)), calc(var(--space-8) * 6)); }
+.fm-transcript-viewport .fm-approval-card { max-height: max(calc(100cqh - var(--space-8) * 2 - var(--space-2)), calc(var(--space-8) * 7)); }
 .fm-approval-card > * { flex: none; }
 /* What scrolls has a step of its own over and under it, so a field's focus ring is drawn whole; the head and the answers
    give theirs up for it. */
@@ -511,8 +511,17 @@
 /* An app's own words can be any length: past a few lines they scroll by themselves, half a line showing there is more. */
 .fm-approval-title { max-height: 4.5lh; overflow: auto; scrollbar-width: thin; }
 /* The name of a tool and its server can be one long word each: in the chat a question takes the lines it needs, up to about a
-   third of what shows, so that the answers stay in view with it. */
-.fm-transcript-viewport .fm-approval-title { max-height: max(4.5lh, 36cqh); }
+   third of what shows, so that the answers stay in view with it. The limit falls half way a line, never on the last pixels
+   of one. */
+.fm-transcript-viewport .fm-approval-title { max-height: max(4.5lh, calc(round(36cqh, 1lh) + 0.5lh)); }
+/* Where even that leaves no room for the answers (a small phone), what stands between gives way first, then the question:
+   it scrolls in what is left, never less than the mark beside it. Neither pushes a button off the card. */
+.fm-transcript-viewport .fm-approval-content { flex-shrink: 1000000; }
+.fm-transcript-viewport .fm-approval-head:has(.fm-approval-title:only-child) {
+  min-height: calc(var(--space-6) + var(--space-1) * 2);
+  flex-shrink: 1;
+}
+.fm-transcript-viewport .fm-approval-titles:has(> .fm-approval-title:only-child) { align-self: stretch; align-content: center; }
 .fm-approval-intro { max-height: 4.5lh; overflow: auto; scrollbar-width: thin; font: var(--type-item-secondary); }
 .fm-approval-titles { display: grid; min-width: 0; flex: 1; align-self: center; gap: var(--rhythm-label); }
 .fm-approval-text { margin: 0; overflow-wrap: anywhere; user-select: text; }

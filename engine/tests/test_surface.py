@@ -116,6 +116,22 @@ def test_in_a_door_the_page_the_user_looked_at_last_gets_the_command():
     run(scenario())
 
 
+def test_a_page_says_whether_its_window_is_in_front():
+    async def scenario():
+        relay = SurfaceRelay(MicLease(), doors=["fire"])
+        assert relay.in_front() is None
+        first, second = relay.open("fire", "t1"), relay.open("fire", "t2")
+        relay.look(first, False)
+        relay.look(second, "yes")  # no answer
+        assert relay.in_front() is False
+        relay.look(second, True)
+        assert relay.in_front() is True
+        relay.close(second)
+        assert relay.in_front() is False
+
+    run(scenario())
+
+
 def test_a_page_answer_that_is_not_an_answer_is_refused():
     async def scenario():
         relay = SurfaceRelay(MicLease(), doors=["fire"])

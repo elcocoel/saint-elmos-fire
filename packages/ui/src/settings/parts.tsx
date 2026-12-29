@@ -127,10 +127,12 @@ export function SettingsPanel({ title, icon, back, close, children, scrollRef, n
 
 /** A setting that needs a window of its own (a host's fields, a report to read before it is sent): over the page, with its
  *  own title and way out. `confirm` asks inside it, with the rest out of reach until it is answered. */
-export function SettingsDialog({ title, icon, onClose, hold, confirm, children, ...data }: {
+export function SettingsDialog({ title, icon, onClose, hold, confirm, footer, children, ...data }: {
   title: string; icon?: ReactNode; onClose: () => void; children: ReactNode;
   /** Something typed would be lost: a press outside doesn't close it. */
   hold?: boolean;
+  /** Its answers, when what is over them can be long: they stay in view at its foot. */
+  footer?: ReactNode;
   confirm?: Omit<Parameters<typeof ActionConfirm>[0], 'portal'>;
 } & Data) {
   const frame = useRef<HTMLDialogElement>(null);
@@ -169,6 +171,7 @@ export function SettingsDialog({ title, icon, onClose, hold, confirm, children, 
     <div ref={contents} className="fm-settings-root">
       <SurfaceHead id={id} title={title} icon={icon} onClose={onClose} />
       <div className="fm-settings-page-content">{children}</div>
+      {footer && <footer className="fm-settings-pending">{footer}</footer>}
     </div>
     {confirm && frame.current && <ActionConfirm {...confirm} portal={frame.current} />}
   </dialog>, document.body);

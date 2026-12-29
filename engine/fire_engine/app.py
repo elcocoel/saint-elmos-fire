@@ -784,6 +784,7 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
     if surface is None:
         surface = surface_routes.SurfaceRelay(lease, doors=[door_id])
     app.state.surface = surface
+    app.state.voice_pipeline = lambda: voice.pipeline  # the report reads whether sound comes in (support_facts.py)
     surface_routes.mount(app, surface, lane, door=door_id)
     # Fire's own settings, the same on every device Fire is open on (fire_engine/fire_settings.py): Fire's doors only
     # (the window, the phone door), not another app's.

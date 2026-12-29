@@ -807,7 +807,7 @@
 /* ── the phone ("feel native"; html[data-phone], phone.ts) ─────────────────────────────────────────
    Nothing here reaches a Mac or a desktop browser: every rule needs the phone mark.
    1. The page fills the screen (Fire for iPhone's web view runs under the status bar and the home indicator); the top
-      bar's colour runs up behind the status bar and everything sits inside the safe areas.
+      bar's colour runs up behind the status bar, the hairline under the clock, and everything sits inside the safe areas.
    2. The usage strip is the screen's rounded foot: the safe area under the home indicator holds its small type.
    3. The rail and the panel come up together as one sheet from the panel button at the top left, over almost the
       whole screen; a chat picked, a tap outside, a swipe back or Escape puts it away. Its motion is the panel's own fold.
@@ -824,6 +824,17 @@
   --fm-panel: calc(var(--fm-sheet-width) - var(--fm-sheet-rail));
   padding: var(--fm-safe-top) var(--fm-safe-right) 0 var(--fm-safe-left);
   background: var(--orca-tab-bar, var(--surface-card));
+}
+/* The line under the clock, as the iPad's app draws it over its page (PadEdges.swift): the hairline under the tabs again,
+   the last of the clock's room, so nothing moves for it. On its side an iPhone has no clock, and the line lies outside.
+   The sheet's rail and panel stand over the page's and draw it on. */
+:root[data-phone] .fm-shell,
+:root[data-phone] .fm-shell .fm-rail,
+:root[data-phone] .fm-shell .fm-sidebar {
+  background-image: linear-gradient(var(--hairline), var(--hairline));
+  background-position: 0 calc(var(--fm-safe-top) - var(--stroke));
+  background-size: 100% var(--stroke);
+  background-repeat: no-repeat;
 }
 :root[data-phone] .fm-shell .fm-sash { display: none; }
 /* what shows past the page's edge (round the keyboard's corners, through its glass) is the message box's own surface */

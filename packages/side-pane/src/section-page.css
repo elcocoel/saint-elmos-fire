@@ -131,7 +131,7 @@
 /* a page's form: the settings card in a dialog */
 .fm-list-form[data-page] { inline-size: min(calc(2 * var(--composition-rail-ideal)), calc(100% - var(--space-8))); padding: 0; }
 .fm-list-form[data-page][open] { display: flex; flex-direction: column; }
-.fm-list-form[data-page] > form { display: flex; flex: 1; flex-direction: column; gap: 0; min-block-size: 0; }
+.fm-list-form[data-page] > form { display: flex; flex: 0 1 auto; flex-direction: column; gap: 0; min-block-size: 0; }
 .fm-list-form[data-page] .fm-list-form-scroll {
   display: grid;
   flex: 1;

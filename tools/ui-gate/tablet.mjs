@@ -119,6 +119,26 @@ const footContents = (page) => page.evaluate(() => {
     top: Math.min(...leaves.map((r) => r.top)), bottom: Math.max(...leaves.map((r) => r.bottom)), padBottom: parseFloat(s.paddingBottom) };
 });
 
+/** The line under the clock, read from the drawn pixels at five places over `width`: its last point stands out
+ *  from the one above it, in one colour all along; with no clock (`top` 0) the page's first point is the bar's own. */
+async function clockLine(page, top, width) {
+  const shot = (await page.screenshot()).toString('base64');
+  return page.evaluate(async ({ shot, top, width }) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob());
+    const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
+    const ink = canvas.getContext('2d');
+    ink.drawImage(image, 0, 0);
+    const scale = image.width / innerWidth;
+    const at = (x, y) => ink.getImageData(Math.floor(x * scale), Math.floor((y + 0.5) * scale), 1, 1).data.slice(0, 3);
+    const far = (a, b) => Math.max(...a.map((part, i) => Math.abs(part - b[i]))); // a gradient's colour may be a step off
+    // The places keep clear of the rail's own edge, which runs up through the clock's room.
+    const places = [0.05, 0.3, 0.5, 0.7, 0.97].map((part) => width * part);
+    if (!top) return { right: places.every((x) => far([...at(x, 0)], [...at(x, 2)]) <= 2), first: places.map((x) => at(x, 0).join()) };
+    const seen = places.map((x) => [[...at(x, top - 2)], [...at(x, top - 1)]]);
+    return { right: seen.every(([above, line]) => far(above, line) > 8 && far(line, seen[0][1]) <= 2), seen };
+  }, { shot, top, width });
+}
+
 /** Two panes: a second chat of the fixture app joins the open one as a tab, then the history chat moves to a pane of its own beside it
  *  (a split needs a pane with another chat in it). The history chat's pane has the focus. */
 async function splitTwo() {
@@ -293,11 +313,17 @@ async function iphone(browser, state) {
     check(`${label}: the panel button sits inside the safe area (${JSON.stringify(button)})`,
       !!button && Math.abs(button.top - safe.top) < 1 && Math.abs(button.left - safe.left) < 1);
 
+    // the line under the clock, over the whole width, the page's and the sheet's; none where there is no clock
+    const line = await clockLine(page, safe.top, state.width);
+    check(`${label}: ${safe.top ? 'a line ends the clock\'s room' : 'no line where there is no clock'} (${JSON.stringify(line)})`, line.right);
+
     // the sheet: its button, a tap outside, a picked chat, Escape
     const shell = page.locator('.fm-shell');
     await page.locator('.fm-phone-sheet-button').click();
     check(`${label}: the panel button brings up the sheet`, (await shell.getAttribute('data-sheet')) === 'open');
     await page.waitForTimeout(100);
+    const over = await clockLine(page, safe.top, (await box(page, '.fm-sidebar'))?.right ?? 0);
+    check(`${label}: the sheet has it at the same height (${JSON.stringify(over)})`, over.right);
     const rail = await box(page, '.fm-rail');
     const panel = await box(page, '.fm-sidebar');
     check(`${label}: the rail and the panel come up together, on the screen (${rail?.left}, ${panel?.right})`,

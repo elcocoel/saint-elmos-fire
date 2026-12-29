@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+import types
 
 import pytest
 
@@ -113,6 +114,14 @@ def test_failing_twice_fails_the_box_names_its_source_and_installs_nothing(lay):
         runner.install(recipe, lay, opener=server, check=ok_check)
     assert not (lay.hub / "models--test-org--tiny" / "snapshots").exists()  # nothing half-made moved into place
     assert receipts.read(lay, "kokoro") is None and receipts.status(lay, recipe).state == "missing"
+
+
+def test_how_long_a_voices_own_check_took_is_kept_for_the_report(lay, monkeypatch):
+    noted = []
+    monkeypatch.setattr(runner.speech_numbers, "note_check", lambda *one: noted.append(one))
+    recipe = types.SimpleNamespace(id="kitten", kind="voice")
+    check = lambda *_: {"ok": True, "seconds_taken": 2.5}  # noqa: E731
+    assert runner.prove(lay, recipe, runner.Abort(), False, check)["ok"] and noted == [("kitten", 2.5)]
 
 
 def test_a_failed_self_check_writes_no_receipt(lay):

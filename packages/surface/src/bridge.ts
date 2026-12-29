@@ -41,7 +41,7 @@ export type SurfaceBridgeDeps = Readonly<{
   every?: (run: () => void, ms: number) => () => void;
 }>;
 
-export type SurfaceBridge = Readonly<{ claim: () => void; close: () => void; handle: (data: string) => Promise<void> }>;
+export type SurfaceBridge = Readonly<{ claim: () => void; front: () => void; close: () => void; handle: (data: string) => Promise<void> }>;
 
 const OPEN = 1;
 
@@ -79,6 +79,8 @@ export function createSurfaceBridge(deps: SurfaceBridgeDeps): SurfaceBridge {
   const send = (message: unknown) => {
     if (socket && socket.readyState === OPEN) socket.send(JSON.stringify(message));
   };
+  // Said when it changes, never asked for: whether this window is the one in front (the report's speech numbers).
+  const front = () => { if (typeof document !== 'undefined') send({ type: 'front', front: document.hasFocus() }); };
   const handle = async (data: string) => {
     let frame: { event?: unknown; id?: unknown; request?: unknown };
     try {
@@ -132,6 +134,7 @@ export function createSurfaceBridge(deps: SurfaceBridgeDeps): SurfaceBridge {
     next.onopen = () => {
       attempt = 0;
       if (typeof document === 'undefined' || document.visibilityState === 'visible') send({ type: 'claim' });
+      front();
     };
     next.onmessage = (event) => void handle(String(event.data));
     next.onclose = () => {
@@ -145,6 +148,7 @@ export function createSurfaceBridge(deps: SurfaceBridgeDeps): SurfaceBridge {
   open();
   return {
     claim: () => send({ type: 'claim' }),
+    front,
     close: () => {
       closed = true;
       socket?.close();
@@ -175,10 +179,14 @@ export function useSurfaceBridge(enabled = true, tab?: string,
       if (document.visibilityState === 'visible') bridge.claim();
     };
     window.addEventListener('focus', claimIfVisible);
+    window.addEventListener('focus', bridge.front);
+    window.addEventListener('blur', bridge.front);
     window.addEventListener('pointerdown', claimIfVisible, true);
     document.addEventListener('visibilitychange', claimIfVisible);
     return () => {
       window.removeEventListener('focus', claimIfVisible);
+      window.removeEventListener('focus', bridge.front);
+      window.removeEventListener('blur', bridge.front);
       window.removeEventListener('pointerdown', claimIfVisible, true);
       document.removeEventListener('visibilitychange', claimIfVisible);
       bridge.close();

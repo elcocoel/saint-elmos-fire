@@ -16,7 +16,7 @@ import { ProviderIcon } from './orca/components/status-bar/tooltip';
 import { SurfaceHead } from '@elmo/ui/SurfaceHead';
 import { useDismiss } from '@elmo/ui/dismiss';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowClockwise, Warning } from '@phosphor-icons/react';
 import { useAccountRevision } from '@elmo/orca-client/live-usage';
@@ -67,6 +67,22 @@ const EDGE = 8;
 /** The panel's left edge: its trigger's, moved in as far as it takes for all of the panel's width to show. */
 export function panelLeft(trigger: number, width: number, view: number): number {
   return Math.max(EDGE, Math.min(trigger, view - width - EDGE));
+}
+
+/** A provider's details, beside the panel; where the window ends before them (an iPhone), moved in until they show whole,
+ *  over the panel. */
+function UsageFlyout({ provider, bottom, children }: { provider: string; bottom: number; children: ReactNode }) {
+  const card = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const node = card.current;
+    if (!node?.getBoundingClientRect) return;
+    node.style.translate = '';
+    const box = node.getBoundingClientRect();
+    const x = panelLeft(box.left, box.width, window.innerWidth) - box.left;
+    const y = Math.max(0, EDGE - box.top);
+    if (x || y) node.style.translate = `${x}px ${y}px`; // ui-gate-ok: a measured distance, not a size of the design
+  });
+  return <div className="fm-usage-flyout" role="menu" aria-label={`${provider} usage details`} style={{ bottom }} ref={card}>{children}</div>;
 }
 
 function readPref(key: string): unknown {
@@ -338,7 +354,7 @@ export function UsageMeter({ short = false, sessionId, onUsageDetails }: {
           onOpenProvider={setDetails}
           style={anchor ? { position: 'fixed', left: anchor.left, bottom: anchor.bottom } : undefined}
           renderDetails={(p, bottom) => (
-            <div className="fm-usage-flyout" role="menu" aria-label={`${p.provider} usage details`} style={{ bottom }}>
+            <UsageFlyout provider={p.provider} bottom={bottom}>
               <SurfaceHead icon={<ProviderIcon provider={p.provider} />} title={getProviderDisplayName(p)} onClose={() => setDetails(null)} />
               <ProviderPanel p={p} usagePercentageDisplay={display} />
               {(p.provider === 'claude' || p.provider === 'codex') && fromOrca(p) ? (
@@ -350,7 +366,7 @@ export function UsageMeter({ short = false, sessionId, onUsageDetails }: {
                   </button>
                 </>
               ) : null}
-            </div>
+            </UsageFlyout>
           )}
         />,
       ) : null}

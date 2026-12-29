@@ -385,11 +385,10 @@
 
 /* New bot (NewBotDialog.tsx): Orca's dialog in Fire's window, its top band tinted by the picture's color. */
 .fm-window.fm-new-bot {
-  overflow: visible;
   background: linear-gradient(to bottom, color-mix(in srgb, var(--fm-new-bot-band) 18%, var(--overlay-surface)),
     var(--overlay-surface) calc(var(--size-button) * 3));
 }
-.fm-new-bot > .fm-new-bot-body { gap: var(--rhythm-group); overflow: visible; }
+.fm-new-bot > .fm-new-bot-body { gap: var(--rhythm-group); }
 .fm-new-bot-body > * { margin-block: 0; }
 .fm-new-bot-head { display: flex; align-items: center; gap: var(--space-3); }
 .fm-new-bot-picture { position: relative; flex: none; }
@@ -448,18 +447,18 @@
 }
 .fm-new-bot-trigger > .fm-picker-chevron { margin-inline-start: auto; }
 .fm-new-bot-dot { flex: none; width: var(--size-dot); height: var(--size-dot); border-radius: var(--radius-full); background: var(--text-tertiary); }
+/* Its menus are fixed (.fm-popover), placed by NewBotDialog's useMenuPlace: they stand over the window's edge, and the
+   window's body scrolls. Only the permission's menu hangs in the agent's. */
 .fm-new-bot :is(.fm-new-bot-menu, .fm-new-bot-agent-menu, .fm-new-bot-picker) {
-  position: absolute;
   z-index: var(--layer-menu);
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
   padding: var(--space-2);
 }
-.fm-new-bot .fm-new-bot-menu { inset: calc(100% + var(--space-1)) auto auto 0; min-inline-size: 100%; }
-.fm-new-bot .fm-new-bot-menu--up { inset: auto 0 calc(100% + var(--space-1)) auto; min-inline-size: var(--overlay-width-menu); }
-.fm-new-bot .fm-new-bot-agent-menu { inset: auto 0 calc(100% + var(--space-1)) auto; inline-size: min(var(--overlay-width-window), calc(100vw - 2 * var(--space-4) - var(--overlay-panel-padding))); } /* ui-gate-ok: the screen's own width, which the menu stays in */
-.fm-new-bot .fm-new-bot-picker { inset: calc(100% + var(--space-2)) auto auto 0; inline-size: calc(min(var(--overlay-width-window), 100vw - 2 * var(--space-4)) - 2 * var(--overlay-panel-padding)); gap: var(--rhythm-item); } /* ui-gate-ok: as the menu above */
+.fm-new-bot .fm-new-bot-menu--up { position: absolute; inset: auto 0 calc(100% + var(--space-1)) auto; min-inline-size: var(--overlay-width-menu); }
+.fm-new-bot .fm-new-bot-agent-menu { inline-size: min(var(--overlay-width-window), calc(100vw - 2 * var(--space-4) - var(--overlay-panel-padding))); } /* ui-gate-ok: the screen's own width, which the menu stays in */
+.fm-new-bot .fm-new-bot-picker { inline-size: calc(min(var(--overlay-width-window), 100vw - 2 * var(--space-4)) - 2 * var(--overlay-panel-padding)); gap: var(--rhythm-item); } /* ui-gate-ok: as the menu above */
 .fm-new-bot-chat-default[aria-checked='true'] { background: var(--overlay-item-selected); }
 .fm-new-bot-permissions { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-block-start: var(--space-2); border-block-start: var(--overlay-divider); }
 .fm-new-bot-badge {

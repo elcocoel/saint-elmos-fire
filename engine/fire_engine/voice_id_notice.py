@@ -28,6 +28,7 @@ from pathlib import Path
 
 import numpy as np
 
+from fire_engine import speech_numbers
 from voice.config import CHUNK_SIZE, SAMPLE_RATE
 
 CHUNK_S = CHUNK_SIZE / SAMPLE_RATE
@@ -115,6 +116,7 @@ class Notice:
     def released(self, now: float) -> None:
         """A Push-to-Talk hold ended."""
         if self._speech >= HELD_S and not self._inside:
+            speech_numbers.note_turned_away()
             self._show(now)
         self._sentence_in()
         self._reset()
@@ -127,6 +129,7 @@ class Notice:
         if self._inside:
             self._sentence_in()
         elif self._speech >= SENTENCE_S:
+            speech_numbers.note_turned_away()
             if not self.works:
                 self._refused(now)
             elif self._peak is not None and self._peak >= NEAR:

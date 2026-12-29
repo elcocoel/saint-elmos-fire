@@ -75,7 +75,7 @@ class VoicedSession:
                 await self._send_json({"event": "pipeline_fault", "stage": "tts", "detail": NOT_SPOKEN, "recoverable": True})
                 logger.warning("voice pipeline_fault stage=tts detail=%s", detail)
                 return False
-            note_spoken(tts_latency)
+            note_spoken(tts_latency, engine.id, len(text))
             await self._send_json({"event": "metrics", "metrics": {"tts": {"latency": tts_latency}}})
             if cancelled():
                 logger.info("voice speech withheld generation=%d reason=cancelled", generation)

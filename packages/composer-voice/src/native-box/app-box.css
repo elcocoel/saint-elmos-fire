@@ -8,7 +8,7 @@
 .fm-app-box > span { max-width: calc(var(--size-chat-comfortable) - 2 * var(--space-8)); }
 html[data-chat-width='wide'] .fm-app-box > span { max-width: calc(var(--size-chat-wide) - 2 * var(--space-8)); }
 html[data-chat-width='full'] .fm-app-box > span { max-width: none; }
-/* Glass: the chat runs on under it (AppBox.tsx, useUnder), and between its pieces the finger is the chat's. */
+/* Glass: the chat runs on under it (AppBox.tsx, useStands), and between its pieces the finger is the chat's. */
 .fm-app-box[data-under] { pointer-events: none; }
 :root[data-app-box] .fm-main [data-tab-group-body-id] [data-widget='control-dock'] { position: relative; visibility: hidden; }
 :root[data-app-box] .fm-main [data-tab-group-body-id] .se-control-dock { position: static; padding: 0; min-height: 0; container-type: normal; }
@@ -33,13 +33,18 @@ html[data-chat-width='full'] .fm-app-box > span { max-width: none; }
    shown (terminal-voice.css); the app's box has both. */
 :root[data-app-box] .fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] :is(.se-composer-model, .fm-composer-pickers),
 :root[data-app-box] .fm-main [data-agent-dock='terminal'] [data-widget='control-dock'] .se-control-dock-layout > :is([data-widget='status-bar'], [data-widget='voice-controls']) { visibility: hidden; }
-/* What stands there has the chat's own ground behind it, and the chat fades into that: no letters between the chips.
-   The app's fade then begins at its box (AppBox.tsx, cover). */
-:root[data-app-box] .fm-main [data-tab-group-body-id] [data-widget='control-dock']:has(.fm-attach-strip-host, .fm-convert-offer, .se-composer-error) {
-  isolation: isolate; z-index: 3; padding-bottom: var(--s2);
-}
-:root[data-app-box] .fm-main [data-tab-group-body-id] [data-widget='control-dock']:has(.fm-attach-strip-host, .fm-convert-offer, .se-composer-error)::before {
+/* Whatever stands between the chat and the app's box (a question, a worker's prompt, a line, the files' chips) lies over the
+   chat, which runs on under the box: seen and pressed. One rule for all of it, by its place, whatever it is. */
+:root[data-app-box] .fm-main [data-tab-group-body-id] .fm-app-ground ~ :not(dialog):has(~ .fm-app-box) { z-index: 3; }
+:where(:root[data-app-box] .fm-main [data-tab-group-body-id] .fm-app-ground ~ :not(dialog):has(~ .fm-app-box)) { position: relative; }
+/* It has the chat's own ground behind it, and the chat fades into that: no letters between the chips. The app's fade then
+   begins at its box, and just over it (AppBox.tsx, useStands): what stands there keeps clear of that. */
+.fm-app-ground { flex: none; position: relative; z-index: 3; height: 0; pointer-events: none; }
+.fm-app-ground[data-stands]::before {
   --fm-chat-ground: color-mix(in srgb, var(--text-primary) calc(var(--material-edge-low-opacity) * 100%), var(--background));
-  content: ''; position: absolute; inset: calc(-1 * var(--s8)) 0 0; z-index: -1; visibility: visible; pointer-events: none;
+  content: ''; position: absolute; inset: calc(-1 * var(--s8)) 0 auto; height: calc(var(--fm-app-stands) + var(--s8));
   background: linear-gradient(transparent, var(--fm-chat-ground) var(--s8));
 }
+.fm-app-ground[data-stands] ~ .fm-app-box { margin-top: var(--s2); }
+/* An agent's terminal ends above all this: nothing runs on under a line there, and its last row stays whole. */
+.fm-main [data-agent-dock='terminal'] .fm-app-ground:not(:has(~ [data-widget='control-dock'] :is(.fm-attach-strip-host, .fm-convert-offer, .se-composer-error)))::before { content: none; }

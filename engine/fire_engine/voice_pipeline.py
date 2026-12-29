@@ -292,6 +292,9 @@ class MiniVoicePipeline:
             components=spec.components,
             voice_id_strategy=spec.voice_id_strategy,
         )
+        #: What the end of turn model's answers took together since the last cut (speech_numbers.py).
+        self._asked_s = 0.0
+        self._clock_asks(self.detector.eou)
         # The recipe's text processors, on iff it lists any.
         self._text_processors = spec.text_processors
         self._polish_enabled = bool(stack_intake["polish"]["enabled"])
@@ -303,6 +306,12 @@ class MiniVoicePipeline:
         self._cut_at: dict[int, float] = {}
         self._last_heard: speech_numbers.Heard | None = None
         self._unanswered: tuple[speech_numbers.Heard, str | None, int] | None = None
+        #: More numbers of the same kind: the sentence answered now with its playback generation, when the last segment was
+        #: cut, when and by what its turn was taken as over with the asks it took, and what Voice ID's look took.
+        self._answering: tuple[speech_numbers.Heard, int] | None = None
+        self._last_cut: float | None = None
+        self._turn_ended: tuple[float, str, int | None, float | None] | None = None
+        self._id_s: float | None = None
         self._accumulated_text = ""
         self._voice_input_key: str | None = None
         self._is_accumulating = False
@@ -492,6 +501,8 @@ class MiniVoicePipeline:
                 # BARGE-IN (speech only): mute the mouth, leave the mind running. An agent Orca runs
                 # in a terminal also hears Esc, as its CLI is interrupted (lane.barge).
                 source = _voice_stop_source(payload.get("source"))
+                if self._answering is not None and source in ("barge", "operator"):
+                    self._answering[0].stop(source)
                 _cancel_tts(self, source)
                 if self._stack_session is not None:
                     await self._stack_session.cancel_speech()
@@ -581,6 +592,8 @@ class MiniVoicePipeline:
             )
         elif event == "talk_over":
             talk_over.note(self, payload)  # one log line, nothing else
+            if payload.get("at") == "floor" and self._answering is not None:
+                self._answering[0].sounding(time.monotonic())
         else:
             # permission / model / effort / inference_source / operator_origin /
             # workspace: Fire-runtime posture with no Orca equivalent; carried nowhere.
@@ -635,6 +648,7 @@ class MiniVoicePipeline:
             return
 
         if PipelineEvent.SPEECH_START in events:
+            self._id_s = self._voice_id_took()
             if not self._is_accumulating:
                 self._voice_input_key = f"voice-input:{uuid.uuid4()}"
                 self._part_unheard = False
@@ -650,6 +664,7 @@ class MiniVoicePipeline:
                 self._live_new_segment()
                 await self._queue_transcription()
             elif event == PipelineEvent.RESPOND:
+                self._turn_ended = time.monotonic(), self._ended_by(), *self._asks()
                 self._live_stop()
                 if self._dispatch_on_flush:
                     await self._transcription_queue.join()
@@ -660,6 +675,40 @@ class MiniVoicePipeline:
                     # The page starts a listening row's stall clock here: no live pass lands after it.
                     self._live_stop()
                 await self._send_json({"event": event})
+
+    def _voice_id_took(self) -> float | None:
+        """What Voice ID's last look took, in seconds, as its gate clocks it; None without Voice ID."""
+        try:
+            return self.detector.speaker_gate.telemetry()["encode_ms"] / 1000 or None
+        except (AttributeError, KeyError, TypeError):
+            return None
+
+    def _ended_by(self) -> str:
+        """What took the turn as over, read from what the detector keeps for its own log line."""
+        sure = getattr(self.detector, "_eou_last_conf", None)
+        return (speech_numbers.BY_MODEL if sure is not None and sure > self.detector._eou_confidence
+                else speech_numbers.BY_WAIT)
+
+    def _clock_asks(self, eou) -> None:
+        """Reads the clock around each ask of the end of turn model; the ask and its answer stay as they are."""
+        detect = eou.detect
+
+        def clocked() -> dict:
+            if not self.detector._eou_asks:  # the first since the cut: the detector counts it after its answer
+                self._asked_s = 0.0
+            began = time.perf_counter()  # the other clock moves in steps of 0.016 on Windows
+            try:
+                return detect()
+            finally:
+                self._asked_s += time.perf_counter() - began
+        eou.detect = clocked
+
+    def _asks(self) -> tuple[int | None, float | None]:
+        """How often the model was asked since the last cut, as the detector counts it, and what one ask took on average."""
+        if not self.detector.eou.available:
+            return None, None
+        asks = self.detector._eou_asks
+        return asks, self._asked_s / asks if asks else None
 
     async def _queue_transcription(self) -> None:
         segment = self.detector.current_segment
@@ -673,7 +722,7 @@ class MiniVoicePipeline:
         self.detector.segment_count += 1
         try:
             self._transcription_queue.put_nowait((self.detector.segment_count, segment, self._voice_input_key))
-            self._cut_at[self.detector.segment_count] = time.monotonic()
+            self._cut_at[self.detector.segment_count] = self._last_cut = time.monotonic()
         except asyncio.QueueFull:
             logger.warning("Transcription queue full")
             self._part_unheard = True
@@ -705,7 +754,9 @@ class MiniVoicePipeline:
                 stt_latency = time.monotonic() - stt_start
                 cut_at = stt_start if cut_at is None else cut_at
                 self._last_heard = speech_numbers.note_heard(speech_numbers.Heard(
-                    len(audio) / SAMPLE_RATE, stt_start - cut_at, stt_latency, cut_at), self.stack_id)
+                    len(audio) / SAMPLE_RATE, stt_start - cut_at, stt_latency, cut_at, self._id_s,
+                    talk_over.speaking_mode(self)), self.stack_id)
+                self._id_s = None  # it let the message in once, at its first sound
                 await self._send_json({"event": "metrics", "metrics": {"stt": {"latency": stt_latency}}})
                 # The settled pass replaces the tail its segment's live passes drew (no live pass ran since the cut).
                 had_tail, self._live_tail = bool(self._live_tail), ""
@@ -943,6 +994,9 @@ class MiniVoicePipeline:
             await self._transcription_queue.join()
         finally:
             self._finalizing -= 1
+        ended, self._turn_ended = self._turn_ended, None
+        if ended is not None and self._last_heard is not None and self._last_heard.cut_at == self._last_cut:
+            self._last_heard.ended(*ended)  # numbers for the report (speech_numbers.py), read by nothing here
         self._is_accumulating = False
 
         if not self._accumulated_text:
@@ -1089,6 +1143,7 @@ class MiniVoicePipeline:
                 return
             if self._last_heard is not None:
                 self._unanswered = (self._last_heard, self._conversation_id, self._tts_generation)
+                self._last_heard.sent_at = time.monotonic()
             receipt = await self._submit(text, "voice", queue=queues, attachments=staged or None)
             if receipt.ok and staged:
                 await self._attachments_consumed(staged, input_key)
@@ -1337,6 +1392,8 @@ class MiniVoicePipeline:
             else:
                 logger.info("voice speech phrase skipped generation=%s reason=stopped", generation)
             return False
+        if self._unanswered is not None and generation > self._unanswered[2]:
+            self._unanswered[0].agent_began(time.monotonic())
         # Voice per chat: only the voice argument is added, and only when a chat chose one; the language only when the
         # chat's is not English (the voice picker).
         voice = {"voice_id": voice_id} if voice_id else {}
@@ -1368,6 +1425,9 @@ class MiniVoicePipeline:
             if generation > before and chat == self._conversation_id:
                 self._unanswered = None
                 asked.answered(time.monotonic())
+                self._answering = asked, generation
+        elif sent and self._answering is not None and self._answering[1] == generation:
+            self._answering[0].more = True
         if not sent and identity:
             self._log_withheld(generation, identity)
         return sent

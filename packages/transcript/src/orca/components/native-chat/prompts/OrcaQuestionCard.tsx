@@ -1,11 +1,13 @@
 // Adapted from Orca's NativeChatQuestionCard and NativeChatStructuredQuestionCard
 // (stablyai/orca @ ccd45926, MIT, Copyright (c) 2026 Lovecast Inc.).
+// A double-click answers once, as Orca's does since its #89103: its later clicks only put back a pick the first took back,
+// and never reach the question the first one led to. A finger's double tap counts too (RequestCard.tsx).
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
 import { Check, Question, X } from '@phosphor-icons/react';
 import { fieldAnswer, questionFields, questionResponse, type LiveRequest, type QuestionAnswer } from '@elmo/orca-client/chat-requests';
-import { RequestActions, RequestButton, RequestField, RequestNote, RequestOption, RequestSteps, TranscriptRequestCard } from './RequestCard';
+import { beganElsewhere, repeats, RequestActions, RequestButton, RequestField, RequestNote, RequestOption, RequestSteps, TranscriptRequestCard } from './RequestCard';
 
 /** The user picked or typed something here; a step that may stay empty, or that the app filled in, isn't answered yet. */
 const answered = (choice: { optionIds: readonly string[]; other: string; typed: boolean }) =>
@@ -27,11 +29,14 @@ export function OrcaQuestionCard({ request, app = 'Orca', onAnswer, onCancel }: 
   const [error, setError] = useState<string | null>(null);
   const gate = useRef(false);
   const container = useRef<HTMLDivElement>(null);
+  /** The newest click on a choice took it back. */
+  const tookBack = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const field = fields[step];
   const choice = choices[step];
   if (!field || !choice) return null;
+  const asks = `${request.itemId}:${request.revision}:${field.id}`;
   const isLast = step === fields.length - 1;
   const answer = questionResponse(fields, choices);
   const hasAny = fields.some((field, i) => fieldAnswer(field, choices[i]!) !== null);
@@ -75,6 +80,12 @@ export function OrcaQuestionCard({ request, app = 'Orca', onAnswer, onCancel }: 
     }, 160);
   }
 
+  function click(optionId: string) {
+    if (beganElsewhere(asks) || (repeats() && !field?.multiSelect && !tookBack.current)) return;
+    tookBack.current = !!choice?.optionIds.includes(optionId);
+    select(optionId);
+  }
+
   function changeText(other: string) {
     clearTimeout(timer.current);
     setChoices((previous) => previous.map((value, index) => index === step
@@ -82,7 +93,7 @@ export function OrcaQuestionCard({ request, app = 'Orca', onAnswer, onCancel }: 
   }
 
   return (
-    <TranscriptRequestCard box={container} className="fm-question-card" data-surface-human-only="" title={field.label} intro={field.introduction}
+    <TranscriptRequestCard box={container} asks={asks} className="fm-question-card" data-surface-human-only="" title={field.label} intro={field.introduction}
       aria-busy={busy} tabIndex={0} mark={<Question />}
       onKeyDown={(event) => {
         if (event.target !== container.current || event.nativeEvent.isComposing || busy) return;
@@ -109,7 +120,7 @@ export function OrcaQuestionCard({ request, app = 'Orca', onAnswer, onCancel }: 
         </RequestActions>
       </>}>
       {field.options.map((option) => <RequestOption key={option.id} label={option.label} description={option.description}
-        picked={choice.optionIds.includes(option.id)} disabled={busy} onClick={() => select(option.id)} />)}
+        picked={choice.optionIds.includes(option.id)} disabled={busy} onClick={() => click(option.id)} />)}
       {field.freeText && <RequestField multiline={field.freeText.multiline} placeholder={field.freeText.placeholder}
         value={choice.other} disabled={busy} onText={changeText} />}
     </TranscriptRequestCard>

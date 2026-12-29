@@ -67,7 +67,7 @@ import { agentOf, homeOfId } from '@elmo/orca-client/offers';
 import { PaneAttentionRow, WatchedPaneFoot, answerWatchedApproval } from './WatchedPaneState';
 import { useWorkerDock, WorkerChip, WorkerChipRoom } from './WorkerChip';
 import { WorkerApprovals } from './WorkerApprovals';
-import { AppBox } from './native-box/AppBox';
+import { AppBox, AppGround } from './native-box/AppBox';
 import { useLastWords } from './native-box/last-words';
 import { useBoxNow } from './native-box/app-box';
 
@@ -526,6 +526,8 @@ export function ActiveFoot({ vm, live, options, composerPrompts }: {
   />;
   return (
     <>
+      {/* What follows, up to the app's box, stands over the chat that runs on under that box (native-box/). */}
+      {live ? <AppGround /> : null}
       {/* One calm row, never an alarm and never a wall. It is bounded and
           scrolls internally, so no error text — however long, however
           often re-stated — can grow between the transcript and the

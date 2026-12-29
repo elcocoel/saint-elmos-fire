@@ -21,7 +21,7 @@
 // current voice's row tinted.
 'use client';
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CaretDown, Check, GenderFemale, GenderMale, Play, Stop, Waveform } from '@phosphor-icons/react';
 
@@ -274,6 +274,7 @@ export function VoicePickerPanel({
   onChoose,
   onPlay,
   scopes = ['chat', 'all'],
+  last,
 }: {
   speech: ChatSpeech;
   scope: SpeechScope;
@@ -285,6 +286,9 @@ export function VoicePickerPanel({
   onPlay: (voiceId: string, language?: string | null) => void;
   /** Where a pick may apply; with one (the first run, before any chat: "All chats"), the switch isn't drawn. */
   scopes?: readonly SpeechScope[];
+  /** What stands under it all. In here, and not after it: on a short window the lists stand out under the panel's own
+   *  height, and what follows them has to follow that. */
+  last?: ReactNode;
 }) {
   const ids = { voice: useId(), scope: useId() };
   const [allOpen, setAllOpen] = useState(false);
@@ -393,6 +397,7 @@ export function VoicePickerPanel({
             {error}
           </p>
         ) : null}
+        {last}
       </div>
     </div>
   );
@@ -515,8 +520,8 @@ export function ChatVoicePicker({ sessionId, pipeline }: { sessionId: string | n
             onScope={onScope}
             onChoose={(change) => void state.choose(change)}
             onPlay={preview.toggle}
+            last={appBox ? <VoiceSettingsRow dock={dockNear(anchor.current)} onOpen={() => popover.close()} /> : null}
           />
-          {appBox ? <VoiceSettingsRow dock={dockNear(anchor.current)} onOpen={() => popover.close()} /> : null}
         </Popover>
       ) : null}
     </>

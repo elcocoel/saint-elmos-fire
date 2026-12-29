@@ -50,6 +50,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from fire_engine import speech_numbers
 from fire_engine.boxes import libraries, one_copy, parts, receipts, steps, tiers, voice_packs
 from fire_engine.boxes import recipes as rc
 from fire_engine.boxes.said import DOWNLOAD, NO_ROOM, SETUP, InTheWay, Said, details, no_room, offline, said, short, sort
@@ -242,6 +243,8 @@ def prove(layout: Layout, recipe: rc.Recipe, abort: Abort, background: bool, che
                 raise Aborted("Aborted") from None
             continue
         tries += 1
+        if result.get("ok") and recipe.kind != "core":
+            speech_numbers.note_check(recipe.id, result.get("seconds_taken"))
         if result.get("ok") or tries == 2:
             return result
         logger.warning("voice box %s: its self-check failed (%s); once more", recipe.id, result.get("error") or result)

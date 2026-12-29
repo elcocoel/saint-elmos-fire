@@ -93,13 +93,12 @@ class Unified:
         if not self.context:
             raise RuntimeError("Could not load the installed Nemotron Unified GGUF")
         atexit.register(self.lib.parakeet_capi_free, self.context)
-        threads = hearing_threads()
-        if threads < 4:  # four is the library's own number
-            # Its number is set through its pool of helpers for several requests at once, which stands from two up; the
-            # worker asks one thing at a time, so the second never works.
-            self.lib.parakeet_capi_set_concurrency.argtypes = [ptr, ctypes.c_int, ctypes.c_int]
-            self.lib.parakeet_capi_set_concurrency.restype = ctypes.c_int
-            self.lib.parakeet_capi_set_concurrency(self.context, 2, threads)
+        # Always told: left alone, the library works on a number of its own (eight in the commit Fire pins). The number is
+        # set through its pool of helpers for several requests at once, which stands from two up; the worker asks one
+        # thing at a time, so the second never works.
+        self.lib.parakeet_capi_set_concurrency.argtypes = [ptr, ctypes.c_int, ctypes.c_int]
+        self.lib.parakeet_capi_set_concurrency.restype = ctypes.c_int
+        self.lib.parakeet_capi_set_concurrency(self.context, 2, hearing_threads())
 
     def transcribe(self, audio, language):
         lang = (language or "auto").encode()

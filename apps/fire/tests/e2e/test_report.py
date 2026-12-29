@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from report_worlds import worlds
 from test_no_orca import BASE, run_engine
 
 
@@ -62,6 +63,8 @@ def world(tmp_path_factory):
         server.shutdown()
 
 
-def test_the_report(world):
-    subprocess.run(["node", str(Path(__file__).with_name("report_e2e.mjs")), BASE, world["inbox"]], check=True, timeout=300,
+def test_the_report(world, tmp_path):
+    drawn = tmp_path / "worlds.json"
+    drawn.write_text(json.dumps(worlds()), encoding="utf-8")
+    subprocess.run(["node", str(Path(__file__).with_name("report_e2e.mjs")), BASE, world["inbox"], str(drawn)], check=True, timeout=300,
                    env={**os.environ, "NODE_TLS_REJECT_UNAUTHORIZED": "0"})

@@ -6,10 +6,47 @@
 // writes that markup: packages/transcript/test/one-request-card.test.mts.
 'use client';
 
-import { useRef, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
+import { useRef, type ButtonHTMLAttributes, type HTMLAttributes, type MouseEvent, type PointerEvent, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
 import { argumentLines } from '../../../shared/native-chat-approval-request';
 import { useTabStripReveal } from '../../tab-bar/tab-strip-reveal';
 import { TranscriptBox } from '../TranscriptBox';
+
+/** The newest press on a card: how many in a row at one place (2: the second of a double-click), and the question the
+ *  first of them was on. */
+let press: { count: number; on?: string; at: number; x: number; y: number } = { count: 0, at: -Infinity, x: 0, y: 0 };
+/** The press is a finger's. The browser counts a mouse's (`detail`); a finger's clicks are counted here: some WebKits
+ *  say 1 for each tap of a double tap, as Chromium does for a slow one, and iOS 26 sends a fast one as a single click that
+ *  says 2, after two presses. */
+let finger = false;
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 24;
+
+function pressed({ detail, timeStamp: at, clientX: x, clientY: y }: MouseEvent, on?: string) {
+  const again = at - press.at <= DOUBLE_TAP_MS && Math.hypot(x - press.x, y - press.y) <= DOUBLE_TAP_PX;
+  const count = finger ? (again ? press.count + 1 : 1) : detail;
+  press = { count, on: count > 1 ? press.on : on, at, x, y };
+}
+
+/** This click is the second or later of a double-click. */
+export const repeats = () => press.count > 1;
+/** This click is the rest of a double-click that began on another question than `asks`: the user has not read this one. */
+export const beganElsewhere = (asks: string) => repeats() && press.on !== asks;
+
+/** What counts the presses on a question, for the element around it. `whole`: the rest of a double-click that began on
+ *  another question does nothing anywhere in it, as where the next request takes the answered one's place. */
+export function presses(asks?: string, whole = false) {
+  return {
+    onPointerDownCapture: (event: PointerEvent) => { finger = event.pointerType === 'touch'; },
+    onMouseDownCapture: (event: MouseEvent) => { if (!finger) pressed(event, asks); },
+    onClickCapture: (event: MouseEvent) => {
+      if (event.detail === 0) press.count = 0; // a key's click
+      else if (finger) pressed(event, asks);
+      if (!whole || asks === undefined || !beganElsewhere(asks)) return;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+  };
+}
 
 type CardProps = Omit<HTMLAttributes<HTMLDivElement>, 'title'> & {
   /** What asks, in the round place before the title. */
@@ -26,15 +63,18 @@ type CardProps = Omit<HTMLAttributes<HTMLDivElement>, 'title'> & {
   steps?: ReactNode;
   /** The way to answer: the user's own words, the buttons, a line about them. Always in view. */
   answers: ReactNode;
+  /** Which question this is, and whether that guards the whole card (`presses`). */
+  asks?: string;
+  whole?: boolean;
   /** The card itself. */
   box?: Ref<HTMLDivElement>;
   /** Marks for what finds the card (data-widget-body, data-worker-approval-card). */
   [mark: `data-${string}`]: string | undefined;
 };
 
-export function RequestCard({ mark, title, intro, under, end, steps, answers, className, children, box, ...rest }: CardProps) {
+export function RequestCard({ mark, title, intro, under, end, steps, answers, className, children, box, asks, whole, ...rest }: CardProps) {
   return (
-    <div ref={box} className={`fm-agent-card fm-approval-card${className ? ` ${className}` : ''}`} role="group" aria-label={title} {...rest}>
+    <div ref={box} className={`fm-agent-card fm-approval-card${className ? ` ${className}` : ''}`} role="group" aria-label={title} {...rest} {...presses(asks, whole)}>
       {steps}
       <div className="fm-agent-card-head fm-approval-head">
         {mark ? <span className="fm-agent-card-avatar" aria-hidden="true">{mark}</span> : null}

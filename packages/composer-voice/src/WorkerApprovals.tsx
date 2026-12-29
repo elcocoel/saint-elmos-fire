@@ -8,7 +8,8 @@
 // What it says and in which order is Orca's own code (@elmo/orca-chat: approvalStack, approvalCard,
 // approvalAnswerParams, approvalAnswerFailure). Changes: drawn as Fire's one request card (RequestCard.tsx)
 // and its tokens; Orca's toasts are Fire's notices; in a short pane, Show draws the card in place of Orca's dialog;
-// answered prompts' receipts (which Orca draws in the transcript) are not drawn yet.
+// answered prompts' receipts (which Orca draws in the transcript) are not drawn yet. The rest of a double-click that began on
+// one prompt, or on its Show, does nothing to the prompt that comes under the pointer.
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Question, ShieldWarning } from '@phosphor-icons/react';
 import { OrcaLiveContext } from '@elmo/orca-client/orca-live';
@@ -21,7 +22,7 @@ import {
   approvalStack,
   type WorkerApprovalEntry,
 } from '@elmo/orca-chat/generated/chat.js';
-import { RequestActions, RequestButton, RequestCard, RequestDetail, RequestFact, RequestNote } from '@elmo/transcript/orca/components/native-chat/prompts/RequestCard';
+import { presses, RequestActions, RequestButton, RequestCard, RequestDetail, RequestFact, RequestNote } from '@elmo/transcript/orca/components/native-chat/prompts/RequestCard';
 import '@elmo/transcript/orca/native-chat-worker-dock.css';
 
 const NO_APPROVALS: readonly WorkerApprovalEntry[] = [];
@@ -46,7 +47,7 @@ function ApprovalCard({ entry, now, submitting, onAnswer, onFold, onOpenWorker }
 }) {
   const card = approvalCard(entry, now);
   return (
-    <RequestCard data-worker-approval-card="" title={card.title} mark={<ShieldWarning />}
+    <RequestCard data-worker-approval-card="" asks={entry.approval.approvalId} whole title={card.title} mark={<ShieldWarning />}
       under={<p className="fm-worker-approval-worker">
         <span>Worker · {card.worker}</span>
         {onOpenWorker ? <><span aria-hidden>·</span>
@@ -138,7 +139,7 @@ export function WorkerApprovals({ sessionId }: { sessionId: string }) {
               const card = approvalCard(entry, now);
               return (
                 <div key={entry.approval.approvalId} className="fm-worker-approvals-queued"
-                  data-native-chat-worker-question-summary={entry.approval.approvalId}>
+                  data-native-chat-worker-question-summary={entry.approval.approvalId} {...presses(`Show ${entry.approval.approvalId}`, true)}>
                   <Question aria-hidden />
                   <span className="fm-worker-approvals-line">{card.queuedLine}</span>
                   <button type="button" className="fm-worker-head-action" aria-label={card.showLabel}

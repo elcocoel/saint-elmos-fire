@@ -9,7 +9,7 @@
      the page's address, while the page's own menu for it stands open. A thing the page itself gives to the browser's
      drag (draggable) keeps that lift: it is how a finger carries it. */
   [data-finger-hold]:not([draggable='true']) { -webkit-user-drag: none; }
-  /* A thing is lifted, or a menu is opening under the finger: until it leaves, nothing is selected (the property is
+  /* A thing is lifted, a menu is opening under the finger, or it rests on an empty part of a side panel: until it leaves, nothing is selected (the property is
      inherited). The lifted copy that follows the finger is text too, and iOS shows its magnifier over text it may select. */
   :root:is([data-finger-menu], [data-finger-lift]) { -webkit-user-select: none; user-select: none; }
 }

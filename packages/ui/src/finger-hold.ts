@@ -147,6 +147,22 @@ function swallowClick(): void {
   window.addEventListener('pointerdown', done, true);
 }
 
+/** What a finger may be put down in to type or to select, wherever in it. */
+const OWN_TEXT = 'input, textarea, [contenteditable]';
+
+/** Is this an empty part of a side panel? iOS answers a finger that rests where no text is with the nearest it finds: a
+ *  whole panel's, or the words of the chat behind it. On words it is their own selection, as anywhere. */
+function emptyPanel(target: Element, { clientX, clientY }: At): boolean {
+  if (!target.closest('aside') || target.closest(OWN_TEXT) || !document.caretRangeFromPoint) return false;
+  const near = document.caretRangeFromPoint(clientX, clientY);
+  if (near?.startContainer.nodeType !== Node.TEXT_NODE) return true;
+  const { startContainer: words, startOffset: at } = near;
+  near.setStart(words, Math.max(0, at - 1));
+  near.setEnd(words, Math.min((words as Text).length, at + 1));
+  return ![...near.getClientRects()].some((box) => clientX >= box.left - HOLD_SLOP_PX && clientX <= box.right + HOLD_SLOP_PX
+    && clientY >= box.top - HOLD_SLOP_PX && clientY <= box.bottom + HOLD_SLOP_PX);
+}
+
 type Hold = At & { target: Element; id: number; timer: ReturnType<typeof setTimeout>; open: number | null };
 
 /** Menus by a held finger, for the whole window. Once per window; the answer takes it away. */
@@ -171,11 +187,12 @@ export function installFingerMenus(): () => void {
     const read = (seen: Event) => { if (seen === event) taken = seen.defaultPrevented; };
     document.addEventListener('contextmenu', read);
     const mark = dismissMark();
+    const empty = emptyPanel(target, press);
     // The menu opens under the finger, and iOS looks for text to select there at the same moment (finger-hold.css).
     document.documentElement.setAttribute('data-finger-menu', '');
     target.dispatchEvent(event);
     document.removeEventListener('contextmenu', read);
-    if (!(taken ?? event.defaultPrevented)) return letSelect();
+    if (!(taken ?? event.defaultPrevented)) return empty ? undefined : letSelect();
     press.menu = mark;
     if (hold) hold.open = mark;
   };

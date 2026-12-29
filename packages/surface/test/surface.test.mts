@@ -101,6 +101,22 @@ test('the bridge answers each command under its id, once, however often it arriv
   assert.deepEqual(fake.sent.at(-1), { type: 'claim' });
 });
 
+test('the page says whether its window is in front as it connects, and when that changes', () => {
+  const fake = fakeSocket(), had = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  let front = false;
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: { visibilityState: 'visible', hasFocus: () => front } });
+  try {
+    const bridge = createSurfaceBridge({ tab: 't', connect: () => fake.socket, execute: async () => ({ ok: true, code: 'ok', message: '' }) });
+    fake.up();
+    assert.deepEqual(fake.sent, [{ type: 'claim' }, { type: 'front', front: false }]);
+    front = true;
+    bridge.front();
+    assert.deepEqual(fake.sent.at(-1), { type: 'front', front: true });
+  } finally {
+    if (had) Object.defineProperty(globalThis, 'document', had); else delete (globalThis as { document?: unknown }).document;
+  }
+});
+
 test('a dropped socket reconnects; a closed bridge does not', async () => {
   const sockets: ReturnType<typeof fakeSocket>[] = [];
   const timers: Array<() => void> = [];

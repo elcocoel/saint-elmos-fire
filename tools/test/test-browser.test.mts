@@ -70,6 +70,13 @@ test('bundled Chromium remains headless and muted with fake microphone and GPU f
   assert.throws(() => testBrowserOptions({ name: () => 'chromium' }, { headless: false }), /bundled browser/i);
 });
 
+test('no page in Chromium reaches the real microphone or camera, whatever the script passes', () => {
+  for (const options of [undefined, {}, { args: ['--disable-gpu'] }, { args: ['--use-fake-ui-for-media-stream'] }]) {
+    const { args } = testBrowserOptions({ name: () => 'chromium' }, options);
+    assert.equal(args.filter((flag: string) => flag === '--use-fake-device-for-media-stream').length, 1);
+  }
+});
+
 test('WebKit retains its own backend without Chromium flags', () => {
   assert.deepEqual(testBrowserOptions({ name: () => 'webkit' }), { headless: true, args: [] });
 });

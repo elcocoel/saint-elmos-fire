@@ -1,7 +1,10 @@
 // One settings standard, seen: every page of Fire's Settings, each app's and a bot's, wide and on a phone, in a made-up
 // world. Rows, cards, titles and controls of one kind look the same on every page, and no page is wider than its place.
+// First, in Chromium and in WebKit: a setting's own window (an SSH host, the development folders) opens as high as what it
+// holds, on a phone, with its keyboard up, on a tablet and on a laptop. Pictures of those in .gate/settings-windows/.
 //   node apps/fire/tests/e2e/settings_standard_e2e.mjs [chromium|webkit]
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as playwright from 'playwright-core';
@@ -37,7 +40,58 @@ const look = () => {
   return { looks, wide, rows: document.querySelectorAll('.fm-settings-root .fr-row').length };
 };
 
+/** A setting's own window: whole on the screen, and its title, its × and its first field whole in it. */
+async function windows(engine) {
+  const shots = path.resolve(root, '../../.gate/settings-windows'), wrong = [];
+  fs.mkdirSync(shots, { recursive: true });
+  const browser = await launchTestBrowser(engine, { headless: true });
+  try {
+    for (const mode of ['light', 'dark']) for (const [width, height] of [[390, 844], [1024, 1366], [1280, 800]]) {
+      const phone = width === 390;
+      const context = await browser.newContext({ colorScheme: mode, reducedMotion: 'reduce', viewport: { width, height }, hasTouch: phone });
+      await context.addInitScript(([mode, phone]) => {
+        localStorage.setItem('constellation.appearance.mode', mode);
+        if (phone) document.addEventListener('DOMContentLoaded', () => document.documentElement.setAttribute('data-phone', ''));
+      }, [mode, phone]);
+      await context.route('**/settings-standard', route => route.fulfill({ contentType: 'text/html', body: html }));
+      const page = await context.newPage();
+      await page.goto(base + '#fire');
+      const panel = page.getByRole('dialog', { name: 'Settings', exact: true });
+      await panel.waitFor({ timeout: 60000 });
+      await panel.getByRole('button', { name: 'Settings for', exact: true }).click();
+      await page.getByRole('menuitemradio', { name: /^Orca/ }).click();
+      for (const [section, press, title] of [['SSH Hosts', 'Edit Build machine', 'Edit SSH host'], ['SSH Hosts', 'View Alias', 'SSH host'], ['Plugins', 'Manage folders', 'Development folders']]) {
+        if (phone) {
+          await panel.getByRole('button', { name: 'Page', exact: true }).click();
+          await page.getByRole('menuitemradio', { name: section, exact: true }).click();
+        } else await panel.getByRole('navigation', { name: 'Orca Settings', exact: true }).getByRole('button', { name: section, exact: true }).click();
+        await panel.getByRole('button', { name: press, exact: true }).click();
+        const dialog = page.getByRole('dialog', { name: title, exact: true });
+        await dialog.waitFor({ state: 'attached' });
+        for (const tall of phone ? [height, 500] : [height]) {
+          await page.setViewportSize({ width, height: tall });
+          const tag = `${title} in ${engine.name()}, ${mode}, ${width}x${tall}`;
+          const frame = await dialog.boundingBox();
+          const within = (box, x, y, wide, high) => box && box.height > 0 && box.x >= x - 1 && box.y >= y - 1 && box.x + box.width <= x + wide + 1 && box.y + box.height <= y + high + 1;
+          if (!within(frame, 0, 0, width, tall)) wrong.push(`${tag}: not on the screen`);
+          for (const part of [dialog.getByRole('heading', { name: title, exact: true }), dialog.getByRole('button', { name: 'Close', exact: true }).first(), dialog.locator('input').first()]) {
+            if (!within(await part.boundingBox(), frame.x, frame.y, frame.width, frame.height)) wrong.push(`${tag}: ${part} is cut off, the window is ${Math.round(frame.width)}x${Math.round(frame.height)}`);
+          }
+          await page.screenshot({ path: path.join(shots, `${tag.replace(/\W+/g, '-')}.png`) });
+        }
+        await page.setViewportSize({ width, height });
+        await page.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'detached' });
+      }
+      await context.close();
+    }
+  } finally { await browser.kill(); }
+  assert.deepEqual(wrong, []);
+  console.log(`${engine.name()}: every window of a setting's own is whole`);
+}
+
 try {
+  for (const engine of [playwright.chromium, playwright.webkit]) await windows(engine);
   for (const phone of [false, true]) {
     const context = await browser.newContext({ colorScheme: 'light', locale: 'en-US', timezoneId: 'UTC', reducedMotion: 'reduce',
       viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 900 }, ...(phone ? { hasTouch: true } : {}) });

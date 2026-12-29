@@ -374,7 +374,9 @@ function secureSession() {
   web.on('will-download',(event,item,wc) => {
     if (!windowOf(wc) || !trusted(wc.mainFrame) || new URL(item.getURL()).origin !== origin)
       return event.preventDefault();
-    item.setSaveDialogOptions({defaultPath:path.basename(item.getFilename())});
+    // Without a title of its own Electron shows the download's address: a raw blob:.
+    const name = path.basename(item.getFilename());
+    item.setSaveDialogOptions({title:name, defaultPath:name});
   });
 }
 /** A loaded page is still blank: the shells' shared probe (fire-splash/door-probe.js) says when Fire is there. Four
