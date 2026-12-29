@@ -13,29 +13,39 @@
    "source": "https://ml-explore.github.io/mlx/build/html/usage/quick_start.html"
   },
   "a small question": {
-   "says": "One thread: the question is asked again and again while other parts work, and its threads would take their processors."
+   "says": "Two threads, and one where there are two fast cores (cores are counted, not processors: two cores that show as four processors get one): the question is asked again and again while the listener makes the words, and more threads would take its processors. Not where the listener works on the graphics.",
+   "measured": "Whole turns on 4 cores (20 each), long sentence, middle and worst: as shipped 2.75 and 9.52 s, one thread 1.95 and 3.30, two 1.73 and 2.56, five 1.98 and 3.12. On 2 cores (Linux x64, 10 each) one thread and two are the same: 3.20 and 3.19 s, 4.42 as shipped. On Windows x64 with 2 cores and 4 processors one thread took 3.60 s, two 3.94, as shipped 3.94."
   },
   "a thread for each fast core": {
-   "says": "As many threads as the fast cores this program may use. A core that shows as two processors counts once, a slow core not at all."
+   "says": "As many threads as the fast cores this program may use. A core that shows as two processors counts once, a slow core not at all.",
+   "measured": "Nemotron Unified on 8 cores of one kind: 0.57 s with 8 threads, 0.67 with 5, 0.80 with 4.",
+   "source": "https://docs.openvino.ai/2026/openvino-workflow/running-inference/inference-devices-and-modes/cpu-device/performance-hint-and-thread-scheduling.html"
   },
   "half the processors where the cores are not told": {
    "says": "The system doesn't say which processors share a core: they are taken as pairs.",
    "unproven": "A guess on the safe side; no machine of ours hides its cores."
   },
   "one processor stays free": {
-   "says": "One processor is left for the sound that comes in, the window and the person's other programs."
+   "says": "One processor is left for the sound that comes in, the window and the user's other programs. Not by a part whose threads sleep while they wait: the system can give its processors to the others.",
+   "measured": "4 ARM cores, beside a busy program: Whisper 11.4 s with 3 threads, 14.3 with 4. Kitten, whose threads sleep: 2.63 s alone with 4, as shipped 2.60, 3.29 with 3; beside a busy program 3.85, 4.69 as shipped."
   },
   "no more than the model can use": {
-   "says": "Beyond its own number a model gains nothing from more threads (most, in its entry)."
+   "says": "Beyond its own number a model gains nothing from more threads (most, in its entry).",
+   "measured": "Parakeet: 0.41 s with 4 threads, 0.38 with 8. Kitten on a Mac: 0.91 s with 8, 0.89 with 17. The engine's sums: 4.4 ms with 1 thread, 9.3 with 8."
   },
   "no spinning after the work": {
-   "says": "A small question's threads spin only while it is worked on: it is asked again in a moment, and between two asks the processors belong to the others."
+   "says": "A small question's threads spin only while it is worked on: it is asked again in a moment, and between two asks the processors belong to the others.",
+   "measured": "After one ask as shipped its threads held 0.25 processor-seconds (Linux x64); with this, none, and the ask took as long. Whole turns on 4 cores with two threads: 1.73 s, 1.84 where they spin on.",
+   "source": "https://github.com/microsoft/onnxruntime/blob/v1.32.0/include/onnxruntime/core/session/onnxruntime_session_options_config_keys.h#L223-L262"
   },
   "threads sleep while they wait": {
-   "says": "The threads of longer work sleep while they wait for each other: spinning is work the listener and the person's other programs can't do meanwhile."
+   "says": "The threads of longer work sleep while they wait for each other: spinning is work the listener and the user's other programs can't do meanwhile.",
+   "measured": "Kitten beside one busy program on 8 cores: 0.92 s, 1.72 as shipped; alone 1.09 and 1.04. On a Mac 0.84 beside it with 17 threads asleep, 1.91 where they spin.",
+   "source": "https://learn.arm.com/learning-paths/servers-and-cloud-computing/onnx-on-azure/benchmarking/"
   },
   "kept as it was": {
-   "says": "An entry keeps an older setting on the platforms it names, with the numbers that say why (keeps)."
+   "says": "An entry keeps an older setting on the platforms it names, with the numbers that say why (keeps).",
+   "measured": "The entry's own numbers: keeps.why."
   }
  },
  "machines": {
@@ -134,7 +144,7 @@
     "linux-arm64": "onnxruntime"
    },
    "work": "ask",
-   "most": null,
+   "most": 6,
    "limit": null,
    "start": null
   },
@@ -173,7 +183,7 @@
     "linux-arm64": "torch"
    },
    "work": "ask",
-   "most": null,
+   "most": 2,
    "limit": null,
    "start": null
   },
@@ -186,7 +196,7 @@
     "linux-arm64": "torch"
    },
    "work": "answer",
-   "most": null,
+   "most": 6,
    "limit": null,
    "start": null
   },
@@ -239,7 +249,7 @@
     "linux-arm64": "onnxruntime"
    },
    "work": "answer",
-   "most": null,
+   "most": 8,
    "limit": 120,
    "start": 180
   },

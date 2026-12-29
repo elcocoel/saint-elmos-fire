@@ -13,6 +13,8 @@ from fire_engine.speech_rules import SLEEP, SPIN, STOP, Given
 
 logger = logging.getLogger(__name__)
 
+#: OpenBLAS's own word for its number: in numpy 2's build, and in numpy 1's (Chatterbox's environment).
+_OPENBLAS = ("scipy_openblas_set_num_threads64_", "openblas_set_num_threads64_")
 #: ONNX Runtime's own switches (onnxruntime_session_options_config_keys.h), the same in 1.24 and 1.32.
 _ONNX_WAITS = {None: {}, SPIN: {}, STOP: {"session.force_spinning_stop": "1"}, SLEEP: {"session.intra_op.allow_spinning": "0"}}
 
@@ -77,10 +79,15 @@ def numpy(given: Given) -> bool:
     import numpy as library
     for file in (Path(library.__file__).resolve().parents[1] / "numpy.libs").glob("*openblas*"):
         try:
-            ctypes.CDLL(str(file)).scipy_openblas_set_num_threads64_(given.threads)
-            return True
-        except (OSError, AttributeError) as error:
+            openblas = ctypes.CDLL(str(file))
+        except OSError as error:
             logger.warning("numpy's threads could not be set: %s", error)
+            continue
+        for name in _OPENBLAS:
+            if hasattr(openblas, name):
+                getattr(openblas, name)(given.threads)
+                return True
+        logger.warning("numpy's threads could not be set: %s has none of the names we know", file.name)
     return False
 
 

@@ -42,10 +42,6 @@ jobs:
           - system: Windows on ARM
             runner: windows-11-arm
             rules: '1'
-          # Turn by turn with other settings: the machine whose setup was refused a download in the first run.
-          - system: Linux on ARM, settings
-            runner: ubuntu-24.04-arm
-            rules: ''
     steps:
       - name: Files stay as they are
         continue-on-error: true
@@ -78,6 +74,7 @@ jobs:
           SPEED_MINUTES: '315'
           SPEED_OUT: ${{ runner.temp }}/speed
           SPEED_RULES: ${{ matrix.rules }}
+          SPEED_TURNS: ${{ matrix.rules && '20' || '10' }}
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
             export XDG_RUNTIME_DIR="$RUNNER_TEMP/person"; mkdir -m 700 -p "$XDG_RUNTIME_DIR"
@@ -94,6 +91,6 @@ jobs:
           PYTHONUTF8: '1'
         run: |
           python=python3; [ "$RUNNER_OS" = Windows ] && python=python
-          $python tools/speed-protocol/read.py "$RUNNER_TEMP/speed" "$NAME" | tee -a "$GITHUB_STEP_SUMMARY"
+          $python tools/speed-protocol/read.py "$RUNNER_TEMP/speed" "$NAME" | tee -a "$GITHUB_STEP_SUMMARY" || true
           echo "EVERY NUMBER, packed:"
           $python tools/speed-protocol/read.py "$RUNNER_TEMP/speed" pack

@@ -65,6 +65,11 @@ def _cuda(part: str, platform: str) -> bool:
     return profile(part, platform)[1] != "cpu"
 
 
+def _listens_on_graphics(platform: str) -> bool:
+    """Fire's listener works on the graphics there: a small question takes no processor from it."""
+    return parts()["unified"]["engine"][platform] == "mlx"
+
+
 def given(part: str, machine: Machine | None = None, cuda=_cuda) -> Given:
     entry, machine = parts()[part], machine or this_machine.this()
     platform = platform_of(machine)
@@ -75,10 +80,11 @@ def given(part: str, machine: Machine | None = None, cuda=_cuda) -> Given:
     used = ["a thread for each fast core" if cores else "half the processors where the cores are not told"]
     threads = cores or max(1, machine.usable_processors // 2)
     free = max(1, machine.usable_processors - 1)
-    if free < threads:
+    sleeps = entry["work"] == "answer" and _waits_as_told(entry, engine)
+    if free < threads and not sleeps:
         threads = free
         used.append("one processor stays free")
-    if entry["work"] == "ask" and threads > 1:
+    if entry["work"] == "ask" and threads > 1 and not _listens_on_graphics(platform):
         # Of two cores the other one is for the part that works meanwhile.
         threads = min(_file()["numbers"]["ask"], max(1, threads - 1))
         used.append("a small question")

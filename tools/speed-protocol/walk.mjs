@@ -362,14 +362,18 @@ async function talk(minutes) {
 function swap(rules) {
   const engine = path.join(DATA, 'payload', version(), 'engine'), kept = path.join(OUT, 'shipped'), after = path.join(MINE, 'after');
   if (!rules && !fs.existsSync(kept)) return; // nothing was laid
+  // What shipped is kept once, before the first laying: later a file that stands there can be one of ours.
+  const first = rules && !fs.existsSync(kept);
   for (const folder of ['fire_engine', 'tools']) for (const file of fs.readdirSync(path.join(after, folder)).filter((f) => /\.(py|json)$/.test(f))) {
     const its = path.join(engine, folder, file), old = path.join(kept, folder, file);
     fs.mkdirSync(path.dirname(old), {recursive: true});
-    if (rules) { if (fs.existsSync(its) && !fs.existsSync(old)) fs.copyFileSync(its, old); fs.copyFileSync(path.join(after, folder, file), its); }
+    if (rules) { if (first && fs.existsSync(its)) fs.copyFileSync(its, old); fs.copyFileSync(path.join(after, folder, file), its); }
     else if (fs.existsSync(old)) fs.copyFileSync(old, its);
     else fs.rmSync(its, {force: true});
     if (fs.existsSync(its)) fs.utimesSync(its, new Date(), new Date()); // Python keeps what it made of a file by its time
   }
+  const ours = fs.existsSync(path.join(engine, 'fire_engine', 'speech_rules.py'));
+  if (ours !== rules) throw new Error(`The engine's folder has ${ours ? 'the new files' : 'the shipped files'}, and it should not`);
 }
 
 /** Whole turns in Fire as it ships and with the rules, in blocks: shipped, rules, rules, shipped. Alone, then beside one busy program. */

@@ -21,7 +21,7 @@ SETTLE = 0.6
 #: What is tried beside the rules, by part: threads as a number, or "all" (a core each), "free" (one core less).
 WAYS = {"kitten": {"all, sleep": ("all", "sleep"), "free, stop": ("free", "stop"), "free, sleep": ("free", "sleep"), "2, sleep": (2, "sleep")},
         "whisper": {"all": ("all", "stop"), "free": ("free", "stop")},
-        "chatterbox": {"all": ("all", "stop"), "free": ("free", "stop")},
+        "chatterbox": {"free, sleep": ("free", "sleep")},
         "parakeet": {"free": ("free", "stop")}, "unified": {"free": ("free", "stop")},
         "voice-id-check": {"1": (1, "stop"), "2": (2, "stop"), "all": ("all", "stop")},
         "voice-id-learning": {"1": (1, "stop"), "2": (2, "stop"), "all": ("all", "stop")},
@@ -224,6 +224,9 @@ def compare(part, ways, budget):
 
 
 def main():
+    shutil.rmtree(ROOM, ignore_errors=True)
+    if (SHIPPED / "fire_engine" / "speech_rules.py").exists():
+        raise SystemExit("The shipped folder has the new files in it: nothing measured here would be as it ships")
     voices.CLIPS.update(long=voices.clip(LONG))
     voices.out = {"chip": {}, "says": {}, "code": {}, "rows": [], "ends": [], "small": [], "notes": out["notes"]}
     voices.END = END
@@ -240,7 +243,14 @@ def main():
             voices.note(f"{part}: not here")
             continue
         try:
-            compare(part, ["as it is", "rules", *WAYS.get(part, {})], budget)
+            others = list(WAYS.get(part, {}))
+            if part != "chatterbox":
+                compare(part, ["as it is", "rules", *others], budget)
+                continue
+            # 16 GB hold two of it at once. Where a core shows as two processors the rules leave some free anyway.
+            others = [way for way in others if len(voices.cores()) == os.cpu_count()]
+            for way in ["rules", *others]:
+                compare(part, ["as it is", way], budget / (1 + len(others)))
         except Exception as error:  # noqa: BLE001  a part that breaks is a line, and the next one goes on
             voices.note(f"{part}: {type(error).__name__}: {str(error)[-400:]}")
     OUT.write_text(json.dumps(out), encoding="utf-8")

@@ -190,10 +190,11 @@ def core_records(raw: bytes) -> tuple[Core, ...]:
 
 def _mac_cores() -> tuple[tuple[Core, ...], tuple]:
     """Apple numbers its kinds from the fastest and names them itself ("Performance", "Efficiency", since the M5 "Super"):
-    its word, never Fire's. It doesn't say which processor is which."""
+    its word, never Fire's. It doesn't say which processor is which. Only its "Efficiency" cores are slow: on an M5 Max a voice
+    on 8 threads, two of them beyond the "Super" cores, was as quick as on all 18, and on the 6 "Super" ones a quarter slower."""
     kinds = tuple((_sysctl(f"hw.perflevel{level}.name") or None, _number(_sysctl(f"hw.perflevel{level}.physicalcpu")))
                   for level in range(_number(_sysctl("hw.nperflevels")) or 0))
-    cores = [level == 0 for level, (_, count) in enumerate(kinds) for _ in range(count or 0)] or [True] * (_number(_sysctl("hw.physicalcpu")) or 0)
+    cores = [level == 0 or name not in (None, "Efficiency") for level, (name, count) in enumerate(kinds) for _ in range(count or 0)] or [True] * (_number(_sysctl("hw.physicalcpu")) or 0)
     return tuple(Core((), fast) for fast in cores), kinds
 
 
