@@ -1,0 +1,74 @@
+# One trial on GitHub's free ARM64 Windows machine (tools/arm-trial): the same listener, the same model and the same sentences,
+# as the x64 file Windows translates and as an ARM64 file built here. It starts only when the branch `arm-trial` is pushed,
+# reads with its token and publishes nothing. It is a measurement: it ends green, and a fault is a line in its numbers.
+name: ARM trial
+run-name: The listener on Windows on ARM, translated and native
+
+on:
+  push:
+    branches: [arm-trial]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arm-trial
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  trial:
+    name: Windows on ARM
+    runs-on: windows-11-arm
+    timeout-minutes: 170
+    continue-on-error: true
+    steps:
+      - name: Files stay as they are
+        continue-on-error: true
+        run: git config --global core.autocrlf false
+      - name: The trial's own files
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout: |
+            tools/arm-trial
+            tools/speed-check
+            engine/fire_engine/boxes/samples
+      - name: Two Pythons, the sources, the model
+        continue-on-error: true
+        timeout-minutes: 25
+        run: tools/arm-trial/get.sh "$(cygpath -u "$RUNNER_TEMP")/trial"
+      - name: Build it with ggml's own recipe
+        continue-on-error: true
+        timeout-minutes: 30
+        shell: cmd
+        run: call tools\arm-trial\build.cmd "%RUNNER_TEMP%\trial\src" "%RUNNER_TEMP%\trial\preset" armv8.7-a
+      - name: And without i8mm, for older chips
+        continue-on-error: true
+        timeout-minutes: 30
+        shell: cmd
+        run: call tools\arm-trial\build.cmd "%RUNNER_TEMP%\trial\src" "%RUNNER_TEMP%\trial\dotprod" armv8.2-a+dotprod+fp16
+      - name: Hear the two sentences
+        continue-on-error: true
+        timeout-minutes: 85
+        env:
+          TRIAL_MINUTES: '75'
+          PYTHONUTF8: '1'
+        run: |
+          at="$(cygpath -w "$RUNNER_TEMP")\\trial"
+          "$RUNNER_TEMP/trial/arm64/python/python.exe" tools/arm-trial/trial.py "$at" "$at\\x64\\python\\python.exe" "$at\\arm64\\python\\python.exe" | tee "$RUNNER_TEMP/numbers.txt"
+          sed -n '/^| Library/,$p' "$RUNNER_TEMP/numbers.txt" >> "$GITHUB_STEP_SUMMARY"
+      - name: The numbers, as a file
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: arm-trial
+          path: ${{ runner.temp }}/trial/results.json
+          if-no-files-found: ignore
