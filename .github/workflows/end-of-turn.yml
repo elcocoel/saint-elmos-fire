@@ -1,0 +1,96 @@
+# On which computers the end of turn asking costs time (tools/end-of-turn): the public Fire on GitHub's free machines, with
+# clocks beside it. It starts only when the branch `end-of-turn` is pushed, reads with its token and publishes nothing: no
+# files, no caches. It is a measurement: it ends green, and a fault is a line in its numbers.
+name: End of turn
+run-name: On which computers the end of turn asking costs time
+
+on:
+  push:
+    branches: [end-of-turn]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: end-of-turn
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  measure:
+    name: ${{ matrix.system }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 350
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        # Which chip a machine has is chance: the same one is asked for more than once.
+        include:
+          - {system: Windows 1, runner: windows-2025}
+          - {system: Windows 2, runner: windows-2025}
+          - {system: Windows 3, runner: windows-2025}
+          - {system: Linux 1, runner: ubuntu-24.04}
+          - {system: Linux 2, runner: ubuntu-24.04}
+          - {system: Linux 3, runner: ubuntu-24.04}
+          - {system: Windows on ARM, runner: windows-11-arm}
+          - {system: Linux on ARM, runner: ubuntu-24.04-arm}
+          - {system: Mac 15, runner: macos-15}
+          - {system: Mac 26, runner: macos-26}
+    steps:
+      - name: Files stay as they are
+        continue-on-error: true
+        run: git config --global core.autocrlf false
+      - name: The measurement's own files
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout: |
+            tools/end-of-turn
+            tools/speed-check
+            engine/fire_engine/boxes/samples
+      - name: What presses Fire's buttons (no browser, no scripts)
+        continue-on-error: true
+        timeout-minutes: 5
+        run: npm ci --prefix tools/speed-check --ignore-scripts --no-audit --no-fund
+      - name: A made-up screen
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb openbox dbus-x11 >/dev/null
+      - name: A browser without a window
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        timeout-minutes: 10
+        run: node tools/speed-check/node_modules/playwright-core/cli.js install chromium-headless-shell
+      - name: Install, open and speak to Fire
+        continue-on-error: true
+        timeout-minutes: 335
+        env:
+          SPEED_MINUTES: '325'
+          SPEED_OUT: ${{ runner.temp }}/measured
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            export XDG_RUNTIME_DIR="$RUNNER_TEMP/person"; mkdir -m 700 -p "$XDG_RUNTIME_DIR"
+            xvfb-run -a -s "-screen 0 1366x768x24" dbus-run-session -- bash -c 'openbox & exec node tools/end-of-turn/walk.mjs'
+          else
+            node tools/end-of-turn/walk.mjs
+          fi
+      - name: The numbers
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          NAME: ${{ matrix.system }}
+          PYTHONUTF8: '1'
+        run: |
+          python=python3; [ "$RUNNER_OS" = Windows ] && python=python
+          $python tools/end-of-turn/read.py "$RUNNER_TEMP/measured" "$NAME" | tee "$RUNNER_TEMP/numbers.txt"
+          sed '/^Every turn/,$d' "$RUNNER_TEMP/numbers.txt" >> "$GITHUB_STEP_SUMMARY"
