@@ -1,8 +1,8 @@
-# How fast the public Fire is on GitHub's free Intel and AMD machines (tools/speed-check/README.md). It starts only when
+# How fast the public Fire is on GitHub's free Intel, AMD and ARM machines (tools/speed-check/README.md). It starts only when
 # the branch `speed-check` is pushed, reads with its token and publishes nothing: the numbers are in the log, on the
 # run's own page and in a file kept with the run. A walk is a measurement, not a guard: its job ends green, and a fault is a line on that page.
 name: Speed check
-run-name: Fire's speed on Intel and AMD, ${{ github.sha }}
+run-name: Fire's speed on Intel, AMD and ARM, ${{ github.sha }}
 
 on:
   push:
@@ -23,7 +23,7 @@ jobs:
   speed:
     name: ${{ matrix.system }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 215
+    timeout-minutes: 345
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -33,6 +33,10 @@ jobs:
             runner: windows-2025
           - system: Linux
             runner: ubuntu-24.04
+          - system: Windows on ARM
+            runner: windows-11-arm
+          - system: Linux on ARM
+            runner: ubuntu-24.04-arm
     steps:
       - name: The walk's own files
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -55,15 +59,19 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb openbox dbus-x11 >/dev/null
-      # It ends by itself after 180 minutes at the latest; the limits behind it are for a walk that can't.
+          sudo apt-get install -y -qq linux-tools-azure >/dev/null || true # perf, for paths.py
+          # Room for every voice: tools of the build machine that nothing here uses.
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h / | tail -1
+      # It ends by itself after 310 minutes at the latest; the limits behind it are for a walk that can't.
       - name: Install, open and speak to Fire
         id: walk
         continue-on-error: true
-        timeout-minutes: 190
+        timeout-minutes: 320
         env:
-          SPEED_MINUTES: '180'
+          SPEED_MINUTES: '310'
           SPEED_VOICES: light
-          SPEED_BUSY_TURNS: '9'
+          SPEED_BUSY_TURNS: '6'
           SPEED_OUT: ${{ runner.temp }}/speed
         run: |
           if [ "$RUNNER_OS" = Linux ]; then

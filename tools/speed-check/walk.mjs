@@ -21,7 +21,7 @@ const VOICES = (process.env.SPEED_VOICES ?? 'light better').split(' ');
 const BUSY_TURNS = Number(process.env.SPEED_BUSY_TURNS ?? 5);
 const RUN = JSON.parse(fs.readFileSync(path.join(HERE, 'run.json'), 'utf8')); // which Fire this is about: README.md
 const WANTED = RUN.version; // by its commit
-const LINK = process.env.SPEED_LINK ?? RUN[WIN ? 'windows' : 'linux'];
+const LINK = process.env.SPEED_LINK ?? RUN[WIN ? 'windows' : os.arch() === 'arm64' ? 'linux-arm64' : 'linux'];
 const FILE = decodeURIComponent(new URL(LINK).pathname.split('/').at(-1));
 const END = Date.now() + (MINUTES - 5) * 60_000;
 const HOME = os.homedir();
@@ -84,7 +84,9 @@ async function theMachine() {
     : run('bash', ['-c', "lscpu -p=CORE,SOCKET | grep -v '^#' | sort -u | wc -l"]).out;
   const name = WIN ? powershell('(Get-CimInstance Win32_OperatingSystem).Caption').out : run('bash', ['-c', '. /etc/os-release; echo "$PRETTY_NAME"']).out;
   result.system = `${name}, ${os.arch()}`;
-  result.machine = `${os.cpus()[0]?.model?.trim() || 'unnamed processor'}, ${os.cpus().length} processors (${cores} cores), ${Math.round(os.totalmem() / 2 ** 30)} GB memory`;
+  const named = os.cpus()[0]?.model?.trim(); // Linux on ARM has a number there, and lscpu the name
+  const chip = (named && named !== 'unknown') || WIN ? named : run('bash', ['-c', "lscpu | sed -n 's/^Model name: *//p' | head -1"]).out;
+  result.machine = `${chip || 'unnamed processor'}, ${os.cpus().length} processors (${cores} cores), ${Math.round(os.totalmem() / 2 ** 30)} GB memory`;
   save();
   say(`${result.system}: ${result.machine}`);
 }
@@ -190,6 +192,59 @@ async function arrived(voice, box) {
   result.installs.push({voice, seconds: seconds(began), end: done ?? 'not ready in 30 minutes', states});
   save();
   if (done !== 'ready') throw new Error(`${voice} didn't arrive: ${states}`);
+}
+
+/** Every other listener and voice Fire offers, downloaded as its row in Voice settings does it. One that fails is a fault. */
+async function theOthers(boxes) {
+  const rows = () => page.evaluate(() => fetch('/api/voice-boxes').then((r) => r.json())).then((v) => v, () => null);
+  const offered = await rows();
+  result.offered = {edition: offered?.edition, boxes: offered?.boxes?.map((b) => ({id: b.id, kind: b.kind, locked: b.lockReason})), choices: offered?.voiceChoices?.map((c) => `${c.label}: ${c.voice}`)};
+  save();
+  say(`Fire offers ${JSON.stringify(result.offered)}`);
+  for (const box of boxes) {
+    const press = () => page.evaluate((id) => fetch(`/api/voice-boxes/${id}/download`, {method: 'POST'}).then((r) => r.text()), box).then((t) => say(`${box}: ${t.slice(0, 200)}`));
+    const began = Date.now();
+    let last = '', here = false;
+    for (let tries = 1; tries <= 2 && !here; tries++) {
+      await press();
+      here = await until(async () => {
+        const row = (await rows())?.boxes?.find((b) => b.id === box);
+        const now = row?.installed && (!row.download || row.download.state === 'ready') ? 'here' : `${row?.download?.state ?? 'not here'} ${row?.download?.error ?? ''}`.trim();
+        if (now !== last) { last = now; say(`${box} ${now}`); }
+        return now === 'here' ? 'here' : row?.download?.state === 'failed' ? 'failed' : null;
+      }, {within: 1500, every: 1000}) === 'here';
+    }
+    result.installs.push({voice: box, seconds: seconds(began), end: here ? 'ready' : `not ready: ${last}`, states: last});
+    if (!here) fault(`${box} didn't arrive: ${last}`);
+    save();
+  }
+}
+
+/** Fire's own Python, and what its engine runs with, kept while it is open: voices.py measures with both. */
+const PYTHON = () => path.join(DATA, 'rt/environments', version(), WIN ? '.venv/Scripts/python.exe' : '.venv/bin/python');
+const KEPT = path.join(process.env.RUNNER_TEMP ?? os.tmpdir(), 'fire-environment.json');
+function keepEnvironment() {
+  const r = run(PYTHON(), [path.join(HERE, 'voices.py'), 'environment', KEPT], {cwd: path.join(DATA, 'payload', version(), 'engine')});
+  if (r.code) throw new Error(`Fire's environment wasn't kept: ${r.out} ${r.err.slice(-300)}`);
+}
+/** Every listener and voice by itself, Fire closed (voices.py). Its lines go to the log as they come. */
+async function every(minutes) {
+  const {cwd, env} = JSON.parse(fs.readFileSync(KEPT, 'utf8'));
+  // What reads the instructions a voice runs (paths.py), beside Fire and never in it.
+  const reader = env.SPEED_READER = path.join(path.dirname(KEPT), 'reader');
+  const kind = WIN ? 'win_amd64' : os.arch() === 'arm64' ? 'manylinux2014_aarch64' : 'manylinux2014_x86_64';
+  const got = run(WIN ? 'python' : 'python3', ['-m', 'pip', 'install', '-q', '--no-deps', '--only-binary=:all:', '--platform', kind, '--python-version', '3.12', '--require-hashes', '--target', reader, '-r', path.join(HERE, 'capstone.txt')]);
+  if (got.code) fault(`Capstone didn't install: ${got.err.slice(-300)}`);
+  const file = path.join(OUT, 'voices.json');
+  const it = spawn(PYTHON(), ['-u', path.join(HERE, 'voices.py'), 'measure', file, String(minutes), SENTENCES.long], {cwd, env, stdio: ['ignore', 'inherit', 'pipe'], windowsHide: true});
+  let words = '';
+  it.stderr.on('data', (part) => { words = (words + part).slice(-4000); });
+  const read = () => { try { result.voices = JSON.parse(fs.readFileSync(file, 'utf8')); save(); } catch { /* being written */ } };
+  const looking = setInterval(read, 10_000);
+  const code = await new Promise((resolve) => { it.on('error', (e) => resolve(e.message)); it.on('exit', resolve); });
+  clearInterval(looking);
+  read();
+  if (code !== 0) fault(`Every voice by itself ended with ${code}: ${words.slice(-1500)}`);
 }
 
 /** Better, chosen in Voice settings as a person does it later; then Fire is opened anew with it. */
@@ -412,6 +467,7 @@ try {
   const ready = await part('Install', 25, async () => { codex(); install(); })
     && await part('First launch', 20, () => open('First launch, straight after installing'))
     && await part('Setup', 35, async () => { await setUp(); await arrived('Light', 'kitten'); });
+  const all = ready && RUN.voices && await part('The other listeners and voices', 80, async () => { await theOthers(RUN.voices); keepEnvironment(); });
   if (ready) {
     await close();
     if (RUN.clips) await part('The clips', 140, clips);
@@ -420,6 +476,7 @@ try {
     if (RUN.repair && !RUN.clips) await part('Light with the repair', 60, async () => { lay(); await open('A launch with the repair'); await talk('Light, repaired', 120, 20); library('Light, repaired'); });
     await close();
     if (RUN.repair) await part('The listener by itself', 32, async () => { alone(); });
+    if (all) { const minutes = Math.floor((END - Date.now()) / 60_000) - 6; await part('Every listener and voice by itself', minutes + 5, () => every(minutes)); }
     if (VOICES.includes('better')) await part('Better', 75, async () => { await better(); await talk('Better', 240, 30); });
   }
   result.ended = 'by itself';

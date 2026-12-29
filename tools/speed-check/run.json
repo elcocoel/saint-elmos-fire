@@ -1,7 +1,13 @@
 {
-  "name": "Fire v0.2.113, candidate",
+  "name": "Fire v0.2.113",
   "version": "7ddea87bf643bbad5b9e5c09e6a33ede80fcaa59",
-  "windows": "https://github.com/elcocoel/fire-releases/releases/download/v0.2.113-candidate/Fire-Setup-x64.exe",
-  "linux": "https://github.com/elcocoel/fire-releases/releases/download/v0.2.113-candidate/fire-desktop_0.2.14_amd64.deb",
-  "repair": false
+  "windows": "https://github.com/elcocoel/fire-releases/releases/download/v0.2.113/Fire-Setup-x64.exe",
+  "linux": "https://github.com/elcocoel/fire-releases/releases/download/v0.2.113/fire-desktop_0.2.14_amd64.deb",
+  "linux-arm64": "https://github.com/elcocoel/fire-releases/releases/download/v0.2.113/fire-desktop_0.2.14_arm64.deb",
+  "repair": false,
+  "voices": [
+    "parakeet",
+    "whisper",
+    "chatterbox"
+  ]
 }

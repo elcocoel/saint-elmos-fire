@@ -21,6 +21,29 @@ console.log(`**${cell(r.system)}. ${on}.** ${cell(r.name)}, installed from ${cel
 if (r.notes.length) console.log(`**Faults**\n\n${r.notes.map((n) => `- ${cell(n)}`).join('\n')}\n`);
 if (r.ended !== 'by itself') console.log(`**The walk ended ${cell(r.ended ?? 'without a word')}; the numbers below are what it had.**\n`);
 
+if (r.voices) {
+  const v = r.voices, c = v.chip ?? {}, most = (l) => (l?.length ? Math.max(...l) : null), per = (row) => middle(row.seconds.map((x, i) => x / row.made[i]).filter(Number.isFinite));
+  const list = (l) => cell((l ?? []).join(', ') || 'nothing');
+  console.log('### Every listener and voice by itself\n\nFire closed; its own workers, asked by its own code (voices.py). Seconds for one sentence heard, or until the first sound of one phrase (Fire makes a phrase whole before it plays it). “Per second” is seconds of work for one second of speech heard or sound made.\n');
+  console.log(`The chip: ${cell(c.name)}, ${c.processors} processors on ${c.cores?.length} cores, ${c.memory} GB. It has: ${list(c.has)}. Fire's own programs see: ${list(c.fire_sees)}. Fire picks ${cell(c.library)} and ${c.hearing_threads} threads for a listener.\n`);
+  if (v.notes?.length) console.log(`**Faults**\n\n${v.notes.map((n) => `- ${cell(n)}`).join('\n')}\n`);
+  const how = (row) => cell([row.speaking && `with ${row.speaking}`, row.held && `held to ${row.held}`, row.chosen && `${row.chosen} threads${row.ours ? ', Fire\'s choice' : ', set here'}`, row.told && `the library ${row.told}`, row.power && `${row.power}, ${row.round}${row.taken ? '' : ' (Windows refused)'}`].filter(Boolean).join('; '));
+  head('What', 'Says or hears', 'Beside it', 'How', 'Seconds', 'Worst', 'Per second', 'Processors held', 'Threads at work', 'First', 'Turns', 'Started in');
+  for (const row of v.rows) line(row.box, `${row.what}, ${s(middle(row.made))} s`, row.beside, how(row), `**${s(middle(row.seconds))}**`, s(most(row.seconds)), s(per(row)), s(middle(row.processors)), row.threads == null ? '' : `${row.threads} (some: ${row.some}; had ${row.had}, at rest ${row.rest})`, s(row.first), row.seconds.length, s(row.load));
+  console.log('\nWhat came back (listeners: the words):\n');
+  for (const words of new Set(v.rows.filter((row) => row.kind === 'listener').map((row) => `${row.box}, ${row.what}: ${row.heard}`))) console.log(`- ${cell(words)}`);
+  console.log('\nAfter a phrase was ready, the voice still worked until (seconds), and used (seconds of a processor):\n');
+  for (const e of v.ends) console.log(`- ${e.box}, ${e.what}: ${e.after.map((x) => `${x.until} (${x.processor_seconds})`).join(', ')}`);
+  console.log('\nThe code that ran, by looking at the running threads many times (paths.py); shares of the looks:\n');
+  head('What', 'Kinds of instruction', 'Libraries', 'Seen most');
+  const shares = (o) => cell(Object.entries(o ?? {}).map(([k, x]) => `${k} ${Math.round(x * 100)}%`).join(', '));
+  for (const [what, x] of Object.entries(v.code ?? {})) line(cell(what), shares(x.kinds), shares(x.libraries), shares(x.instructions));
+  console.log('\n### The small models under every conversation\n\nMilliseconds for one piece of work: a second of listening, one look at the end of a turn, one check of a voice, one voice learned from 12 seconds.\n');
+  head('What', 'Beside it', 'Middle', 'Worst', 'Processors held', 'Threads at work', 'Works on after, for', 'Processor used then');
+  for (const x of v.small ?? []) { const of = (key) => x.rows.map((y) => y[key] * 1000); line(cell(x.which), cell(x.beside), `**${s(middle(of('seconds')))}**`, s(most(of('seconds'))), s(middle(x.rows.map((y) => y.processors))), `${x.threads} of ${x.had}`, s(middle(of('until'))), s(middle(of('after')))); }
+  console.log(`\nWhat the libraries say:\n\n${Object.entries(v.says).map(([k, x]) => `- ${cell(k)}: ${cell(JSON.stringify(x))}`).join('\n')}\n`);
+}
+
 if (r.series.length) {
   console.log('### Until the words are there\n\nSeconds, the middle of the counted turns and the worst. “Hearing” is what Fire\'s log says the listener took; “words” is from the last sound of the speech until they are on the screen. Idle: nothing runs beside Fire. Busy: one other program keeps one processor for itself, as Codex does while Fire has it read a long history.\n');
   head('Fire', 'Sentence', 'Beside it', 'Hearing', 'Worst', 'Words', 'Worst', 'Turns', 'Heard', 'Measured on');
