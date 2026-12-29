@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: speed-protocol
+  group: speed-protocol-${{ github.sha }}
   cancel-in-progress: false
 
 defaults:
@@ -29,14 +29,23 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # As it ships, and with the rules: whole turns in Fire, then every part by itself.
           - system: Linux
             runner: ubuntu-24.04
+            rules: '1'
           - system: Windows
             runner: windows-2025
+            rules: '1'
           - system: Linux on ARM
             runner: ubuntu-24.04-arm
+            rules: '1'
           - system: Windows on ARM
             runner: windows-11-arm
+            rules: '1'
+          # Turn by turn with other settings: the machine whose setup was refused a download in the first run.
+          - system: Linux on ARM, settings
+            runner: ubuntu-24.04-arm
+            rules: ''
     steps:
       - name: Files stay as they are
         continue-on-error: true
@@ -68,7 +77,7 @@ jobs:
         env:
           SPEED_MINUTES: '315'
           SPEED_OUT: ${{ runner.temp }}/speed
-          SPEED_CHATTERBOX: ${{ matrix.system == 'Linux on ARM' && '1' || '' }}
+          SPEED_RULES: ${{ matrix.rules }}
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
             export XDG_RUNTIME_DIR="$RUNNER_TEMP/person"; mkdir -m 700 -p "$XDG_RUNTIME_DIR"

@@ -358,10 +358,52 @@ async function talk(minutes) {
   }
 }
 
+/** Fire's own new files (after/), laid over the installed release, or taken away again. Fire is closed. */
+function swap(rules) {
+  const engine = path.join(DATA, 'payload', version(), 'engine'), kept = path.join(OUT, 'shipped'), after = path.join(MINE, 'after');
+  if (!rules && !fs.existsSync(kept)) return; // nothing was laid
+  for (const folder of ['fire_engine', 'tools']) for (const file of fs.readdirSync(path.join(after, folder)).filter((f) => /\.(py|json)$/.test(f))) {
+    const its = path.join(engine, folder, file), old = path.join(kept, folder, file);
+    fs.mkdirSync(path.dirname(old), {recursive: true});
+    if (rules) { if (fs.existsSync(its) && !fs.existsSync(old)) fs.copyFileSync(its, old); fs.copyFileSync(path.join(after, folder, file), its); }
+    else if (fs.existsSync(old)) fs.copyFileSync(old, its);
+    else fs.rmSync(its, {force: true});
+    if (fs.existsSync(its)) fs.utimesSync(its, new Date(), new Date()); // Python keeps what it made of a file by its time
+  }
+}
+
+/** Whole turns in Fire as it ships and with the rules, in blocks: shipped, rules, rules, shipped. Alone, then beside one busy program. */
+async function before_after(minutes) {
+  const stop = Math.min(END, Date.now() + minutes * 60_000), blocks = ['as it is', 'rules', 'rules', 'as it is'], loop = 'const end = Date.now() + 36e5; while (Date.now() < end);';
+  for (const [b, way] of blocks.entries()) {
+    swap(way === 'rules');
+    await open(`Whole turns, ${way}`);
+    await page.evaluate(instruments, Object.fromEntries(Object.entries(SENTENCES).map(([name, file]) => [name, fs.readFileSync(file).toString('base64')])));
+    if (!(await listen())) throw new Error(`Fire didn't start listening: ${(await words()).slice(-300)}`);
+    await sleep(3000);
+    const until = Date.now() + (stop - Date.now()) / (blocks.length - b);
+    for (const [k, [sentence, beside]] of [['long', 'alone'], ['long', 'busy'], ['short', 'alone'], ['short', 'busy']].entries()) {
+      const other = beside === 'busy' ? spawn(process.execPath, ['-e', loop], {stdio: 'ignore', windowsHide: true}) : null;
+      const end = Date.now() + (until - Date.now()) * [0.3, 0.45, 0.45, 1][k];
+      try {
+        for (let i = 0; i <= TURNS / 2 && (i < 3 || Date.now() < end); i++) {
+          const began = Date.now(), t = await turn(sentence, 90);
+          result.turns.push({sentence, way: `${way}, ${beside}`, block: b, round: i, began, ended: Date.now(), ...t});
+          save();
+          say(`${sentence}, ${beside}, ${b}.${i}, ${way}: words ${t.words}, sound ${t.sound} (hearing ${t.hearing}, speaking ${t.speaking}) ${t.note.join('; ')} "${t.text.slice(0, 200)}"`);
+        }
+      } finally { other?.kill('SIGKILL'); }
+    }
+    result.log = [...(result.log ?? []), ...logLines().split(/\r?\n/).filter((l) => /ERROR/.test(l)).slice(-10).map((l) => l.slice(0, 260))];
+    await close();
+  }
+  swap(false);
+}
+
 /** The parts by themselves, Fire closed (parts.py). Its lines go to the log as they come. */
-async function parts(minutes) {
+async function parts(minutes, script = 'parts.py') {
   const {cwd, env} = JSON.parse(fs.readFileSync(KEPT, 'utf8'));
-  const it = spawn(PYTHON(), ['-u', path.join(MINE, 'parts.py'), 'measure', path.join(OUT, 'parts.json'), String(minutes), SENTENCES.long, NOW], {cwd, env: {...env, SPEED_TURNS: String(TURNS)}, stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true});
+  const it = spawn(PYTHON(), ['-u', path.join(MINE, script), 'measure', path.join(OUT, 'parts.json'), String(minutes), SENTENCES.long, script === 'parts.py' ? NOW : 'all'], {cwd, env: {...env, SPEED_TURNS: String(TURNS)}, stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true});
   const code = await new Promise((resolve) => { it.on('error', (e) => resolve(e.message)); it.on('exit', resolve); });
   if (code !== 0) fault(`The parts by themselves ended with ${code}`);
 }
@@ -387,17 +429,35 @@ try {
   const {turns = 125, parts: alone = 150} = JSON.parse(process.env.SPEED_BUDGET ?? '{}');
   const ready = version() || (await part('Install', 25, async () => { codex(); install(); })
     && await part('First launch', 25, () => open('First launch, straight after installing'))
-    && await part('Setup', 35, async () => { await setUp(); await arrived('Light', 'kitten'); }));
+    && await part('Setup', 45, async () => {
+      await setUp();
+      for (let tries = 1; ; tries++) {
+        try { return await arrived('Light', 'kitten'); } catch (error) { // a page elsewhere that refused once
+          if (tries === 5) throw error;
+          say(`${error.message}; asked again`);
+          await sleep(30_000);
+          for (const box of ['unified', 'kitten']) await page.evaluate((id) => fetch(`/api/voice-boxes/${id}/download`, {method: 'POST'}).then((r) => r.status), box);
+          await sleep(3000);
+        }
+      }
+    }));
   if (ready) {
     if (page) {
-      await part('Parakeet', 60, () => theOthers(['parakeet', ...(process.env.SPEED_CHATTERBOX ? ['chatterbox'] : [])]));
+      await part('Parakeet', 60, () => theOthers(process.env.SPEED_RULES ? ['parakeet', 'whisper', 'chatterbox'] : ['parakeet']));
       await part('What Fire runs with', 2, async () => keepEnvironment());
       await close();
     } else ENV.PATH = `${path.join(HOME, '.local/bin')}:${ENV.PATH}`; // a rehearsal, set up before
+    if (process.env.SPEED_RULES) {
+      await part('Whole turns, as it ships and with the rules', 100, () => before_after(90));
+      await close();
+      swap(false);
+      await part('Every part, as it ships and with the rules', 190, () => parts(185, 'compare.py'));
+    } else {
     lay();
     if (turns) await part('Whole turns', turns + 10, () => talk(turns));
     await close();
     if (alone) await part('The parts by themselves', alone + 5, () => parts(alone));
+    }
   }
   result.ended = 'by itself';
 } catch (error) {

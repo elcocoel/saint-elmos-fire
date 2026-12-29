@@ -1,0 +1,98 @@
+"""What each part of the voice loop is given on this machine: how many threads, how they wait, which build, processor or
+graphics. One reading of the machine (this_machine.py) goes in with one entry per part (speech_parts.json); the same few
+rules decide for every part. No part sets a number of its own: tools/release/check_platform_data.py refuses one that does.
+
+``given("unified")`` is the answer for one part. speech_engines.py puts it in the words of each engine.
+Adding an engine or a model: docs/mini-elmo/HARDWARE-STANDARD.md."""
+from __future__ import annotations
+
+import functools
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+from fire_engine import this_machine
+from fire_engine.this_machine import Machine
+
+FILE = Path(__file__).with_name("speech_parts.json")
+PROCESSOR, GRAPHICS = "processor", "graphics"
+#: How a thread waits for its next piece of work: it spins for a while; it spins only while the work lasts; it sleeps.
+SPIN, STOP, SLEEP = "spin", "stop", "sleep"
+
+def _waits_as_told(entry: dict, engine: str) -> bool:
+    """ONNX Runtime can be told how its threads wait, and PyTorch in a worker of its own (an entry with a start). The others
+    keep their own way: parakeet.cpp spins 50 microseconds and then sleeps; CTranslate2 and sherpa-onnx have no word for it."""
+    return engine == "onnxruntime" or engine == "torch" and bool(entry.get("start"))
+
+
+@dataclass(frozen=True)
+class Given:
+    """``threads`` is None on the graphics, ``waits`` where it can't be told; ``rules``: the names of the rules that decided."""
+    part: str
+    engine: str
+    runs_on: str
+    threads: int | None = None
+    waits: str | None = None
+    build: str | None = None
+    rules: tuple[str, ...] = ()
+
+
+@functools.cache
+def _file() -> dict:
+    return json.loads(FILE.read_text(encoding="utf-8"))
+
+
+def parts() -> dict[str, dict]:
+    return _file()["parts"]
+
+
+def rules() -> dict[str, dict]:
+    return _file()["rules"]
+
+
+def limits(part: str) -> tuple[float, float]:
+    """The seconds Fire waits for a worker's start, and for one answer of it."""
+    return parts()[part]["start"], parts()[part]["limit"]
+
+
+def platform_of(machine: Machine) -> str:
+    """Which of Fire's packages runs there (desktop_platform.PLATFORM_KEYS)."""
+    return {"mac": "mac-arm64", "windows": "win-x64"}.get(machine.system) or f"linux-{'arm64' if machine.architecture == 'arm64' else 'x64'}"
+
+
+def _cuda(part: str, platform: str) -> bool:
+    from fire_engine.desktop_gpu import profile
+    return profile(part, platform)[1] != "cpu"
+
+
+def given(part: str, machine: Machine | None = None, cuda=_cuda) -> Given:
+    entry, machine = parts()[part], machine or this_machine.this()
+    platform = platform_of(machine)
+    engine = entry["engine"][platform]
+    if engine == "mlx" or (entry.get("cuda") and cuda(part, platform)):
+        return Given(part, engine, GRAPHICS, rules=("graphics",))
+    cores = machine.cores_to_use(fast_only=True)
+    used = ["a thread for each fast core" if cores else "half the processors where the cores are not told"]
+    threads = cores or max(1, machine.usable_processors // 2)
+    free = max(1, machine.usable_processors - 1)
+    if free < threads:
+        threads = free
+        used.append("one processor stays free")
+    if entry["work"] == "ask" and threads > 1:
+        # Of two cores the other one is for the part that works meanwhile.
+        threads = min(_file()["numbers"]["ask"], max(1, threads - 1))
+        used.append("a small question")
+    if entry.get("most") and entry["most"] < threads:
+        threads = entry["most"]
+        used.append("no more than the model can use")
+    waits = None
+    kept = entry.get("keeps") or {}
+    if platform not in kept.get("on", [platform]):
+        kept = {}
+    threads = kept.get("threads", threads)
+    if threads > 1 and _waits_as_told(entry, engine):
+        waits = kept.get("waits") or (STOP if entry["work"] == "ask" else SLEEP)
+        used.append("no spinning after the work" if waits == STOP else "threads sleep while they wait")
+    if kept:
+        used.append("kept as it was")
+    return Given(part, engine, PROCESSOR, threads, waits, machine.level if entry.get("levels") else None, tuple(used))

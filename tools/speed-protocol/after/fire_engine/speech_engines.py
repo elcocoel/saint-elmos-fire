@@ -1,0 +1,89 @@
+"""The rules' answer (speech_rules.py) in the words of each engine: one small translator for each. Here, and nowhere else,
+an engine's own names for threads and waiting are written. Every one takes what ``speech_rules.given`` gave a part."""
+from __future__ import annotations
+
+import ctypes
+import functools
+import logging
+import os
+import sys
+from pathlib import Path
+
+from fire_engine.speech_rules import SLEEP, SPIN, STOP, Given
+
+logger = logging.getLogger(__name__)
+
+#: ONNX Runtime's own switches (onnxruntime_session_options_config_keys.h), the same in 1.24 and 1.32.
+_ONNX_WAITS = {None: {}, SPIN: {}, STOP: {"session.force_spinning_stop": "1"}, SLEEP: {"session.intra_op.allow_spinning": "0"}}
+
+
+def onnxruntime(given: Given):
+    """Options for one model. Told a number, the library ties no thread to a core; told none, it does on Linux, past the
+    program's own limits."""
+    import onnxruntime as ort
+    options = ort.SessionOptions()
+    options.intra_op_num_threads, options.inter_op_num_threads = given.threads, 1
+    for name, value in _ONNX_WAITS[given.waits].items():
+        options.add_session_config_entry(name, value)
+    return options
+
+
+def onnxruntime_inside(given: Given) -> None:
+    """For a worker whose package makes its sessions itself: every model this program loads from now on gets these options."""
+    import onnxruntime as ort
+    real = ort.InferenceSession
+
+    @functools.wraps(real, updated=())
+    def session(path, _options=None, *args, sess_options=None, **more):
+        return real(path, onnxruntime(given), *args, **more)
+    ort.InferenceSession = session
+
+
+def sherpa_onnx(given: Given) -> dict:
+    """It takes a number. The way its threads wait goes in only as a file whose path its Windows build can't always read."""
+    return {"num_threads": given.threads, "provider": "cpu"}
+
+
+def parakeet_cpp(given: Given, library, context) -> None:
+    """Its number is set through its pool of helpers for several requests at once, which stands from two up; the worker asks
+    one thing at a time, so the second never works. Always told: from two pools up it works on eight threads by itself."""
+    library.parakeet_capi_set_concurrency.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
+    library.parakeet_capi_set_concurrency.restype = ctypes.c_int
+    library.parakeet_capi_set_concurrency(context, 2, given.threads)
+
+
+def ctranslate2(given: Given) -> dict:
+    return {"device": "cpu", "cpu_threads": given.threads}
+
+
+def speech_cpp(given: Given) -> list[str]:
+    return ["--threads", str(given.threads)]
+
+
+def torch(given: Given, worker: bool = False) -> None:
+    """For the thread that calls it, and for every thread that begins to work with PyTorch later. ``worker``: this program does
+    nothing else, so the way its threads wait can be told too: only by its environment, before PyTorch is loaded, and what
+    this program starts would inherit it. The engine itself starts the user's agents and never does that."""
+    if worker and given.waits == SLEEP and "torch" not in sys.modules:
+        os.environ.update(OMP_WAIT_POLICY="PASSIVE", KMP_BLOCKTIME="0")  # GNU's OpenMP on Linux, Intel's on Windows
+    import torch as library
+    if given.threads and library.get_num_threads() != given.threads:
+        library.set_num_threads(given.threads)
+
+
+def numpy(given: Given) -> bool:
+    """numpy's own sums (OpenBLAS on Windows and Linux) in this program. Left alone they take every processor and spin on for a
+    while after each. False where numpy has another library, which has no such number (the Mac's)."""
+    import numpy as library
+    for file in (Path(library.__file__).resolve().parents[1] / "numpy.libs").glob("*openblas*"):
+        try:
+            ctypes.CDLL(str(file)).scipy_openblas_set_num_threads64_(given.threads)
+            return True
+        except (OSError, AttributeError) as error:
+            logger.warning("numpy's threads could not be set: %s", error)
+    return False
+
+
+#: Every engine an entry may name, and who says the rules' answer to it. MLX works on the Mac's graphics and is told nothing.
+ENGINES = {"mlx": None, "onnxruntime": onnxruntime, "sherpa-onnx": sherpa_onnx, "parakeet.cpp": parakeet_cpp, "ctranslate2": ctranslate2,
+           "speech.cpp": speech_cpp, "torch": torch, "numpy": numpy}

@@ -114,12 +114,11 @@ if (folder / "parts.json").exists():
     print("\n### The parts by themselves: middle / worst")
     for name in dict.fromkeys(r["part"] for r in parts["rows"]):
         rows = [r for r in parts["rows"] if r["part"] == name]
-        keys = [k for k in rows[0] if k not in ("part", "way", "turns", "answers", "different answers", "every")]
-        keys += [k for r in rows for k in r if isinstance(r[k], list) and k not in keys and k != "answers"]
+        keys = [k for r in rows for k in r if isinstance(r[k], list) and k not in keys and k != "answers"]
         keys = list(dict.fromkeys(keys))
         print(f"\n**{name}**\n\n| | n | " + " | ".join(keys) + " | answers |\n|" + "---|" * (len(keys) + 3))
         for r in rows:
-            print(f"| {r['way']} | {r['turns']} | " + " | ".join(f"{r[k][0]:.3f} / {r[k][1]:.3f}" if k in r else "–" for k in keys) + f" | {r['different answers']} |")
+            print(f"| {', '.join(filter(None, (r['way'], r.get('beside'), r.get('given'))))} | {r['turns']} | " + " | ".join(f"{r[k][0]:.3f} / {r[k][1]:.3f}" if k in r else "–" for k in keys) + f" | {r['different answers']} |")
     faults += parts["notes"]
 print()
 for made in [e for e in events if e["what"].endswith(" made")]:
