@@ -40,11 +40,11 @@ real = session.run
 
 
 def run(*given):
-    began = time.perf_counter()
+    began, worked = time.perf_counter(), time.process_time()
     try:
         return real(*given)
     finally:
-        inner.append(time.perf_counter() - began)
+        inner.append((time.perf_counter() - began, time.process_time() - worked))
 
 
 class Timed:
@@ -61,5 +61,7 @@ for turn in range(41):
         after = threads()
     time.sleep(0.01)
 took = sorted(r[0] for r in rows[1:])
-print(json.dumps({"held": held, "first": round(rows[0][0], 4), "middle": round(took[20], 4), "worst": round(took[-1], 4), "its model": round(sorted(inner[1:])[20], 4),
-                  "threads": after - before, "processors": round(sum(r[1] for r in rows[1:]) / sum(took), 2)}))
+print(json.dumps({"held": held, "first": round(rows[0][0], 4), "middle": round(took[20], 4), "worst": round(took[-1], 4), "its model": round(sorted(i[0] for i in inner[1:])[20], 4),
+                  "its processors": round(sum(i[1] for i in inner[1:]) / sum(i[0] for i in inner[1:]), 2),
+                  "around it, processors": round(sum(r[1] - i[1] for r, i in zip(rows[1:], inner[1:])) / sum(r[0] - i[0] for r, i in zip(rows[1:], inner[1:])), 2),
+                  "threads": after - before, "threads before": before, "processors": round(sum(r[1] for r in rows[1:]) / sum(took), 2)}))

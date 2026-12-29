@@ -14,6 +14,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 import {chromium} from '../speed-check/node_modules/playwright-core/index.mjs';
 import {PORT, REPLY, startModel} from '../speed-check/model.mjs';
 import {instruments} from '../speed-check/page.mjs';
+import {direct} from './direct.mjs';
 
 const WIN = process.platform === 'win32', MAC = process.platform === 'darwin';
 const MINE = path.dirname(fileURLToPath(import.meta.url));
@@ -106,6 +107,10 @@ async function theMachine() {
   const at = WIN ? [] : run('bash', ['-c', "lscpu -p=CPU,CORE | grep -v '^#'"]).out.split('\n').map((l) => l.split(',').map(Number));
   const firsts = WIN ? os.cpus().map((_, i) => i).filter((i) => i % (os.cpus().length / Number(cores)) === 0) : at.filter(([, core], i) => at.findIndex((o) => o[1] === core) === i).map(([cpu]) => cpu);
   result.firsts = firsts;
+  if (!WIN) for (const n of [1, 2]) { // a cpuset a program can't leave (fire_times.py, hold)
+    const r = run('sudo', ['-n', 'bash', '-c', `echo +cpuset > /sys/fs/cgroup/cgroup.subtree_control; mkdir -p /sys/fs/cgroup/fire-${n} && echo ${firsts.slice(0, n).join(',')} > /sys/fs/cgroup/fire-${n}/cpuset.cpus && cat /sys/fs/cgroup/fire-${n}/cpuset.cpus.effective`]);
+    say(`${n} of its processors: ${r.out} ${r.err}`);
+  }
   result.machine = `${chip || 'unnamed processor'}, ${os.cpus().length} processors (${cores} cores), ${Math.round(os.totalmem() / 2 ** 30)} GB memory`;
   save();
   say(`${result.system}: ${result.machine}; one processor of each core: ${firsts}\n${result.kinds}`);
@@ -337,6 +342,12 @@ async function turn(sentence, patience) {
   return row;
 }
 
+/** The share of all processors that worked since `before`: on a machine others use too, how quiet it was. */
+const worked = () => os.cpus().reduce(([w, all], {times: t}) => [w + t.user + t.nice + t.sys + t.irq, all + t.user + t.nice + t.sys + t.irq + t.idle], [0, 0]);
+const share = (before, now = worked()) => Math.round((now[0] - before[0]) / Math.max(1, now[1] - before[1]) * 100) / 100;
+/** On a person's own Mac: a turn waits, up to an hour, until the others leave the machine. */
+const quiet = () => (OURS && !process.env.SPEED_NOWAIT ? until(async () => { const a = worked(); await sleep(3000); return share(a) < 0.5; }, {within: 3600, every: 0}) : true);
+
 async function series(voice, sentence, load, patience, budget) {
   const speech = await page.evaluate((name) => { const c = window.__speed.clips[name]; return c.last - c.first; }, sentence);
   const row = {voice, sentence, load, speech: Math.round(speech * 10) / 10, began: Date.now(), turns: []};
@@ -345,10 +356,13 @@ async function series(voice, sentence, load, patience, budget) {
   let misses = 0;
   for (let i = 0; i <= (TURNS); i++) {
     if (Date.now() > stop) { fault(`${voice}, ${sentence} sentence: the time was over after ${i} turns.`); break; }
+    const calm = !!(await quiet()), before = worked();
     const t = await turn(sentence, patience);
+    t.machine = share(before);
+    t.calm = calm;
     row.turns.push(t);
     save();
-    say(`${voice}, ${sentence}, ${row.load}, ${i || 'first'}: words ${t.words}, model asked ${t.asked}, model ${t.model}, sound ${t.sound} (hearing ${t.hearing}, speaking ${t.speaking}) ${t.note.join('; ')} "${t.text}"`);
+    say(`${voice}, ${sentence}, ${row.load}, ${i || 'first'}: words ${t.words}, model asked ${t.asked}, model ${t.model}, sound ${t.sound} (hearing ${t.hearing}, speaking ${t.speaking}) ${t.note.join('; ')} "${t.text}" machine ${t.machine}${calm ? '' : ', never quiet'}`);
     misses = t.sound === null ? misses + 1 : 0;
     if (misses === 3) { fault(`${voice}, ${sentence} sentence: three turns in a row without an answer, so it stopped there.`); break; }
   }
@@ -358,6 +372,7 @@ async function series(voice, sentence, load, patience, budget) {
 async function talk(voice, patience, budget, loads) {
   await page.evaluate(instruments, Object.fromEntries(Object.entries(SENTENCES).map(([name, file]) => [name, fs.readFileSync(file).toString('base64')])));
   const state = await page.evaluate(() => window.__speed.ready);
+  if (process.env.SPEED_DIRECT) await page.evaluate(direct, Object.fromEntries(Object.entries(SENTENCES).map(([name, file]) => [name, fs.readFileSync(file).toString('base64')])));
   if (state !== 'running') fault(`The page's own sound clock is ${state}.`);
   result.drawing ??= await page.evaluate(() => {
     const gl = document.createElement('canvas').getContext('webgl');
@@ -369,7 +384,7 @@ async function talk(voice, patience, budget, loads) {
   result.launches.at(-1).listening = seconds(began);
   save();
   await sleep(3000);
-  for (const load of loads) {
+  for (const load of loads.filter((one) => !process.env.SPEED_LOADS || process.env.SPEED_LOADS.split(',').includes(one))) {
     if (load === 'busy') { busy = spawn(process.execPath, ['-e', 'for (;;);'], {stdio: 'ignore', windowsHide: true}); await sleep(1000); }
     try {
       for (const sentence of ONLY ?? Object.keys(SENTENCES)) { if (!(await listens())) await listen(); await series(voice, sentence, load, patience, budget); }
@@ -377,6 +392,7 @@ async function talk(voice, patience, budget, loads) {
   }
 }
 
+const OURS = MAC && !process.env.GITHUB_ACTIONS; // a Mac someone works on: turns wait for it to be quiet
 const ONLY = process.env.SPEED_SENTENCES?.split(',');
 const TIMES = path.join(OUT, 'times');
 const PYTHON = () => MAC ? path.join(DATA, 'rt/.venv/bin/python') : path.join(DATA, 'rt/environments', version(), WIN ? '.venv/Scripts/python.exe' : '.venv/bin/python');
@@ -396,7 +412,7 @@ async function once(label, hold, loads, budget) {
   const from = logLines().length;
   await open(label);
   try { await talk(label, 420, budget, loads); } finally {
-    (result.log ??= {})[label] = logLines(from).split(/\r?\n/).filter((l) => /STT #|Turn ended|live pass|WARN|ERROR/.test(l)).map((l) => l.slice(0, 200));
+    (result.log ??= {})[label] = logLines(from).split(/\r?\n/).filter((l) => /STT #|Turn ended|live pass|WARN|ERROR|^\w*(Error|Exception)\b/.test(l)).map((l) => l.slice(0, 200));
     save();
   }
 }
@@ -424,8 +440,8 @@ try {
     && await part('Setup', 35, async () => { if (result.launches.at(-1).to === 'setup') await setUp(); await arrived('Light', 'kitten'); });
   if (ready) {
     await close();
-    const small = MAC ? [['slower cores', 'slow']] : [...new Set([2, 1])].filter((n) => result.firsts.length >= n).map((n) => [`${n} of its processors`, result.firsts.slice(0, n)]);
-    const wanted = [['as it is', null], ...small].filter(([name]) => !process.env.SPEED_ONLY || name === process.env.SPEED_ONLY);
+    const small = MAC && !OURS ? [] : MAC ? [['slower cores', 'slow']] : [...new Set([2, 1])].filter((n) => result.firsts.length >= n).map((n) => [`${n} of its processors`, result.firsts.slice(0, n)]);
+    const wanted = [['as it is', null], ...small].filter(([name]) => !process.env.SPEED_ONLY || process.env.SPEED_ONLY.split(',').includes(name));
     await part('By itself, Fire closed', 25, async () => {
       for (const venv of VENVS) fs.rmSync(path.join(packagesOf(venv), 'fire_times.json'), {force: true}); // an earlier walk's: no clocks and no hold here
       for (const [name, hold] of wanted) for (const load of ['alone', 'busy']) {
@@ -438,7 +454,7 @@ try {
       }
     });
     for (const [name, hold] of wanted) {
-      await part(name, 170, () => once(name, hold, !hold || MAC ? ['alone', 'busy'] : ['alone'], 55));
+      await part(name, OURS ? 900 : 170, () => once(name, hold, !hold || MAC ? ['alone', 'busy'] : ['alone'], OURS ? 600 : 55));
       await close();
     }
   }

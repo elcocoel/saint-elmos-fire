@@ -22,8 +22,12 @@ def hold(where):
         import ctypes
         return ctypes.CDLL(None, use_errno=True).setpriority(4, 0, 0x1000) == 0  # PRIO_DARWIN_PROCESS, PRIO_DARWIN_BG: taskpolicy -b
     if hasattr(os, "sched_setaffinity"):
-        os.sched_setaffinity(0, where)
-        return os.sched_getaffinity(0) == set(where)
+        # A cpuset of the system's, which walk.mjs made: a program's own wish can be undone by a library that gives its threads
+        # a processor each, and the end of turn model's library does (the first push: 3 processors used where 1 was meant).
+        import subprocess
+        group = f"/sys/fs/cgroup/fire-{len(where)}/cgroup.procs"
+        done = subprocess.run(["/usr/bin/sudo", "-n", "/usr/bin/tee", group], input=str(os.getpid()), capture_output=True, text=True)
+        return os.sched_getaffinity(0) == set(where) or done.stderr or sorted(os.sched_getaffinity(0))
     import ctypes
     k = ctypes.WinDLL("kernel32")
     k.GetCurrentProcess.restype = ctypes.c_void_p

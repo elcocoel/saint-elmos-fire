@@ -40,7 +40,7 @@ flat = [(s, i, t) for s in series for i, t in enumerate(s["turns"])]
 for n, (s, i, t) in enumerate(flat):
     said, last = t["began"] / 1000, t["ended"] / 1000
     until = flat[n + 1][2]["began"] / 1000 if n + 1 < len(flat) else last + 600
-    row = {"run": s["voice"], "load": s["load"], "sentence": s["sentence"], "turn": i}
+    row = {"run": s["voice"], "load": s["load"], "sentence": s["sentence"], "turn": i, "machine": t.get("machine"), "calm": t.get("calm")}
     ends = [e for e in of("the turn ends", said, until) if e["from"] > last - 0.5]
     if ends:
         end = ends[0]
@@ -76,6 +76,13 @@ for key in dict.fromkeys((t["run"], t["load"], t["sentence"]) for t in turns):
         shape = "{:.0f}" if c.startswith("asks") else "{:.3f}" if c.startswith("ask ") else "{:.2f}"
         cells.append(f"{shape.format(statistics.median(got))}, {shape.format(max(got))}" if got else "–")
     print(f"| {' | '.join(key)} | {len(mine)} | " + " | ".join(cells) + " |")
+for name, one in result["alone"].items():
+    if name[0].isdigit() and one["processors"] > int(name[0]) + 0.15:
+        faults.append(f"{name}: the hold did not hold, {one['processors']} processors used")
+for key in dict.fromkeys(t["run"] for t in turns if t["run"][0].isdigit()):
+    used = [t["ask, processors"] for t in turns if t["run"] == key and "ask, processors" in t]
+    if used and statistics.median(used) > int(key[0]) + 0.15:
+        faults.append(f"{key}: the hold did not hold in Fire, {statistics.median(used)} processors used")
 for fault in result["notes"] + faults:
     print("\nFAULT", fault)
 print("\nEvery turn:")

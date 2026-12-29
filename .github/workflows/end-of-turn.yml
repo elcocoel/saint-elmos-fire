@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: end-of-turn
+  group: end-of-turn-2
   cancel-in-progress: false
 
 defaults:
@@ -30,13 +30,9 @@ jobs:
       matrix:
         # Which chip a machine has is chance: the same one is asked for more than once.
         include:
-          - {system: Windows 1, runner: windows-2025}
-          - {system: Windows 2, runner: windows-2025}
-          - {system: Windows 3, runner: windows-2025}
           - {system: Linux 1, runner: ubuntu-24.04}
           - {system: Linux 2, runner: ubuntu-24.04}
           - {system: Linux 3, runner: ubuntu-24.04}
-          - {system: Windows on ARM, runner: windows-11-arm}
           - {system: Linux on ARM, runner: ubuntu-24.04-arm}
           - {system: Mac 15, runner: macos-15}
           - {system: Mac 26, runner: macos-26}
@@ -76,6 +72,8 @@ jobs:
         env:
           SPEED_MINUTES: '325'
           SPEED_OUT: ${{ runner.temp }}/measured
+          SPEED_DIRECT: ${{ runner.os == 'macOS' && '1' || '' }}
+          SPEED_LOADS: ${{ runner.os == 'Linux' && 'alone' || '' }}
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
             export XDG_RUNTIME_DIR="$RUNNER_TEMP/person"; mkdir -m 700 -p "$XDG_RUNTIME_DIR"
