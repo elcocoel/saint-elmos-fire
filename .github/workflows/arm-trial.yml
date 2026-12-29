@@ -1,8 +1,8 @@
-# One trial on GitHub's free ARM64 Windows machine (tools/arm-trial): the same listener, the same model and the same sentences,
-# as the x64 file Windows translates and as an ARM64 file built here. It starts only when the branch `arm-trial` is pushed,
+# Where Fire's seconds of hearing go (tools/arm-trial/waits): the public Fire on GitHub's free machines, with clocks beside it;
+# on Windows on ARM once more with a listener built here for ARM64. It starts only when the branch `arm-trial` is pushed,
 # reads with its token and publishes nothing. It is a measurement: it ends green, and a fault is a line in its numbers.
 name: ARM trial
-run-name: The listener on Windows on ARM, translated and native
+run-name: Where Fire's seconds of hearing go
 
 on:
   push:
@@ -20,11 +20,21 @@ defaults:
     shell: bash
 
 jobs:
-  trial:
-    name: Windows on ARM
-    runs-on: windows-11-arm
-    timeout-minutes: 170
+  waits:
+    name: ${{ matrix.system }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 175
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: Windows on ARM
+            runner: windows-11-arm
+          - system: Windows
+            runner: windows-2025
+          - system: Linux
+            runner: ubuntu-24.04
     steps:
       - name: Files stay as they are
         continue-on-error: true
@@ -39,36 +49,65 @@ jobs:
             tools/arm-trial
             tools/speed-check
             engine/fire_engine/boxes/samples
-      - name: Two Pythons, the sources, the model
+      - name: What presses Fire's buttons (no browser, no scripts)
+        continue-on-error: true
+        timeout-minutes: 5
+        run: npm ci --prefix tools/speed-check --ignore-scripts --no-audit --no-fund
+      - name: A made-up screen
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb openbox dbus-x11 >/dev/null
+      - name: An ARM64 Python, the sources, the model
+        if: matrix.system == 'Windows on ARM'
         continue-on-error: true
         timeout-minutes: 25
         run: tools/arm-trial/get.sh "$(cygpath -u "$RUNNER_TEMP")/trial"
-      - name: Build it with ggml's own recipe
-        continue-on-error: true
-        timeout-minutes: 30
-        shell: cmd
-        run: call tools\arm-trial\build.cmd "%RUNNER_TEMP%\trial\src" "%RUNNER_TEMP%\trial\preset" armv8.7-a
-      - name: And without i8mm, for older chips
+      - name: The listener for ARM64
+        if: matrix.system == 'Windows on ARM'
         continue-on-error: true
         timeout-minutes: 30
         shell: cmd
         run: call tools\arm-trial\build.cmd "%RUNNER_TEMP%\trial\src" "%RUNNER_TEMP%\trial\dotprod" armv8.2-a+dotprod+fp16
-      - name: Hear the two sentences
+      - name: Install, open and speak to Fire
         continue-on-error: true
-        timeout-minutes: 85
+        timeout-minutes: 125
         env:
-          TRIAL_MINUTES: '75'
+          SPEED_MINUTES: '115'
+          SPEED_OUT: ${{ runner.temp }}/waits
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            export XDG_RUNTIME_DIR="$RUNNER_TEMP/person"; mkdir -m 700 -p "$XDG_RUNTIME_DIR"
+            xvfb-run -a -s "-screen 0 1366x768x24" dbus-run-session -- bash -c 'openbox & exec node tools/arm-trial/waits/walk.mjs'
+          else
+            if [ "$RUNNER_ARCH" = ARM64 ]; then
+              trial="$(cygpath -w "$RUNNER_TEMP")\\trial"
+              export ARM_PYTHON="$trial\\arm64\\python\\python.exe" ARM_MODEL="$trial\\model.gguf"
+              export ARM_LIBRARY="$(cygpath -w "$(ls "$RUNNER_TEMP"/trial/dotprod/*parakeet.dll | head -1)")"
+              echo "$ARM_LIBRARY"
+            fi
+            node tools/arm-trial/waits/walk.mjs
+          fi
+      - name: The numbers
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          NAME: ${{ matrix.system }}
           PYTHONUTF8: '1'
         run: |
-          at="$(cygpath -w "$RUNNER_TEMP")\\trial"
-          "$RUNNER_TEMP/trial/arm64/python/python.exe" tools/arm-trial/trial.py "$at" "$at\\x64\\python\\python.exe" "$at\\arm64\\python\\python.exe" | tee "$RUNNER_TEMP/numbers.txt"
-          sed -n '/^| Library/,$p' "$RUNNER_TEMP/numbers.txt" >> "$GITHUB_STEP_SUMMARY"
+          python=python3; [ "$RUNNER_OS" = Windows ] && python=python
+          $python tools/arm-trial/waits/read.py "$RUNNER_TEMP/waits" "$NAME" | tee "$RUNNER_TEMP/numbers.txt"
+          sed '/^Every hearing/,$d' "$RUNNER_TEMP/numbers.txt" >> "$GITHUB_STEP_SUMMARY"
+          cd "$RUNNER_TEMP" && tar -czf waits.tgz waits/results.json waits/waits.json waits/times && ls -l waits.tgz
       - name: The numbers, as a file
         if: always()
         continue-on-error: true
         timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: arm-trial
-          path: ${{ runner.temp }}/trial/results.json
+          name: waits-${{ matrix.system }}
+          path: ${{ runner.temp }}/waits.tgz
           if-no-files-found: ignore
