@@ -629,7 +629,7 @@ def small_models(wav):
         note(f"Voice ID's libraries: {encoder_error() or 'not here in 20 minutes'}")
     first = cores()[0][0]
     for which in SMALL:
-        for beside, programs, held in [(b, n, None) for b, n in loads()] + [("nothing, held to one processor", 0, [first])]:
+        for beside, programs, held in [(b, n, None) for b, n in loads()] + [("nothing, held to one processor", 0, [first]), ("nothing, held to two cores, one processor each", 0, [c[0] for c in cores()[:2]])]:
             with busy(programs):
                 with held_to(held), tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as words:
                     it = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "small", which, str(wav)], cwd=ENGINE, stdout=subprocess.PIPE, stderr=words, text=True)
@@ -717,7 +717,7 @@ def environment(file):
             env = proc.environ()
             if env.get("FIRE_RUNTIME") and env.get("FIRE_MODELS") and "fire_engine" in proc.cmdline():
                 kept = {k: v for k, v in env.items() if not any(w in k.upper() for w in ("SECRET", "TOKEN", "ACTIVATION", "PASSWORD"))}
-                Path(file).write_text(json.dumps({"cwd": proc.cwd(), "env": kept}), encoding="utf-8")
+                Path(file).write_text(json.dumps({"cwd": str(ENGINE), "env": kept}), encoding="utf-8")
                 print("kept")
                 return 0
     print("Fire's engine was not found")

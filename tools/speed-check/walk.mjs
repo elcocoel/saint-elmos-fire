@@ -115,9 +115,15 @@ function install() {
   say('Fire is installed');
 }
 
+/** Windows' virus scanner: whether it reads files as they are opened, and the seconds of a processor it has used. */
+function scanner() {
+  if (!WIN) return null;
+  try { return JSON.parse(powershell("$p = Get-CimInstance Win32_Process -Filter \"Name='MsMpEng.exe'\"; @{reads = [bool](Get-MpComputerStatus -ErrorAction SilentlyContinue).RealTimeProtectionEnabled; cpu = [double](($p.KernelModeTime + $p.UserModeTime) / 1e7); here = [bool]$p} | ConvertTo-Json -Compress").out.trim()); } catch { return null; }
+}
+
 /** Start Fire as its icon does and wait until its window can be used. The times are from the start of the program. */
 async function open(label) {
-  const began = Date.now();
+  const scanned = scanner(), from = logLines().length, began = Date.now();
   let output = '', ended = null;
   // The last two only let this walk press buttons and keep the machine's own sound out of it.
   child = spawn(PROGRAM, ['--remote-debugging-port=0', '--mute-audio'], {env: ENV, cwd: HOME, stdio: ['ignore', 'pipe', 'pipe'], detached: !WIN});
@@ -143,9 +149,15 @@ async function open(label) {
   const ready = await until(() => page.evaluate(() => (document.querySelector('[data-app="codex"]')?.checkVisibility() && 'setup')
     || ([...document.querySelectorAll('textarea.se-composer-textarea')].some((e) => e.checkVisibility()) && 'chat')).catch(() => null), {within: 120, every: 50});
   const row = {label, seconds: ready ? seconds(began) : null, to: ready, version: version(), steps: splash};
+  // Where the seconds went: what Fire's log says and when, and how much Windows' own virus scanner worked meanwhile.
+  const now = scanner();
+  row.scanner = now && scanned && {...now, worked: Math.round((now.cpu - scanned.cpu) * 10) / 10};
+  row.log = logLines(from).split(/\r?\n/).slice(0, 60).map((l) => l.slice(0, 170));
   result.launches.push(row);
   save();
   say(`${label}: ${row.seconds} s to ${ready}, version ${row.version}`);
+  if (WIN) say(`the virus scanner meanwhile: ${JSON.stringify(row.scanner)}`);
+  say(`started ${new Date(began).toISOString().slice(11, 23)}; Fire's log until the window was ready:\n${row.log.join('\n')}`);
   if (!ready) throw new Error(`Fire's window came and never got ready: ${(await words()).slice(0, 300)}`);
   if (row.version !== WANTED) fault(`${label} ran version ${row.version}, not ${WANTED}.`);
   return began;
@@ -471,7 +483,7 @@ try {
   if (ready) {
     await close();
     if (RUN.clips) await part('The clips', 140, clips);
-    else await part('Second launch, then Light', 75, async () => { await open('Second launch'); if (VOICES.includes('light')) await talk('Light', 120, 20); library('Light'); });
+    else await part('Second launch, then Light', 75, async () => { await open('Second launch'); await close(); await open('Third launch, straight after it'); if (VOICES.includes('light')) await talk('Light', 120, 20); library('Light'); });
     await close();
     if (RUN.repair && !RUN.clips) await part('Light with the repair', 60, async () => { lay(); await open('A launch with the repair'); await talk('Light, repaired', 120, 20); library('Light, repaired'); });
     await close();
