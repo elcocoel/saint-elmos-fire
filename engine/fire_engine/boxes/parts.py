@@ -81,8 +81,8 @@ def top_up(recipe: rc.Recipe, layout: Layout, *, abort: Abort | None = None, ope
         part.replace(dest)
         placed.append(str(dest))
         home = f.get("as") or f
-        ref = rc.repo_dir(layout, home["repo"]) / "refs" / "main"
-        if not ref.exists():
+        ref = rc.repo_dir(layout, home["repo"]) / "refs" / "main" if home.get("repo") else None
+        if ref and not ref.exists():
             ref.parent.mkdir(parents=True, exist_ok=True)
             ref.write_text(home["rev"])
     report("ready", total, total)

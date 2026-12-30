@@ -40,6 +40,7 @@ import tempfile
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from functools import lru_cache, partial
 from pathlib import Path
 
@@ -428,6 +429,7 @@ class ChatterboxTTS:
                 python_path = Layout.for_engine().python("chatterbox")
         self.python_path = python_path
         self.worker_path = worker_path or WORKER
+        self._on_card = False  # whether the worker that runs speaks on the graphics (boxes/graphics.py)
         start, answer = speech_rules.limits(self.box)
         self.startup_timeout_s = startup_timeout_s or start
         self.response_timeout_s = response_timeout_s or answer
@@ -447,26 +449,48 @@ class ChatterboxTTS:
             raise RuntimeError("Chatterbox worker is not running")
         return readline(process, timeout_s, "Chatterbox worker")
 
-    def _ensure_started(self) -> None:
-        """Under ``_lock``."""
+    def _ensure_started(self, card: bool = True) -> None:
+        """Under ``_lock``. ``card`` False: on the processor."""
         from fire_engine.boxes import one_copy
 
         if self._process is not None and self._process.poll() is None:
             return
         self._close_locked()
         with one_copy.loading(self.box, self):
+            self._on_card = card and speech_rules.given(self.box).runs_on == speech_rules.GRAPHICS
             self._start_worker()
 
+    def _do(self, work: Callable):
+        """Under ``_lock``: ``work`` with the worker started. What the graphics card fails at, the processor does again: nothing
+        of it was heard, a phrase is given on whole."""
+        from fire_engine.boxes import graphics
+
+        try:
+            self._ensure_started()
+            return work()
+        except Exception as exc:
+            if not self._on_card or mlx_runtimes():  # a Mac's model has no other place
+                raise
+            self._close_locked()
+            self._ensure_started(card=False)
+            done = work()
+            graphics.off(self.box, exc)
+            return done
+
     def _start_worker(self) -> None:
+        from fire_engine.boxes import graphics
+
         if not self.available:
             raise RuntimeError("Chatterbox is not installed")
         started = time.monotonic()
         self.status = "loading"
         warm_ref = ref_path(default_voice()) if default_voice() else None
         env = {**os.environ, "HF_HUB_OFFLINE": os.environ.get("HF_HUB_OFFLINE", "1"),
-               "FIRE_CHATTERBOX_WARM_REF": str(warm_ref or "")}
+               "FIRE_CHATTERBOX_WARM_REF": str(warm_ref or ""),
+               **({} if self._on_card else {"CUDA_VISIBLE_DEVICES": "-1"})}
+        worker = graphics.worker(self.box) if self._on_card else None
         self._process = subprocess.Popen(
-            [str(self.python_path), str(self.worker_path)],
+            [str(self.python_path), str(worker or self.worker_path)],
             cwd=str(SERVER), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env,
             **group_options(), bufsize=1,  # own group, so transport.reap_sync ends the whole tree
         )
@@ -485,7 +509,7 @@ class ChatterboxTTS:
 
     def start(self) -> None:
         with self._lock:
-            self._ensure_started()
+            self._do(lambda: None)
 
     def warm_in_background(self, on_status=None) -> None:
         """Start the worker on a thread, once, so the first phrase does not wait for the load.
@@ -520,28 +544,35 @@ class ChatterboxTTS:
         with tempfile.NamedTemporaryFile(suffix=".npy", delete=False) as handle:
             out = Path(handle.name)
         try:
+            request = {"text": text, "ref": str(ref), "lang": lang, "max_seconds": decoder_seconds(text, "chatterbox"),
+                       "out": str(out), **({"seed": seed} if seed is not None else {})}
             with self._lock:
-                self._ensure_started()
-                process = self._process
-                if process is None or process.stdin is None:
-                    raise RuntimeError("Chatterbox worker has no request pipe")
-                request_id = uuid.uuid4().hex
-                process.stdin.write(json.dumps({"id": request_id, "text": text, "ref": str(ref), "lang": lang,
-                                                "max_seconds": decoder_seconds(text, "chatterbox"),
-                                                "out": str(out), **({"seed": seed} if seed is not None else {})},
-                                               separators=(",", ":")) + "\n")
-                process.stdin.flush()
-                response = json.loads(self._readline(self.response_timeout_s))
-            if response.get("id") != request_id:
-                raise RuntimeError("Chatterbox worker response id did not match request")
-            if response.get("error"):
-                raise RuntimeError(str(response["error"]))
+                response = self._do(partial(self._ask, request))
             samples = np.load(out).astype(np.float32, copy=False)
             #: Which model and weight files rendered it (the worker says; a gate's receipt names them per clip).
             self.last_render = {k: response[k] for k in ("model", "weights", "lang_code") if k in response}
             return samples, int(response.get("sample_rate") or SAMPLE_RATE)
         finally:
             out.unlink(missing_ok=True)
+
+    def _ask(self, request: dict) -> dict:
+        """Under ``_lock``: one phrase's answer. Raises on failure."""
+        process = self._process
+        if process is None or process.stdin is None:
+            raise RuntimeError("Chatterbox worker has no request pipe")
+        request_id = uuid.uuid4().hex
+        process.stdin.write(json.dumps({"id": request_id, **request}, separators=(",", ":")) + "\n")
+        process.stdin.flush()
+        try:
+            response = json.loads(self._readline(self.response_timeout_s))
+            if response.get("id") != request_id:
+                raise RuntimeError("Chatterbox worker response id did not match request")
+        except Exception:
+            self._close_locked()  # its late answer would be read as the next phrase's, and so on: silent until Fire closes
+            raise
+        if response.get("error"):
+            raise RuntimeError(str(response["error"]))
+        return response
 
     def render_bytes(self, text: str, voice_id: str, lang: str = "en") -> bytes | None:
         """One phrase as Ogg Opus (Fire's one encoder, ``speaker.encode_speech``), or None on failure."""

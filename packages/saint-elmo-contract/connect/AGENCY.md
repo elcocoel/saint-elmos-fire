@@ -120,7 +120,7 @@ Calls run one after another, in the order they arrive, so you can send several t
 
 ## Themes and layouts
 
-When they describe a theme, `THEMES.md` says how to make it. When they want things somewhere else in the window ("put the panel on the right"), `LAYOUTS.md` says how.
+When they describe a theme, `THEMES.md` says how to make it. When they want things somewhere else in the window ("put the panel on the right"), `LAYOUTS.md` says how. When they want Fire on their phone away from home ("I want a tunnel"), `TUNNEL.md` says how.
 
 ## The rules
 

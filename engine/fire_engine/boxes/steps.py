@@ -16,6 +16,7 @@ Stdlib only.
 
 from __future__ import annotations
 
+from fire_engine import work_kind
 from fire_engine.worker_process import group_options, kill_tree
 
 import json
@@ -29,7 +30,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from fire_engine import desktop_platform, desktop_vcrt
+from fire_engine import desktop_platform, desktop_vcrt, platform_data
 from fire_engine.boxes import recipes as rc
 from fire_engine.boxes.download import Abort, Aborted
 from fire_engine.boxes.layout import PYTHON_VERSION, Layout
@@ -74,6 +75,16 @@ def find_uv(env: dict | None = None) -> Path | None:
     return Path(found) if found else None
 
 
+def own_chip(name: str) -> dict:
+    """The ``chip`` and the ``python`` of an environment for another kind of processor than Fire's build is for (own_chip.py);
+    empty for every other one."""
+    try:
+        cell = platform_data.cell(("runtimes", name))
+    except (KeyError, platform_data.PlatformGap, desktop_platform.UnsupportedPlatform):
+        return {}
+    return cell if "chip" in cell else {}
+
+
 def uv_env(layout: Layout) -> dict:
     env = {k: v for k, v in os.environ.items() if not k.startswith(("UV_", "VIRTUAL_ENV", "PIP_", "PYTHON"))}
     env.update({
@@ -88,12 +99,12 @@ def uv_env(layout: Layout) -> dict:
 
 def run_command(cmd: list[str], ctx: Ctx, *, cwd: Path | None = None, env: dict | None = None,
                 timeout_s: float | None = None) -> None:
-    """Run ``cmd`` to its end; a cancel kills its whole process group at once. Its output goes to the log."""
+    """Run ``cmd`` to its end, as work that gives way to others; a cancel kills its whole process group at once. Its output goes to the log."""
     if ctx.run is not None:
         return ctx.run(cmd, cwd=cwd, env=env)
     ctx.log("$ " + " ".join(str(c) for c in cmd))
-    proc = subprocess.Popen([str(c) for c in cmd], cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            stdin=subprocess.DEVNULL, text=True, **group_options(session=True))
+    proc = work_kind.start([str(c) for c in cmd], asked=True, cwd=cwd, env=env, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, **group_options(session=True))
 
     def kill() -> None:
         try:
@@ -139,13 +150,17 @@ def run_uv(cmd: list[str], ctx: Ctx, **options) -> None:
 
 
 def venv_state(layout: Layout, name: str) -> str:
-    """``missing``, ``ours`` (made by the runner from today's lock), ``stale`` (ours, an older lock) or ``theirs``."""
+    """``missing``, ``ours`` (made by the runner from today's lock), ``stale`` (ours, an older lock) or ``theirs``. One of ours
+    for another kind of processor counts as missing: it is made anew, because a sync would only fill it with packages it
+    can't load."""
     if not layout.python(name).exists():
         return "missing"
     try:
         marker = json.loads((layout.venvs[name] / VENV_MARKER).read_text())
     except (OSError, ValueError):
-        return "theirs"
+        return "missing" if own_chip(name) else "theirs"  # nobody makes that one by hand: a half made one
+    if marker.get("chip") != own_chip(name).get("chip"):
+        return "missing"
     return "ours" if marker.get("lock") == rc.lock_digest(name) else "stale"
 
 
@@ -184,25 +199,31 @@ def ensure_venv(ctx: Ctx, name: str) -> str:
             if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
                 raise NotOurs("Fire left the linked Python environment as it is.")
     folder = folder.resolve()  # through the runtime's link, where one is
-    env = uv_env(layout)
+    env, other = uv_env(layout), own_chip(name)
+    mark = {"python": PYTHON_VERSION}
+    if other:
+        # Its Python stands apart: the shell and every other environment ask uv for one by its version alone.
+        env.update(UV_PYTHON_INSTALL_DIR=str(layout.uv_home / f"python-{other['chip']}"), UV_PYTHON_INSTALL_REGISTRY="0")
+        mark["chip"] = other["chip"]
     if desktop_platform.desktop_payload():
         env.update(index_env(name))
     if state == "missing":
-        run_uv([ctx.uv, "venv", "--clear", "--python", PYTHON_VERSION, folder], ctx, env=env, timeout_s=900)
+        run_uv([ctx.uv, "venv", "--clear", "--python", other.get("python", PYTHON_VERSION), folder], ctx, env=env, timeout_s=900)
         # Ours from here, not synced yet: a sync or runtime check that fails, or that Fire's own end cut off, leaves it
         # stale (synced again at the next try), not "theirs" (kept as it is, and never finished).
-        (folder / VENV_MARKER).write_text(json.dumps({"lock": "", "python": PYTHON_VERSION}) + "\n")
+        (folder / VENV_MARKER).write_text(json.dumps({"lock": "", **mark}) + "\n")
     run_uv([ctx.uv, "pip", "sync", "--require-hashes", "--python", layout.python(name), rc.lock_path(name)],
            ctx, env=env, timeout_s=3600)
     cpp_runtime(ctx, name, fresh=True)
-    (folder / VENV_MARKER).write_text(json.dumps({"lock": rc.lock_digest(name), "python": PYTHON_VERSION}) + "\n")
+    (folder / VENV_MARKER).write_text(json.dumps({"lock": rc.lock_digest(name), **mark}) + "\n")
     return "built" if state == "missing" else "synced"
 
 
 def cpp_runtime(ctx: Ctx, name: str, *, fresh: bool = False) -> str:
     """The payload's Microsoft C++ runtime registered in one of our venvs (``desktop_vcrt.ensure``): only in the
-    packaged Windows app; a Windows source run, Mac and Linux get nothing."""
-    if not desktop_vcrt.packaged():
+    packaged Windows app; a Windows source run, Mac and Linux get nothing. Nor does one for another kind of processor:
+    these files are x64, and its packages bring what they need."""
+    if not desktop_vcrt.packaged() or own_chip(name):
         return ""
     layout = ctx.layout
     try:

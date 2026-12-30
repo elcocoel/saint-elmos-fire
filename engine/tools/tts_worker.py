@@ -37,7 +37,7 @@ import sys
 import time
 from typing import Any, Callable, TextIO
 
-import worker_platform  # noqa: F401  before kittenml: loads fire_engine, which switches ONNX Runtime's telemetry off
+from worker_platform import during  # before kittenml: loads fire_engine, which switches ONNX Runtime's telemetry off
 
 FAMILY = os.environ.get("FIRE_TTS_FAMILY", "")
 MODEL = os.environ.get("FIRE_TTS_MODEL", "")
@@ -252,7 +252,7 @@ def serve(*, family: str | None = None, model: str | None = None, loader: Callab
             request = json.loads(line)
             request_id = str(request.get("id") or "")
             began = time.monotonic()
-            with contextlib.redirect_stdout(sys.stderr):
+            with contextlib.redirect_stdout(sys.stderr), during("answer"):
                 samples, sample_rate = voice.render(request)
             np.save(str(request["out"]), samples)
             _emit({"id": request_id, "samples": int(samples.shape[0]), "sample_rate": sample_rate,

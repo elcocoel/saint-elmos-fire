@@ -120,16 +120,26 @@ class PhoneSettings:
         if relay_url is None and env.get("FIRE_STATE"):
             setting = Path(env["FIRE_STATE"]) / "phone" / "relay-url"
             try:
-                relay_url = setting.read_text().strip() or None
+                relay_url = setting.read_text(encoding="utf-8").strip() or None
+                if relay_url:
+                    _check_relay(relay_url)
             except FileNotFoundError:
                 pass
-        if relay_url:
-            parts = urlsplit(relay_url)
-            if (parts.scheme != "wss" or not parts.hostname or parts.username is not None
-                    or parts.password is not None or parts.path != "/v1" or parts.query or parts.fragment):
-                raise ValueError("FIRE_PHONE_RELAY must be a wss://host/v1 URL")
+            except (OSError, ValueError):  # a saved address that can't be used is no address: Fire starts all the same
+                relay_url = None
+                logger.warning("phone: the address saved in %s can't be used (one line, wss://<name>/v1, plain text): "
+                               "phones work only on this Wi-Fi", setting)
+        elif relay_url:
+            _check_relay(relay_url)
         return cls(enabled=switch not in ("0", "off", "false", "no"), at_boot=switch in ("1", "on", "true", "yes"),
                    hosts=hosts, port=port, relay_url=relay_url)
+
+
+def _check_relay(url: str) -> None:
+    parts = urlsplit(url)
+    if (parts.scheme != "wss" or not parts.hostname or parts.username is not None
+            or parts.password is not None or parts.path != "/v1" or parts.query or parts.fragment):
+        raise ValueError("FIRE_PHONE_RELAY must be a wss://host/v1 URL")
 
 
 def check_host(host: str) -> str:

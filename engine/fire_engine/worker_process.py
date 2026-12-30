@@ -73,20 +73,9 @@ async def stop_group(proc, exited):
         await exited(lambda: proc.poll() is None, 5)
 
 
-def lower_priority(cmd, background):
-    """A background command at lower priority: POSIX runs it under nice 10; Windows sets the priority class in
-    group_options(background=True) instead."""
-    if background and os.name != "nt":
-        return ["/usr/bin/nice", "-n", "10", *cmd]
-    return cmd
-
-
-def group_options(*, session=False, background=False):
+def group_options(*, session=False):
     if os.name == "nt":
-        flags = subprocess.CREATE_NO_WINDOW
-        if background:
-            flags |= subprocess.BELOW_NORMAL_PRIORITY_CLASS
-        return {"creationflags": flags}
+        return {"creationflags": subprocess.CREATE_NO_WINDOW}
     return {"start_new_session": True} if session else {"process_group": 0}
 
 

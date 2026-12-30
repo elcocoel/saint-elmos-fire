@@ -90,7 +90,7 @@ def test_the_packaged_path_is_the_one_the_worker_loads(monkeypatch):
     monkeypatch.setattr(dp, "os", SimpleNamespace(name="nt"))
     assert dp.native_library("parakeet").name == "libparakeet.dll"
     source = (Path(dp.__file__).resolve().parents[1] / "tools" / "desktop_speech.py").read_text()
-    assert 'ctypes.CDLL(str(native_library("parakeet")))' in source and "libparakeet.so" not in source
+    assert 'ctypes.CDLL(str(native_library("parakeet", level=' in source and "libparakeet.so" not in source
 
 
 @pytest.mark.parametrize("message, plain", [

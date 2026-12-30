@@ -23,6 +23,8 @@ import tempfile
 import wave
 from typing import Any, Callable, TextIO
 
+from worker_platform import during
+
 
 #: MLX's buffer cache, capped (GB). Uncapped it keeps freed buffers for reuse and the footprint grows far past what the
 #: model needs (the recogniser matrix: Chatterbox to 8 GB, VoxCPM2 to 11 GB); capped at 0.5 GB nothing got slower.
@@ -90,7 +92,7 @@ def serve(
             kwargs = dict(generate_kwargs or {})
             if request.get("language"):
                 kwargs["language"] = request["language"]
-            with contextlib.redirect_stdout(sys.stderr):
+            with contextlib.redirect_stdout(sys.stderr), during("listen"):
                 result = model.generate(str(request["audio_path"]), **kwargs)
             # ``text_of``: what the entry keeps of the result (Whisper's no-speech guard); else the model's text.
             text = text_of(result) if text_of is not None else str(result.text or "")

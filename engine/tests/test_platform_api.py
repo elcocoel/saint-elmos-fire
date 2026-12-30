@@ -647,15 +647,6 @@ def test_the_macs_settings_come_from_its_own_tools(monkeypatch):
     assert dp.machine_settings() == {"chip": "Apple M5 Max", "memoryGb": 64, "languages": ["en-US", "pt-PT"]}
 
 
-def test_lower_priority():
-    from fire_engine import worker_process
-    import os as real_os
-    if real_os.name == "nt":
-        pytest.skip("POSIX nice")
-    assert worker_process.lower_priority(["a"], True) == ["/usr/bin/nice", "-n", "10", "a"]
-    assert worker_process.lower_priority(["a"], False) == ["a"]
-
-
 @pytest.mark.parametrize("command, words", [("code", ["code"]), ('open -a "Visual Studio Code"', ["open", "-a", "Visual Studio Code"])])
 def test_command_arguments_splits_like_a_posix_shell(monkeypatch, command, words):
     monkeypatch.setattr(dp.os, "name", "posix")

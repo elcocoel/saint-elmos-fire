@@ -2,7 +2,8 @@
 rows, like Superwhisper's Type column; picking an Ears row sets the ears, a Voice row the voice, and together they are the
 box the engine serves (``fire_engine.chat_speech.BOXES``).
 
-    GET /api/voice-boxes?pipeline=<the box chosen now>
+    GET  /api/voice-boxes?pipeline=<the box chosen now>
+    POST /api/voice-boxes/graphics {"on": ...}   the graphics card's switch (boxes/graphics.py)
 
 Each row: its name, tags (Ears or Voice, offline, recommended), its size, one plain line, whether it is installed, and
 whether this Mac can run it. A box that isn't installed shows Superwhisper's "Download · <size>", downloaded through the
@@ -28,6 +29,9 @@ import asyncio
 import importlib.util
 from dataclasses import dataclass
 from typing import Callable
+
+from fastapi import Request
+from fastapi.responses import JSONResponse
 
 from fire_engine.desktop_platform import mlx_runtimes
 from fire_engine.chat_speech import BOXES as PIPELINES, EARS_OF
@@ -333,8 +337,27 @@ def rows(pipeline: str | None, *, memory_gb: float | None = None) -> dict:
 def mount(app) -> None:
     @app.get("/api/voice-boxes")
     async def voice_boxes(pipeline: str | None = None):
+        from fire_engine.boxes import graphics
+
         await asked()
-        return rows(pipeline)
+        #: The switch for the graphics card (boxes/graphics.py); None where the computer has none.
+        switch = graphics.is_on() if await asyncio.to_thread(graphics.card) else None
+        return {**rows(pipeline), "graphics": switch}
+
+    @app.post("/api/voice-boxes/graphics")
+    async def turn_graphics(request: Request):
+        from fire_engine.boxes import graphics
+
+        try:
+            on = (await request.json())["on"]
+        except (ValueError, KeyError, TypeError):
+            on = None
+        if type(on) is not bool:
+            return JSONResponse({"ok": False, "error": 'Send {"on": true} or {"on": false}.'}, status_code=400)
+        graphics.turn(on)
+        asyncio.get_running_loop().run_in_executor(None, graphics.restart)  # it waits for a sentence being heard or spoken
+        routes.voice_chosen()
+        return {"ok": True}
 
     @app.get("/api/voice-boxes/ready")
     async def voice_ready(pipeline: str | None = None):

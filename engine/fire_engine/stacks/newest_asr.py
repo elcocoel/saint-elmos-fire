@@ -95,7 +95,11 @@ class Ears(NemotronSiblingTranscriber):
     stayed deaf until the worker ended. So a worker that didn't answer in time, answered another question or broke is
     ended, and the next question starts a new one. An error it answered the right question with leaves it running.
 
-    The first question after every start loads the model on Windows and Linux: it gets the start's own time limit."""
+    The first question after every start loads the model on Windows and Linux: it gets the start's own time limit. The one on
+    the graphics card heard something before it said ready: its first question takes no longer than the next.
+
+    Where the machine has a listener of its own kind (boxes/own_chip.py), or one on the graphics card (boxes/graphics.py),
+    that one starts. What it fails at, the other one hears at once, the same sentence, and every one after it."""
 
     #: Its voice box, whose check gives way when these ears load (``boxes/one_copy.py``).
     box: str | None = None
@@ -103,16 +107,33 @@ class Ears(NemotronSiblingTranscriber):
     def __init__(self, **options) -> None:
         super().__init__(**options)
         self._answered = None  # the worker that has answered a question since it started
-        self._asked = threading.local()  # .worker, .line: this thread's question, the worker it went to and its answer
+        self._other = self.python_path, self.worker_path  # what hears on every machine
+        #: Whose listener was started: boxes/own_chip.py's, boxes/graphics.py's, or None, the other one.
+        self._own = None
+        #: This thread's question: .worker, .line the worker it went to and its answer; .own whose listener it went to; .closed
+        #: Fire closed that one meanwhile.
+        self._asked = threading.local()
 
     def _ensure_started(self) -> None:
         """Under ``_lock``."""
-        from fire_engine.boxes import one_copy
+        from fire_engine.boxes import graphics, one_copy, own_chip
 
+        self._asked.own = self._own
         if self._process is not None and self._process.poll() is None:
             return
         with one_copy.loading(self.box, self):
-            super()._ensure_started()
+            self._own, (self.python_path, self.worker_path) = None, self._other
+            if python := own_chip.python(self.box):
+                self._own, self.python_path = own_chip, python
+            elif worker := graphics.worker(self.box):
+                self._own, self.worker_path = graphics, worker
+            self._asked.own = self._own
+            try:
+                super()._ensure_started()
+            except Exception as exc:
+                if self._own and not self._asked.closed:  # before the lock goes: a question that waits for this start gets the other one
+                    self._own.off(self.box, exc)
+                raise
 
     def rest(self) -> None:
         """Close between two questions."""
@@ -122,12 +143,13 @@ class Ears(NemotronSiblingTranscriber):
     def _readline(self, timeout_s: float) -> str:
         worker = self._asked.worker = self._process
         self._asked.line = ""
-        if worker is not self._answered:
+        if worker is not self._answered and self.worker_path == self._other[1]:
             timeout_s = max(timeout_s, self.startup_timeout_s)
         try:
             line = super()._readline(timeout_s)
             answer = json.loads(line)
         except Exception:
+            self._asked.closed = self._process is not worker
             self.close()  # the question's lock is still held: no other question can read what comes late
             raise
         if answer.get("event") != "ready":
@@ -136,15 +158,23 @@ class Ears(NemotronSiblingTranscriber):
         return line
 
     def transcribe(self, audio, sample_rate: int = 16_000, *, language: str | None = None) -> str:
-        self._asked.worker, self._asked.line = None, ""
+        self._asked.worker, self._asked.line, self._asked.own, self._asked.closed = None, "", None, False
         try:
             return super().transcribe(audio, sample_rate, language=language)
         except Exception as exc:
+            own = None if self._asked.closed else self._asked.own
             error = json.loads(self._asked.line or "{}").get("error")
-            if not (error and str(exc) == str(error)):  # not the worker's own word on this question
+            if own or not (error and str(exc) == str(error)):  # not the worker's own word on this question
                 with self._lock:
-                    if self._process is self._asked.worker:
+                    if self._process is self._asked.worker or own and self._own is own:
                         self.close()
+            if not own:
+                raise
+            own.off(self.box, exc)
+        try:
+            return self.transcribe(audio, sample_rate, language=language)
+        except Exception:
+            own.on(self.box)
             raise
 
 

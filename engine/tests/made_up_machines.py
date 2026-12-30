@@ -48,8 +48,9 @@ KINDS = {
     "apple": mac("Apple M2", ("Performance", 4), ("Efficiency", 4)),
     "apple, m5": mac("Apple M5 Max", ("Super", 6), ("Performance", 12)),
     "apple, intel": mac("Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz", (None, 6), machine="x86_64"),
-    "qualcomm, translated": windows("Snapdragon(R) X Elite - X1E80100 - Qualcomm(R) Oryon(TM) CPU", [(0, p) for p in singles(12)], translated=True),
-    "qualcomm, two kinds": windows("Snapdragon (TM) 8cx Gen 3 @ 3.0 GHz", [(0, p) for p in singles(4)] + [(1, p) for p in singles(4, 4)], translated=True),
+    "qualcomm, translated": windows("Snapdragon(R) X Elite - X1E80100 - Qualcomm(R) Oryon(TM) CPU", [(0, p) for p in singles(12)], has=("sse4_2", "avx", "avx2", "neon", "dotprod"), translated=True),
+    "qualcomm, no dotprod": windows("Snapdragon (TM) 835 @ 2.21GHz", [(0, p) for p in singles(4)] + [(1, p) for p in singles(4, 4)], has=("sse4_2", "neon"), translated=True),
+    "qualcomm, two kinds": windows("Snapdragon (TM) 8cx Gen 3 @ 3.0 GHz", [(0, p) for p in singles(4)] + [(1, p) for p in singles(4, 4)], has=("sse4_2", "avx", "avx2", "neon", "dotprod"), translated=True),
     "arm, linux": linux(None, singles(4), flags=ARM, **{f"system__cpu__cpu{n}__cpu_capacity": "1024" for n in range(4)}),
     "arm, mixed": linux(None, singles(8), flags=ARM, **{f"system__cpu__cpu{n}__cpu_capacity": "290" if n < 4 else "1024" for n in range(8)}),
     "container, some processors": linux("Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz", pairs(16), affinity=(4, 5, 6, 7)),
@@ -76,7 +77,7 @@ def lay(monkeypatch, folder, name) -> this_machine.Machine:
     monkeypatch.setattr(this_machine, "ROOT", folder)
     monkeypatch.setattr(this_machine, "_sysctl", lambda _name: "")
     monkeypatch.setattr(this_machine, "_allowed", lambda: it.get("affinity"))
-    monkeypatch.setattr(this_machine.platform, "machine", lambda: it.get("machine") or ("aarch64" if it.get("flags") == ARM else "x86_64"))
+    monkeypatch.setattr(this_machine, "_architecture", lambda: it.get("machine") and {"x86_64": "x64"}.get(it["machine"], it["machine"]) or ("arm64" if it.get("flags") == ARM else "x64"))
     if system == "linux":
         write = lambda path, text: ((folder / path).parent.mkdir(parents=True, exist_ok=True), (folder / path).write_text(text + "\n", encoding="utf-8"))  # noqa: E731
         head = f"vendor_id\t: {'AuthenticAMD' if 'AMD' in it['chip'] else 'GenuineIntel'}\nmodel name\t: {it['chip']}\nflags" if it["chip"] else "CPU implementer\t: 0x41\nFeatures"

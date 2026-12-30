@@ -267,6 +267,8 @@ class Check:
                     continue
                 has[platform][venv] = True
                 self.path(f"{where}.lock", cell.get("lock"), platform=platform)
+                if ("chip" in cell) != ("python" in cell):
+                    self.fault(f"{where}: \"chip\" and \"python\" go together (the kind of processor, and uv's name of its Python)")
                 label = cell.get("label")
                 if label is not None and (not isinstance(label, str) or not label.strip() or "\n" in label
                                           or label == venv or "/" in label or "\\" in label):
@@ -327,6 +329,11 @@ class Check:
                     used[platform].add(venv)
                     if "convert-parakeet" in recipe.get("steps", ()):
                         used[platform].add("convert")
+                    if (own := cell.get("ownChip")) is not None:
+                        chip = (self.data["runtimes"].get(own, {}).get(platform) or {}).get("chip")
+                        if not has.get(platform, {}).get(own) or not chip or recipe["kind"] != "ears":
+                            self.fault(f"{where}.ownChip: {own!r} is no listener's environment for another kind of chip on {platform}")
+                        used[platform].add(own)
                 needs = cell.get("pins", [])
                 if not desktop and needs:
                     self.fault(f"{where}: native pins on {platform}, which has none")

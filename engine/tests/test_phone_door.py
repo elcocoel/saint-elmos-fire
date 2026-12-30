@@ -454,6 +454,30 @@ def test_a_phone_door_off_by_setting_has_no_routes(tmp_path, stacks):
     assert engine.phone is None
 
 
+@pytest.mark.parametrize("saved", [
+    b"https://tunnelname.example/v1", b"wss://tunnelname.example/v1/", b"wss://tunnelname.example", b"'wss://tunnelname.example/v1'",
+    b"wss://[tunnelname.example/v1", b"\xef\xbb\xbfwss://tunnelname.example/v1", "wss://tunnelname.example/v1".encode("utf-16"), None])
+def test_a_saved_address_that_cannot_be_used_is_no_address(tmp_path, caplog, saved):
+    """Fire starts all the same, for the home Wi-Fi; one warning names the file and never what is in it."""
+    setting = tmp_path / "phone" / "relay-url"
+    setting.parent.mkdir()
+    if saved is None:
+        setting.mkdir()  # there, and unreadable as a file on every system
+    else:
+        setting.write_bytes(saved)
+    assert PhoneSettings.from_env({"FIRE_STATE": str(tmp_path)}) == PhoneSettings()
+    [said] = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert str(setting) in said and "tunnelname" not in said
+
+
+@pytest.mark.parametrize("saved", ["wss://fire.example/v1\n", "wss://fire.example:8443/v1"])
+def test_a_good_saved_address_is_used(tmp_path, caplog, saved):
+    (tmp_path / "phone").mkdir()
+    (tmp_path / "phone" / "relay-url").write_text(saved)
+    assert PhoneSettings.from_env({"FIRE_STATE": str(tmp_path)}).relay_url == saved.strip()
+    assert not caplog.records
+
+
 def test_qr_matrix_sizes():
     assert len(qr.encode("hi")) == 21
     url = "firephone://pair?v=1&h=192.168.100.200&p=8851&fp=" + "A" * 43 + "&t=" + "B" * 43 + "&n=" + "Mac" * 10

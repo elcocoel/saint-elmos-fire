@@ -93,6 +93,8 @@ def boxes_missing(uv, python, before, env):
     out = []
     for marker in sorted(before.glob(".venv-*/" + steps.VENV_MARKER)):
         name = marker.parent.name.removeprefix(".venv-")
+        if steps.own_chip(name):
+            continue  # the voice works without it
         try:
             lock = recipes.lock_path(name)
         except (KeyError, OSError):

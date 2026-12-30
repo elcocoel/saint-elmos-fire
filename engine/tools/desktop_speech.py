@@ -1,5 +1,6 @@
 """Portable CPU speech backends. These workers consume only installed, pinned files."""
 import atexit
+import contextlib
 import ctypes
 import os
 from pathlib import Path
@@ -14,13 +15,16 @@ if str(ENGINE) not in sys.path:
 
 import fire_engine  # noqa: E402,F401  switches ONNX Runtime's telemetry off, before a backend loads it
 from fire_engine import speech_engines  # noqa: E402
-from fire_engine.speech_rules import given  # noqa: E402  what each part is given on this machine
+from fire_engine.speech_rules import GRAPHICS, given  # noqa: E402  what each part is given on this machine
 
 
 def snapshot(box):
     from fire_engine.boxes import recipes
     from fire_engine.boxes.layout import Layout
-    first = next(f for f in recipes.load(box).files if f.get("repo") and not f.get("dest"))
+    from fire_engine.speech_rules import platform_of
+    from fire_engine.this_machine import this
+    # Fire's own platform: this Python may be of another kind than Fire's build (boxes/own_chip.py).
+    first = next(f for f in recipes.load(box, platform_of(this())).files if f.get("repo") and not f.get("dest"))
     return recipes.repo_dir(Layout.for_engine(), first["repo"]) / "snapshots" / first["rev"]
 
 
@@ -67,7 +71,10 @@ class Unified:
 
     def __init__(self, model, settings):
         from fire_engine.desktop_platform import native_library  # the very file the engine's load check asked about
-        self.lib = ctypes.CDLL(str(native_library("parakeet")))
+        on_chip = settings.runs_on == GRAPHICS
+        self.lib = ctypes.CDLL(str(native_library("parakeet", level=settings.build if on_chip else None)))
+        if on_chip:
+            print(f"Nemotron Unified hears on {speech_engines.parakeet_cpp_chip(self.lib)}", file=sys.stderr, flush=True)
         ptr, string = ctypes.c_void_p, ctypes.c_char_p
         self.lib.parakeet_capi_load.argtypes = [string]
         self.lib.parakeet_capi_load.restype = ptr
@@ -145,18 +152,20 @@ LISTENERS = {"parakeet.cpp": lambda folder, settings: Unified(next(folder.glob("
 
 
 class Recognizer:
-    def __init__(self, box, folder=None):
-        settings = given(box)
+    def __init__(self, box, folder=None, graphics=False):
+        settings = given(box, card=lambda _part: graphics)  # which of the two this program is was decided as it started
         self.model = LISTENERS[settings.engine](Path(folder) if folder else snapshot(box), settings)
 
     def generate(self, audio, language=None):
         return SimpleNamespace(text=self.model.transcribe(audio, language))
 
 
-def asr(box, folder=None):
-    """``folder``: a model's files that are no voice box of Fire's yet, to take its times before it becomes one."""
+def asr(box, folder=None, graphics=False):
+    """``folder``: a model's files that are no voice box of Fire's yet, to take its times before it becomes one.
+    ``graphics``: on the graphics card. It hears quiet noise at two lengths before it says ready: the driver builds its programs
+    then, not at the first sentence."""
     from mlx_asr_worker import serve
-    return serve(box, loader=Recognizer, load_kwargs={"folder": folder} if folder else None)
+    return serve(box, loader=Recognizer, load_kwargs={"folder": folder, "graphics": graphics}, warmup_seconds=(1, 4) if graphics else ())
 
 
 class Kokoro:
@@ -177,11 +186,37 @@ class Kokoro:
         yield SimpleNamespace(audio=audio)
 
 
+class NoCheck:
+    """In place of the check chatterbox-tts 0.1.7 makes of each sound piece (``AlignmentStreamAnalyzer``). It ended a phrase at the
+    first pause ("Hello, I'm your voice assistant." came out as "Hello"), and forbade the voice to end after a short one, so
+    that it said more than the text. Its makers took the whole check out when they brought V3, the model Fire uses, and have
+    not released that: https://github.com/resemble-ai/chatterbox/pull/516. The Mac's version has none either."""
+    def __init__(self, *_, eos_idx, **__):
+        self.eos_idx = eos_idx
+
+    def step(self, logits, next_token=None):
+        return logits
+
+
+@contextlib.contextmanager
+def at_most(t3, pieces):
+    """Around one phrase: ``t3`` makes at most this many sound pieces. The package's ``generate`` has 1000 (40 seconds) written
+    in and no way to say less: a short phrase that ran on took a slow processor past the time Fire waits for it."""
+    made = t3.inference
+    t3.inference = lambda *args, **options: made(*args, **{**options, "max_new_tokens": pieces})
+    try:
+        yield
+    finally:
+        t3.inference = made
+
+
 class Chatterbox:
     def __init__(self):
         speech_engines.torch(given("chatterbox"), worker=True)
         import torch
         from chatterbox import mtl_tts as mtl
+        from chatterbox.models.t3 import t3 as t3_module
+        t3_module.AlignmentStreamAnalyzer = NoCheck
         folder = snapshot("chatterbox")
         device = "cuda" if torch.cuda.is_available() else "cpu"
 
@@ -208,7 +243,10 @@ class Chatterbox:
                                                   network(mtl.VoiceEncoder, "ve.pt"), tokenizer, device, conds=conditions)
 
     def render(self, text, ref, lang="en", max_seconds=None):
-        wav = self.model.generate(text, language_id=lang, audio_prompt_path=ref, repetition_penalty=1.2).detach().cpu().numpy().reshape(-1)
+        from chatterbox_worker import limit_for
+        with at_most(self.model.t3, limit_for(text, max_seconds)):
+            wav = self.model.generate(text, language_id=lang, audio_prompt_path=ref, repetition_penalty=1.2)
+        wav = wav.detach().cpu().numpy().reshape(-1)
         return wav[:int(max_seconds * self.model.sr)] if max_seconds else wav, self.model.sr
 
 

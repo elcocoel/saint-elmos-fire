@@ -111,6 +111,7 @@ AHP 1.1.0, the Agent Host Protocol (`ahp-1.1.0/`), plus the `saint-elmo/1.0` ext
 | `AGENCY.md` | Operating Fire's window when your user asks |
 | `THEMES.md` | Making your user a theme ("a Coca-Cola theme", "make it metallic") |
 | `LAYOUTS.md` | Changing where things are in the window ("put the panel on the right") |
+| `TUNNEL.md` | Helping your user build their own tunnel, so Fire on their phone works away from home ("I want a tunnel") |
 | `contract.json`, `schema/` | The contract, machine-readable, and its JSON Schemas |
 | `ahp-1.1.0/` | AHP 1.1.0's schemas and test cases (MIT) |
 | `examples/` | The skeletons, Orca's mapping, whole conversations |

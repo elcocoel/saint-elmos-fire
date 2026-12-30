@@ -65,7 +65,7 @@ from fire_engine.stacks import (
 )
 from fire_engine.voice_helpers import _json_text
 from fire_engine.voice_held import HeldWords
-from fire_engine import models_on_machine, orca_live
+from fire_engine import models_on_machine, orca_live, work_kind
 from fire_engine import terminal_agents
 from fire_engine.voice_id_controller import LOCAL_PRINCIPAL, VoiceIdController, encoder_offered, voice_id_state_root
 from fire_engine.handoff import HandoffChatMissing, HandoffRefused
@@ -1615,7 +1615,8 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
                     asyncio.create_task(_speak_unheard(pipeline, conversation_id, queued[1]), name="fire-speak-on-select")
         logger.info("voice socket open (chat=%s, pipeline=%s)", conversation_id, stack.id)
         try:
-            await _pump(websocket, pipeline)
+            with work_kind.during("ask"):  # the voice is on: end of turn is asked in this program
+                await _pump(websocket, pipeline)
         finally:
             if not dictation_only:
                 heard.voice_closed()
@@ -1649,7 +1650,8 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
         await pipeline.start()
         logger.info("voice ID setup socket open (pipeline=%s)", pipeline._speech_pipeline.id)
         try:
-            await _pump(websocket, pipeline)
+            with work_kind.during("ask"):  # the voice is on: end of turn is asked in this program
+                await _pump(websocket, pipeline)
         finally:
             voice.enrolment.discard(pipeline)
             await pipeline.shutdown()

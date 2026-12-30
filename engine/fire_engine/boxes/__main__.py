@@ -60,8 +60,10 @@ def main(argv: list[str]) -> int:
         return 0
     command, ids = argv[0], argv[1:]
     if command == "check":
+        from fire_engine import work_kind
         from fire_engine.boxes import checks
 
+        work_kind.can_wait_here()
         return checks.main(ids[0])
     if command == "fetch-uv":
         return _fetch_uv(Path(ids[0]).expanduser())

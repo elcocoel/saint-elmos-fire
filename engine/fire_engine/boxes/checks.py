@@ -21,6 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
+from fire_engine.boxes import own_chip
 from fire_engine.boxes import recipes as rc
 from fire_engine.boxes.layout import Layout
 
@@ -86,7 +87,8 @@ def check_transcribe(layout: Layout, recipe: rc.Recipe) -> dict:
         worker = Path(__file__).resolve().parent / "asr_check_worker.py"
         os.environ["FIRE_CHECK_MODEL"] = recipe.check["model"]
         os.environ["FIRE_CHECK_LOAD"] = json.dumps(recipe.check.get("load") or {})
-    transcriber = NemotronSiblingTranscriber(python_path=layout.python(recipe.venv), worker_path=worker,
+    python = own_chip.python(recipe.id, layout, trying=True) or layout.python(recipe.venv)
+    transcriber = NemotronSiblingTranscriber(python_path=python, worker_path=worker,
                                              startup_timeout_s=300, response_timeout_s=120)
     try:
         text = transcriber.transcribe(clip(recipe.check.get("clip", "check.wav")), 16_000,

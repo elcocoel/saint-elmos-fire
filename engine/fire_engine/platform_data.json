@@ -1,5 +1,5 @@
 {
- "about": "Per-platform data, one entry for every platform or the reason there is none (AGENTS.md, Mac, Windows and Linux move together). tools/release/check_platform_data.py rejects a missing entry, an unknown or empty reason, a path that points nowhere and a platform left out. Fire is the same on every system: the only reason for a difference is that the maker or the hardware makes it impossible. reasons: each has its words (text) and its kind. impossible: with its sources (the maker's own pages) and the day they were last checked; tools/release/check_platform_data.py --weekly lists them, oldest first, to open and check once a week. internal: a user sees no difference between the systems, and why says how. open: work nobody has done yet (not tried, not built), allowed only for the entries OPEN_WORK in that check names, a list that only gets shorter. platforms: desktop = the Windows and Linux builds (the desktop overlay recipes, locks under locks/desktop/<platform>/, a recipe digest that holds its lock). boxes: each voice box's recipe file (its environment is the recipe's own venv; pins: native programs the box runs, from apps/desktop/scripts/native-pins.json; blocked: why it can't start here). runtimes: each environment's lock (cuda: the lock for a machine with an NVIDIA driver new enough, from desktop_gpu.PROFILES) and the words the receipt uses. layers: the libraries that come later (uvArgs: what uv pip install is given besides the lock; on Windows and Linux Voice ID's torch is the CPU build, from PyTorch's own index). installers: how setup installs an app: scripts = how a vendor's own script is run on each platform (its suffix, the ACP table's family for its address, the command, {script} and {execution-policy} filled by setup); apps = each offered app's cell per platform: kind script (url, or \"acp\": the ACP table's own address) or desktop (the release asset to pick, how to open it), offered: false with a reason where setup doesn't offer it, mb = the space its installer takes, measured or added up from the maker's files for that chip: setup shows it beside Get on every system (UNMEASURED in the check names what is still missing). needs: what an app needs on the machine that isn't always there; a name stands for a system part in installers.needs, that the app doesn't start without and its maker leaves to the person (libraries: the files that tell it is here, from: its own maker's installer, run as Windows' administrator, so Windows asks too, maker: who signed it); earlier.needs: the same for the program the app was before. A table is what the maker's own installer adds first, only after a question in a terminal, so Fire brings it (needed.py) and says so before the press: its name for that line, the program that tells it is here and its oldest version, where its maker publishes it and the file per chip, the folder that installer keeps it in, mb. source (an app's extra table): a machine Fire ships no build for but runs from source, filed under desktop_platform.machine_key (an Intel Mac keeps Orca's x64 release asset). orcaHost: whether Fire keeps Orca's headless server on the user's profile and hands it to Orca's app when Fire opens the app (keeps: headless), or why not. gpuReading: the GPU readers machine_readings.GpuReader tries on a platform, first that this machine has (mactop; pdh = Windows' own counters, any vendor; nvml = NVIDIA's library; drm = the Linux kernel's per-program figures and AMD's sysfs), and none: the reason it gives when none of them reads here. capture: what the page asks the browser's audio processing for when it opens the mic (/api/intake-config): the Mac's window captures through Apple's voice processing, the Windows and Linux windows through Chromium's, whose auto gain lifts the room's voices in the user's pauses, so there it is off. terminalPaste: how a message goes into an agent's terminal on the system Orca runs on (terminal_agents.send), in Orca's own numbers: how long after the paste Enter waits (settleMs, plus a millisecond for every bytesPerMs, plus keyReaderMsPerCharacter for an agent that reads a paste as keys), and whether its line breaks go as returns. updates: how Settings › Updates finds each app it lists (connected_updates._discover), per platform: found = app (the desktop app or the copy it carries, through Applications or the platform layer), command (a command on the search path) or hermes (Hermes's own Node folder); or the reason it isn't there. engine/tests/test_connected_updates.py finds each one in a made-up install for every system.",
+ "about": "Per-platform data, one entry for every platform or the reason there is none (AGENTS.md, Mac, Windows and Linux move together). tools/release/check_platform_data.py rejects a missing entry, an unknown or empty reason, a path that points nowhere and a platform left out. Fire is the same on every system: the only reason for a difference is that the maker or the hardware makes it impossible. reasons: each has its words (text) and its kind. impossible: with its sources (the maker's own pages) and the day they were last checked; tools/release/check_platform_data.py --weekly lists them, oldest first, to open and check once a week. internal: a user sees no difference between the systems, and why says how. open: work nobody has done yet (not tried, not built), allowed only for the entries OPEN_WORK in that check names, a list that only gets shorter. platforms: desktop = the Windows and Linux builds (the desktop overlay recipes, locks under locks/desktop/<platform>/, a recipe digest that holds its lock). boxes: each voice box's recipe file (its environment is the recipe's own venv; pins: native programs the box runs, from apps/desktop/scripts/native-pins.json; blocked: why it can't start here). runtimes: each environment's lock (cuda: the lock for a machine with an NVIDIA driver new enough, from desktop_gpu.PROFILES) and the words the receipt uses; chip and python: the environment is for another kind of processor than the build's, and uv's name of the Python it is made with. A box's ownChip names such an environment: its listener runs there where the system translates Fire (boxes/own_chip.py). layers: the libraries that come later (uvArgs: what uv pip install is given besides the lock; on Windows and Linux Voice ID's torch is the CPU build, from PyTorch's own index). installers: how setup installs an app: scripts = how a vendor's own script is run on each platform (its suffix, the ACP table's family for its address, the command, {script} and {execution-policy} filled by setup); apps = each offered app's cell per platform: kind script (url, or \"acp\": the ACP table's own address) or desktop (the release asset to pick, how to open it), offered: false with a reason where setup doesn't offer it, mb = the space its installer takes, measured or added up from the maker's files for that chip: setup shows it beside Get on every system (UNMEASURED in the check names what is still missing). needs: what an app needs on the machine that isn't always there; a name stands for a system part in installers.needs, that the app doesn't start without and its maker leaves to the person (libraries: the files that tell it is here, from: its own maker's installer, run as Windows' administrator, so Windows asks too, maker: who signed it); earlier.needs: the same for the program the app was before. A table is what the maker's own installer adds first, only after a question in a terminal, so Fire brings it (needed.py) and says so before the press: its name for that line, the program that tells it is here and its oldest version, where its maker publishes it and the file per chip, the folder that installer keeps it in, mb. source (an app's extra table): a machine Fire ships no build for but runs from source, filed under desktop_platform.machine_key (an Intel Mac keeps Orca's x64 release asset). orcaHost: whether Fire keeps Orca's headless server on the user's profile and hands it to Orca's app when Fire opens the app (keeps: headless), or why not. gpuReading: the GPU readers machine_readings.GpuReader tries on a platform, first that this machine has (mactop; pdh = Windows' own counters, any vendor; nvml = NVIDIA's library; drm = the Linux kernel's per-program figures and AMD's sysfs), and none: the reason it gives when none of them reads here. capture: what the page asks the browser's audio processing for when it opens the mic (/api/intake-config): the Mac's window captures through Apple's voice processing, the Windows and Linux windows through Chromium's, whose auto gain lifts the room's voices in the user's pauses, so there it is off. terminalPaste: how a message goes into an agent's terminal on the system Orca runs on (terminal_agents.send), in Orca's own numbers: how long after the paste Enter waits (settleMs, plus a millisecond for every bytesPerMs, plus keyReaderMsPerCharacter for an agent that reads a paste as keys), and whether its line breaks go as returns. updates: how Settings › Updates finds each app it lists (connected_updates._discover), per platform: found = app (the desktop app or the copy it carries, through Applications or the platform layer), command (a command on the search path) or hermes (Hermes's own Node folder); or the reason it isn't there. engine/tests/test_connected_updates.py finds each one in a made-up install for every system.",
  "platforms": {
   "mac-arm64": {
    "desktop": false
@@ -30,6 +30,11 @@
    "kind": "internal",
    "text": "No voice here converts a model, so there is no conversion environment.",
    "why": "Parakeet is offered on all four systems; only the Mac's recipe converts the model on the machine, the others download it ready to run."
+  },
+  "built-for-its-chip": {
+   "kind": "internal",
+   "text": "Fire's build is for this machine's own kind of processor, so its listener needs no environment beside it.",
+   "why": "Only Windows runs Fire translated, on a machine with an ARM processor; there the listener alone gets an environment for ARM. It hears the same words, only sooner."
   },
   "no-cuda-arm64": {
    "kind": "open",
@@ -132,7 +137,8 @@
     "recipe": "boxes/recipes/parakeet.json"
    },
    "win-x64": {
-    "recipe": "boxes/recipes/desktop/parakeet.json"
+    "recipe": "boxes/recipes/desktop/parakeet.json",
+    "ownChip": "listener-arm64"
    },
    "linux-x64": {
     "recipe": "boxes/recipes/desktop/parakeet.json"
@@ -160,7 +166,8 @@
     "recipe": "boxes/recipes/unified.json"
    },
    "win-x64": {
-    "recipe": "boxes/recipes/desktop/unified.json"
+    "recipe": "boxes/recipes/desktop/unified.json",
+    "ownChip": "listener-arm64"
    },
    "linux-x64": {
     "recipe": "boxes/recipes/desktop/unified.json"
@@ -277,6 +284,22 @@
    },
    "linux-arm64": {
     "lock": "boxes/locks/desktop/linux-arm64/asr-latest.txt"
+   }
+  },
+  "listener-arm64": {
+   "mac-arm64": {
+    "reason": "built-for-its-chip"
+   },
+   "win-x64": {
+    "lock": "boxes/locks/desktop/win-x64/listener-arm64.txt",
+    "chip": "arm64",
+    "python": "cpython-3.12.13-windows-aarch64-none"
+   },
+   "linux-x64": {
+    "reason": "built-for-its-chip"
+   },
+   "linux-arm64": {
+    "reason": "built-for-its-chip"
    }
   },
   "chatterbox": {

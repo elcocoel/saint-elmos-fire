@@ -8,7 +8,7 @@ import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 
 import {
-  VOICE_BOXES_COPY, VoiceBoxList, downloadLine, fetchVoiceBoxes, pipelineCard, rowAction, useBoxDownloads,
+  GraphicsSwitch, VOICE_BOXES_COPY, VoiceBoxList, downloadLine, fetchVoiceBoxes, pipelineCard, rowAction, useBoxDownloads,
   type VoiceBoxRow, type VoiceBoxes,
 } from '../src/VoiceBoxes.tsx';
 import { FAILURE_COPY, type Download } from '@elmo/first-run/downloads';
@@ -275,4 +275,26 @@ test('a box over half the memory is advice: it downloads, and its line says what
   assert.ok(texts(box(root, 3)).includes(note));
   act(() => actions()[0]!.props.onClick());
   assert.deepEqual(asked, ['download chatterbox']);
+});
+
+test('the graphics card’s switch: none without a card, and a press tells the engine and reads the rows again', async () => {
+  const sent: string[] = [];
+  let turned = 0;
+  const draw = (on?: boolean | null) => <GraphicsSwitch on={on} onTurned={() => { turned += 1; }} fetcher={(async (url: string, init: RequestInit) => {
+    sent.push(`${init.method} ${url} ${String(init.body)}`);
+    return new Response('{"ok":true}', { headers: { 'Content-Type': 'application/json' } });
+  }) as never} />;
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => { renderer = TestRenderer.create(draw(null)); });
+  assert.equal(renderer.toJSON(), null);
+  act(() => renderer.update(draw()));
+  assert.equal(renderer.toJSON(), null, 'an older engine says nothing of it');
+  act(() => renderer.update(draw(true)));
+  assert.equal(texts(renderer.root), 'Graphics card On');
+  await act(async () => { renderer.root.findByType('button').props.onClick(); });
+  act(() => renderer.update(draw(false)));
+  assert.equal(texts(renderer.root), 'Graphics card Off');
+  await act(async () => { renderer.root.findByType('button').props.onClick(); });
+  assert.deepEqual(sent, ['POST /api/voice-boxes/graphics {"on":false}', 'POST /api/voice-boxes/graphics {"on":true}']);
+  assert.equal(turned, 2);
 });

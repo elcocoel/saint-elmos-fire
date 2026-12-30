@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fire_engine import acp_agents, computer_facts, desktop_platform, speech_numbers, speech_rules, trouble
+from fire_engine.boxes import graphics, graphics_files
 from fire_engine.orca_home import ROW as ORCA
 from fire_engine.this_machine import LEVELS
 
@@ -172,7 +173,7 @@ ALLOWED: dict = {
     "playback": {"kind": _KIND},
     "settings": [{"part": one_of(*speech_rules.parts()), "runsOn": _PART, "threads": number(1024),
                   "waits": one_of(speech_rules.SPIN, speech_rules.STOP, speech_rules.SLEEP),
-                  "build": one_of(*LEVELS)}],
+                  "build": one_of(*LEVELS, "vulkan")}],
     "fire": {
         "version": version, "build": digest, "desktopApp": version,
         "installed": one_of("app", "nsis", "appimage", "deb", "rpm", "checkout"),
@@ -288,7 +289,7 @@ def fire(root: Path, env=os.environ) -> dict:
 # ── speech ──────────────────────────────────────────────────────────────────────────
 
 #: What each voice box runs on: its library, the environment that has it, and the part of the machine that does the work.
-#: On the Mac, then on Windows and Linux ("cuda": the graphics chip when the environment made for it is in use).
+#: On the Mac, then on Windows and Linux (where the rules say what does the work: speech_rules.py).
 _LIBRARIES = {
     "unified": ("mlx-audio", "asr-latest", "graphics"), "parakeet": ("mlx-audio", "asr-latest", "graphics"),
     "whisper": ("mlx-audio", "asr-latest", "graphics"), "kokoro": ("mlx-audio", "core", "graphics"),
@@ -297,8 +298,8 @@ _LIBRARIES = {
 _DESKTOP_LIBRARIES = {
     "unified": ("parakeet", None, "processor"), "parakeet": ("sherpa-onnx", "asr-latest", "processor"),
     "whisper": ("faster-whisper", "asr-latest", "processor"), "kokoro": ("kokoro-onnx", "core", "processor"),
-    "kitten": ("onnxruntime", "kitten", "processor"), "chatterbox": ("chatterbox-tts", "chatterbox", "cuda"),
-    "voxcpm2": ("voxcpm", "voxcpm2", "cuda"), "fish": ("nemo-speech", None, None)}
+    "kitten": ("onnxruntime", "kitten", "processor"), "chatterbox": ("chatterbox-tts", "chatterbox", "processor"),
+    "voxcpm2": ("voxcpm", "voxcpm2", "processor"), "fish": ("nemo-speech", None, None)}
 
 
 def _models() -> dict[str, str]:
@@ -337,15 +338,19 @@ def _runs(box: str | None, who: str) -> dict:
     name, environment, part = (_LIBRARIES if mac else _DESKTOP_LIBRARIES).get(box or "", (None, None, None))
     if name is None:
         return out
-    if part == "cuda":
-        from fire_engine import desktop_gpu, platform_data
-        part = "graphics" if desktop_gpu.profile(environment, platform_data.here())[1] != "cpu" else "processor"
-    out[f"{who}RunsOn"] = part
+    out[f"{who}RunsOn"] = part if mac or part is None else speech_rules.given(box).runs_on
+    on_card = not mac and graphics.worker(box) is not None
+    from fire_engine.boxes import own_chip
+    own = not mac and own_chip.python(box) is not None
+    if own:
+        environment = own_chip.environment(box)
     if name == "parakeet":
-        path = desktop_platform.native_library(name)
+        path = graphics.library() if on_card else desktop_platform.native_library(name, own)
         out[f"{who}Library"] = path.name
         del out[f"{who}LibraryVersion"]  # it carries none: its own bytes say which it is
         out[f"{who}LibraryDigest"] = hashlib.sha256(path.read_bytes()).hexdigest()[:12] if path.is_file() else None
+    elif on_card:
+        out.update({f"{who}Library": "llama.cpp", f"{who}LibraryVersion": graphics_files.recipe(box)["library"]["version"]})
     else:
         out.update({f"{who}Library": name, f"{who}LibraryVersion": _installed_version(name, environment) if environment else None})
     return out

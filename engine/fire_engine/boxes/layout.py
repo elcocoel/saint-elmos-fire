@@ -26,8 +26,8 @@ ENGINE = Path(__file__).resolve().parents[2]  # engine/
 ROOT = ENGINE.parent  # the repo (or export, or runtime) root: the venvs live here
 
 #: The venvs a recipe can name. ``convert`` is the throwaway one ``convert-parakeet`` builds and deletes; ``kitten`` is
-#: KittenTTS 2 mini's (ONNX on the CPU).
-VENVS = ("core", "asr-latest", "convert", "kitten")
+#: KittenTTS 2 mini's (ONNX on the CPU); ``listener-arm64`` the listener's on Windows on ARM (own_chip.py).
+VENVS = ("core", "asr-latest", "listener-arm64", "convert", "kitten")
 PYTHON_VERSION = "3.12.13"
 
 
@@ -111,6 +111,7 @@ class Layout:
                 "chatterbox": root / ".venv-chatterbox",
                 "voxcpm2": root / ".venv-voxcpm2",
                 "asr-latest": _venv_of(env.get("FIRE_ASR_LATEST_PYTHON"), root / ".venv-asr-latest"),
+                "listener-arm64": root / ".venv-listener-arm64",
                 "convert": models / ".staging" / "convert-venv",
                 "kitten": _venv_of(env.get("FIRE_KITTEN_PYTHON"), root / ".venv-kitten"),
             },

@@ -108,8 +108,8 @@ def checking(box_id: str, abort: Abort):
 
 
 def rest(box_id: str) -> None:
-    """Close the box's loaded workers, each between two requests. Only for a box that isn't available: nothing is spoken
-    or heard with it, and what a worker of it still holds are files that were replaced."""
+    """Close the box's loaded workers, each between two requests. For a box that isn't available (what a
+    worker of it still holds are files that were replaced), and when the graphics card's switch turned."""
     with _lock:
         loaded = _loaded(box_id)
     for worker in loaded:

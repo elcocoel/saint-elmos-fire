@@ -18,6 +18,9 @@ FILE = Path(__file__).with_name("speech_parts.json")
 PROCESSOR, GRAPHICS = "processor", "graphics"
 #: How a thread waits for its next piece of work: it spins for a while; it spins only while the work lasts; it sleeps.
 SPIN, STOP, SLEEP = "spin", "stop", "sleep"
+#: Engines that cut a listener's work into as many equal pieces as there are threads: the slowest core decides when it is done.
+EQUAL_PIECES = ("parakeet.cpp",)
+
 
 def _waits_as_told(entry: dict, engine: str) -> bool:
     """ONNX Runtime can be told how its threads wait, and PyTorch in a worker of its own (an entry with a start). The others
@@ -61,25 +64,35 @@ def platform_of(machine: Machine) -> str:
 
 
 def _cuda(part: str, platform: str) -> bool:
+    from fire_engine.boxes import graphics
     from fire_engine.desktop_gpu import profile
-    return profile(part, platform)[1] != "cpu"
+    return profile(part, platform)[1] != "cpu" and graphics.is_on()
+
+
+def _card(part: str) -> bool:
+    from fire_engine.boxes import graphics
+    return graphics.worker(part) is not None
 
 
 def _listens_on_graphics(platform: str) -> bool:
-    """Fire's listener works on the graphics there: a small question takes no processor from it."""
+    """Fire's listener always works on the graphics there: a small question takes no processor from it."""
     return parts()["unified"]["engine"][platform] == "mlx"
 
 
-def given(part: str, machine: Machine | None = None, cuda=_cuda) -> Given:
+def given(part: str, machine: Machine | None = None, cuda=_cuda, card=_card) -> Given:
+    """``card``: whether a part works on the graphics card here (boxes/graphics.py)."""
     entry, machine = parts()[part], machine or this_machine.this()
     platform = platform_of(machine)
     engine = entry["engine"][platform]
     if engine == "mlx" or (entry.get("cuda") and cuda(part, platform)):
         return Given(part, engine, GRAPHICS, rules=("graphics",))
-    every, cores = entry["work"] == "answer", machine.cores_to_use()
+    chip = entry.get("graphics") or {}
+    if platform in chip.get("on", ()) and card(part):
+        return Given(part, chip.get("engine", engine), GRAPHICS, build=chip["build"], rules=("graphics", "the graphics card"))
+    every, cores = engine not in EQUAL_PIECES, machine.cores_to_use()
     used = [("a thread for each core" if every else "a thread for each fast core") if cores else "half the processors where the cores are not told"]
     threads = machine.cores_to_use(fast_only=not every) or max(1, machine.usable_processors // 2)
-    sleeps = every and _waits_as_told(entry, engine)
+    sleeps = entry["work"] == "answer" and _waits_as_told(entry, engine)
     if cores and threads < min(_file()["numbers"]["few"], cores):
         threads = min(_file()["numbers"]["few"], cores)
         used.append("slow cores fill up where the fast ones are few")

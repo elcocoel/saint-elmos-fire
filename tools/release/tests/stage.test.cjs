@@ -45,7 +45,7 @@ function scratch({dataExit = 0, boundaryExit = 0, guards} = {}) {
   for (const [k, v] of [['user.email', 'fixture@example.test'], ['user.name', 'fixture'], ['commit.gpgsign', 'false']]) sh(r, 'git', 'config', k, v);
   sh(r, 'git', 'add', '-A'); sh(r, 'git', 'commit', '-qm', 'fixture');
   const native = path.join(root, 'native');
-  for (const [t, ...libs] of [['win-x64', 'libparakeet.dll', 'libparakeet-avx2.dll'], ['linux-x64', 'libparakeet.so', 'libparakeet-avx2.so'], ['linux-arm64', 'libparakeet.so', 'libparakeet-dotprod.so']]) {
+  for (const [t, ...libs] of [['win-x64', 'libparakeet.dll', 'libparakeet-avx2.dll', 'libparakeet-arm64.dll', 'libparakeet-arm64-dotprod.dll', 'libparakeet-vulkan.dll'], ['linux-x64', 'libparakeet.so', 'libparakeet-avx2.so', 'libparakeet-vulkan.so'], ['linux-arm64', 'libparakeet.so', 'libparakeet-dotprod.so', 'libparakeet-vulkan.so']]) {
     fs.mkdirSync(path.join(native, t), {recursive: true});
     for (const f of [...libs, 'PARAKEET-LICENSE', 'GGML-LICENSE']) fs.writeFileSync(path.join(native, t, f), `${t} ${f}`);
   }
@@ -74,7 +74,7 @@ test('all four targets pass: the folder appears once, with provenance and the gu
 });
 
 test('a missing library of either level stops the stage before any builder', () => {
-  for (const [t, lib] of [['win-x64', 'libparakeet-avx2.dll'], ['linux-x64', 'libparakeet-avx2.so'], ['linux-arm64', 'libparakeet-dotprod.so']]) {
+  for (const [t, lib] of [['win-x64', 'libparakeet-avx2.dll'], ['win-x64', 'libparakeet-arm64-dotprod.dll'], ['linux-x64', 'libparakeet-avx2.so'], ['linux-arm64', 'libparakeet-dotprod.so'], ['win-x64', 'libparakeet-vulkan.dll'], ['linux-arm64', 'libparakeet-vulkan.so']]) {
     const s = scratch();
     fs.rmSync(path.join(s.native, t, lib));
     const r = s.stage();

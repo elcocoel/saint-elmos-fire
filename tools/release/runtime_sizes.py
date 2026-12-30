@@ -27,6 +27,8 @@ DATA = ENGINE / "platform_data.json"
 OUT = ENGINE / "boxes/runtime_sizes.json"
 TAGS = {"mac-arm64": ("macosx", "arm64"), "win-x64": ("win_amd64",), "linux-x64": ("linux", "x86_64"),
         "linux-arm64": ("linux", "aarch64")}
+#: An environment for another kind of chip than the build's ("chip" in its cell).
+CHIP_TAGS = {("win-x64", "arm64"): ("win_arm64",)}
 AGENT = {"User-Agent": "fire-runtime-sizes"}
 
 
@@ -94,9 +96,9 @@ def files_for(name: str, version: str, indexes: list[str]) -> list[dict]:
     return files
 
 
-def pick(files: list[dict], platform: str) -> dict | None:
+def pick(files: list[dict], platform: str, chip: str | None = None) -> dict | None:
     wheels = [f for f in files if f["filename"].endswith(".whl")]
-    tags = TAGS[platform]
+    tags = CHIP_TAGS[platform, chip] if chip else TAGS[platform]
     native = [f for f in wheels if all(t in f["filename"] for t in tags)]
     pure = [f for f in wheels if f["filename"].endswith("-none-any.whl")]
     source = [f for f in files if not f["filename"].endswith(".whl")]
@@ -106,11 +108,11 @@ def pick(files: list[dict], platform: str) -> dict | None:
     return None
 
 
-def measure(lock: Path, platform: str, indexes: list[str]) -> int:
+def measure(lock: Path, platform: str, indexes: list[str], chip: str | None = None) -> int:
     total = 0
     for name, version, hashes in parse_lock(lock.read_text(encoding="utf-8")):
         files = [f for f in files_for(name, version, indexes) if not hashes or f["sha256"] in hashes]
-        chosen = pick(files, platform)
+        chosen = pick(files, platform, chip)
         if chosen is None:
             raise SystemExit(f"{lock.relative_to(ROOT)}: no published file for {name}=={version} matches its hashes")
         if "size" not in chosen:
@@ -125,16 +127,16 @@ LAYERS = ("turn",)
 
 
 def cells():
-    """(runtime, platform, lock) for every environment platform_data.json pins, and those layers."""
+    """(runtime, platform, lock, chip) for every environment platform_data.json pins, and those layers."""
     data = json.loads(DATA.read_text(encoding="utf-8"))
     for layer in LAYERS:
         for platform, cell in data["layers"][layer].items():
             if "lock" in cell:
-                yield f"layer:{layer}", platform, (ENGINE / cell["lock"]).resolve()
+                yield f"layer:{layer}", platform, (ENGINE / cell["lock"]).resolve(), None
     for runtime, by_platform in data["runtimes"].items():
         for platform, cell in by_platform.items():
             if "lock" in cell:
-                yield runtime, platform, (ENGINE / cell["lock"]).resolve()
+                yield runtime, platform, (ENGINE / cell["lock"]).resolve(), cell.get("chip")
 
 
 def digest(path: Path) -> str:
@@ -148,15 +150,15 @@ INDEXES = ["https://download.pytorch.org/whl/cpu", "https://download.pytorch.org
 def main(argv: list[str]) -> int:
     old = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
     if argv == ["--check"]:
-        stale = [f"{r} {p}" for r, p, lock in cells() if (old.get(r, {}).get(p) or {}).get("lockSha256") != digest(lock)]
+        stale = [f"{r} {p}" for r, p, lock, _ in cells() if (old.get(r, {}).get(p) or {}).get("lockSha256") != digest(lock)]
         for item in stale:
             print(f"runtime_sizes.json is stale for {item}: run python3 tools/release/runtime_sizes.py", file=sys.stderr)
         return 1 if stale else 0
     out = {"about": "What each speech environment downloads per platform, in bytes: the sum of the files its lock pins "
                     "for that platform (tools/release/runtime_sizes.py measures it from the package indexes; lockSha256 "
                     "is the lock it measured). Setup adds it to a voice choice's total while the environment is missing."}
-    for runtime, platform, lock in cells():
-        size = measure(lock, platform, INDEXES)
+    for runtime, platform, lock, chip in cells():
+        size = measure(lock, platform, INDEXES, chip)
         out.setdefault(runtime, {})[platform] = {"bytes": size, "lockSha256": digest(lock)}
         print(f"{runtime:11} {platform:12} {size / 1e9:6.2f} GB", file=sys.stderr)
     OUT.write_text(json.dumps(out, indent=1, sort_keys=True) + "\n", encoding="utf-8")

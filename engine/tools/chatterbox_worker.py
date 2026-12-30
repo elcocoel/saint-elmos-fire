@@ -28,6 +28,8 @@ import sys
 import time
 from typing import Any, Callable, TextIO
 
+from worker_platform import during
+
 MODEL = os.environ.get("FIRE_CHATTERBOX_MODEL", "mlx-community/chatterbox-multilingual-v3")
 #: MLX's own allocation cap for this process (GB); past it MLX waits, then raises (the request fails).
 MEMORY_LIMIT_GB = float(os.environ.get("FIRE_CHATTERBOX_MEMORY_GB", "10"))
@@ -51,6 +53,12 @@ WARM_TEXT = "Ready when you are."
 def max_tokens_for(text: str) -> int:
     """About 4 speech tokens (0.16 s) per character, plus 6 s of slack, never past 40 s."""
     return min(1000, 150 + 4 * len(text))
+
+
+def limit_for(text: str, max_seconds: float | None) -> int:
+    """The most speech tokens to make for this text: never more than what is kept of it (``max_seconds``)."""
+    limit = max_tokens_for(text)
+    return limit if max_seconds is None else min(limit, max(1, math.ceil(max_seconds * 25)))
 
 
 def _emit(payload: dict, out: TextIO) -> None:
@@ -84,9 +92,6 @@ class Voice:
     def render(self, text: str, ref: str, lang: str = "en", max_seconds: float | None = None):
         import numpy as np
 
-        limit = max_tokens_for(text)
-        if max_seconds is not None:
-            limit = min(limit, max(1, math.ceil(max_seconds * 25)))
         result = None
         for result in self.model.generate(
             text,
@@ -94,7 +99,7 @@ class Voice:
             exaggeration=EXAGGERATION,
             cfg_weight=CFG_WEIGHT,
             temperature=TEMPERATURE,
-            max_new_tokens=limit,
+            max_new_tokens=limit_for(text, max_seconds),
             lang_code=lang or "en",
             verbose=False,
         ):
@@ -107,6 +112,7 @@ class Voice:
 
 def serve(
     *,
+    voice: Callable[[], Any] | None = None,
     loader: Callable[[str], Any] | None = None,
     warm_ref: str | None = None,
     stdin: TextIO | None = None,
@@ -117,7 +123,9 @@ def serve(
     started = time.monotonic()
     with contextlib.redirect_stdout(sys.stderr):
         from worker_platform import mlx_runtimes
-        if not mlx_runtimes() and loader is None:
+        if voice is not None:  # another engine's (chatterbox_worker_graphics.py)
+            voice = voice()
+        elif not mlx_runtimes() and loader is None:
             from desktop_speech import Chatterbox
             voice = Chatterbox()
         elif loader is None:
@@ -143,7 +151,7 @@ def serve(
             request = json.loads(line)
             request_id = str(request.get("id") or "")
             began = time.monotonic()
-            with contextlib.redirect_stdout(sys.stderr):
+            with contextlib.redirect_stdout(sys.stderr), during("answer"):
                 samples, sample_rate = voice.render(str(request["text"]), str(request["ref"]), str(request.get("lang") or "en"),
                                                     max_seconds=request.get("max_seconds"))
             np.save(str(request["out"]), samples)

@@ -1,0 +1,138 @@
+{
+  "about": "What Chatterbox's voice needs on a graphics card: the model's files from llama.cpp's makers, and of their release b13368 (v1.2.0) for Vulkan the libraries that speaking needs, in the order they load. Fetched only where graphics_files.py says so. Another release: compare the structures in engine/tools/chatterbox_worker_graphics.py first.",
+  "model": {
+    "source": "hf",
+    "repo": "ggml-org/chatterbox-GGUF",
+    "rev": "a5c19d4a1377a265a3488d13d9ef53314cc06e81",
+    "path": "chatterbox-Q8_0.gguf",
+    "size": 558520640,
+    "sha256": "8fb23a4008577f4fab96083b04da83789934624b0675aafeb7ed72c2bfa5f8d5",
+    "dest": "chatterbox-graphics/chatterbox-Q8_0.gguf"
+  },
+  "sound": {
+    "source": "hf",
+    "repo": "ggml-org/chatterbox-GGUF",
+    "rev": "a5c19d4a1377a265a3488d13d9ef53314cc06e81",
+    "path": "mmproj-chatterbox-F16.gguf",
+    "size": 595185120,
+    "sha256": "e2bc7506753d8f4ad6f66afe8fb27fdea4256c9a88a37386303e97e0c4a9f492",
+    "dest": "chatterbox-graphics/mmproj-chatterbox-F16.gguf"
+  },
+  "library": {
+    "folder": "chatterbox-graphics/llama.cpp-b13368",
+    "version": "1.2.0",
+    "win-x64": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-win-vulkan-x64.zip",
+      "size": 30696248,
+      "sha256": "77549767d85ad0fa04d8c5823394baad7b24ee032e2f444b065c65d51e125a07",
+      "load": [
+        "ggml-base.dll",
+        "ggml.dll",
+        "llama.dll",
+        "mtmd.dll"
+      ],
+      "files": {
+        "ggml-base.dll": {
+          "member": "ggml-base.dll",
+          "size": 889344,
+          "sha256": "71ece3f497486a5cd3c08893039b0ae44a8eae3833c157b7ef55e475ba3892c1"
+        },
+        "ggml.dll": {
+          "member": "ggml.dll",
+          "size": 78848,
+          "sha256": "7e929a23a5c800668d81862aad853286cf23c828651bf8adfef38567c85fd3d7"
+        },
+        "llama.dll": {
+          "member": "llama.dll",
+          "size": 4456960,
+          "sha256": "626c7a7d36af55e49eafafa7027006d3acce3514330be559d9c49376d7251d8e"
+        },
+        "mtmd.dll": {
+          "member": "mtmd.dll",
+          "size": 3492352,
+          "sha256": "987ae9aba8773228d4c0043a60f0ffff833693fc9e2c0fd6268f4f2058119ca2"
+        },
+        "ggml-vulkan.dll": {
+          "member": "ggml-vulkan.dll",
+          "size": 7783936,
+          "sha256": "9eed4cc83f20c1d04f8085b8a2fb0aa6f33ab3eec24de43b8a4f1efbacbdc3fd"
+        },
+        "ggml-cpu-x64.dll": {
+          "member": "ggml-cpu-x64.dll",
+          "size": 1000448,
+          "sha256": "d23cd00a3fe8eed14f99b91a73187f2d1e900d0ddfb8673780159d14e223d416"
+        },
+        "ggml-cpu-haswell.dll": {
+          "member": "ggml-cpu-haswell.dll",
+          "size": 1551872,
+          "sha256": "f172cffa8600ade4d46d8c0ea403c5f3159b48d589202cfb058a6befd2355c77"
+        },
+        "libomp.dll": {
+          "member": "libomp.dll",
+          "size": 856064,
+          "sha256": "1e4222f195d84e7355109d778e751dfe3c085e42c947f7fe3d7853181329dd40"
+        }
+      }
+    },
+    "linux-x64": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-ubuntu-vulkan-x64.tar.gz",
+      "size": 29003767,
+      "sha256": "cf3808175fe69d93f2b5283a9585638603cb61a7b4e6bb7e03fc2f8994ebddd5",
+      "load": [
+        "libggml-base.so.1",
+        "libggml.so.1",
+        "libllama.so.1",
+        "libmtmd.so.1"
+      ],
+      "files": {
+        "libggml-base.so.1": {
+          "member": "llama-b13368/libggml-base.so.1.3.0",
+          "size": 969144,
+          "sha256": "7fa0705384a118153ba04a9d8a4c46dc340b3acf18a562fa846df1e0853c2157"
+        },
+        "libggml.so.1": {
+          "member": "llama-b13368/libggml.so.1.3.0",
+          "size": 51040,
+          "sha256": "cfe565e41d23150d9ca766e40f915d1d6e0d8c45bce154ca53a2028dd39c8583"
+        },
+        "libllama.so.1": {
+          "member": "llama-b13368/libllama.so.1.2.0",
+          "size": 6223760,
+          "sha256": "464b1b49f8748b8408ac7500cce82712629c05467082b50f0c5fce991db1f33c"
+        },
+        "libmtmd.so.1": {
+          "member": "llama-b13368/libmtmd.so.1.2.0",
+          "size": 3629824,
+          "sha256": "46b73b0d12eb33fb598ebe1a3e2eb34306a844da90506a08c184cbbbdfdf58b4"
+        },
+        "libggml-vulkan.so": {
+          "member": "llama-b13368/libggml-vulkan.so",
+          "size": 13567136,
+          "sha256": "2b91c5a985ec1d41300d1ef3d5e442f32256704411e4650fe6483e0495012f30"
+        },
+        "libggml-cpu-x64.so": {
+          "member": "llama-b13368/libggml-cpu-x64.so",
+          "size": 1031856,
+          "sha256": "a7320e83f7d55bd3b7cc105c94350ff0fb5f02a7b42a02d94da5954f8e13443b"
+        },
+        "libggml-cpu-haswell.so": {
+          "member": "llama-b13368/libggml-cpu-haswell.so",
+          "size": 1519200,
+          "sha256": "7ab1392367056d0cedb1295921cc2ede1008a1a09e737c9145587a2387d4b225"
+        }
+      }
+    }
+  },
+  "licences": [
+    {
+      "name": "ggml-org/chatterbox-GGUF",
+      "licence": "MIT",
+      "url": "https://huggingface.co/ggml-org/chatterbox-GGUF/tree/a5c19d4a1377a265a3488d13d9ef53314cc06e81"
+    },
+    {
+      "name": "ggml-org/llama.cpp",
+      "licence": "MIT",
+      "url": "https://github.com/ggml-org/llama.cpp/tree/b13368"
+    }
+  ]
+}

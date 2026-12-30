@@ -218,6 +218,7 @@ def test_the_installed_guide_is_named_where_it_reads_without_the_token(tmp_path,
     (tmp_path / "connect" / "COMMANDS.md").write_text("# Every command")
     words = window_mcp.instructions()
     assert f"{tmp_path}/connect/COMMANDS.md" in words and f"{tmp_path}/connect/AGENCY.md" in words
+    assert "a tunnel" in words and f"{tmp_path}/connect/TUNNEL.md" in words
     assert "http://127.0.0.1:1/connect" not in words
 
 

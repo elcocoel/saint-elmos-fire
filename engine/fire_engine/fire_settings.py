@@ -33,10 +33,11 @@ from saint_elmo_kit.registry import write_private_text
 logger = logging.getLogger(__name__)
 
 FILE = "fire_settings.json"
+VOICE_BOX = "switchboard:speech-pipeline"
 #: The settings every Fire device shares (the page's storage keys; packages/surface/src/shared-settings.ts SHARED_KEYS).
 KEYS = frozenset({
     # the voice: the voice box (Kokoro, Kitten…), conversation or push-to-talk, the voice picker's "this chat / all"
-    "switchboard:speech-pipeline", "switchboard:voice-mode", "fire:voice-picker-scope",
+    VOICE_BOX, "switchboard:voice-mode", "fire:voice-picker-scope",
     # the look: theme and mode, Fire's appearance (text size, fonts, contrast…), the chosen theme's
     # compiled copy when it is a made one (the themes themselves are files: theme_routes.py)
     "constellation.appearance.themeId", "constellation.appearance.mode", "fire.appearance", "fire:made-themes:v1",
@@ -140,6 +141,9 @@ def mount(app, state_root: Path, *, door: str) -> None:
             return _bad(f"Each value is text of at most {MAX_VALUE // 1024} KB, or null.")
         writer = body.get("writer") if isinstance(body.get("writer"), str) else None
         now, changed = settings.apply(values)
+        if VOICE_BOX in changed:
+            from fire_engine.boxes.routes import voice_chosen
+            voice_chosen()
         if changed:
             relay = getattr(request.app.state, "surface", None)
             if relay is not None:

@@ -30,7 +30,7 @@ BARE = re.compile(r"\bInferenceSession\((?!.*(?:speech_engines|options))")
 ASKED = re.compile(r"\b(?:given|speech_rules\.limits|load_listening|_signature)\(\s*[\"']([\w-]+)[\"']")
 #: The places for the numbers, and the original's own file, kept as copied: resources.load_listening loads its models first.
 ALLOWED = ("engine/fire_engine/speech_engines.py", "engine/fire_engine/speech_rules.py", "engine/voice/vad.py")
-KEYS = {"what", "engine", "work", "most", "levels", "cuda", "limit", "start", "keeps", "times"}
+KEYS = {"what", "engine", "work", "most", "levels", "graphics", "cuda", "limit", "start", "keeps", "times"}
 #: Voices the public Fire doesn't offer, whose limits nobody has set yet. This only gets shorter.
 UNLIMITED = ("kokoro", "voxcpm2", "fish")
 #: How much longer than before still counts as the same: two runs of one program on GitHub's machines differ by this much.
@@ -70,8 +70,8 @@ class Speech:
     def entry(self, name: str, part: dict) -> None:
         if odd := set(part) - KEYS:
             self.fault(f"{name}: {', '.join(sorted(odd))}: nobody reads that")
-        if part.get("work") not in ("ask", "listen", "answer"):
-            self.fault(f"{name}.work: 'ask', 'listen' or 'answer'")
+        if part.get("work") not in ("steady", "ask", "listen", "answer"):
+            self.fault(f"{name}.work: 'steady', 'ask', 'listen' or 'answer'")
         engine = part.get("engine") or {}
         for platform in PLATFORMS:
             if engine.get(platform) not in self.engines:
@@ -82,6 +82,8 @@ class Speech:
             self.fault(f"{name}: no limit or start: how long Fire waits for it")
         if part.get("keeps") and not part["keeps"].get("why"):
             self.fault(f"{name}.keeps: no numbers that say why")
+        if (chip := part.get("graphics")) is not None and not (set(chip) - {"engine"} == {"on", "build"} and chip.get("engine", "torch") in self.engines and chip["on"] and set(chip["on"]) <= set(PLATFORMS)):
+            self.fault(f"{name}.graphics: the platforms it is on, its build, and its engine where that is another one")
         times = part.get("times") or {}
         for machine, about in self.machines.items():
             here = f"{name}.times.{machine}"
@@ -92,7 +94,7 @@ class Speech:
                 if engine.get(about["platform"]) != "mlx":
                     self.unmeasured.setdefault(machine, []).append(name)
             else:
-                self.passed(here, times[machine], part.get("limit"), felt=part.get("work") == "ask")
+                self.passed(here, times[machine], part.get("limit"), felt=part.get("work") in ("steady", "ask"))
         for machine in set(times) - set(self.machines):
             self.fault(f"{name}.times.{machine}: no such machine")
 

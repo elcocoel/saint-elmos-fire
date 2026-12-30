@@ -32,7 +32,7 @@ def test_every_part_has_settings_on_every_kind_of_machine(monkeypatch, tmp_path,
             continue
         # Never more than the program may use; one processor stays free wherever there are two, unless the threads sleep.
         assert 1 <= one.threads <= max(1, machine.usable_processors - (one.waits != SLEEP)), (name, one)
-        if part["work"] == "listen" and (machine.cores_to_use(fast_only=True) or 0) >= 4:
+        if one.engine in speech_rules.EQUAL_PIECES and (machine.cores_to_use(fast_only=True) or 0) >= 4:
             assert one.threads <= machine.cores_to_use(fast_only=True)
         assert one.build == (machine.level if part.get("levels") else None)
 
@@ -48,16 +48,6 @@ def test_a_listener_never_gets_less_where_there_are_slow_cores(monkeypatch, tmp_
     if speech_rules.platform_of(machine) != "mac-arm64" and len({core.fast for core in machine.cores}) > 1:
         least = max(1, min(4, machine.cores_to_use(), machine.usable_processors - 1))
         assert all(given(part, machine, no_card).threads >= least for part in ("unified", "parakeet", "whisper"))
-
-
-@pytest.mark.parametrize("kind", KINDS)
-def test_a_voice_never_gets_less_where_there_are_slow_cores(monkeypatch, tmp_path, kind):
-    machine = lay(monkeypatch, tmp_path, kind)
-    if len({core.fast for core in machine.cores}) > 1:
-        for part in ("kitten", "chatterbox"):
-            one = given(part, machine, no_card)
-            most = speech_rules.parts()[part]["most"] or machine.cores_to_use()
-            assert one.runs_on == GRAPHICS or one.threads >= min(most, machine.cores_to_use()), one
 
 
 @pytest.mark.parametrize("kind, kitten", [("intel, two fast, windows", 8), ("intel, two fast and four, linux", 6), ("intel, two fast, three kinds", 8), ("amd, compact cores", 6)])
@@ -90,7 +80,7 @@ def test_a_voice_whose_threads_sleep_leaves_no_processor_free():
 def test_where_the_listener_is_on_the_graphics_a_small_question_takes_what_it_can_use():
     mac = Machine("mac", "arm64", "apple", "Apple M2", (), 8, tuple(Core((), fast=n < 4) for n in range(8)))
     asked = given("end-of-turn", mac, no_card)
-    assert (asked.threads, asked.waits) == (4, STOP) and "a small question" not in asked.rules
+    assert (asked.threads, asked.waits) == (6, STOP) and "a small question" not in asked.rules
     assert given("voice-id-check", mac, no_card).threads == 2 and given("sums", mac, no_card).threads == 1
 
 
@@ -113,7 +103,7 @@ def test_what_a_part_keeps_wins_and_says_so(monkeypatch):
 
 
 def test_every_engine_an_entry_names_has_its_translator():
-    named = {engine for part in speech_rules.parts().values() for engine in part["engine"].values() if engine}
+    named = {engine for part in speech_rules.parts().values() for engine in (*part["engine"].values(), (part.get("graphics") or {}).get("engine")) if engine}
     assert named == set(speech_engines.ENGINES)
 
 
@@ -136,6 +126,9 @@ def test_onnx_runtime_is_told_its_number_and_how_to_wait(waits, spins, stops):
         except RuntimeError:  # not set
             return ""
     assert (entry("session.intra_op.allow_spinning"), entry("session.force_spinning_stop")) == (spins, stops)
+    assert entry("session.dynamic_block_base") == "4"  # small pieces, but nothing to hand out to one thread
+    options = speech_engines.onnxruntime(on("onnxruntime", 1, None))
+    assert entry("session.dynamic_block_base") == ""
 
 
 def test_a_package_that_makes_its_sessions_itself_gets_the_same_options(monkeypatch):

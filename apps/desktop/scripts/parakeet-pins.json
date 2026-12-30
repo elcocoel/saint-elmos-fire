@@ -1,14 +1,19 @@
 {
   "linux-arm64": {
     "libparakeet-dotprod.so": "b0dc201a08a265bc3b1b3b67fa88dc43cd6444402b9392bbbba8c852bf8a3f1c",
+    "libparakeet-vulkan.so": "bf59cdc9665d5107a90abbf1df17f11c9b51ea606f02283ee62b4aa728337c78",
     "libparakeet.so": "57651e20246e9c0d2f93574f2c1595fca373f9e09b223dbd84a0220d23562d3c"
   },
   "linux-x64": {
     "libparakeet-avx2.so": "ae253c24f63ae4f1450c843a0c999c725f438c6338f28ec1054467d788e2105b",
+    "libparakeet-vulkan.so": "135385bacaf514e25e4c4688b3d1fb4e8fa3d2722fa190a00758f600312a6de9",
     "libparakeet.so": "b665b7e223f09a75d1433bd876591adc31e45a50799cda3f4a7f69beeceed053"
   },
   "win-x64": {
+    "libparakeet-arm64-dotprod.dll": "98c939ead2247be9ab4ab98ebb69ff303cfd65ee0de5f7e9d71986e9dd421ff8",
+    "libparakeet-arm64.dll": "6a13184dc5d6f53b0a436901caebd3b8fca2b28f4ebd0170589e3e30adaeaced",
     "libparakeet-avx2.dll": "535c2972d565f9ed5193b2586bbd6ba38076e4305b5d85b322ac31dc91dd403b",
+    "libparakeet-vulkan.dll": "c835c10c23817f3b34d352cfaead9763c1c7904ebb18fd6b886b553d8542e05a",
     "libparakeet.dll": "27dd531823dfc77a7901081e304ba62326b603e55b30c07c2e30d2d9bea177ed"
   }
 }

@@ -1,7 +1,7 @@
 {
  "about": [
   "Every part of the voice loop, one entry each: what runs it on each platform, what it can use, how long it may take, and the times it passed. speech_rules.py turns this and one reading of the machine into the part's settings; tools/release/check_platform_data.py refuses a part without an entry; one without a time is not known, never passed.",
-  "work: 'ask' is a small question, asked again and again while others work; 'listen' is a listener's work; 'answer' is other longer work a person waits for. most: the threads beyond which the model gains nothing (measured), or null. levels: the payload carries a library for each level of instructions. cuda: its PyTorch runs on an NVIDIA card where the driver allows. limit: seconds Fire waits for one answer, null where nothing waits with a limit; start: for its first.",
+  "work: 'steady' runs on every piece of sound; 'ask' is a small question, asked again and again while others work; 'listen' is a listener's work; 'answer' is other longer work a person waits for. most: the threads beyond which the model gains nothing (measured), or null. work_kind.py tells the system which of them someone waits for. levels: the payload carries a library for each level of instructions. graphics: the platforms with a library that works on a graphics card (in the payload, or downloaded where there is one: boxes/graphics_files.py), its engine where that is another one, and its level (boxes/graphics.py). cuda: its PyTorch runs on an NVIDIA card where the driver allows. limit: seconds Fire waits for one answer, null where nothing waits with a limit; start: for its first.",
   "keeps: what a part keeps against the rules, with the numbers that say why."
  ],
  "numbers": {
@@ -13,21 +13,27 @@
    "says": "A part that runs on the graphics is told no number of threads: its work isn't on the processor's cores.",
    "source": "https://ml-explore.github.io/mlx/build/html/usage/quick_start.html"
   },
+  "the graphics card": {
+   "says": "Where the computer has a graphics card, a part with a library for it (graphics, in its entry) works there. After one failure, or when the person says so in Voice settings, the processor does the work.",
+   "source": "https://github.com/ggml-org/ggml/blob/e705c5fed490514458bdd2eaddc43bd098fcce9b/src/ggml-backend-reg.cpp",
+   "unproven": "The card is the one ggml itself would take: the first with memory of its own, else the first built into the processor. No card of AMD, Intel or NVIDIA was tried by us."
+  },
   "a small question": {
-   "says": "Two threads, and one where there are two fast cores (cores are counted, not processors: two cores that show as four processors get one): the question is asked again and again while the listener makes the words, and more threads would take its processors. Not where the listener works on the graphics.",
+   "says": "Two threads, and one where there are two fast cores (cores are counted, not processors: two cores that show as four processors get one): the question is asked again and again while the listener makes the words, and more threads would take its processors. Not on a Mac, where the listener always works on the graphics.",
    "measured": "Whole turns on 4 cores (20 each), long sentence, middle and worst: as shipped 2.75 and 9.52 s, one thread 1.95 and 3.30, two 1.73 and 2.56, five 1.98 and 3.12. On 2 cores (Linux x64, 10 each) one thread and two are the same: 3.20 and 3.19 s, 4.42 as shipped. On Windows x64 with 2 cores and 4 processors one thread took 3.60 s, two 3.94, as shipped 3.94."
   },
   "a thread for each fast core": {
-   "says": "A listener, and a small question where it isn't held to fewer, gets as many threads as the fast cores this program may use. A core that shows as two processors counts once, a slow core not at all while there are four fast ones.",
+   "says": "Only for an engine that cuts its work into as many equal pieces as it has threads (parakeet.cpp): it gets as many as the fast cores this program may use, because the slowest core decides when it is done. A core that shows as two processors counts once, a slow core not at all while there are four fast ones.",
    "measured": "Nemotron Unified on 8 cores of one kind: 0.57 s with 8 threads, 0.67 with 5, 0.80 with 4.",
    "source": "https://docs.openvino.ai/2026/openvino-workflow/running-inference/inference-devices-and-modes/cpu-device/performance-hint-and-thread-scheduling.html"
   },
   "a thread for each core": {
-   "says": "The voices, and learning a voice, count every core this program may use, slow ones too, up to their own most.",
-   "unproven": "As in 0.2.114, where they had every core. Not measured on a chip with fast and slow cores: nobody gets less there without a measurement."
+   "says": "Every core this program may use counts, slow ones too, up to the part's own most. A core that shows as two processors counts once. ONNX Runtime hands its work out in small pieces as cores come free, so a slow core never holds up a fast one.",
+   "source": "https://github.com/microsoft/onnxruntime/blob/v1.32.0/include/onnxruntime/core/session/onnxruntime_session_options_config_keys.h",
+   "unproven": "Not measured on a chip with fast and slow cores. PyTorch, CTranslate2 and sherpa-onnx cut equal pieces and can't be told otherwise: they have every core up to their own most, as in 0.2.115."
   },
   "slow cores fill up where the fast ones are few": {
-   "says": "Where the fast cores this program may use are fewer than four and there are slow ones, slow ones fill up to four threads for a listener. A small question counts from that number.",
+   "says": "Where the fast cores this program may use are fewer than four and there are slow ones, slow ones fill up to four threads for an engine that cuts equal pieces.",
    "source": "https://docs.openvino.ai/2026/openvino-workflow/running-inference/inference-devices-and-modes/cpu-device/performance-hint-and-thread-scheduling.html",
    "unproven": "Not measured: no Windows or Linux machine of ours has fast and slow cores. The maker uses the fast ones alone only while there are fewer than two slow ones for each. The listeners had four threads in 0.2.114."
   },
@@ -91,7 +97,7 @@
   "fast-and-slow": {
    "what": "An Intel or AMD laptop with fast and slow cores",
    "platform": "win-x64",
-   "unknown": "none of the machines we can run has them; the rules count the fast ones, from what the system says"
+   "unknown": "none of the machines we can run has them; for Nemotron Unified the rules count the fast ones, from what the system says"
   },
   "many-cores-x64": {
    "what": "Four or more cores of Intel or AMD",
@@ -214,7 +220,7 @@
     "linux-x64": "onnxruntime",
     "linux-arm64": "onnxruntime"
    },
-   "work": "ask",
+   "work": "steady",
    "most": 1,
    "limit": null,
    "start": null,
@@ -339,7 +345,8 @@
        0.0258
       ]
      },
-     "run": "29 December 2026, files only, 20 turns"
+     "run": "29 December 2026, files only, 20 turns",
+     "threads": "The model alone, 4 and 6 threads in turn, 100 asks each, three rounds, milliseconds in the middle: 9.2 and 7.8, 9.8 and 8.1, 10.6 and 8.2 with 32 ms between two asks. M5 Max, whose 6 fastest cores are alike; a Mac with 4 fast cores was not tried."
     },
     "linux-arm64-8": {
      "alone": [
@@ -517,7 +524,7 @@
     "linux-x64": "onnxruntime",
     "linux-arm64": "onnxruntime"
    },
-   "work": "ask",
+   "work": "steady",
    "most": 1,
    "limit": null,
    "start": null,
@@ -823,6 +830,14 @@
    "work": "listen",
    "most": 8,
    "levels": true,
+   "graphics": {
+    "on": [
+     "win-x64",
+     "linux-x64",
+     "linux-arm64"
+    ],
+    "build": "vulkan"
+   },
    "limit": 30,
    "start": 120,
    "times": {
@@ -1132,6 +1147,14 @@
     "linux-arm64": "torch"
    },
    "cuda": true,
+   "graphics": {
+    "on": [
+     "win-x64",
+     "linux-x64"
+    ],
+    "engine": "llama.cpp",
+    "build": "vulkan"
+   },
    "work": "answer",
    "most": null,
    "limit": 90,

@@ -68,6 +68,12 @@ def _by_itself() -> bool:
     return os.environ.get("FIRE_BOXES_ADOPT", "1").strip() != "0"
 
 
+def voice_chosen() -> None:
+    """Another voice, or the graphics card's switch: what the voice needs for the card downloads (graphics_files.py)."""
+    if _by_itself() and _downloads is not None:
+        threading.Thread(target=_downloads.top_up_parts, name="voice-box-chosen", daemon=True).start()
+
+
 def pressed(manager: Downloads | None = None) -> None:
     """The person pressed for a download: the first launch's boxes start, before what was asked for. Nothing on an
     install that has a box, or whose first boxes were begun before."""

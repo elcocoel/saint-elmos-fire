@@ -140,6 +140,9 @@
 .se-floating-surface.settings-popup-surface.se-voice-settings-surface .se-voice-settings-mode-copy { min-width: 0; }
 .se-floating-surface.settings-popup-surface.se-voice-settings-surface .se-voice-settings-mode-copy small { white-space: normal; }
 
+/* the graphics card's switch under the voice card: the line between chapters */
+.se-floating-surface.settings-popup-surface.se-voice-settings-surface .fm-voice-boxes-host > * + * { margin: var(--space-2) 0 0; padding: var(--space-2) 0 0; }
+
 /* the voice card and the slot under Voice ID */
 .se-floating-surface.settings-popup-surface.se-voice-settings-surface .fm-voice-personal-host { padding: 0; border: 0; }
 .fm-alpha-voice-layout { display: grid; gap: var(--space-1); }

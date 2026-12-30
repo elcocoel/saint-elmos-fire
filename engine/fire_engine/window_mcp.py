@@ -77,7 +77,8 @@ INSTRUCTIONS = (
 #: without the token), else served at Fire's address (fire_engine/homes/connect.py). {where} is one or the other.
 MORE = (" Each connected app's own commands (its workspaces, a chat's options and history, its settings) run through "
         "chats_panes_act too, by name: {where}/AGENCY.md says how, and {where}/COMMANDS.md lists every one and whether "
-        "it is yours to run, the user confirms it, or it is the user's own.")
+        "it is yours to run, the user confirms it, or it is the user's own. When they want a tunnel, or Fire on their "
+        "phone away from home, follow {where}/TUNNEL.md.")
 
 
 def _guide() -> str:

@@ -13,6 +13,7 @@ case "$profile" in
     voxcpm2-cuda) index=cu130 ;;
     core) echo "The window's lock and its layers: engine/tools/lock_window.sh $target" >&2; exit 2 ;;
     asr-latest|chatterbox|voxcpm2|kitten) index=cpu ;;
+    listener-arm64) index=cpu; [ "$target" = win-x64 ] || exit 2; triple=aarch64-pc-windows-msvc ;;  # boxes/own_chip.py
     *) exit 2 ;;
 esac
 d="$(cd "$(dirname "$0")/../../../engine/fire_engine/boxes/locks/desktop" && pwd)"

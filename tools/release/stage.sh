@@ -7,7 +7,7 @@
 #   The edition (engine/fire_engine/editions.json) is alpha unless FIRE_EDITION says dev; provenance.json records it, and
 #   candidate.cjs assembles a release only from an alpha stage: every release on fire-releases is alpha.
 #   Every release carries all four targets at the same commit and sequence; there is no Mac-only stage.
-#   <native root>/{win-x64,linux-x64,linux-arm64}/ hold libparakeet.{dll,so}, the faster libparakeet-avx2 (x64) or -dotprod (arm64),
+#   <native root>/{win-x64,linux-x64,linux-arm64}/ hold libparakeet.{dll,so}, the faster libparakeet-avx2 (x64) or -dotprod (arm64), libparakeet-vulkan,
 #   PARAKEET-LICENSE and GGML-LICENSE, taken from the previous signed release (tar -xzf payload-<target>-<version>.tar.gz
 #   ./engine/native/<file>), or built anew (apps/desktop/scripts/build-parakeet.sh). Their sha256 must be the commit's
 #   (apps/desktop/scripts/parakeet-pins.json).
@@ -30,9 +30,9 @@ export FIRE_RELEASE="${FIRE_RELEASE:-}"
 native="$(cd "$native" && pwd -P)"
 for t in win-x64 linux-x64 linux-arm64; do
     case "$t" in
-        win-x64) libs=(libparakeet.dll libparakeet-avx2.dll) ;;
-        linux-x64) libs=(libparakeet.so libparakeet-avx2.so) ;;
-        linux-arm64) libs=(libparakeet.so libparakeet-dotprod.so) ;;
+        win-x64) libs=(libparakeet.dll libparakeet-avx2.dll libparakeet-arm64.dll libparakeet-arm64-dotprod.dll libparakeet-vulkan.dll) ;;
+        linux-x64) libs=(libparakeet.so libparakeet-avx2.so libparakeet-vulkan.so) ;;
+        linux-arm64) libs=(libparakeet.so libparakeet-dotprod.so libparakeet-vulkan.so) ;;
     esac
     for f in "${libs[@]}" PARAKEET-LICENSE GGML-LICENSE; do
         [[ -s "$native/$t/$f" ]] || { echo "Missing native input: $native/$t/$f" >&2; exit 1; }

@@ -99,7 +99,7 @@ def _live_pid(root: Path, home_id: str = "echo") -> int | None:
 
 def test_the_guide_folder_is_assembled_and_filled_in(root):
     folder = ConnectFolder.assemble(root)
-    for rel in ("START.md", "GUIDE.md", "llms.txt", "templates/MAPPING.md", "examples/orca/MAPPING.md",
+    for rel in ("START.md", "GUIDE.md", "TUNNEL.md", "llms.txt", "templates/MAPPING.md", "examples/orca/MAPPING.md",
                 "examples/skeleton-py/bridge.py", "examples/skeleton-ts/bridge.ts", "examples/skeleton-ts/host.ts",
                 "contract.json", "check.mjs", "schema/registry.schema.json", "kit-py/saint_elmo_kit/host.py",
                 "kit-py/saint_elmo_kit/registry.py", "examples/frames/handshake.json"):

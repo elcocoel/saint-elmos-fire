@@ -33,7 +33,8 @@ archive downloads. Stdlib only.
 
 from __future__ import annotations
 
-from fire_engine.worker_process import group_options, kill_session, lower_priority
+from fire_engine import work_kind
+from fire_engine.worker_process import group_options, kill_session
 
 import json
 import logging
@@ -51,7 +52,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from fire_engine import speech_numbers
-from fire_engine.boxes import libraries, one_copy, parts, receipts, steps, tiers, voice_packs
+from fire_engine.boxes import graphics_files, libraries, one_copy, own_chip, parts, receipts, steps, tiers, voice_packs
 from fire_engine.boxes import recipes as rc
 from fire_engine.boxes.said import DOWNLOAD, NO_ROOM, SETUP, InTheWay, Said, details, no_room, offline, said, short, sort
 from fire_engine.boxes.said import CheckFailed as SelfCheck
@@ -198,12 +199,12 @@ def run_check(layout: Layout, recipe: rc.Recipe, abort: Abort, background: bool 
     Its own process, so the engine never holds the box's model, and nothing is left loaded after."""
     main = Path(__file__).resolve().parent / "__main__.py"
     cmd = [str(layout.python("core")), str(main), "check", recipe.id]
-    cmd = lower_priority(cmd, background)
+    start = work_kind.start if background else subprocess.Popen  # nobody asked for it: it can wait
     env = layout.check_env()
     with tempfile.TemporaryDirectory(prefix="fire-check-") as state:
         env["FIRE_STATE"] = state
-        proc = subprocess.Popen(cmd, cwd=layout.engine, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                stdin=subprocess.DEVNULL, text=True, **group_options(session=True, background=background))
+        proc = start(cmd, cwd=layout.engine, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                     stdin=subprocess.DEVNULL, text=True, **group_options(session=True))
         detach = abort.on_abort(lambda: kill_session(proc))  # the model is in a worker of its own, one process further
         if abort.aborted:  # stopped while its process began
             kill_session(proc)
@@ -248,6 +249,21 @@ def prove(layout: Layout, recipe: rc.Recipe, abort: Abort, background: bool, che
         if result.get("ok") or tries == 2:
             return result
         logger.warning("voice box %s: its self-check failed (%s); once more", recipe.id, result.get("error") or result)
+
+
+def proven(ctx: steps.Ctx, recipe: rc.Recipe, background: bool, check: CheckRunner) -> dict:
+    """``prove``, first with the listener of this machine's own kind where there is one (own_chip.py), else as everywhere."""
+    own = own_chip.prepare(ctx, recipe)
+    result = prove(ctx.layout, recipe, ctx.abort, background, check)
+    if own and result.get("ok"):
+        own_chip.keep(ctx.layout, recipe.id, own_chip.HEARD)
+    elif own:
+        own_chip.off(recipe.id, result.get("error") or result)
+        own_chip.keep(ctx.layout, recipe.id, None)  # the check is a process of its own: it reads there which one hears
+        result = prove(ctx.layout, recipe, ctx.abort, background, check)
+        if result.get("ok"):  # else the fault is another, and its own is tried again with the box
+            own_chip.keep(ctx.layout, recipe.id, own_chip.REFUSED)
+    return result
 
 
 # ── one box ─────────────────────────────────────────────────────────────────────────
@@ -464,7 +480,7 @@ def install(recipe: rc.Recipe, layout: Layout, *, adopt: bool = False, abort: Ab
 
     # 4. The self-check, then the receipt.
     report("verifying", total, total)
-    result = prove(layout, recipe, abort, background, check)
+    result = proven(ctx, recipe, background, check)
     if not result.get("ok"):
         raise CheckFailed(f"{recipe.label}'s self-check failed: {result.get('error') or result}")
     abort.finish()
@@ -495,6 +511,7 @@ def remove(recipe: rc.Recipe, layout: Layout, log: Callable[[str], None] = logge
     receipts.receipt_path(layout, recipe.id).unlink(missing_ok=True)
     receipts.adopt_failed_path(layout, recipe.id).unlink(missing_ok=True)
     receipts.restore_path(layout, recipe.id).unlink(missing_ok=True)
+    graphics_files.remove(recipe.id, layout)
     others = [r for r in rc.all_recipes() if r.venv == recipe.venv and r.id != recipe.id
               and receipts.read(layout, r.id) is not None]
     if steps.venv_state(layout, recipe.venv) in ("ours", "stale") and not others:
@@ -505,6 +522,14 @@ def remove(recipe: rc.Recipe, layout: Layout, log: Callable[[str], None] = logge
             folder = folder.resolve()
             shutil.rmtree(folder, ignore_errors=True)
             gone.append(str(folder))
+    own = own_chip.environment(recipe.id)
+    if own in layout.venvs and layout.venvs[own].is_dir() and not any(
+            own_chip.environment(r.id) == own and receipts.read(layout, r.id) is not None for r in rc.all_recipes()):
+        if linked(layout.venvs[own]):
+            log(f"kept {layout.venvs[own]}: linked Python environment")
+        else:
+            shutil.rmtree(layout.venvs[own], ignore_errors=True)
+            gone.append(str(layout.venvs[own]))
     for line in gone:
         log(f"removed {line}")
     return gone
@@ -846,15 +871,18 @@ class Downloads:
         the lock: Kitten's went torch-free in 592, and an update kept the old 1.4 GB one with torch). ``uv pip sync``
         from uv's cache, then the box's self-check and its receipt again; once per venv, never the window's own
         ("core": the splash keeps it), never a venv the runner didn't make. A failure is the log's, and isn't tried
-        again until the lock changes: the box keeps speaking from the old venv meanwhile."""
+        again until the lock changes: the box keeps speaking from the old venv meanwhile. The same for a box whose
+        listener of this machine's own kind isn't here yet or was never heard (own_chip.py)."""
         layout = self.layout()
         queued: list[str] = []
         venvs: set[str] = set()
         with self._lock:
             for recipe in rc.all_recipes():
-                if recipe.venv == "core" or recipe.venv in venvs or self._job(recipe.id) is not None:
+                if recipe.venv == "core" or self._job(recipe.id) is not None:
                     continue
-                if steps.venv_state(layout, recipe.venv) != "stale" or receipts.resync_failed(layout, recipe.venv):
+                stale = recipe.venv not in venvs and steps.venv_state(layout, recipe.venv) == "stale" \
+                    and not receipts.resync_failed(layout, recipe.venv)
+                if not stale and not own_chip.wanting(layout, recipe.id):
                     continue
                 if receipts.status(layout, recipe).state != "ready":
                     continue  # not installed (or still to adopt): its install or adoption handles the venv
@@ -868,16 +896,18 @@ class Downloads:
 
     def top_up_parts(self) -> list[str]:
         """Queue, in the background, the missing parts alone of every installed box (an update added them to its recipe:
-        Chatterbox's Portugal pack, say). Once per start; a failure is the log's, and the box speaks meanwhile."""
+        Chatterbox's Portugal pack, say), and what the chosen voice needs for a graphics card (graphics_files.py). Once per
+        start; a failure is the log's, and the box speaks meanwhile."""
         layout = self.layout()
         queued = []
+        missing = {recipe.id: [*parts.missing(layout, recipe), *graphics_files.missing(recipe.id, layout)] for recipe in rc.all_recipes()}
         with self._lock:
             for recipe in rc.all_recipes():
-                if self._job(recipe.id) is not None or not parts.missing(layout, recipe):
+                if self._job(recipe.id) is not None or not missing.get(recipe.id):
                     continue
                 if receipts.status(layout, recipe).state != "ready" and recipe.id not in self._waiting:
                     continue  # not installed (its Download brings them), or still to adopt (its adoption queues this)
-                size = sum(f["size"] for f in parts.missing(layout, recipe))
+                size = sum(f["size"] for f in missing[recipe.id])
                 self._queue.append(Job(recipe, Entry(recipe.id, "queued", 0, size, background=True), adopt=False,
                                        parts_only=True))
                 queued.append(recipe.id)
@@ -1059,8 +1089,8 @@ class Downloads:
                 tiers.settle(self.layout(), self._available)
             except OSError:
                 logger.exception("first launch: its record couldn't be written")
-            if (job.adopt and job.entry.state == "ready") or job.recipe.id in self._waiting:
-                # Adopted, or waiting for that while it speaks: its voices, if they aren't here, come next.
+            if (job.entry.state == "ready" and not (job.voices_only or job.parts_only)) or job.recipe.id in self._waiting:
+                # Installed, or waiting for that while it speaks: its voices and parts, if they aren't here, come next.
                 with self._lock:
                     self._current = None
                 self.top_up_voices()
@@ -1103,8 +1133,11 @@ class Downloads:
                 how = restore_venv(ctx, job.recipe) if job.restore else steps.ensure_venv(ctx, job.recipe.venv)
                 if job.restore:
                     libraries.ensure_for(ctx, job.recipe)
+                if job.venv_only and how == "present" and not own_chip.prepare(ctx, job.recipe):
+                    self._report(job, "ready", total, total)
+                    return  # it runs as before
                 self._report(job, "verifying", total, total)
-                result = prove(layout, job.recipe, job.abort, not job.restore, self._check)
+                result = proven(ctx, job.recipe, not job.restore, self._check)
                 if not result.get("ok"):
                     raise CheckFailed(f"{job.recipe.label}'s self-check failed after the "
                                       f"{'rebuild' if job.restore else 're-sync'}: {result.get('error') or result}")
@@ -1121,9 +1154,13 @@ class Downloads:
                 libraries.ensure_for(ctx, job.recipe)
                 self._report(job, "ready", total, total)
             elif job.parts_only:
-                parts.top_up(job.recipe, layout, abort=job.abort, opener=self._opener,
-                             report=lambda s, d, t: self._report(job, s, d, t),
-                             log=lambda line: logger.info("voice box %s (parts): %s", job.recipe.id, line))
+                need, free = job.entry.bytes_total + VENV_ROOM, _free_bytes(layout.models)
+                if need > free:
+                    raise NoRoom(job.recipe.label, need, free, layout.models)
+                for fetch in (graphics_files.fetch, parts.top_up):
+                    fetch(job.recipe, layout, abort=job.abort, opener=self._opener,
+                          report=lambda s, d, t: self._report(job, s, d, t),
+                          log=lambda line: logger.info("voice box %s (parts): %s", job.recipe.id, line))
             elif job.voices_only:
                 voice_packs.top_up(job.recipe, layout, abort=job.abort, opener=self._opener,
                                    report=lambda s, d, t: self._report(job, s, d, t),

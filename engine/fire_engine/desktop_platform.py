@@ -744,13 +744,30 @@ def system_report():
     return {"platform": platform.system(), "osRelease": platform.release(), "architecture": platform.machine()}
 
 
-def native_library(name):
+def native_library(name, own_chip=False, level=None):
     """The payload's own native library ``name`` (engine/native), as packaged: ``lib<name>.dll`` on Windows,
     ``lib<name>.so`` on Linux. The payload also carries it as ``lib<name>-<level>``, much faster, for a processor
-    with those ``instructions``. The Mac's payload carries none of these."""
+    with those ``instructions``. The Mac's payload carries none of these. Windows' carries both once more as
+    ``lib<name>-arm64``, for a program built for ARM (boxes/own_chip.py): this one, or with ``own_chip`` the one asked about.
+    ``level``: that one alone, here or not (``vulkan``, for a graphics card: boxes/graphics.py)."""
     folder, kind = Path(__file__).resolve().parents[1] / "native", "dll" if os.name == "nt" else "so"
-    fast = folder / f"lib{name}-{instructions()}.{kind}"
+    if level:
+        return folder / f"lib{name}-{level}.{kind}"
+    level = instructions()
+    if own_chip or sys.platform == "win32" and build_chip() == "ARM64":
+        from fire_engine.this_machine import this
+        name, level = f"{name}-arm64", this().level_for("arm64")
+    fast = folder / f"lib{name}-{level}.{kind}"
     return fast if fast.is_file() else folder / f"lib{name}.{kind}"
+
+
+def tell_library(name, value):
+    """Set an environment variable that a library already loaded reads. Windows keeps two of them for a program: the payload's
+    libraries read msvcrt's, and Python writes its own C library's."""
+    os.environ[name] = value
+    if sys.platform == "win32":
+        import ctypes
+        ctypes.cdll.msvcrt._putenv(f"{name}={value}".encode())
 
 
 def instructions():

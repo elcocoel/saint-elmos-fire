@@ -2,9 +2,9 @@
 set -eu
 payload="${1:?compiled payload}" target="${2:?target}" native="${3:?native runtime folder}"
 case "$target" in
-    win-x64) libs=(libparakeet.dll libparakeet-avx2.dll) ;;
-    linux-x64) libs=(libparakeet.so libparakeet-avx2.so) ;;
-    linux-arm64) libs=(libparakeet.so libparakeet-dotprod.so) ;;
+    win-x64) libs=(libparakeet.dll libparakeet-avx2.dll libparakeet-arm64.dll libparakeet-arm64-dotprod.dll libparakeet-vulkan.dll) ;;
+    linux-x64) libs=(libparakeet.so libparakeet-avx2.so libparakeet-vulkan.so) ;;
+    linux-arm64) libs=(libparakeet.so libparakeet-dotprod.so libparakeet-vulkan.so) ;;
     *) exit 2 ;;
 esac
 # The commit names the bytes: a library left over from an older release, or built from something else, stops here.

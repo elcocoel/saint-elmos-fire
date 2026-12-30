@@ -26,6 +26,8 @@ import { FailedLine } from '@elmo/first-run/FailedLine';
 import { ChoiceCard } from '@elmo/first-run/ChoiceCard';
 import { DownloadsCard } from '@elmo/first-run/DownloadsList';
 
+import { SettingsField } from '@/components/settings/SettingsPrimitives';
+import { ConnectorToggle } from '@/shared/web-ui';
 import type { Fetch } from './voice-per-chat';
 import { AlphaVoice, speaksOwn, type VoiceChoice } from './AlphaVoice';
 import { OwnVoicesOfChat } from './OwnVoices';
@@ -53,7 +55,8 @@ export type VoiceBoxRow = Readonly<{
 export type VoiceBoxes = Readonly<{ pipeline: string | null; ears: string | null; voice: string | null; memoryGb: number; boxes: readonly VoiceBoxRow[];
   /** The build's edition: alpha shows one Voice page (AlphaVoice.tsx) with its choices, Light and Better. */
   edition?: 'alpha' | 'dev'; voiceChoices?: readonly VoiceChoice[] | null;
-  /** Alpha's language add-on: null where there is none. */ languageAddOn?: LanguageAddOn | null }>;
+  /** Alpha's language add-on: null where there is none. */ languageAddOn?: LanguageAddOn | null;
+  /** The graphics card's switch: null where the computer has none (fire_engine/boxes/graphics.py). */ graphics?: boolean | null }>;
 
 export const VOICE_BOXES_COPY = {
   title: 'Voice engines',
@@ -70,6 +73,7 @@ export const VOICE_BOXES_COPY = {
   verifying: 'Checking',
   settingUp: 'Setting up',
   ready: 'Ready',
+  graphics: 'Graphics card',
 } as const;
 
 /** How often the rows ask the engine where a download stands (the first run asks as often). */
@@ -224,6 +228,28 @@ export function VoiceBoxList({
   );
 }
 
+/** The graphics card's switch, the same as Voice ID's; nothing where the computer has none. Exported for tests. */
+export function GraphicsSwitch({ on, onTurned, fetcher = fetch }: { on?: boolean | null; onTurned: () => void; fetcher?: Fetch }) {
+  const [pending, setPending] = useState(false);
+  if (typeof on !== 'boolean') return null;
+  const turn = async (next: boolean) => {
+    setPending(true);
+    try {
+      await engineRequest('Turning the graphics card on or off', fetcher, '/api/voice-boxes/graphics',
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: next }) });
+    } catch { /* the switch stays where it was */ }
+    setPending(false);
+    onTurned();
+  };
+  return (
+    <section className="settings-card"><div className="settings-card__body">
+      <SettingsField label={VOICE_BOXES_COPY.graphics}>
+        <ConnectorToggle on={on} ariaLabel={VOICE_BOXES_COPY.graphics} disabled={pending} onToggle={(next) => void turn(next)} />
+      </SettingsField>
+    </div></section>
+  );
+}
+
 /** Puts the list in Voice settings, in Fire's "Speech pipeline" card's place, whenever that pane is open. */
 export function VoiceBoxesInSettings({ pipeline, onPipelineChange, sessionId }: {
   pipeline: string | null | undefined; onPipelineChange: (pipeline: string) => void;
@@ -337,11 +363,15 @@ export function VoiceBoxesInSettings({ pipeline, onPipelineChange, sessionId }: 
   }, [onPipelineChange]);
 
   if (!host || !data) return null;
+  const graphics = <GraphicsSwitch on={data.graphics} onTurned={reread} />;
   if (data.edition === 'alpha' && data.voiceChoices?.length) {
     return createPortal(
+      <>
       <AlphaVoice data={data} choices={data.voiceChoices} sessionId={sessionId} pending={pending} onPick={pick}
         downloads={downloads} errors={errors} onDownload={(id) => void start(id)} onCancel={(id) => void cancel(id)} downloadLine={downloadLine} onChanged={reread}
-        personal={personal} />,
+        personal={personal} />
+      {graphics}
+      </>,
       host,
     );
   }
@@ -359,6 +389,7 @@ export function VoiceBoxesInSettings({ pipeline, onPipelineChange, sessionId }: 
       onCancel={(id) => void cancel(id)}
       ownVoices={speaksOwn(data) ? <OwnVoicesOfChat sessionId={sessionId} pipeline={data.pipeline} /> : null}
     />
+    {graphics}
     </>,
     host,
   );

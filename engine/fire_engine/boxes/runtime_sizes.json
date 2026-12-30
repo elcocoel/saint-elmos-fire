@@ -92,6 +92,12 @@
    "lockSha256": "9e4868f27c6ab619b135ef842f6879294582bf46f620c31de5264abe138fb6b1"
   }
  },
+ "listener-arm64": {
+  "win-x64": {
+   "bytes": 30922877,
+   "lockSha256": "b60149a39da4959b1a1e39a613d2c0c1cc5d79a50d5f27ee9fcfa58f193a6e98"
+  }
+ },
  "voxcpm2": {
   "linux-arm64": {
    "bytes": 541428047,

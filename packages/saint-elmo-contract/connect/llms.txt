@@ -12,6 +12,7 @@
 - [AGENCY.md](AGENCY.md): operating Fire's window when the user asks: one local call, discover then invoke, an observed answer.
 - [THEMES.md](THEMES.md): making the user a theme and showing it at once ("a Coca-Cola theme", "make it metallic").
 - [LAYOUTS.md](LAYOUTS.md): changing where things are in the window, safely, while it runs ("put the panel on the right").
+- [TUNNEL.md](TUNNEL.md): helping the user build their own tunnel, so Fire on their phone works away from home ("I want a tunnel").
 
 ## Build
 

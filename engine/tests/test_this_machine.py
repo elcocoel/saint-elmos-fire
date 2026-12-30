@@ -26,6 +26,7 @@ SAID = {
     "apple, m5": ("apple", 18, 18, 18, 18, 18, "baseline"),
     "apple, intel": ("intel", 6, 6, 6, 6, 6, "avx2"),
     "qualcomm, translated": ("qualcomm", 12, 12, 12, 12, 12, "avx2"),
+    "qualcomm, no dotprod": ("qualcomm", 8, 4, 8, 8, 4, "baseline"),
     "qualcomm, two kinds": ("qualcomm", 8, 4, 8, 8, 4, "avx2"),
     "arm, linux": ("arm", 4, 4, 4, 4, 4, "dotprod"),
     "arm, mixed": ("arm", 8, 4, 8, 8, 4, "dotprod"),

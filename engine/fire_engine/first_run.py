@@ -455,7 +455,7 @@ def runtime_labels(platform: str | None = None) -> dict[str, str]:
 
 def installation_plan(model_ids: list[str], has_languages: bool, selected_ids=()) -> dict:
     """Itemize local files and the missing files and steps the download runner will process."""
-    from fire_engine.boxes import libraries, receipts, recipes, runner, steps
+    from fire_engine.boxes import libraries, own_chip, receipts, recipes, runner, steps
     from fire_engine.boxes.layout import Layout
 
     from fire_engine.boxes import tiers
@@ -468,6 +468,7 @@ def installation_plan(model_ids: list[str], has_languages: bool, selected_ids=()
     ids = tiers.queue_order(dict.fromkeys(ids), layout)  # the receipt reads in the order the queue fetches
     rows, runtimes, seen = [], {}, set()
     layers = set()  # the libraries a box brings into the window's own environment (libraries.py)
+    own_chips = set()  # the listener's environment on Windows on ARM (own_chip.py): its bytes count, it has no line of its own
     known = runtime_labels()
 
     def runtime_name(name: str) -> str:
@@ -513,8 +514,10 @@ def installation_plan(model_ids: list[str], has_languages: bool, selected_ids=()
         for name in environments:
             if name not in runtimes and steps.venv_state(layout, name) in ("missing", "stale"):
                 runtimes[name] = runtime_name(name)
+        if (own := own_chip.environment(box_id)) and steps.venv_state(layout, own) in ("missing", "stale"):
+            own_chips.add(own)
         layers.update(libraries.missing_for(layout, recipe))
-    runtime_bytes = sum(runtime_download_bytes(name) for name in [*runtimes, *(f"layer:{name}" for name in layers)])
+    runtime_bytes = sum(runtime_download_bytes(name) for name in [*runtimes, *own_chips, *(f"layer:{name}" for name in layers)])
     return {**local, "rows": rows, "ids": ids, "bytes": sum(row["bytes"] for row in rows),
             "runtimes": list(runtimes.values()), "runtimeBytes": runtime_bytes,
             "totalBytes": sum(row["bytes"] for row in rows) + runtime_bytes}

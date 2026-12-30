@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import io
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -598,3 +599,33 @@ def test_speech_tokens_are_bounded_by_the_text(monkeypatch):
     assert worker.max_tokens_for("") == 150
     assert worker.max_tokens_for("x" * 100) == 550
     assert worker.max_tokens_for("x" * 360) == 1000 and worker.max_tokens_for("x" * 5000) == 1000
+
+
+@pytest.mark.parametrize("fault", ["late", "another number"])
+def test_a_phrase_without_its_answer_costs_only_itself(tmp_path, fault):
+    """The worker that failed is ended and the next phrase starts a new one: one late answer used to be read as the next
+    phrase's, whose own was read as the one after's, and Better was silent until Fire closed."""
+    worker = tmp_path / "worker.py"
+    worker.write_text(f"""
+import json, pathlib, sys, time
+import numpy as np
+first = pathlib.Path(__file__).with_name("started")
+again = first.exists()
+first.touch()
+print(json.dumps({{"event": "ready"}}), flush=True)
+for line in sys.stdin:
+    asked = json.loads(line)
+    if not again and {fault!r} == "late":
+        time.sleep(60)
+    np.save(asked["out"], np.zeros(240, np.float32))
+    print(json.dumps({{"id": asked["id"] if again else "another", "sample_rate": 24000}}), flush=True)
+""")
+    tts = cb.ChatterboxTTS(python_path=Path(sys.executable), worker_path=worker, startup_timeout_s=30, response_timeout_s=3)
+    try:
+        with pytest.raises((TimeoutError, RuntimeError)):
+            tts.render("Heard you.", "ada", ref=worker)
+        assert tts._process is None
+        for _ in range(2):
+            assert tts.render("Heard you.", "ada", ref=worker)[0].shape == (240,)
+    finally:
+        tts.close()

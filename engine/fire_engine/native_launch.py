@@ -89,16 +89,17 @@ def environment(exe: Path) -> dict[str, str]:
     return env
 
 
-def _launch(exe: Path, args: tuple[str, ...]) -> str | None:
-    """The launcher's one line, or None when it said nothing in time (its tree is stopped and reaped)."""
-    command = [sys.executable, "-I", "-S", "-c", LAUNCHER, str(exe), str(INNER_TIMEOUT_S), *args]
+def _launch(exe: Path, args: tuple[str, ...], more: float = 0) -> str | None:
+    """The launcher's one line, or None when it said nothing in time (its tree is stopped and reaped). ``more``: seconds
+    on top of both limits."""
+    command = [sys.executable, "-I", "-S", "-c", LAUNCHER, str(exe), str(INNER_TIMEOUT_S + more), *args]
     try:
         proc = subprocess.Popen(command, env=environment(exe), cwd=str(ENGINE), stdin=subprocess.DEVNULL,
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, **group_options())
     except OSError:
         return None
     try:
-        out, _ = proc.communicate(timeout=OUTER_TIMEOUT_S)
+        out, _ = proc.communicate(timeout=OUTER_TIMEOUT_S + more)
     except subprocess.TimeoutExpired:
         _stop(proc)
         return None

@@ -12,7 +12,6 @@ import ctypes
 import functools
 import math
 import os
-import platform
 import re
 import subprocess
 from dataclasses import dataclass
@@ -34,8 +33,9 @@ _MAC_INSTRUCTIONS = {"dotprod": "FEAT_DotProd", "i8mm": "FEAT_I8MM", "fp16": "FE
 _WINDOWS_INSTRUCTIONS = {"sse4_2": 38, "avx": 39, "avx2": 40, "avx512f": 41, "dotprod": 43, "neon": 19, "sve": 46,
                          "sve2": 47, "bf16": 68, "i8mm": 66}
 #: What each level of the payload's libraries is built with (apps/desktop/scripts/build-parakeet.sh). Windows tells of AVX2
-#: alone, which came with the rest.
+#: and of dotprod alone, which came with the rest.
 _LEVELS = {"avx2": {"avx2", "fma", "f16c", "bmi2"}, "dotprod": {"dotprod", "fp16"}}
+_KIND = {"avx2": "x64", "dotprod": "arm64"}
 LEVELS = (*_LEVELS, "baseline")
 #: AMD's ranking of its cores differs a little between equal ones; a compact core stands far below. The line between them is
 #: not AMD's and not measured here.
@@ -52,7 +52,8 @@ class Core:
 @dataclass(frozen=True)
 class Machine:
     system: str
-    #: "x64", "arm64", or the system's own word.
+    #: The kind of chip this program is built for: "x64", "arm64", or the system's own word. The machine's own is another where
+    #: the program is ``translated``.
     architecture: str
     #: "intel", "amd", "apple", "qualcomm", "arm", or None.
     maker: str | None
@@ -74,7 +75,13 @@ class Machine:
     @property
     def level(self) -> str:
         """The level of the payload's libraries this processor runs: ``avx2``, ``dotprod`` on ARM, else ``baseline``, which all run."""
-        has = set(self.instructions) | (_LEVELS["avx2"] if self.system == "windows" and "avx2" in self.instructions else set())
+        return self.level_for(self.architecture)
+
+    def level_for(self, architecture: str) -> str:
+        """The level for a program of that kind."""
+        has = set(self.instructions)
+        if self.system == "windows":  # it tells a translated program of both kinds
+            has = set().union(*(needs for level, needs in _LEVELS.items() if level in has and _KIND[level] == architecture))
         return next((level for level, needs in _LEVELS.items() if needs <= has), "baseline")
 
     @property
@@ -260,7 +267,7 @@ class _Windows:
         """IsWow64Process2: the machine itself is ARM64 (0xAA64) while this Python is not."""
         program, machine = ctypes.c_ushort(), ctypes.c_ushort()
         return bool(self.kernel.IsWow64Process2(ctypes.c_void_p(-1), ctypes.byref(program), ctypes.byref(machine))
-                    and machine.value == 0xAA64 and platform.machine().lower() != "arm64")
+                    and machine.value == 0xAA64 and _architecture() != "arm64")
 
 
 def _windows() -> _Windows:
@@ -333,9 +340,14 @@ def _tried(ask, instead):
         return instead
 
 
+def _architecture() -> str:
+    # Never platform.machine() itself: on Windows it names the machine's chip, also to a translated program.
+    built = desktop_platform.build_chip().lower()
+    return {"amd64": "x64", "x86_64": "x64", "aarch64": "arm64"}.get(built, built)
+
+
 def read() -> Machine:
-    system, processors = _system(), _processors()
-    architecture = {"amd64": "x64", "x86_64": "x64", "aarch64": "arm64"}.get(platform.machine().lower(), platform.machine().lower())
+    system, processors, architecture = _system(), _processors(), _architecture()
     chip, kinds = _tried(lambda: _chip(system), None), ()
     if system == "mac":
         cores, kinds = _tried(_mac_cores, ((), ()))
