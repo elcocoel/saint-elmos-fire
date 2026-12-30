@@ -76,8 +76,9 @@ def find_uv(env: dict | None = None) -> Path | None:
 
 
 def own_chip(name: str) -> dict:
-    """The ``chip`` and the ``python`` of an environment for another kind of processor than Fire's build is for (own_chip.py);
-    empty for every other one."""
+    """The ``chip`` and the ``python`` of an environment for another kind of processor than Fire's build is for: the listener's
+    where Windows translates Fire (own_chip.py), and Better's in the ARM build, which Windows translates. Empty for every
+    other one."""
     try:
         cell = platform_data.cell(("runtimes", name))
     except (KeyError, platform_data.PlatformGap, desktop_platform.UnsupportedPlatform):
@@ -208,7 +209,7 @@ def ensure_venv(ctx: Ctx, name: str) -> str:
     if desktop_platform.desktop_payload():
         env.update(index_env(name))
     if state == "missing":
-        run_uv([ctx.uv, "venv", "--clear", "--python", other.get("python", PYTHON_VERSION), folder], ctx, env=env, timeout_s=900)
+        run_uv([ctx.uv, "venv", "--clear", "--python", other.get("python") or platform_data.python(PYTHON_VERSION), folder], ctx, env=env, timeout_s=900)
         # Ours from here, not synced yet: a sync or runtime check that fails, or that Fire's own end cut off, leaves it
         # stale (synced again at the next try), not "theirs" (kept as it is, and never finished).
         (folder / VENV_MARKER).write_text(json.dumps({"lock": "", **mark}) + "\n")
@@ -221,14 +222,16 @@ def ensure_venv(ctx: Ctx, name: str) -> str:
 
 def cpp_runtime(ctx: Ctx, name: str, *, fresh: bool = False) -> str:
     """The payload's Microsoft C++ runtime registered in one of our venvs (``desktop_vcrt.ensure``): only in the
-    packaged Windows app; a Windows source run, Mac and Linux get nothing. Nor does one for another kind of processor:
-    these files are x64, and its packages bring what they need."""
-    if not desktop_vcrt.packaged() or own_chip(name):
+    packaged Windows app; a Windows source run, Mac and Linux get nothing. One for another kind of processor gets the folder
+    its cell names (``vcrt``); without one its packages bring what they need."""
+    other = own_chip(name)
+    if not desktop_vcrt.packaged() or other and "vcrt" not in other:
         return ""
     layout = ctx.layout
     try:
         return desktop_vcrt.ensure(layout.venvs[name].resolve(), layout.engine, layout.python(name),
-                                   lambda cmd: run_command(cmd, ctx, env=uv_env(layout), timeout_s=300), fresh=fresh)
+                                   lambda cmd: run_command(cmd, ctx, env=uv_env(layout), timeout_s=300), fresh=fresh,
+                                   name=other.get("vcrt", "vcrt"))
     except desktop_vcrt.VcrtError as err:
         raise StepError(str(err)) from None
 

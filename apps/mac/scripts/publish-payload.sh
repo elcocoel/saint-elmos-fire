@@ -6,7 +6,7 @@ commit="$(git -C "$repo" rev-parse --verify "${1:?usage: publish-payload.sh <com
 target="${2:-mac-arm64}"
 case "$target" in
     mac-arm64) ;;
-    win-x64|linux-x64|linux-arm64)
+    win-x64|win-arm64|linux-x64|linux-arm64)
         exec "$repo/apps/desktop/scripts/publish.sh" "$commit" "$target" ;;
     *) echo "Unknown payload target: $target" >&2; exit 2 ;;
 esac

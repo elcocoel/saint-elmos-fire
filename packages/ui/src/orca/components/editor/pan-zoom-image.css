@@ -12,6 +12,11 @@
  * depends on the shell's scope (a door that scopes Tailwind's preflight covers body-level layers). */
 
 .fm-pz-backdrop { padding: 0; } /* the window's one backdrop (overlay.css .fm-backdrop); the viewer takes 90% of it */
+:root:not([data-phone], [data-side-strip]) .fm-pz-backdrop { padding: 0 var(--fm-safe-right, 0px) 0 var(--fm-safe-left, 0px); } /* and keeps clear of a strip along one side */
+/* A folding phone's clock and camera (phone.ts marks where the phone says they are): the whole viewer stands beside or under them. */
+:root[data-side-strip='right'] .fm-pz-backdrop { padding-right: var(--fm-signs-wide); }
+:root[data-side-strip='left'] .fm-pz-backdrop { padding-left: var(--fm-signs-wide); }
+:root[data-top-signs] .fm-pz-backdrop { padding-top: var(--fm-signs-high); }
 
 .fm-pz-dialog {
   position: relative;

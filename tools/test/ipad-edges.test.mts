@@ -50,7 +50,7 @@ test("the iPad's foot is one rule: in the bottom safe area, its start the corner
     'shell.css declares --fm-safe-bottom on :root as the system inset');
 });
 
-test('no other rule sizes the usage line: its own look (usage.css), the iPad foot and the phone foot', () => {
+test('no other rule sizes the usage line: its own look (usage.css), the iPad foot, the phone foot, and the two ends on an open folding phone, which has no grip', () => {
   const sizing = /^(height|min-height|max-height|padding|padding-inline|padding-inline-start|padding-inline-end|padding-left|padding-right|padding-bottom|bottom|position)\s*:/;
   const found: string[] = [];
   for (const sheet of SHEETS) {
@@ -61,6 +61,7 @@ test('no other rule sizes the usage line: its own look (usage.css), the iPad foo
     }
   }
   assert.deepEqual(found.sort(), [
+    'packages/side-pane/src/shell.css: :root:is([data-side-strip], [data-top-signs]):not([data-phone]) .fm-shell .fm-usage-strip',
     'packages/side-pane/src/shell.css: :root:not([data-phone]) .fm-shell .fm-usage-strip',
     'packages/side-pane/src/shell.css: :root[data-phone] .fm-shell .fm-usage-strip',
     'packages/side-pane/src/usage.css: .fm-usage-strip',

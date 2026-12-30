@@ -13,6 +13,10 @@
    "bytes": 151280731,
    "lockSha256": "285fce20fde3716950722fa2e3001ef338d386f327d98148d57cb01d5ed32fa0"
   },
+  "win-arm64": {
+   "bytes": 82006612,
+   "lockSha256": "40c55020eedc39624879f376118768f001fb3c950900d3138faf48e6dd005010"
+  },
   "win-x64": {
    "bytes": 111546133,
    "lockSha256": "5575aea73f52c63dced99559f655a07ce66ce63f49c3d945e0f5e5b05d8003e5"
@@ -26,6 +30,10 @@
   "linux-x64": {
    "bytes": 472550718,
    "lockSha256": "88e74d50e45bbd2217280302dda476476ca1e763d2c5c9f3695bb2f27e5d84f4"
+  },
+  "win-arm64": {
+   "bytes": 456945636,
+   "lockSha256": "2e08db6253b819d28f06644195e8fa0499221c4ccefa96ce28a7fe6e39c8863f"
   },
   "win-x64": {
    "bytes": 456945636,
@@ -51,6 +59,10 @@
    "bytes": 41092109,
    "lockSha256": "0a17c9fef654f6586b1c28efa782da18c635e7a884ae60bc7bdfa1e2fdb2b11b"
   },
+  "win-arm64": {
+   "bytes": 48207544,
+   "lockSha256": "cc48aaa00c74df77c3dfaa46bb55fb0ce2b5694bccff28c0ab5c0783b4975a0d"
+  },
   "win-x64": {
    "bytes": 59066625,
    "lockSha256": "004fe59b75cec6a12385fa06bf6416b9fa598ef4365bc634e08a14153c9fde1c"
@@ -69,6 +81,10 @@
    "bytes": 67186938,
    "lockSha256": "632358dbf41299ec178fdc4724a49762dc7a035338e3a8391f1b0c53356e42e9"
   },
+  "win-arm64": {
+   "bytes": 70899162,
+   "lockSha256": "e74ee157f14fc2b79d91412f3236ebc5d5a72c2296a3274f02d346907c364917"
+  },
   "win-x64": {
    "bytes": 79510397,
    "lockSha256": "e74ee157f14fc2b79d91412f3236ebc5d5a72c2296a3274f02d346907c364917"
@@ -86,6 +102,10 @@
   "mac-arm64": {
    "bytes": 39839485,
    "lockSha256": "d84b12376d45b6af9c7ca2c2360668d9eeb01b7b3411a8a89b5a5cc654f9f93b"
+  },
+  "win-arm64": {
+   "bytes": 31700008,
+   "lockSha256": "d924c19d2f129457a661338659d89438fb07a84f3cdd0a6770a27951832cf4da"
   },
   "win-x64": {
    "bytes": 37934471,
@@ -106,6 +126,10 @@
   "linux-x64": {
    "bytes": 598024481,
    "lockSha256": "5f1b988def9b2c6516fa621e3a45057c46d5ca62ae76004101ed14b7a73dbfd4"
+  },
+  "win-arm64": {
+   "bytes": 441215420,
+   "lockSha256": "380215ce7b3bf5f06411a07eb3b320482f115ba22cb20e044a43c81d93970937"
   },
   "win-x64": {
    "bytes": 441215420,

@@ -12,6 +12,7 @@
 'use client';
 
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
+import { menuEnd } from '../../../signs-edge';
 import { createPortal } from 'react-dom';
 import { touchLayout } from '@elmo/ui/client-platform';
 import { useFrameLatest } from '@elmo/ui/frame-latest';
@@ -82,7 +83,7 @@ export function usePopoverPlace(
     const rect = trigger.current?.getBoundingClientRect();
     if (!rect) return;
     const size = width == null ? panel.current?.getBoundingClientRect() : null;
-    const next = popoverPlace(rect, { width: window.innerWidth, height: window.innerHeight }, align,
+    const next = popoverPlace(rect, { width: side === 'bottom' ? menuEnd(rect.bottom) : window.innerWidth, height: window.innerHeight }, align,
       width !== null && typeof width === 'object' ? (window.innerWidth < width.least + 16 ? rect.width : Math.max(rect.width, width.least)) : width ?? size?.width ?? 0, offset, side, size?.height);
     setPlace(current => samePlace(current, next) ? current : next);
   }, [trigger, panel, align, width, offset, side]);

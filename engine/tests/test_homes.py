@@ -11,6 +11,7 @@ import logging
 import os
 import shutil
 import signal
+import socket
 import stat
 import subprocess
 import sys
@@ -217,6 +218,32 @@ def test_an_entry_and_a_reachable_bridge_is_shown_with_what_it_offers(root):
             await homes.close()
 
     asyncio.run(asyncio.wait_for(run(), 120))
+
+
+@pytest.mark.skipif(sys.platform.startswith("linux"), reason="Linux tells no start time that a corrected clock leaves alone")
+def test_a_live_file_whose_number_another_program_has_now_starts_a_new_bridge(root):
+    """The bridge was ended before it could remove its live file, and its number went to another program: Fire called the
+    closed address for as long as that program ran, and the app stayed unreachable."""
+    async def go():
+        _register(root)
+        other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+        with socket.socket() as closed:
+            closed.bind(("127.0.0.1", 0))
+            port = closed.getsockname()[1]
+        live = root / "homes" / "echo.live.json"
+        live.write_text(json.dumps({"url": f"ws://127.0.0.1:{port}", "token": "t" * 64, "pid": other.pid,
+                                    "startedAt": "2026-01-01T00:00:00Z"}))
+        os.chmod(live, 0o600)
+        homes = Homes(root, tick_s=0.2)
+        await homes.start()
+        try:
+            await _until(lambda: homes.connected("echo"), 20, "a new bridge")
+            assert _live_pid(root) not in (None, other.pid) and other.poll() is None, "the other program is left alone"
+        finally:
+            await homes.close()
+            other.kill()
+            other.wait()
+    asyncio.run(go())
 
 
 def test_nothing_is_gated_or_refused(root):

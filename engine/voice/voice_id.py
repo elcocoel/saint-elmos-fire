@@ -2,6 +2,7 @@
 # Mode: verbatim-partial
 # Modifications: 1. deletions only: the docstring's line on an earlier product's identity provider.
 #   2. the encoder's folder honours FIRE_MODELS (import os added).
+#   3. where torchaudio isn't installed, an empty module stands in for it while the encoder loads (_without_torchaudio).
 """Voice ID — speaker enrollment for personalized VAD (the only-my-voice gate).
 
 A one-shot enrollment computes a 192-dim ECAPA-TDNN speaker embedding
@@ -26,10 +27,14 @@ enrollment reports "encoder not installed" and voice behavior is unchanged.
 
 from __future__ import annotations
 
+import contextlib
+import importlib.machinery
+import importlib.util
 import os
 
 import logging
 import re
+import sys
 import threading
 from pathlib import Path
 from typing import Optional
@@ -294,17 +299,32 @@ def clear_embedding(
     return removed
 
 
+@contextlib.contextmanager
+def _without_torchaudio():
+    """SpeechBrain loads torchaudio at its start, and nothing Fire asks of the encoder uses it (the same embedding with and
+    without). Windows on ARM has no torchaudio: an empty module stands in there, only while the encoder loads."""
+    if importlib.util.find_spec("torchaudio") is not None:
+        yield
+        return
+    sys.modules["torchaudio"] = importlib.util.module_from_spec(importlib.machinery.ModuleSpec("torchaudio", None))
+    try:
+        yield
+    finally:
+        sys.modules.pop("torchaudio", None)
+
+
 def _get_encoder():
     global _encoder
     with _encoder_lock:
         if _encoder is None:
-            from speechbrain.inference.speaker import EncoderClassifier
+            with _without_torchaudio():
+                from speechbrain.inference.speaker import EncoderClassifier
 
-            _encoder = EncoderClassifier.from_hparams(
-                source=_ENCODER_SOURCE,
-                savedir=str(_ENCODER_SAVEDIR),
-                run_opts={"device": "cpu"},
-            )
+                _encoder = EncoderClassifier.from_hparams(
+                    source=_ENCODER_SOURCE,
+                    savedir=str(_ENCODER_SAVEDIR),
+                    run_opts={"device": "cpu"},
+                )
         return _encoder
 
 

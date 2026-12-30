@@ -1,6 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { menuEnd } from './signs-edge';
 import { createPortal } from 'react-dom';
 import { Check } from '@phosphor-icons/react';
 import { useDismiss } from './dismiss';
@@ -38,7 +39,7 @@ export function PopupMenu({ anchor, point, label, items, singleChoice, searchLab
       if (!point) node.style.width = rect.width + 'px';
       const left = point === 'bottom-end' ? rect.right - node.offsetWidth : point?.x ?? rect.left;
       const top = point === 'bottom-end' ? rect.bottom : point?.y ?? rect.bottom;
-      const x = Math.max(8, Math.min(left, window.innerWidth - node.offsetWidth - 8));
+      const x = Math.max(8, Math.min(left, menuEnd(top) - node.offsetWidth - 8));
       const y = Math.max(8, Math.min(top, window.innerHeight - node.offsetHeight - 8));
       node.style.left = x + 'px';
       node.style.top = y + 'px';

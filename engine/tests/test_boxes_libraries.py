@@ -16,7 +16,7 @@ from fire_engine.boxes import recipes as rc
 
 ENGINE = Path(__file__).resolve().parents[1]
 LOCKS = ENGINE / "fire_engine" / "boxes" / "locks"
-TARGETS = ("win-x64", "linux-x64", "linux-arm64")
+TARGETS = ("win-x64", "win-arm64", "linux-x64", "linux-arm64")
 #: Never in the splash.
 VOICE = {"torch", "torchaudio", "speechbrain", "transformers", "tokenizers", "mlx", "mlx-audio", "mlx-lm", "misaki",
          "spacy", "en-core-web-sm", "espeakng-loader", "kokoro-onnx", "phonemizer-fork", "phonemizer", "scipy"}
@@ -51,6 +51,15 @@ def test_every_layer_shares_each_version_with_its_window_and_is_hashed():
             text = lock.read_text()
             blocks = [b for b in re.split(r"\n(?=[A-Za-z])", text) if re.match(r"[A-Za-z]", b)]
             assert blocks and all("--hash=sha256:" in b for b in blocks), lock
+
+
+def test_layers_that_share_a_library_have_the_same_version_of_it():
+    """They go into one environment: the one that comes later would replace the other's (Voice ID's huggingface-hub, turn detection's)."""
+    for _, folder in windows():
+        seen: dict[str, tuple[str, str]] = {}
+        for lock in sorted(folder.glob("*.txt")):
+            for name, version in versions(lock).items():
+                assert seen.setdefault(name, (version, lock.name))[0] == version, (folder, name, version, lock.name, seen[name])
 
 
 def test_each_layer_holds_what_its_box_imports_and_nothing_fire_never_uses():

@@ -77,6 +77,7 @@ def test_a_payload_takes_only_the_libraries_the_commit_names(tmp_path, target):
 def test_every_target_has_both_and_the_barrier_patch_goes_into_each_build():
     assert {t: sorted(files) for t, files in PINS.items()} == {
         "linux-arm64": ["libparakeet-dotprod.so", "libparakeet-vulkan.so", "libparakeet.so"], "linux-x64": ["libparakeet-avx2.so", "libparakeet-vulkan.so", "libparakeet.so"],
+        "win-arm64": ["libparakeet-arm64-dotprod.dll", "libparakeet-arm64.dll"],
         "win-x64": ["libparakeet-arm64-dotprod.dll", "libparakeet-arm64.dll", "libparakeet-avx2.dll", "libparakeet-vulkan.dll", "libparakeet.dll"]}
     script = (SCRIPTS / "build-parakeet.sh").read_text()
     assert script.index("ggml-barrier.patch") < script.index('case "$target"')

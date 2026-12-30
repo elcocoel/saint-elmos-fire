@@ -351,6 +351,36 @@ def test_the_engines_client_starts_its_worker_once_and_renders_a_phrase(tmp_path
     assert tts.status == "idle"
 
 
+@pytest.mark.parametrize("fault", ["late", "another number"])
+def test_a_phrase_without_its_answer_costs_only_itself(tmp_path, hub, fault):
+    """As Better's (test_chatterbox.py): the worker that failed is ended and the next phrase starts a new one."""
+    worker = tmp_path / "worker.py"
+    worker.write_text(f"""
+import json, pathlib, sys, time
+import numpy as np
+first = pathlib.Path(__file__).with_name("started")
+again = first.exists()
+first.touch()
+print(json.dumps({{"event": "ready"}}), flush=True)
+for line in sys.stdin:
+    asked = json.loads(line)
+    if not again and {fault!r} == "late":
+        time.sleep(60)
+    np.save(asked["out"], np.zeros(240, np.float32))
+    print(json.dumps({{"id": asked["id"] if again else "another", "sample_rate": 24000}}), flush=True)
+""")
+    tts = ve.WorkerTTS(ve.ENGINES["kitten"], python_path=Path(sys.executable), model=tmp_path / "snap", worker_path=worker)
+    tts.startup_timeout_s, tts.response_timeout_s = 30, 3
+    try:
+        with pytest.raises((TimeoutError, RuntimeError)):
+            tts.render("Heard you.", EN_FIRST, "en")
+        assert tts._process is None
+        for _ in range(2):
+            assert tts.render("Heard you.", EN_FIRST, "en")[0].shape == (240,)
+    finally:
+        tts.close()
+
+
 # ── any ears with any voice ────────────────────────────────────────────────
 
 

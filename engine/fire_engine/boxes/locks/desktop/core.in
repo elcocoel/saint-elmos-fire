@@ -5,7 +5,9 @@ python-multipart
 httpx
 numpy
 pyyaml==6.0.3
-soundfile==0.13.1
+# Windows on ARM: 0.14.0 is the first that brings its sound library for it.
+soundfile==0.13.1 ; sys_platform != 'win32' or platform_machine != 'ARM64'
+soundfile==0.14.0 ; sys_platform == 'win32' and platform_machine == 'ARM64'
 # Windows: 1.32.0 is the first whose telemetry can be switched off there (fire_engine/library_switches.py).
 onnxruntime==1.24.3 ; sys_platform != 'win32'
 onnxruntime==1.32.0 ; sys_platform == 'win32'

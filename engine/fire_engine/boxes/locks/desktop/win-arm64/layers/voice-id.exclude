@@ -1,0 +1,2 @@
+# speechbrain declares it; there is none for Windows on ARM.
+torchaudio

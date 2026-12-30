@@ -20,7 +20,7 @@ import json
 import re
 from pathlib import Path
 
-PLATFORMS = ("mac-arm64", "win-x64", "linux-x64", "linux-arm64")
+PLATFORMS = ("mac-arm64", "win-x64", "win-arm64", "linux-x64", "linux-arm64")
 #: What an engine is told its threads with, in every engine's own words, and the switches other libraries read.
 NUMBERS = re.compile(r"\b(?:intra_op_num_threads|inter_op_num_threads|num_threads|cpu_threads|n_threads|set_num_threads|set_num_interop_threads"
                      r"|set_concurrency|\w+_capi_set_concurrency|(?:OMP|MKL|OPENBLAS|VECLIB_MAXIMUM|NUMEXPR|GGML)_NUM_THREADS)\b"
@@ -30,7 +30,7 @@ BARE = re.compile(r"\bInferenceSession\((?!.*(?:speech_engines|options))")
 ASKED = re.compile(r"\b(?:given|speech_rules\.limits|load_listening|_signature)\(\s*[\"']([\w-]+)[\"']")
 #: The places for the numbers, and the original's own file, kept as copied: resources.load_listening loads its models first.
 ALLOWED = ("engine/fire_engine/speech_engines.py", "engine/fire_engine/speech_rules.py", "engine/voice/vad.py")
-KEYS = {"what", "engine", "work", "most", "levels", "graphics", "cuda", "limit", "start", "keeps", "times"}
+KEYS = {"what", "engine", "work", "most", "levels", "graphics", "cuda", "limit", "start", "keeps", "times", "computeType"}
 #: Voices the public Fire doesn't offer, whose limits nobody has set yet. This only gets shorter.
 UNLIMITED = ("kokoro", "voxcpm2", "fish")
 #: How much longer than before still counts as the same: two runs of one program on GitHub's machines differ by this much.
@@ -80,6 +80,9 @@ class Speech:
             self.fault(f"{name}.engine.{platform}: Fire doesn't build for it")
         if name in self.boxes and not (part.get("limit") and part.get("start")) and name not in UNLIMITED:
             self.fault(f"{name}: no limit or start: how long Fire waits for it")
+        for platform in part.get("computeType") or {}:
+            if engine.get(platform) != "ctranslate2":
+                self.fault(f"{name}.computeType.{platform}: only CTranslate2 is asked for a number format")
         if part.get("keeps") and not part["keeps"].get("why"):
             self.fault(f"{name}.keeps: no numbers that say why")
         if (chip := part.get("graphics")) is not None and not (set(chip) - {"engine"} == {"on", "build"} and chip.get("engine", "torch") in self.engines and chip["on"] and set(chip["on"]) <= set(PLATFORMS)):

@@ -60,6 +60,7 @@ from claude_cli import (  # noqa: E402
 )
 from claude_cli import __version__ as SDK_VERSION  # noqa: E402
 import claude_usage  # noqa: E402
+import quiet_chats  # noqa: E402
 from claude_world import SECTIONS, observe_catalog, observe_task, task_source_closed  # noqa: E402
 from claude_settings import ClaudeSettings  # noqa: E402
 from claude_sections import (  # noqa: E402
@@ -122,6 +123,7 @@ from fire_engine.store_watch import store_changes
 DESKTOP_SESSIONS = app_data("Claude") / "claude-code-sessions"
 IMAGE_TYPES = ("image/png", "image/jpeg", "image/gif", "image/webp")  # what Claude takes as an image
 LIMITS_EVERY_S = 15 * 60  # the plan's limits, asked again after a turn at most this often
+DATES_EVERY_S = 24 * 3600  # the quiet chats' files are dated again before a chat starts, at most this often (quiet_chats.py)
 APP_CHECK_S = 15.0  # how often the Claude app's presence is looked at (a process check; its chats' files are watched)
 READ_ONLY_TURNS = 60  # turns kept from a window chat's transcript (newer ones keep arriving live)
 #: The chat earlier versions made by themselves when they connected: kept only where the person used it.
@@ -443,6 +445,7 @@ class ClaudeCodeHome:
         self.rate_read_at: int | None = None
         self.plan: str | None = None
         self.limits_asked: float | None = None
+        self.dated_at: float | None = None  # when the quiet chats' files were last looked at
         self.app_reachable: bool | None = None  # whether the Claude app (the window's chats' writer) is running
         self.lists, self.disk = Lists(host, self._list_of), Disk()
         self.terminals, self.desktop, self.archived = self._read_lists()
@@ -710,6 +713,8 @@ class ClaudeCodeHome:
         probe = Chat("models", "", self.check_folder, str(uuid.uuid4()),
                      {"model": CHEAPEST_MODEL, "effort": "low", "permissions": "ask"}, check=True)
         self.check_folder.mkdir(parents=True, exist_ok=True)
+        with contextlib.suppress(Exception):  # what is wrong with the list, load_hosted meets too
+            await self._keep_quiet_chats(await asyncio.to_thread(self._open_sessions))
         try:  # Claude Code's own model list, from a process of its own: no message, so no session, and it ends here
             client = await asyncio.wait_for(self.ensure_client(probe), 60)
             info = await client.get_server_info() or {}
@@ -730,6 +735,34 @@ class ClaudeCodeHome:
         self.save_hosted()
         self.host.spawn(self._read_own())
         self._external = self.host.spawn(self._follow_external())
+
+    @staticmethod
+    def _open_sessions() -> set[str]:
+        """The sessions of the chats Fire has open, from its own list, before it is loaded. A chat saved without the time it
+        was last used has it from its file's date: that is written down first, as the date may change now."""
+        rows = json.loads(STATE_FILE.read_text())
+        sessions, learned = set(), False
+        for row in rows:
+            folder = Path(row.get("folder") or "")
+            if row.get("closed") or not row.get("sid") or not folder.is_dir():
+                continue
+            session = row.get("cliSession") or row["sid"]
+            sessions.add(session)
+            if not row.get("lastActive"):
+                with contextlib.suppress(FileNotFoundError):
+                    row["lastActive"] = int(transcript_path(folder, session, look=False).stat().st_mtime * 1000)
+                    learned = True
+        if learned:
+            registry.write_private_json(STATE_FILE, rows)
+        return sessions
+
+    async def _keep_quiet_chats(self, sessions: set[str]) -> None:
+        """Before Claude Code starts, which deletes what was quiet for a month. Whatever goes wrong here, it starts."""
+        try:
+            await asyncio.wait_for(self.disk.run("dates", quiet_chats.keep, CONFIG_DIR, MANAGED_SETTINGS, sessions), 5)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("the quiet chats' files keep their dates: %s", str(exc) or type(exc).__name__)
+        self.dated_at = time.time()
 
     async def _read_own(self) -> None:
         """What was said in the chats Fire has here, from Claude Code's own transcripts: the last written first."""
@@ -1584,6 +1617,8 @@ class ClaudeCodeHome:
         client = ClaudeSDKClient(options)
         reader = None
         try:
+            if self.dated_at is None or abs(time.time() - self.dated_at) > DATES_EVERY_S:
+                await self._keep_quiet_chats({c.cli_session for c in self.chats.values() if not c.closed and not c.check})
             await client.connect()
             chat.client = client
             self._observe_catalog(chat, await client.get_server_info() or {})

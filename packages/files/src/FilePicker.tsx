@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { MagnifyingGlass, DotsThree } from '@phosphor-icons/react';
 import { useDismiss } from '@elmo/ui/dismiss';
+import { useClearOfSigns } from '@elmo/ui/signs-edge';
 import { FileTypeIcon } from './orca/components/FileTypeIcon';
 import { recentFiles, useFileSearch, type FileMatch, type SearchMode, type SearchFilters } from './file-search';
 import './files.css';
@@ -28,6 +29,8 @@ export function FilePicker({chat, workspace, initialMode, onPick, onClose}: {
   const [error, setError] = useState('');
   const panel = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const head = useRef<HTMLDivElement>(null);
+  useClearOfSigns(head);
   const id = useId();
   useDismiss(true, onClose, [panel]);
   const epoch = useRef(0);
@@ -48,7 +51,7 @@ export function FilePicker({chat, workspace, initialMode, onPick, onClose}: {
   };
   const change = (next: string) => { setQuery(next); setIndex(0); setError(''); };
   return <div ref={panel} role="dialog" aria-label="Go to file" className="fm-overlay fm-file-picker">
-    <div className="fm-file-search-head">
+    <div ref={head} className="fm-file-search-head">
       <MagnifyingGlass aria-hidden className="fm-search-glyph"/>
       <input ref={input} role="combobox" aria-controls={id} aria-expanded aria-autocomplete="list"
         aria-activedescendant={selected >= 0 ? id + selected : undefined} aria-label="Search workspace"

@@ -33,7 +33,10 @@ const cache = win ? path.join(data, 'cache') : path.join(process.env.XDG_CACHE_H
 const resources = process.resourcesPath;
 const windowIcon = desktop.windowIcon(resources);
 const target = (win ? 'win' : 'linux') + '-' + process.arch;
-const store = new Payloads(path.join(data, 'payload'), path.join(resources, 'FirstPayload'), target, app.getVersion());
+// The ARM Fire on Windows can take an x64 Fire's place on the same data folder. Fire's own programs (payloads, uv's Python
+// and packages) carry no chip in their names, so its are in folders of their own; the x64 ones stay as they are.
+const OWN = target === 'win-arm64' ? '-arm64' : '';
+const store = new Payloads(path.join(data, 'payload' + OWN), path.join(resources, 'FirstPayload'), target, app.getVersion());
 const appUpdate = new AppUpdate({data, target, version: app.getVersion(), feeds: store.feeds, log: line => engineLog(line)});
 // This is the old app's copy that shows the updating screen, and on Windows installs the new one (app-update.cjs finish, cover).
 const finishing = process.argv.includes('--finish-update');
@@ -633,7 +636,7 @@ async function launch() {
     status(LINE.starting);
     await store.prepare();
     const uv = path.join(resources,'helpers',win ? 'uv.exe' : 'uv');
-    const uvHome = path.join(cache,'uv');
+    const uvHome = path.join(cache,'uv' + OWN);
     const env = {...process.env,FIRE_DIR:data,FIRE_LOG_DIR:logs,FIRE_UV:uv,
       FIRE_UV_HOME:uvHome,UV_PYTHON_INSTALL_DIR:path.join(uvHome,'python'),UV_CACHE_DIR:path.join(uvHome,'cache'),
       UV_NO_CONFIG:'1',FIRE_SHELL_VERSION:app.getVersion(),PYTHONUTF8:'1'};
@@ -694,9 +697,10 @@ async function launch() {
     recover(error.said || said.why(error, LINE.failed));
   }
 }
-const PYTHON = '3.12.13';
+// Asked for a version alone, uv takes an x64 Python on Windows on ARM, so the ARM app names its own.
+const PYTHON = target === 'win-arm64' ? 'cpython-3.12.13-windows-aarch64-none' : '3.12.13';
 // uv's answer on a machine without it yet (exit 2, like an invalid setting, so the words decide).
-const NOT_INSTALLED = /^error: No interpreter found for Python 3\.12\.13 in /m;
+const NOT_INSTALLED = /^error: No interpreter found for (Python |cpython-)3\.12\.13\S* in /m;
 // The deepest causes uv 0.11.16 prints when the download never reached a server: no name, no route, no answer
 // (macOS, Linux and Windows socket codes). TLS, refused connections and HTTP errors reached something: not offline.
 const UNREACHABLE = /^\s*Caused by: (dns error|operation timed out)\b|\b(network|host) is unreachable\b|\bunreachable (network|host)\b|\(os error (51|60|65|101|110|113|10051|10060|10065)\)/im;

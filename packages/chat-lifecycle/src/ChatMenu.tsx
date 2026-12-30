@@ -19,6 +19,7 @@
 'use client';
 
 import { useDismiss } from '@elmo/ui/dismiss';
+import { menuEnd } from '@elmo/ui/signs-edge';
 import { CornerClose } from '@elmo/ui/SurfaceHead';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -49,7 +50,7 @@ export function ChatMenu({
     const width = box?.width ?? 0;
     const height = box?.height ?? 0;
     setPlace({
-      left: Math.max(EDGE, Math.min(at.x, window.innerWidth - width - EDGE)),
+      left: Math.max(EDGE, Math.min(at.x, menuEnd(at.y) - width - EDGE)),
       top: Math.max(EDGE, Math.min(at.y, window.innerHeight - height - EDGE)),
     });
     root.current?.querySelector<HTMLButtonElement>(ACTIVE_ROW)?.focus({ focusVisible: false } as FocusOptions);

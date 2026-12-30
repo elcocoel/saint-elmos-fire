@@ -46,7 +46,7 @@ import threading
 import time
 import urllib.request
 
-from fire_engine.desktop_platform import UnsupportedPlatform, app_format, download_tls_context, for_system, platform_key
+from fire_engine.desktop_platform import UnsupportedPlatform, app_format, download_tls_context, for_system, platform_key, programs_folder
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -116,7 +116,7 @@ def staged(env=os.environ) -> bool:
     data = env.get("FIRE_DIR")
     if not data:
         return False
-    link = Path(data) / "payload" / "pending"
+    link = Path(data) / programs_folder("payload") / "pending"
     try:
         name = os.readlink(link)
     except OSError:
@@ -188,7 +188,7 @@ def left_behind(env=os.environ) -> int:
     data = env.get("FIRE_DIR")
     if not data:
         return 0
-    root = Path(data) / "payload"
+    root = Path(data) / programs_folder("payload")
     try:
         current = os.readlink(root / "current")
     except OSError:
@@ -389,13 +389,13 @@ def current_version(payloads: Path) -> str | None:
 
 
 def page_root(root: Path, env=os.environ) -> Path:
-    """The page folder to serve. A desktop engine serves <data>/payload/<version>/web; when the app makes a release that
+    """The page folder to serve. A desktop engine serves <data>/payload/<version>/web (programs_folder); when the app makes a release that
     changes only the page current while this engine runs (the update link's hard reload), this engine's files are that
     release's too, and its page is served from that release's folder. Elsewhere (a dev engine, another door): ``root``."""
     data = env.get("FIRE_DIR")
     if not data or root.name != "web":
         return root
-    payloads = Path(data) / "payload"
+    payloads = Path(data) / programs_folder("payload")
     if os.path.realpath(root.parent.parent) != os.path.realpath(payloads):
         return root
     name = current_version(payloads)
@@ -412,7 +412,7 @@ def earlier_asset(root: Path, rel: str, env=os.environ) -> Path | None:
     data = env.get("FIRE_DIR")
     if not data or root.name != "web" or not rel.startswith("assets/"):
         return None
-    payloads = Path(os.path.realpath(Path(data) / "payload"))
+    payloads = Path(os.path.realpath(Path(data) / programs_folder("payload")))
     if Path(os.path.realpath(root.parent.parent)) != payloads:
         return None
     for release in payloads.iterdir():

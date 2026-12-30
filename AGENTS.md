@@ -102,7 +102,7 @@ Building the installed apps needs signing keys: [tools/release/README.md](tools/
 | What | Where |
 |---|---|
 | What differs between platforms | `engine/fire_engine/platform_data.json` |
-| The platforms Fire builds for | `PLATFORM_KEYS` in `engine/fire_engine/desktop_platform.py`: mac-arm64, win-x64, linux-x64, linux-arm64 |
+| The platforms Fire builds for | `PLATFORM_KEYS` in `engine/fire_engine/desktop_platform.py`: mac-arm64, win-x64, win-arm64, linux-x64, linux-arm64 |
 | Design tokens and themes | `packages/tokens/src/layer.ts` and the theme factory, and the themes in `engine/fire_engine/themes/`; `tokens.generated.css` is generated |
 | Voice recognition settings | `engine/config.yaml`, read through `voice/config.py` |
 | Voice boxes on offer | `engine/fire_engine/box_catalog.json` |

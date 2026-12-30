@@ -21,7 +21,7 @@ LAYERS = ("turn", "kokoro", "voice-id")
 #: What each platform's splash syncs: the window's own lock, and the voice's libraries an update keeps beside it.
 LOCKS = {
     "mac-arm64": ("engine/requirements.lock", "engine/fire_engine/boxes/locks/layers"),
-    **{target: (f"{DESKTOP}/{target}/core.txt", f"{DESKTOP}/{target}/layers") for target in ("win-x64", "linux-x64", "linux-arm64")},
+    **{target: (f"{DESKTOP}/{target}/core.txt", f"{DESKTOP}/{target}/layers") for target in ("win-x64", "win-arm64", "linux-x64", "linux-arm64")},
 }
 _PIN = re.compile(r"^([A-Za-z0-9][\w.-]*)(?:\[[^\]]*\])?(?:==([^\s;\\]+)| @ (\S+))", re.MULTILINE)
 

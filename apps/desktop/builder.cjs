@@ -47,8 +47,9 @@ module.exports = {
   ...(linux && {extraMetadata:{desktopName:'com.elementarycomplexity.fire.desktop'}}),
   files:['main.cjs','preload.cjs','payload.cjs','said.cjs','app-update.cjs','updating-screen.cjs','desktop-integration.cjs','windows.cjs','package.json'],
   extraResources:[
-    {from:path.join(input,'FirstPayload'),to:'FirstPayload'},
-    {from:path.join(input,'helpers'),to:'helpers'},
+    // Each chip's own: one Windows build holds two.
+    {from:path.join(input,'${arch}/FirstPayload'),to:'FirstPayload'},
+    {from:path.join(input,'${arch}/helpers'),to:'helpers'},
     {from:path.join(input,'broker.pyc'),to:'broker.pyc'},
     {from:path.join(__dirname,'../mac/Resources/fire-splash'),to:'fire-splash'},
     {from:path.join(input,'icon.png'),to:'icon.png'},
@@ -61,6 +62,7 @@ module.exports = {
   // Windows' windows draw icon.ico, which holds every size they use (desktop-integration.cjs windowIcon).
   win:{target:'nsis',icon:path.join(input,'icon.ico'),signExecutable:false,executableName:'Fire',
     extraResources:[{from:path.join(input,'icon.ico'),to:'icon.ico'}]},
+  // Both chips' apps in one file; the name is the one every installed Fire and link asks for.
   nsis:{oneClick:true,perMachine:false,allowElevation:false,include:path.join(__dirname,'packaging/windows/installer.nsh'),artifactName:'Fire-Setup-x64.${ext}'},
   // One build, three formats: the AppImage runs from anywhere and integrates through the user's own tool (Gear Lever,
   // AppImageLauncher); the .deb and .rpm install to /opt/Fire with the menu entry and hicolor icons, and leave with the

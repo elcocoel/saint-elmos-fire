@@ -12,6 +12,7 @@
 import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDismiss } from '@elmo/ui/dismiss';
+import { useClearOfSigns } from '@elmo/ui/signs-edge';
 import { CloseButton } from '@elmo/ui/CloseButton';
 import './orca/components/agent-session-continuation/agent-session-continuation.css'; // the window's fields
 import { ChatCircleText, CircleNotch, FolderSimplePlus } from '@phosphor-icons/react';
@@ -264,6 +265,8 @@ export function NewChatDialog({
     }
   };
   const startButton = useRef<HTMLButtonElement>(null);
+  const head = useRef<HTMLDivElement>(null);
+  useClearOfSigns(head);
 
   return createPortal(
     <div
@@ -275,7 +278,7 @@ export function NewChatDialog({
       }}
     >
       <div ref={frame} className="fm-window fm-handoff fm-newchat" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-        <div className="fm-window-head">
+        <div ref={head} className="fm-window-head">
           <h2 id={titleId} className="fm-window-title fm-handoff-title">
             {adding ? <FolderSimplePlus aria-hidden="true" /> : <ChatCircleText aria-hidden="true" />}
             {adding ? addTitle : orderLabel ? `New chat · ${orderLabel}` : 'New chat'}

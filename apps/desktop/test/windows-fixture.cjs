@@ -2,7 +2,7 @@
 // bounds, focus, what it was sent, its key handler), the engine reports its port and answers at once, and a scenario
 // drives the windows through the shell's own handlers (the page's bridge, New Window's keys, the tray, closing,
 // quitting) and prints what it saw. windows.test.mts runs it in a scratch folder:
-//   WINDOWS_SCENARIO=first|relaunch|restart|permissions|forward WINDOWS_ROOT=<scratch folder> node apps/desktop/test/windows-fixture.cjs
+//   WINDOWS_SCENARIO=first|relaunch|restart|permissions|forward|folders WINDOWS_ROOT=<scratch folder> node apps/desktop/test/windows-fixture.cjs
 const {EventEmitter} = require('node:events');
 const fs = require('node:fs');
 const Module = require('node:module');
@@ -13,6 +13,7 @@ const {promisify} = require('node:util');
 const root = process.env.WINDOWS_ROOT;
 const scenario = process.env.WINDOWS_SCENARIO;
 Object.defineProperty(process, 'platform', {value: process.env.WINDOWS_SYSTEM || 'linux'});
+if (process.env.WINDOWS_CHIP) Object.defineProperty(process, 'arch', {value: process.env.WINDOWS_CHIP});
 process.env.LOCALAPPDATA = path.join(root, 'share');
 process.env.XDG_DATA_HOME = path.join(root, 'share');
 process.env.XDG_STATE_HOME = path.join(root, 'state');
@@ -123,14 +124,16 @@ const electron = {
   shell: {openPath: async () => '', openExternal: async () => {}},
   Tray: class { on() {} setToolTip() {} setContextMenu(menu) { tray = menu; } destroy() {} },
 };
+const programs = {};  // where the shell keeps Fire's own programs, and for which system and chip
 class Payloads {
-  constructor(folder) { this.root = folder; this.state = {current: 'v1'}; }
+  constructor(folder, seed, target) { this.root = folder; this.state = {current: 'v1'}; programs.payload = folder; programs.target = target; }
   async prepareNewest() { return false; } async prepare() {} async check() {} status() { return {}; } async stage() {}
   async painted() {} async rollback() { return false; } async clearBlame() {}
 }
 const execFile = () => { throw Error('the shell runs uv through promisify(execFile)'); };
-execFile[promisify.custom] = async () => ({stdout: path.join(root, 'python') + '\n'});
-const child = {...require('node:child_process'), execFile, spawn: () => {
+execFile[promisify.custom] = async (command, args) => { programs.python = args?.at(-1); return {stdout: path.join(root, 'python') + '\n'}; };
+const child = {...require('node:child_process'), execFile, spawn: (command, args, options) => {
+  programs.uv = options.env.FIRE_UV_HOME;
   broker = Object.assign(new EventEmitter(), {stdin: new PassThrough(), stdout: new PassThrough()});
   queueMicrotask(() => broker.stdout.write('{"port":18848}\n'));
   return broker;
@@ -281,6 +284,11 @@ async function forward() {
   return seen;
 }
 
+async function folders() {
+  await until(() => mainPage()?.visible);
+  return {target: programs.target, payload: path.relative(root, programs.payload), uv: path.relative(root, programs.uv), python: programs.python};
+}
+
 // What Fire's own page, a frame in it, another site's page and a window that isn't Fire's may do.
 async function permissions() {
   await until(() => mainPage()?.visible);
@@ -307,7 +315,7 @@ if (process.env.WINDOWS_SAVED) {
   fs.mkdirSync(folder, {recursive: true}); fs.writeFileSync(path.join(folder, 'windows.json'), process.env.WINDOWS_SAVED);
 }
 require(main);
-({first, opening, unplugged, relaunch, restart, permissions, forward})[scenario]().then(seen => {
+({first, opening, unplugged, relaunch, restart, permissions, forward, folders})[scenario]().then(seen => {
   process.stdout.write(JSON.stringify(seen) + '\n');
   process.exit(0);
 }, error => {

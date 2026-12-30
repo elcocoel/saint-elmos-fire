@@ -812,9 +812,13 @@ class WorkerTTS(chatterbox.ChatterboxTTS):
                 process.stdin.write(json.dumps({"id": request_id, "text": text, "out": str(out), **request},
                                                separators=(",", ":")) + "\n")
                 process.stdin.flush()
-                response = json.loads(self._readline(self.response_timeout_s))
-            if response.get("id") != request_id:
-                raise RuntimeError(f"{self.engine.label} worker response id did not match request")
+                try:
+                    response = json.loads(self._readline(self.response_timeout_s))
+                    if response.get("id") != request_id:
+                        raise RuntimeError(f"{self.engine.label} worker response id did not match request")
+                except Exception:
+                    self._close_locked()  # its late answer would be read as the next phrase's (chatterbox.py, the same)
+                    raise
             if response.get("error"):
                 raise RuntimeError(str(response["error"]))
             samples = np.load(out).astype(np.float32, copy=False)

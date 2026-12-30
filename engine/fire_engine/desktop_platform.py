@@ -15,7 +15,7 @@ from pathlib import Path
 
 def build_chip(system=None, machine=None):
     """The chip the running Fire was built for: ``machine`` when given, else this machine's chip, except on Windows,
-    where it is the chip the running Python was built for. Windows on ARM runs Fire's x64 build under emulation, and
+    where it is the chip the running Python was built for. Windows on ARM can also run Fire's x64 build, translated, and
     there platform.machine() names the machine's ARM64 chip, not the x64 build every lock, catalog and payload is
     keyed by."""
     if machine is not None:
@@ -33,14 +33,14 @@ def target(system=None, machine=None):
     arch = {"amd64": "x64", "x86_64": "x64", "aarch64": "arm64", "arm64": "arm64"}[
         build_chip(system, machine).lower()]
     value = f"{os_name}-{arch}"
-    if value not in {"win-x64", "linux-x64", "linux-arm64"}:
+    if value not in {"win-x64", "win-arm64", "linux-x64", "linux-arm64"}:
         raise RuntimeError(f"Unsupported desktop target {value}")
     return value
 
 
 # Every platform Fire builds a payload for. Per-platform data (recipes, runtimes, installers) has an entry for each,
 # or says why there is none.
-PLATFORM_KEYS = ("mac-arm64", "win-x64", "linux-x64", "linux-arm64")
+PLATFORM_KEYS = ("mac-arm64", "win-x64", "win-arm64", "linux-x64", "linux-arm64")
 
 
 class UnsupportedPlatform(RuntimeError):
@@ -57,7 +57,7 @@ def machine_key(system=None, machine=None):
 
 
 def platform_key(system=None, machine=None):
-    """The platform this machine is, as the catalogs name it: ``mac-arm64``, ``win-x64``, ``linux-x64`` or
+    """The platform this machine is, as the catalogs name it: ``mac-arm64``, ``win-x64``, ``win-arm64``, ``linux-x64`` or
     ``linux-arm64``. A system or chip Fire has no build for raises. The chip is the running build's (build_chip): the
     x64 build on Windows on ARM is ``win-x64``."""
     chip = build_chip(system, machine)
@@ -65,6 +65,13 @@ def platform_key(system=None, machine=None):
     if value not in PLATFORM_KEYS:
         raise UnsupportedPlatform(f"Unsupported platform {value or f'{system or sys.platform}-{chip}'}")
     return value
+
+
+def programs_folder(name):
+    """The name in Fire's data folder of a folder that holds one build's own programs: ``payload`` (its releases) and
+    ``environments`` (their Pythons). An ARM Fire and an x64 one on the same Windows machine share the chats, settings,
+    voices and models, and never these: both name a release by its commit alone. So the ARM build's end in ``-arm64``."""
+    return f"{name}-arm64" if sys.platform == "win32" and build_chip() == "ARM64" else name
 
 
 # ── For feature code ─────────────────────────────────────────────────────────────────────────────────────────────────

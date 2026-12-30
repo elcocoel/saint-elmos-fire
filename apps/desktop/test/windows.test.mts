@@ -156,6 +156,16 @@ test('a window brought forward keeps its size: only a minimised one is restored,
   }
 });
 
+test('Windows on ARM keeps its own programs beside an x64 Fire\'s, on an ARM Python; every other system keeps what it has', () => {
+  const at = (system: string, chip: string) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fire-folders-'));
+    try { return Object.values(run('folders', root, {WINDOWS_SYSTEM: system, WINDOWS_CHIP: chip})); } finally { fs.rmSync(root, {recursive: true, force: true}); }
+  };
+  assert.deepEqual(at('win32', 'x64'), ['win-x64', 'share/Fire/payload', 'share/Fire/cache/uv', '3.12.13']);
+  assert.deepEqual(at('win32', 'arm64'), ['win-arm64', 'share/Fire/payload-arm64', 'share/Fire/cache/uv-arm64', 'cpython-3.12.13-windows-aarch64-none']);
+  for (const chip of ['x64', 'arm64']) assert.deepEqual(at('linux', chip), ['linux-' + chip, 'share/Fire/payload', 'cache/Fire/uv', '3.12.13']);
+});
+
 test('the shell opens, lists, focuses and closes windows; quitting keeps them and the next launch reopens them', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fire-windows-'));
   try {

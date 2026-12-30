@@ -13,8 +13,8 @@ from fire_engine.speech_rules import GRAPHICS, SLEEP, SPIN, STOP, Given
 
 logger = logging.getLogger(__name__)
 
-#: OpenBLAS's own word for its number: in numpy 2's build, and in numpy 1's (Chatterbox's environment).
-_OPENBLAS = ("scipy_openblas_set_num_threads64_", "openblas_set_num_threads64_")
+#: OpenBLAS's own word for its number: in numpy 2's build, in numpy 1's (Chatterbox's environment), and in numpy 2's for Windows on ARM.
+_OPENBLAS = ("scipy_openblas_set_num_threads64_", "openblas_set_num_threads64_", "scipy_openblas_set_num_threads")
 #: ONNX Runtime's own switches (onnxruntime_session_options_config_keys.h), the same in 1.24 and 1.32.
 _ONNX_WAITS = {None: {}, SPIN: {}, STOP: {"session.force_spinning_stop": "1"}, SLEEP: {"session.intra_op.allow_spinning": "0"}}
 #: ggml's numbers for a chip with memory of its own and for one built into the processor (ggml_backend_dev_type, ggml-backend.h).

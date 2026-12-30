@@ -1254,7 +1254,7 @@ def test_library_preserves_custom_hermes_gateway_recipe(root):
     ("linux", "resources/opencode-cli"),
 ])
 def test_opencode_desktop_sidecar_is_a_built_in_offer(root, monkeypatch, system, relative):
-    from fire_engine import connections
+    from fire_engine import connections, needed
     from fire_engine.connection_setup import ConnectionSetup
 
     bundle = root / "OpenCode"
@@ -1264,6 +1264,7 @@ def test_opencode_desktop_sidecar_is_a_built_in_offer(root, monkeypatch, system,
     monkeypatch.setattr(connections.sys, "platform", system)
     monkeypatch.setattr(connections, "_which", lambda name: None)
     monkeypatch.setattr(connections.desktop, "registered_app", lambda name: bundle if name == "opencode" else None)
+    monkeypatch.setattr(needed, "here", lambda _need: {})  # what other apps need of a machine is not asked of this one
     library = Library(root, shipped={"opencode": SHIPPED["opencode"]})
     homes = Homes(root, root / "state", library=library)
     row, = [row for row in asyncio.run(ConnectionSetup(homes).listing()) if row["id"] == "opencode"]

@@ -60,7 +60,15 @@ def limits(part: str) -> tuple[float, float]:
 
 def platform_of(machine: Machine) -> str:
     """Which of Fire's packages runs there (desktop_platform.PLATFORM_KEYS)."""
-    return {"mac": "mac-arm64", "windows": "win-x64"}.get(machine.system) or f"linux-{'arm64' if machine.architecture == 'arm64' else 'x64'}"
+    if machine.system == "mac":
+        return "mac-arm64"
+    return f"{'win' if machine.system == 'windows' else 'linux'}-{'arm64' if machine.architecture == 'arm64' else 'x64'}"
+
+
+def compute_type(part: str, machine: Machine | None = None) -> str:
+    """The number format CTranslate2 is asked for: ``int8``, but where its library has none and refuses to start with it, as its
+    ARM build for Windows, ``auto``: the fastest that library has."""
+    return parts()[part].get("computeType", {}).get(platform_of(machine or this_machine.this()), "int8")
 
 
 def _cuda(part: str, platform: str) -> bool:

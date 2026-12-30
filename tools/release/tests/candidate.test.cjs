@@ -13,10 +13,10 @@ const {execFileSync, spawnSync} = require('node:child_process');
 const here = path.resolve(__dirname, '..');
 const repoRoot = path.resolve(here, '..', '..');
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
-const TARGETS = ['mac-arm64', 'win-x64', 'linux-x64', 'linux-arm64'];
+const TARGETS = ['mac-arm64', 'win-x64', 'win-arm64', 'linux-x64', 'linux-arm64'];
 const DESKTOP = TARGETS.slice(1);
 const CHECKS = ['install', 'setup', 'first-chat', 'voice', 'update'];
-const HOSTS = {'mac-arm64': ['darwin', 'arm64'], 'win-x64': ['win32', 'x64'], 'linux-x64': ['linux', 'x64'], 'linux-arm64': ['linux', 'arm64']};
+const HOSTS = {'mac-arm64': ['darwin', 'arm64'], 'win-x64': ['win32', 'x64'], 'win-arm64': ['win32', 'arm64'], 'linux-x64': ['linux', 'x64'], 'linux-arm64': ['linux', 'arm64']};
 const mname = t => t === 'mac-arm64' ? 'manifest.json' : `manifest-${t}.json`;
 const aname = (t, v) => t === 'mac-arm64' ? `payload-${v}.tar.gz` : `payload-${t}-${v}.tar.gz`;
 const REPO = 'example/fire-releases';
@@ -25,16 +25,16 @@ const Z = require(path.join(here, 'candidate.cjs')).sevenZip();   // electron-bu
 if (!Z) test('candidate gate', {skip: 'no 7zz (set FIRE_7ZZ)'}, () => {});
 else process.env.FIRE_7ZZ = Z;
 // An installer stand-in 7zz reads like the real one: FirstPayload under the path the DMG, AppImage or NSIS file uses.
+// Windows' one file holds the app of either chip: packed for win-arm64 it gains that app beside the one it has.
 function pack(file, t, seedFiles) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pack-'));
   const inner = t === 'mac-arm64' ? 'Fire/Fire.app/Contents/Resources/FirstPayload' : 'resources/FirstPayload';
   fs.mkdirSync(path.join(tmp, 'tree', inner), {recursive: true});
   for (const f of seedFiles) fs.copyFileSync(f, path.join(tmp, 'tree', inner, path.basename(f)));
   fs.mkdirSync(path.dirname(file), {recursive: true});
-  if (t === 'win-x64') {
-    execFileSync(Z, ['a', '-t7z', '-bso0', path.join(tmp, 'app-64.7z'), '.'], {cwd: path.join(tmp, 'tree')});
+  if (t.startsWith('win-')) {
     fs.mkdirSync(path.join(tmp, 'nsis', '$PLUGINSDIR'), {recursive: true});
-    fs.renameSync(path.join(tmp, 'app-64.7z'), path.join(tmp, 'nsis', '$PLUGINSDIR', 'app-64.7z'));
+    execFileSync(Z, ['a', '-t7z', '-bso0', path.join(tmp, 'nsis', '$PLUGINSDIR', t === 'win-x64' ? 'app-64.7z' : 'app-arm64.7z'), '.'], {cwd: path.join(tmp, 'tree')});
     execFileSync(Z, ['a', '-tzip', '-bso0', path.resolve(file), '.'], {cwd: path.join(tmp, 'nsis')});
   } else execFileSync(Z, ['a', '-tzip', '-bso0', path.resolve(file), '.'], {cwd: path.join(tmp, 'tree')});
   fs.rmSync(tmp, {recursive: true, force: true});
@@ -119,13 +119,13 @@ function fixture(opts = {}) {
   roots.push(root);
   const repo = makeRepo(root, opts);
   const old = opts.previousCommit || repo.first, seedV = 'b'.repeat(40);
-  // Previous public release: four active payloads, an older Mac payload (the DMG's seed), installers, site names.
+  // Previous public release: the active payloads (none for Windows on ARM: this is its first release), an older Mac payload (the DMG's seed), installers, site names.
   const prev = path.join(root, 'previous');
   payload(prev, 'mac-arm64', seedV, 2, opts.seedKey ? {key: opts.seedKey} : {});
   const seedDir = path.join(root, 'seed');
   fs.mkdirSync(seedDir); fs.renameSync(path.join(prev, 'manifest.json'), path.join(seedDir, 'manifest.json'));
   fs.copyFileSync(path.join(prev, aname('mac-arm64', seedV)), path.join(seedDir, aname('mac-arm64', seedV)));
-  for (const t of TARGETS) payload(prev, t, old, opts.previousSequence || 4);
+  for (const t of TARGETS) if (t !== 'win-arm64' || opts.previousArm) payload(prev, t, old, opts.previousSequence || 4);
   const asset = (n, s) => fs.writeFileSync(path.join(prev, n), s);
   asset('fire-appcast.xml', `<rss><item><sparkle:version>3</sparkle:version><sparkle:shortVersionString>0.1.2</sparkle:shortVersionString></item></rss>`);
   pack(path.join(prev, 'Fire.dmg'), 'mac-arm64', [path.join(seedDir, 'manifest.json'), path.join(seedDir, aname('mac-arm64', seedV))]);
@@ -147,13 +147,12 @@ function fixture(opts = {}) {
     archive: path.basename(staged[t].archive), archiveSha256: sha(fs.readFileSync(staged[t].archive))};
   fs.writeFileSync(path.join(stage, 'provenance.json'), JSON.stringify(prov));
   const inst = path.join(root, 'installers');
-  const built = {'win-x64': 'win-x64/Fire-Setup-x64.exe', 'linux-x64': 'linux-x64/Fire-linux-x86_64.AppImage', 'linux-arm64': 'linux-arm64/Fire-linux-arm64.AppImage'};
+  const built = {'win-x64': 'win/Fire-Setup-x64.exe', 'win-arm64': 'win/Fire-Setup-x64.exe', 'linux-x64': 'linux-x64/Fire-linux-x86_64.AppImage', 'linux-arm64': 'linux-arm64/Fire-linux-arm64.AppImage'};
   const iprov = {kind: 'installers', commit: repo.commit, targets: {}};
+  for (const t of DESKTOP) pack(path.join(inst, built[t]), t, (opts.installerSeeds || {})[t] || [staged[t].manifest, staged[t].archive]);
   for (const t of DESKTOP) {
-    fs.mkdirSync(path.join(inst, t), {recursive: true});
-    pack(path.join(inst, built[t]), t, (opts.installerSeeds || {})[t] || [staged[t].manifest, staged[t].archive]);
     iprov.targets[t] = {installer: built[t], sha256: sha(fs.readFileSync(path.join(inst, built[t]))),
-      identity: {appId: 'com.elementarycomplexity.fire', productName: t === 'win-x64' ? 'Fire' : 'Fire', installFolder: 'fire-desktop', executableName: 'Fire'},
+      identity: {appId: 'com.elementarycomplexity.fire', productName: 'Fire', installFolder: 'fire-desktop', executableName: 'Fire'},
       seed: {manifest: mname(t), manifestSha256: prov.targets[t].manifestSha256, archive: prov.targets[t].archive, archiveSha256: prov.targets[t].archiveSha256}};
   }
   const version = JSON.parse(fs.readFileSync(path.join(repo.dir, 'apps/desktop/package.json'), 'utf8')).version;
@@ -166,7 +165,7 @@ function fixture(opts = {}) {
   // As announce-app.py: the installers and packages under their public names, and one signed announcement per target.
   const app = path.join(root, 'app');
   fs.mkdirSync(app);
-  const names = {'win-x64': {nsis: 'Fire-Setup-x64.exe'}, 'linux-x64': {appimage: 'Fire.AppImage', deb: 'Fire.deb', rpm: 'Fire.rpm'},
+  const names = {'win-x64': {nsis: 'Fire-Setup-x64.exe'}, 'win-arm64': {nsis: 'Fire-Setup.exe'}, 'linux-x64': {appimage: 'Fire.AppImage', deb: 'Fire.deb', rpm: 'Fire.rpm'},
     'linux-arm64': {appimage: 'Fire-arm64.AppImage', deb: 'Fire-arm64.deb', rpm: 'Fire-arm64.rpm'}};
   for (const t of DESKTOP) {
     const files = {};
@@ -200,16 +199,18 @@ function evidenceRow(ctx, t, c, {mode = 'native', status = 'pass', fixtures = []
   fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify(row));
   return path.join(dir, `${id}.json`);
 }
+// What a target updates from: its own public payload, or on Windows on ARM's first release the x64 one people have there.
+const cameFrom = (ctx, t) => { const own = path.join(ctx.prev, mname(t)); return fs.existsSync(own) ? own : path.join(ctx.prev, 'manifest-win-x64.json'); };
 function fullEvidence(ctx) {
   for (const t of TARGETS) for (const c of CHECKS) {
     const fixtures = c === 'first-chat' ? ['fixture-agent', 'first-launch-downloads-off'] : c === 'voice' ? ['audio-source', 'small-model']
       : c === 'update' ? ['controlled-feed'] : t === 'mac-arm64' ? [] : ['first-launch-downloads-off'];
     if (c !== 'update') evidenceRow(ctx, t, c, {fixtures});
     else {
-      evidenceRow(ctx, t, c, {fixtures, from: path.join(ctx.prev, mname(t)), label: 'from-public'});
+      evidenceRow(ctx, t, c, {fixtures, from: cameFrom(ctx, t), label: 'from-public'});
       if (t === 'mac-arm64') evidenceRow(ctx, t, c, {fixtures, from: path.join(ctx.seedDir, 'manifest.json'), label: 'from-seed'});
     }
-    evidenceRow(ctx, t, c, {mode: 'simulated', fixtures: ['runtime-stub'], from: c === 'update' ? path.join(ctx.prev, mname(t)) : undefined});
+    evidenceRow(ctx, t, c, {mode: 'simulated', fixtures: ['runtime-stub'], from: c === 'update' ? cameFrom(ctx, t) : undefined});
   }
 }
 function assemble(ctx, ...extra) {
@@ -235,10 +236,11 @@ test('clean fixture: approved, upload assembled, publish command generated, serv
   assert.deepEqual(byKind('replaced'), ['Fire-Setup-x64.exe', 'Fire-Setup.exe', 'Fire-arm64.AppImage', 'Fire.AppImage',
     ...packageNames('0.2.9').flatMap(([name, twin]) => [name, twin])].sort());
   for (const [name, twin] of packageNames('0.2.9')) for (const n of [name, twin]) assert.equal(plan.assets.find(a => a.name === n).sha256, sha(`new ${name}`), n);
-  for (const t of TARGETS) assert.equal(plan.assets.find(a => a.name === mname(t)).kind, 'kept');
+  for (const t of TARGETS.filter(t => t !== 'win-arm64')) assert.equal(plan.assets.find(a => a.name === mname(t)).kind, 'kept');
+  assert.equal(plan.targets['win-arm64'].installer.sha256, plan.targets['win-x64'].installer.sha256, 'one Windows installer');
   assert.deepEqual(byKind('added'), [...TARGETS.flatMap(t => [aname(t, ctx.repo.commit), 'fire-' + mname(t)]),
     ...DESKTOP.map(t => `fire-app-${t}.json`)].sort());
-  assert.equal(plan.assets.length, prevNames.length + 11);
+  assert.equal(plan.assets.length, prevNames.length + 14);
   for (const a of plan.assets.filter(a => a.kind === 'kept')) assert.equal(a.sha256, sha(fs.readFileSync(path.join(ctx.prev, a.name))));
   const exe = plan.assets.filter(a => ['Fire-Setup-x64.exe', 'Fire-Setup.exe'].includes(a.name));
   assert.equal(exe[0].sha256, exe[1].sha256);
@@ -350,6 +352,7 @@ function uploadFolder(repo, version) {
   }
   const named = n => ({name: n, bytes: fs.statSync(path.join(dir, n)).size, sha256: sha(fs.readFileSync(path.join(dir, n)))});
   announce(dir, 'win-x64', version, {nsis: named('Fire-Setup-x64.exe')});
+  announce(dir, 'win-arm64', version, {nsis: named('Fire-Setup.exe')});
   announce(dir, 'linux-x64', version, {appimage: named('Fire.AppImage'), deb: named('Fire.deb'), rpm: named('Fire.rpm')});
   announce(dir, 'linux-arm64', version, {appimage: named('Fire-arm64.AppImage'), deb: named('Fire-arm64.deb'), rpm: named('Fire-arm64.rpm')});
   return dir;
@@ -457,6 +460,24 @@ test('sequence not above every published sequence', () => {
 test('a dev stage, or one that names no edition, never becomes a release', () => {
   blocked(assemble(fixture({edition: 'dev'})), /stage is the dev edition; a release is built only from an alpha stage/);
   blocked(assemble(fixture({edition: null})), /stage is the unnamed edition/);
+});
+
+test('a target\'s first release has no earlier manifest; once anything of it is public, one must be there', () => {
+  let ctx = fixture({previousArm: true});
+  let r = assemble(ctx);
+  assert.equal(r.code, 0, r.out);
+  fs.rmSync(ctx.out, {recursive: true});
+  fs.rmSync(path.join(ctx.prev, 'manifest-win-arm64.json')); publicToo(ctx);   // its archive is still there
+  blocked(assemble(ctx), /previous release has no manifest-win-arm64\.json/);
+  ctx = fixture();
+  fs.rmSync(path.join(ctx.prev, 'manifest-linux-arm64.json')); publicToo(ctx);
+  blocked(assemble(ctx), /previous release has no manifest-linux-arm64\.json/);
+});
+
+test('the one Windows installer holds each chip\'s own payload', () => {
+  const ctx = fixture();
+  const swapped = fixture({installerSeeds: {'win-arm64': [ctx.staged['win-x64'].manifest, ctx.staged['win-x64'].archive]}});
+  blocked(assemble(swapped), /win-arm64 installer Fire-Setup-x64\.exe: its FirstPayload is /);
 });
 
 test('missing target', () => {
@@ -592,7 +613,7 @@ test('public v0.1.90 manifests verify with the committed keys (read only)', {ski
   const xc = fs.readFileSync(path.join(repoRoot, 'apps/mac/Release.xcconfig'), 'utf8');
   const keys = ['FIRE_PAYLOAD_KEY', 'FIRE_BACKUP_KEY'].map(k => gate.publicKey(xc.match(new RegExp(`^${k} = (\\S+)`, 'm'))[1]));
   const seen = {};
-  for (const t of TARGETS) {
+  for (const t of TARGETS.filter(t => t !== 'win-arm64' || fs.existsSync(path.join(dir, gate.manifestName(t))))) {
     const m = gate.openManifest(fs.readFileSync(path.join(dir, gate.manifestName(t))), keys);
     seen[t] = m.sequence;
     assert.deepEqual(gate.verifyArchive(m, path.join(dir, gate.archiveName(t, m.version)), keys), []);
@@ -600,7 +621,7 @@ test('public v0.1.90 manifests verify with the committed keys (read only)', {ski
   if (process.env.FIRE_PUBLIC_SEQUENCES) assert.deepEqual(Object.values(seen).join('/'), process.env.FIRE_PUBLIC_SEQUENCES);
   console.log(`public sequences ${JSON.stringify(seen)}`);
   if (Z) {   // the seeds inside the public installers, read from their bytes, are signed payloads too
-    for (const [t, installer] of [['mac-arm64', 'Fire.dmg'], ['win-x64', 'Fire-Setup-x64.exe'], ['linux-x64', 'Fire.AppImage'], ['linux-arm64', 'Fire-arm64.AppImage']]) {
+    for (const [t, installer] of [['mac-arm64', 'Fire.dmg'], ['win-x64', 'Fire-Setup-x64.exe'], ...fs.existsSync(path.join(dir, gate.manifestName('win-arm64'))) ? [['win-arm64', 'Fire-Setup.exe']] : [], ['linux-x64', 'Fire.AppImage'], ['linux-arm64', 'Fire-arm64.AppImage']]) {
       const x = gate.installerSeed(Z, path.join(dir, installer), t);
       try {
         const m = gate.openManifest(fs.readFileSync(path.join(x.dir, gate.manifestName(t))), keys);

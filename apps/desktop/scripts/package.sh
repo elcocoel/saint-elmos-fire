@@ -1,17 +1,24 @@
 #!/bin/bash
 # Build an unsigned test installer, with no upload step.
+# usage: package.sh <win|win-x64|win-arm64|linux-x64|linux-arm64> <signed feed directory> <output directory>
+#   win: one installer with the x64 and the ARM app, which puts in the one for the computer it runs on (electron-builder's
+#   own extractAppPackage.nsh). The feed directory holds both targets' manifest and payload.
 set -euo pipefail
 umask 022   # what a package installs for root must be readable by everyone who opens Fire
 here="$(cd "$(dirname "$0")/.." && pwd -P)"
 repo="$(cd "$here/../.." && pwd -P)"
-target="${1:?win-x64, linux-x64 or linux-arm64}" feed="${2:?signed feed directory}" out="${3:?output directory}"
-case "$target" in win-x64) platform=--win ;; linux-x64|linux-arm64) platform=--linux ;; *) exit 2 ;; esac
+target="${1:?win, win-x64, win-arm64, linux-x64 or linux-arm64}" feed="${2:?signed feed directory}" out="${3:?output directory}"
+case "$target" in win|win-x64|win-arm64) platform=--win ;; linux-x64|linux-arm64) platform=--linux ;; *) exit 2 ;; esac
+[[ "$target" == win ]] && arches=(x64 arm64) || arches=("${target##*-}")
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$out"
 export FIRE_INSTALLER_OUT="$(cd "$out" && pwd -P)" FIRE_PACKAGE_INPUT="$work"
-cp -R "$feed" "$work/FirstPayload"
-python3 "$here/scripts/fetch-uv.py" "$target" "$work/helpers"
+for arch in "${arches[@]}"; do
+    mkdir -p "$work/$arch/FirstPayload"
+    cp "$feed/manifest-${platform#--}-$arch.json" "$feed/payload-${platform#--}-$arch"-*.tar.gz "$work/$arch/FirstPayload/"
+    python3 "$here/scripts/fetch-uv.py" "${platform#--}-$arch" "$work/$arch/helpers"
+done
 compiler="${FIRE_BUILD_PYTHON:-$repo/.venv/bin/python}"
 "$compiler" - "$here/broker.py" "$work/broker.pyc" <<'PY'
 import py_compile, sys
@@ -26,7 +33,7 @@ printf 'fire-desktop (%s) stable; urgency=medium\n\n  * Fire desktop shell %s.\n
     "$(node -p 'require(process.argv[1]).linux.maintainer' "$here/builder.cjs")" "$when" > "$work/changelog"
 cd "$here"
 export CSC_IDENTITY_AUTO_DISCOVERY=false NODE_OPTIONS=--max-old-space-size=1024
-args=(--config builder.cjs "$platform" "--${target##*-}" --publish never)
+args=(--config builder.cjs "$platform" "${arches[@]/#/--}" --publish never)
 if [[ "$platform" == --linux ]]; then
     # The static AppImage runtime, on both chips: the legacy one needs libfuse.so.2 (and on arm64 an unversioned
     # libz.so), which fresh Ubuntu 22.04 and later don't have, so the AppImage wouldn't open there.

@@ -9,6 +9,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Copy, GitFork } from '@phosphor-icons/react';
 import { useDismiss } from '@elmo/ui/dismiss';
+import { useClearOfSigns } from '@elmo/ui/signs-edge';
 import { CloseButton } from '@elmo/ui/CloseButton';
 import type { PopupMenuItem } from '@elmo/ui/PopupMenu';
 import { tuiAgentDisplayName } from '@elmo/ui/orca/shared/agent-launch/catalog/tui-agent-display-names';
@@ -111,6 +112,8 @@ export function ForkDialog({ fork, copy, say, onClose }: {
 }): ReactNode {
   const titleId = useId();
   const frame = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLDivElement>(null);
+  useClearOfSigns(head);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const close = () => { if (!busyRef.current) onClose(); };
@@ -147,7 +150,7 @@ export function ForkDialog({ fork, copy, say, onClose }: {
     }}>
       <div ref={frame} className="fm-window fm-handoff" role="dialog" aria-modal="true" aria-labelledby={titleId}
         aria-describedby={`${titleId}-description`}>
-        <div className="fm-window-head">
+        <div ref={head} className="fm-window-head">
           <h2 id={titleId} className="fm-window-title fm-handoff-title"><GitFork aria-hidden="true" />{FORK_WORDS.title}</h2>
           <CloseButton onClose={close} />
         </div>

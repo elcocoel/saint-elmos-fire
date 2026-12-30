@@ -7,14 +7,17 @@
 // Who says what (apps/ios/Sources/BoxBridge.swift answers; both lists are closed):
 //   page → app  hello · show · open · words · away · hide · place · look · state · level · covered · blur · keys · stay
 //              (words, open: `tail` is where the dictated words stand that may still change, or null)
-//   app → page  hello · ready · words · caret · send · return · paste · orb · hold · mode · permission · press · typing · touch · again · keep · file · key
+//   page → app  layout: which of the two layouts the page chose for the app's room (@elmo/side-pane/phone)
+//   app → page  room: how much room its window has, whatever the keyboard covers · hello · ready · words · caret · send · return · paste · orb · hold · mode · permission · press · typing · touch · again · keep · file · key
 // The page asks for the box (show); the app makes it and says how high it is, and whether the chat runs on under it (ready); only then does the page give up
 // its own, and the app shows its box once the page has said where (place). Two boxes are never drawn, nor none.
 //
-// On an iPad (`pad`) there are panes, and a real keyboard. The box stands in the pane in front: place says where that pane
+// In the tablet's layout (`pad`: an iPad, a folding phone when it is open) there are panes, and a real keyboard. The box stands in the pane in front: place says where that pane
 // is and how wide, and what a wide one keeps free beside the chat's words. Fire's shortcuts (keys) are the page's while the
-// app's field has the keyboard: the app passes them on (key). A finger on another pane takes the box there and the keyboard with it (stay). The iPad's app answers only a page that says `panes`.
+// app's field has the keyboard: the app passes them on (key). A finger on another pane takes the box there and the keyboard with it (stay). The app answers there only a page that says `panes`.
+// The layout can change under a message half written: the box, its words and its keyboard stay, only where it stands is told anew.
 import { useSyncExternalStore } from 'react';
+import { appSaysRoom, phoneNow, watchLayout } from '@elmo/side-pane/phone';
 import { setAppTyping } from '@elmo/side-pane/typing-motion';
 
 import type { WordsNews } from './words-link';
@@ -26,6 +29,7 @@ const KEY = 'fire.message-box.v1';
 export type Caret = [start: number, end: number];
 export type AppWord =
   | { word: 'hello'; v: number; pad?: boolean }
+  | { word: 'room'; width: number; height: number; low: boolean }
   | { word: 'ready'; height: number; under?: boolean }
   | ({ word: 'words'; doc: number; caret: Caret } & WordsNews)
   | { word: 'caret'; doc: number; n: number; seen: number; caret: Caret }
@@ -62,7 +66,7 @@ export interface BoxNow {
   height: number | null;
   /** It is glass: the chat runs on under it. */
   under: boolean;
-  /** The app is the iPad's: it stands in a pane, and passes on the keys of a real keyboard. */
+  /** The layout is the tablet's: the box stands in a pane, and the keys of a real keyboard are passed on. */
   pad: boolean;
 }
 
@@ -141,10 +145,17 @@ export interface BoxKeeper {
 let keeper: BoxKeeper | null = null;
 export const setBoxKeeper = (next: BoxKeeper): void => { keeper = next; };
 
+/** An app from before it said its room stays what it called itself in `hello`. */
+function follow(): void {
+  const pad = !phoneNow();
+  if (appSaysRoom() && pad !== now.pad) set({ pad });
+}
+
 function hear(event: Event): void {
   const word = (event as CustomEvent<AppWord>).detail;
   switch (word?.word) {
-    case 'hello': set({ offered: word.v === BOX_VERSION, chosen: chosenBefore(), pad: !!word.pad }); break;
+    case 'room': break; // the layout's (follow)
+    case 'hello': set({ offered: word.v === BOX_VERSION, chosen: chosenBefore(), pad: appSaysRoom() ? !phoneNow() : !!word.pad }); break;
     case 'ready':
       if (!now.offered || !now.chosen) break;
       if (now.height === null) {
@@ -163,5 +174,6 @@ function hear(event: Event): void {
 
 if (door() && typeof window.addEventListener === 'function') {
   window.addEventListener('fire:box', hear);
-  toApp({ word: 'hello', v: BOX_VERSION, panes: true });
+  watchLayout(follow);
+  toApp({ word: 'hello', v: BOX_VERSION, panes: true, rooms: true });
 }

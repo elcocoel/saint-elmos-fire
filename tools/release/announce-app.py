@@ -22,7 +22,8 @@ import tempfile
 
 # The public names, as candidate.cjs publishes them (INSTALLERS there). The first is the one announced; it has no version,
 # so a link to latest/download/<name> never changes. A .deb and an .rpm also keep their own system's name, with the version.
-NAMES = {"win-x64": {"nsis": ["Fire-Setup-x64.exe", "Fire-Setup.exe"]},
+# Windows' one installer holds both chips' apps: an old x64 Fire on an ARM computer gets the ARM one through it.
+NAMES = {"win-x64": {"nsis": ["Fire-Setup-x64.exe", "Fire-Setup.exe"]}, "win-arm64": {"nsis": ["Fire-Setup.exe"]},
          "linux-x64": {"appimage": ["Fire.AppImage"], "deb": ["Fire.deb"], "rpm": ["Fire.rpm"]},
          "linux-arm64": {"appimage": ["Fire-arm64.AppImage"], "deb": ["Fire-arm64.deb"], "rpm": ["Fire-arm64.rpm"]}}
 
@@ -48,6 +49,8 @@ def main():
             if digest != entry["sha256"]:
                 raise SystemExit(f"{file} changed after package-desktop.sh")
             for name in names:
+                if (stage / name).exists():
+                    continue  # both Windows targets name the one installer
                 try:
                     os.link(source, stage / name)
                 except OSError:

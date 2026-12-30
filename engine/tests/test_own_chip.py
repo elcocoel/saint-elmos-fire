@@ -118,12 +118,13 @@ def test_the_arm_program_loads_the_file_for_arm(fire, tmp_path, monkeypatch, kin
 
 
 def test_a_python_for_arm_still_finds_the_model(monkeypatch, tmp_path):
-    """Fire builds nothing called win-arm64: the listener asks for the platform Fire is."""
+    """The x64 Fire's ARM listener reads the model's name as win-arm64, and that Fire carries no lock for win-arm64."""
     sys.path.insert(0, str(Path(newest_asr.TOOLS)))
     import desktop_speech
 
-    monkeypatch.setattr(desktop_platform, "platform_key", lambda *_a: (_ for _ in ()).throw(desktop_platform.UnsupportedPlatform("win-arm64")))
-    monkeypatch.setattr(platform_data, "here", desktop_platform.platform_key)
+    monkeypatch.setattr(platform_data, "here", lambda: "win-arm64")
+    lock = rc.lock_path
+    monkeypatch.setattr(rc, "lock_path", lambda venv, platform=None: lock(venv, platform) if platform == "win-x64" else Path("not carried"))
     machine = made.lay(monkeypatch, tmp_path / "machine", ORDINARY)
     monkeypatch.setattr(this_machine, "this", lambda: machine)
     monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path / "hub"))

@@ -41,6 +41,7 @@ def test_a_made_up_part_without_an_entry_is_refused():
     (lambda d: d["parts"]["unified"]["engine"].pop("linux-arm64"), "unified.engine.linux-arm64: left out"),
     (lambda d: d["parts"]["unified"]["engine"].update({"win-x64": "murmur.cpp"}), "murmur.cpp: no translator"),
     (lambda d: d["parts"]["kitten"].update(threads=8), "kitten: threads: nobody reads that"),
+    (lambda d: d["parts"]["kitten"].update(computeType={"win-arm64": "auto"}), "kitten.computeType.win-arm64: only CTranslate2"),
     (lambda d: d["parts"]["kitten"].update(limit=None), "kitten: no limit or start"),
     (lambda d: d["parts"]["kitten"].update(keeps={"threads": 2}), "kitten.keeps: no numbers that say why"),
     (lambda d: d["parts"]["kitten"]["times"][RUN].update(busy=[1, 500]), "Fire stops waiting after"),

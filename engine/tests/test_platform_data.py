@@ -21,7 +21,7 @@ ENGINE = Path(__file__).resolve().parents[1]
 REPO = ENGINE.parent
 FIRE = ENGINE / "fire_engine"
 BOXES = FIRE / "boxes"
-PLATFORMS = ("mac-arm64", "win-x64", "linux-x64", "linux-arm64")
+PLATFORMS = ("mac-arm64", "win-x64", "win-arm64", "linux-x64", "linux-arm64")
 CHECK = REPO / "tools" / "release" / "check_platform_data.py"
 
 _spec = importlib.util.spec_from_file_location("check_platform_data", CHECK)
@@ -121,8 +121,8 @@ def test_an_architecture_left_out_of_every_family_fails():
 
 def test_a_platform_added_or_dropped_from_the_list_fails():
     assert said(faults(lambda d: d["platforms"].pop("linux-arm64")), "platforms: must be exactly")
-    assert said(faults(lambda d: d["boxes"]["core"].update({"win-arm64": d["boxes"]["core"]["win-x64"]})),
-                "win-arm64", "doesn't build for")
+    assert said(faults(lambda d: d["boxes"]["core"].update({"win-x86": d["boxes"]["core"]["win-x64"]})),
+                "win-x86", "doesn't build for")
 
 
 @pytest.mark.parametrize("code", ["", "   ", "no-such-reason", None, 7])
@@ -152,10 +152,14 @@ OPEN_ON_26_DECEMBER = {
     "updates.hermes-codex.win-x64", "updates.hermes-claude.win-x64", "updates.hermes-gemini.win-x64",
     "runtimes.chatterbox.linux-arm64.cuda", "runtimes.voxcpm2.linux-arm64.cuda", "boxes.fish.linux-arm64.blocked",
     "gpuReading.mac-arm64.none"}
+#: Fire for Windows on ARM, a platform since 30 December 2026: open there is only what was open for Windows, or for ARM.
+OPEN_FOR_WINDOWS_ON_ARM = {
+    *(one.replace("win-x64", "win-arm64") for one in OPEN_ON_26_DECEMBER if "win-x64" in one),
+    *(one.replace("linux-arm64", "win-arm64") for one in OPEN_ON_26_DECEMBER if one.startswith(("runtimes.", "boxes.")))}
 
 
 def test_the_open_work_only_gets_shorter():
-    added = set(checker.OPEN_WORK) - OPEN_ON_26_DECEMBER
+    added = set(checker.OPEN_WORK) - OPEN_ON_26_DECEMBER - OPEN_FOR_WINDOWS_ON_ARM
     assert not added, f"build and try it instead of adding it to the open work: {sorted(added)}"
     assert len(set(checker.OPEN_WORK)) == len(checker.OPEN_WORK)
 
@@ -475,7 +479,8 @@ def test_a_source_run_on_an_intel_mac_reads_the_macs_data(monkeypatch):
     monkeypatch.setattr(desktop_platform.platform, "machine", lambda: "x86_64")
     assert platform_data.here() == "mac-arm64"
     monkeypatch.setattr(desktop_platform.sys, "platform", "win32")
-    monkeypatch.setattr(desktop_platform.platform, "machine", lambda: "arm64")
+    monkeypatch.setattr(desktop_platform.platform, "machine", lambda: "x86")
+    monkeypatch.setattr(desktop_platform, "build_chip", lambda *_a: "x86")
     with pytest.raises(desktop_platform.UnsupportedPlatform):
         platform_data.here()
 

@@ -3,7 +3,7 @@
 
     python -I check_notices.py <source's THIRD-PARTY-NOTICES.md> <payload .tar.gz, unpacked app folder or Fire.app> ...
 
-stage.sh runs it on the four payloads, package-desktop.sh on the unpacked Windows and Linux apps its installers hold, and
+stage.sh runs it on the five payloads, package-desktop.sh on the unpacked Windows and Linux apps its installers hold, and
 verify_distribution.sh on the Mac app as a customer gets it. Stdlib only.
 """
 from __future__ import annotations

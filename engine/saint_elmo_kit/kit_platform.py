@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import stat
+import sys
 from pathlib import Path
 
 
@@ -66,6 +67,31 @@ def pid_alive(pid: int) -> bool:
     except (TypeError, ValueError):
         return False
     return not _ended(pid)
+
+
+def pid_started(pid: int) -> float | None:
+    """When a process started, in seconds since 1970, as the system wrote it down then. None where that can't be read, and
+    on Linux: it counts from the machine's start, so a clock put right since (a woken virtual machine) moves it, and a
+    bridge that runs would look younger than its own file."""
+    try:
+        if os.name == "nt":
+            import psutil
+            return psutil.Process(pid).create_time()
+        if sys.platform == "darwin":
+            return _mac_started(pid)
+    except Exception:  # noqa: BLE001 - gone since, not ours to read, or no psutil
+        pass
+    return None
+
+
+def _mac_started(pid: int) -> float | None:
+    """The kernel's own entry for the process (sysctl kern.proc.pid): it begins with its start time."""
+    import ctypes
+    name = (ctypes.c_int * 4)(1, 14, 1, pid)  # CTL_KERN, KERN_PROC, KERN_PROC_PID
+    entry, size = (ctypes.c_int64 * 128)(), ctypes.c_size_t(1024)
+    if ctypes.CDLL(None).sysctl(name, 4, entry, ctypes.byref(size), None, ctypes.c_size_t(0)) or not size.value:
+        return None
+    return float(entry[0]) or None
 
 
 def _ended(pid) -> bool:

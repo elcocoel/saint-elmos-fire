@@ -69,6 +69,12 @@ def desktop(platform: str | None = None) -> bool:
     return data()["platforms"][platform or here()]["desktop"]
 
 
+def python(version: str, platform: str | None = None) -> str:
+    """What uv is asked for to get the platform's own Python: its ``version``, or its whole name where the version alone would
+    bring one for another kind of processor (``platforms``)."""
+    return data()["platforms"][platform or here()].get("python", version)
+
+
 def capture(platform: str | None = None) -> dict:
     """What the page asks the browser's audio processing for when it opens the mic (``capture``): echo cancellation,
     noise suppression and auto gain, each true or false. Empty where the platform's cell is a reason, or on a machine

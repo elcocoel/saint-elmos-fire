@@ -4,9 +4,13 @@ set -euo pipefail
 target="${1:?target}" profile="${2:?worker name}"
 case "$target" in
     win-x64) triple=x86_64-pc-windows-msvc ;;
+    win-arm64) triple=aarch64-pc-windows-msvc ;;
     linux-x64) triple=x86_64-unknown-linux-gnu ;;
     linux-arm64) triple=aarch64-unknown-linux-gnu ;;
     *) exit 2 ;;
+esac
+case "$target $profile" in  # x64 there too, translated: PyTorch's torchaudio, and soxr, have no ARM version for Windows
+    "win-arm64 chatterbox"|"win-arm64 voxcpm2") triple=x86_64-pc-windows-msvc ;;
 esac
 case "$profile" in
     chatterbox-cuda) index=cu126 ;;

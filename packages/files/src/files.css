@@ -220,7 +220,7 @@
   border-radius: var(--radius-sm); color: var(--text-primary); background: var(--surface-card); font: inherit;
 }
 .fm-file-preferences input[type=number] { width: 7ch; }
-.fm-file-search-head { padding: var(--space-2); border-bottom: var(--overlay-divider); }
+.fm-file-search-head { padding: var(--space-2) calc(var(--space-2) + var(--fm-bar-clear-right, 0px)) var(--space-2) calc(var(--space-2) + var(--fm-bar-clear-left, 0px)); border-bottom: var(--overlay-divider); }
 .fm-file-search-head input { flex: 1; border: 0; background: transparent; }
 .fm-file-filters { flex-wrap: wrap; padding: var(--space-2); }
 .fm-file-filters label { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: var(--space-1); font: var(--type-item-secondary); }

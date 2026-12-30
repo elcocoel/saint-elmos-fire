@@ -3,8 +3,9 @@
 // only the ×, in its corner (CornerClose).
 'use client';
 
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { CloseButton } from './CloseButton';
+import { useClearOfSigns } from './signs-edge';
 
 export function SurfaceHead({ icon, title, onClose, id, children }: {
   icon: ReactNode;
@@ -14,8 +15,10 @@ export function SurfaceHead({ icon, title, onClose, id, children }: {
   /** Tools beside the title (Refresh, a count), before the ×. */
   children?: ReactNode;
 }) {
+  const bar = useRef<HTMLDivElement>(null);
+  useClearOfSigns(bar);
   return (
-    <div className="fm-window-head fm-surface-head">
+    <div ref={bar} className="fm-window-head fm-surface-head">
       <h2 id={id} className="fm-window-title fm-surface-title">{icon}{title}</h2>
       {children}
       {onClose ? <CloseButton onClose={onClose} /> : null}

@@ -22,8 +22,9 @@ CRASH = "ended without closing"
 
 _LINE = re.compile(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d),\d{3} (\w+) ([\w.-]+): ")
 _FILE = re.compile(r'  File "(?:[^"]*[\\/])?engine[\\/]([\w\\/-]+\.py)", line (\d{1,6}), in ')
-#: The version a traceback's file belongs to: an installed Fire runs from payload/<version>/engine.
-_VERSION = re.compile(r'  File "[^"]*[\\/]payload[\\/]([^"\\/]+)[\\/]engine[\\/]')
+#: The version a traceback's file belongs to: an installed Fire runs from payload/<version>/engine
+#: (desktop_platform.programs_folder).
+_VERSION = re.compile(r'  File "[^"]*[\\/]payload(?:-arm64)?[\\/]([^"\\/]+)[\\/]engine[\\/]')
 _ERROR = re.compile(r"([A-Za-z_][\w.]*)(?::|$)")
 _SERVER = re.compile(r"INFO: +(Started|Finished) server process \[(\d+)\]$")
 _CHAINED = ("The above exception was the direct cause", "During handling of the above exception")

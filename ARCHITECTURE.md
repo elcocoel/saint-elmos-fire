@@ -59,7 +59,7 @@ The phone pairs with the engine on the same Wi-Fi. It reaches a separate door on
 
 ## Platforms
 
-Fire ships for mac-arm64, win-x64, linux-x64 and linux-arm64 from one commit. What differs between platforms is data (`engine/fire_engine/platform_data.json`), read through one platform layer per language (`engine/fire_engine/desktop_platform.py` and its peers, `packages/ui/src/client-platform.ts`). Feature code never checks the operating system; `tools/release/check_platform_boundary.py` holds that.
+Fire ships for mac-arm64, win-x64, win-arm64, linux-x64 and linux-arm64 from one commit. What differs between platforms is data (`engine/fire_engine/platform_data.json`), read through one platform layer per language (`engine/fire_engine/desktop_platform.py` and its peers, `packages/ui/src/client-platform.ts`). Feature code never checks the operating system; `tools/release/check_platform_boundary.py` holds that.
 
 ## Editions
 

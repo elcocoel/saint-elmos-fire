@@ -15,16 +15,15 @@ if str(ENGINE) not in sys.path:
 
 import fire_engine  # noqa: E402,F401  switches ONNX Runtime's telemetry off, before a backend loads it
 from fire_engine import speech_engines  # noqa: E402
-from fire_engine.speech_rules import GRAPHICS, given  # noqa: E402  what each part is given on this machine
+from fire_engine.speech_rules import GRAPHICS, compute_type, given  # noqa: E402  what each part is given on this machine
 
 
 def snapshot(box):
     from fire_engine.boxes import recipes
     from fire_engine.boxes.layout import Layout
-    from fire_engine.speech_rules import platform_of
-    from fire_engine.this_machine import this
-    # Fire's own platform: this Python may be of another kind than Fire's build (boxes/own_chip.py).
-    first = next(f for f in recipes.load(box, platform_of(this())).files if f.get("repo") and not f.get("dest"))
+    from fire_engine.platform_data import cell, resolve
+    # Only its files: this Python may be of another kind than Fire's build (boxes/own_chip.py), whose locks alone are here.
+    first = next(f for f in recipes.parse(resolve(cell(("boxes", box))["recipe"]).read_bytes()).files if f.get("repo") and not f.get("dest"))
     return recipes.repo_dir(Layout.for_engine(), first["repo"]) / "snapshots" / first["rev"]
 
 
@@ -137,7 +136,7 @@ class Transducer:
 class Whisper:
     def __init__(self, folder, settings):
         from faster_whisper import WhisperModel
-        self.model = WhisperModel(str(folder), compute_type="int8", local_files_only=True, **speech_engines.ctranslate2(settings))
+        self.model = WhisperModel(str(folder), compute_type=compute_type(settings.part), local_files_only=True, **speech_engines.ctranslate2(settings))
 
     def transcribe(self, audio, language=None):
         samples, rate = samples_of(audio)

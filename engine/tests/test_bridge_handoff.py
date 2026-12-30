@@ -27,6 +27,7 @@ import pytest
 from contract_support import CHECK_CHAT, CHECK_SESSION, message, turn_started
 from fire_engine.homes import handoff, supervisor
 from fire_engine.homes.supervisor import Homes
+from saint_elmo_kit import registry
 
 ENGINE = Path(__file__).resolve().parents[1]
 posix = pytest.mark.skipif(os.name == "nt", reason="Windows keeps today's behaviour: a restart stops the bridges")
@@ -127,6 +128,9 @@ def test_a_restart_for_an_update_leaves_the_bridge_and_the_next_engine_takes_it_
         assert alive(pid), "left running"
         record = handoff.read_owner(first.homes_dir, "fx")
         assert record["pid"] == pid and record.get("leftRunningAt")
+
+        live = registry.read_json(registry.live_path(first.homes_dir, "fx"))
+        assert registry.writer_alive(live), "its own live file is not taken for one left over"
 
         second = Homes(root, tick_s=0.2)
         await second.start()
@@ -511,7 +515,6 @@ def test_an_unreadable_bridge_keeps_its_record_and_is_never_signalled(root, monk
         pid = live_pid(root)
         first.arm_handoff()
         await first.close()
-        from saint_elmo_kit import registry
 
         real = handoff.probe
         blind = {"on": True}

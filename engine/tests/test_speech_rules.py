@@ -157,7 +157,7 @@ def test_pytorch_is_told_only_when_the_number_changes(monkeypatch):
     assert told == [2]
 
 
-@pytest.mark.parametrize("name", ["scipy_openblas_set_num_threads64_", "openblas_set_num_threads64_"])  # numpy 2; numpy 1, in Chatterbox's environment
+@pytest.mark.parametrize("name", ["scipy_openblas_set_num_threads64_", "openblas_set_num_threads64_", "scipy_openblas_set_num_threads"])  # numpy 2; numpy 1, in Chatterbox's environment; numpy 2 on Windows on ARM
 def test_numpys_own_library_is_told_where_there_is_one(monkeypatch, tmp_path, name):
     told = []
     (tmp_path / "numpy").mkdir()

@@ -1,0 +1,3 @@
+# Voice ID's encoder on Windows on ARM: PyTorch has no 2.11.0 for it, and no torchaudio at all (voice/voice_id.py loads without it).
+speechbrain==1.1.0
+torch==2.12.0

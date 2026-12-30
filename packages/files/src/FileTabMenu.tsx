@@ -4,6 +4,7 @@
 // Fire uses its shared menu at the pointer. Bulk close acts on unpinned file tabs in this pane.
 // Relative path actions use the viewer's authorized stat result.
 import { CornerClose } from '@elmo/ui/SurfaceHead';
+import { menuEnd } from '@elmo/ui/signs-edge';
 import { useDismiss } from '@elmo/ui/dismiss';
 import './files.css';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
@@ -36,7 +37,7 @@ export function FileTabMenu({
     if (!box) return;
     const edge = 8;
     setPlace({
-      left: Math.min(Math.max(edge, request.x), window.innerWidth - box.width - edge),
+      left: Math.min(Math.max(edge, request.x), menuEnd(request.y) - box.width - edge),
       top: Math.min(Math.max(edge, request.y), window.innerHeight - box.height - edge),
     });
   }, [request.x, request.y]);

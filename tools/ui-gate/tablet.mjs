@@ -327,7 +327,9 @@ async function iphone(browser, state) {
     const rail = await box(page, '.fm-rail');
     const panel = await box(page, '.fm-sidebar');
     check(`${label}: the rail and the panel come up together, on the screen (${rail?.left}, ${panel?.right})`,
-      !!rail && !!panel && rail.left >= -0.5 && panel.left >= rail.right - 1 && panel.right <= state.width + 0.5 && panel.right > state.width / 2);
+      !!rail && !!panel && rail.left >= -0.5 && panel.left >= rail.right - 1 && panel.right <= state.width + 0.5
+      // upright over most of the screen; on its side as wide as the iPad's list, 264
+      && (state.width > state.height ? Math.abs(panel.right - panel.left - 264) <= 0.5 : panel.right > state.width / 2));
     await page.touchscreen.tap(state.width - 8, state.height / 2);
     check(`${label}: a tap beside the sheet puts it away`, await page.waitForFunction(() => document.querySelector('.fm-shell')?.getAttribute('data-sheet') === 'closed', null, { timeout: 3000 }).then(() => true, () => false));
     await page.locator('.fm-phone-sheet-button').click();

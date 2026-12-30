@@ -39,6 +39,7 @@
 'use client';
 
 import { useOrcaComposer } from '@elmo/orca-client/orca-live';
+import { menuEnd } from '@elmo/ui/signs-edge';
 import { useDismiss } from '@elmo/ui/dismiss';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
@@ -120,7 +121,7 @@ export function TabBarNewChat({ target, newTerminal }: { target: NewChatTarget |
   const placeBotMenu = useCallback((): CSSProperties => {
     const trigger = button.current?.getBoundingClientRect();
     if (!trigger) return { visibility: 'hidden' };
-    return { top: trigger.bottom + SIDE_OFFSET, left: Math.max(WINDOW_GUTTER, Math.min(trigger.left, window.innerWidth - WINDOW_GUTTER - 288)) }; // ui-gate-ok: Orca's w-72 menu, as NewChatMenu keeps it inside the window
+    return { top: trigger.bottom + SIDE_OFFSET, left: Math.max(WINDOW_GUTTER, Math.min(trigger.left, menuEnd(trigger.bottom) - WINDOW_GUTTER - 288)) }; // ui-gate-ok: Orca's w-72 menu, as NewChatMenu keeps it inside the window
   }, []);
   // A new chat is core: another app's chat has the +; when that app can't start one, the + says why.
   const canStart = useOffers(target?.worktreeId, 'start');
@@ -239,7 +240,7 @@ function NewChatMenu({
     const trigger = anchor.current?.getBoundingClientRect();
     const menu = root.current?.getBoundingClientRect();
     if (!trigger || !menu) return;
-    const left = Math.max(WINDOW_GUTTER, Math.min(trigger.left, window.innerWidth - WINDOW_GUTTER - menu.width));
+    const left = Math.max(WINDOW_GUTTER, Math.min(trigger.left, menuEnd(trigger.bottom) - WINDOW_GUTTER - menu.width));
     setPlace({ top: trigger.bottom + SIDE_OFFSET, left });
   }, [anchor]);
   useLayoutEffect(placeMenu, [placeMenu, choices]);

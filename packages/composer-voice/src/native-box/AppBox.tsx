@@ -6,7 +6,7 @@
 // (dictated words, a restored draft, a slash command, the box emptied by Send) goes to the app as a change.
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { sessionScopeKey } from '@/lib/sessions/session-scope';
@@ -17,6 +17,7 @@ import { onTentative, tentativeOf } from '../composer-tail';
 import { readSavedDraft, writeDraft } from '../draft-keeper';
 import { useSelectedDraft } from '../draft-store';
 import { withVoiceHome } from '../voice-home';
+import { keysAtHand } from '@elmo/ui/client-platform';
 import { frameLatest } from '@elmo/ui/frame-latest';
 import { watchPlace } from '@elmo/ui/watch-place';
 import { heardOf } from '@elmo/transcript/orca-transcript';
@@ -46,6 +47,8 @@ const HOLD = 7001;
 const SEEN_MS = 250; // ui-gate-ok: a wait, not a drawn duration
 /** How often a covered box looks whether it is free. */
 const COVERED_MS = 1000; // ui-gate-ok: a wait, not a drawn duration
+/** Another layout is still for this long after: as long as `around` looks. */
+const SETTLE_MS = 600; // ui-gate-ok: a wait, not a drawn duration
 /** A kept draft with files comes back once the engine has answered for them (draft-keeper.ts). */
 const RESTORE_MS = 1500; // ui-gate-ok: a wait, not a drawn duration
 
@@ -100,10 +103,11 @@ function watchDock(dock: Element, look: () => void): () => void {
 
 export function AppBox({ vm }: { vm: FloorViewModel }) {
   const box = useBoxNow(), here = useRef<HTMLSpanElement>(null);
-  const on = box.offered && box.chosen && !!vm.selectedOrcaChatId, room = useRoom(here, on && box.pad);
+  const on = box.offered && box.chosen && !!vm.selectedOrcaChatId, room = useRoom(here, on);
   if (!on) return null;
+  // Measured in the phone's layout too: when the layout changes under it, the box is there without a break.
   return <>
-    {box.pad ? <span ref={here} hidden /> : null}
+    <span ref={here} hidden />
     {room || !box.pad ? <Front vm={vm} height={box.height} under={box.under} pad={box.pad} /> : null}
   </>;
 }
@@ -131,8 +135,8 @@ function Front({ vm, height, under, pad }: { vm: FloorViewModel; height: number 
   const files = useSelectedDraft(vm, (draft) => draft.attachments.length > 0);
   const voiceHere = withVoiceHome(vm);
   const shown = height !== null;
-  const latest = useRef({ vm, notify, files, quiet: false, preview: null as string | null });
-  latest.current = { vm, notify, files, quiet: !!vm.audioInterruptEndpoint, preview: voiceHere.dictationPreview };
+  const latest = useRef({ vm, notify, files, pad, quiet: false, preview: null as string | null });
+  latest.current = { vm, notify, files, pad, quiet: !!vm.audioInterruptEndpoint, preview: voiceHere.dictationPreview };
   const doc = useRef<Doc | null>(null);
   /** The dictated sentence's words are the composer's to rewrite: a caret moved meanwhile waits here for its end, and
    *  goes with the words until then. */
@@ -188,7 +192,7 @@ function Front({ vm, height, under, pad }: { vm: FloorViewModel; height: number 
       toldTail = JSON.stringify(light);
       const { text } = doc.current.link;
       // On an iPad the keyboard came along: a draft that waited goes on at its end, not before its first letter.
-      if (pad && caret()[1] === 0) field()?.setSelectionRange(text.length, text.length);
+      if (latest.current.pad && caret()[1] === 0) field()?.setSelectionRange(text.length, text.length);
       toApp({ word: 'open', doc: doc.current.id, chat: doc.current.chat, text, caret: caret(), tail: light });
     };
     /** What the page wrote itself goes to the app. */
@@ -402,12 +406,21 @@ function Front({ vm, height, under, pad }: { vm: FloorViewModel; height: number 
     return () => { out(); tellFrame.cancel(); toApp({ word: 'level', wave: [], part: 0 }); };
   }, [shown, isListening, voiceSignal, dock]);
 
+  const realKeyboard = useRealKeyboard();
   usePlace(slot, shown, pad);
-  useAppKeys(dock, shown && pad);
+  useAppKeys(dock, shown && (pad || realKeyboard));
   useEffect(() => () => holdsPanes(false), []);
   useStands(slot, shown, under);
   useFoot(shown && pad);
   return <div ref={slot} className="fm-app-box" data-under={shown && under ? '' : undefined} aria-hidden="true" style={shown ? { height } : undefined} hidden={!shown} />;
+}
+
+/** An iPad's real keyboard, also in a window as narrow as a phone. An iPhone's app never says there is one. */
+function useRealKeyboard(): boolean {
+  return useSyncExternalStore((changed) => {
+    window.addEventListener('fire:real-keyboard', changed);
+    return () => window.removeEventListener('fire:real-keyboard', changed);
+  }, keysAtHand, () => false);
 }
 
 const FINGER = ['pointerdown', 'pointerup', 'mousedown', 'click'] as const;
@@ -541,9 +554,14 @@ function useFoot(on: boolean): void {
  * (`pad`) that is a pane's place, told again for every pane, also while the keyboard is up.
  */
 function usePlace(slot: { current: HTMLDivElement | null }, shown: boolean, pad: boolean): void {
+  const stood = useRef<boolean | null>(null);
   useLayoutEffect(() => {
     const node = slot.current;
-    if (!shown || !node) return;
+    if (!shown || !node) { stood.current = null; return; }
+    // The layout changed under the box (a folding phone opened): the list and the panes are on their way to their places,
+    // and what lies over it for that moment covers nothing. Covered, it would lose the keyboard.
+    const settled = stood.current !== null && stood.current !== pad ? performance.now() + SETTLE_MS : 0;
+    stood.current = pad;
     const root = document.documentElement;
     const probe = document.createElement('span');
     probe.hidden = true;
@@ -586,7 +604,7 @@ function usePlace(slot: { current: HTMLDivElement | null }, shown: boolean, pad:
       });
       // A list, a notice or a file of the page's stands just over the box: what the app draws there makes way.
       const over = lies(top + height / 2, 0.1, 0.9), near = !!ground?.hasAttribute('data-stands') || lies(top - NEAR, 0.1, 0.5, 0.9), told = `${over} ${near}`;
-      if (told !== covered) { covered = told; toApp({ word: 'covered', on: over, near }); }
+      if (told !== covered && !(over && performance.now() < settled)) { covered = told; toApp({ word: 'covered', on: over, near }); }
       // The user has no message box while it is covered, so nothing may leave it so: it looks again until it is free.
       clearTimeout(again);
       if (over) again = setTimeout(soon, COVERED_MS);

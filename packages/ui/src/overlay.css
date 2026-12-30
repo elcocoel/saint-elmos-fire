@@ -260,7 +260,7 @@
   align-items: center;
   gap: var(--space-2);
   min-height: calc(var(--overlay-row-height) + 2 * var(--overlay-padding));
-  padding: var(--overlay-padding) var(--overlay-padding) var(--overlay-padding) var(--space-3);
+  padding: var(--overlay-padding) calc(var(--overlay-padding) + var(--fm-bar-clear-right, 0px)) var(--overlay-padding) calc(var(--space-3) + var(--fm-bar-clear-left, 0px)); /* signs-edge.ts */
   border-bottom: var(--overlay-divider);
 }
 .fm-window-title {

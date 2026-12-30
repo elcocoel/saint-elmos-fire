@@ -278,7 +278,7 @@ def fire(root: Path, env=os.environ) -> dict:
            "installed": desktop_platform.app_format(env.get("FIRE_UV"), env) or desktop_platform.for_system(
                mac="app", windows=None, linux=None) if build else "checkout",
            "runningHours": (time.time() - _BEGAN) / 3600}
-    out.update(last_update(root / "payload") if build else {"lastUpdate": None, "lastUpdateAt": None})
+    out.update(last_update(root / desktop_platform.programs_folder("payload")) if build else {"lastUpdate": None, "lastUpdateAt": None})
     try:
         out["freeDiskGb"] = shutil.disk_usage(root).free / 1024**3
     except OSError:
@@ -562,7 +562,7 @@ async def read(app, browser: str | None = None) -> dict:
             return None
 
     def errors():
-        return trouble.last(_logs(root), os.environ.get("FIRE_PAYLOAD_VERSION", "").strip() or None, version_began(root / "payload"))
+        return trouble.last(_logs(root), os.environ.get("FIRE_PAYLOAD_VERSION", "").strip() or None, version_began(root / desktop_platform.programs_folder("payload")))
 
     async def sounds():
         kinds = await group(computer_facts.sound_devices) or {}

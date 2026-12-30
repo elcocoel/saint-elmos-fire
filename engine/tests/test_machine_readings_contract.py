@@ -24,7 +24,7 @@ from fire_engine.desktop_platform import PLATFORM_KEYS
 
 GB = 1024**3
 MB = 1024**2
-SYSTEM_OF = {"mac-arm64": "mac", "win-x64": "windows", "linux-x64": "linux", "linux-arm64": "linux"}
+SYSTEM_OF = {"mac-arm64": "mac", "win-x64": "windows", "win-arm64": "windows", "linux-x64": "linux", "linux-arm64": "linux"}
 ANOTHER_SYSTEM = {"mac": r"\bWindows\b|\bLinux\b", "windows": r"\bMac\b|\bmacOS\b|mactop|\bLinux\b",
                   "linux": r"\bMac\b|\bmacOS\b|mactop|\bWindows\b"}
 

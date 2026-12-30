@@ -18,7 +18,8 @@ def fetch(target, destination):
     url = f"https://github.com/astral-sh/uv/releases/download/{pins['version']}/{archive_name}"
     folder = Path(destination)
     folder.mkdir(exist_ok=True, parents=True)
-    binary = folder / ("uv.exe" if target == "win-x64" else "uv")
+    windows = target.startswith("win-")
+    binary = folder / ("uv.exe" if windows else "uv")
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
         output = Path(tmp) / binary.name
         with tempfile.TemporaryFile() as archive:
@@ -29,7 +30,7 @@ def fetch(target, destination):
                 raise ValueError("uv archive digest mismatch")
             archive.seek(0)
             with output.open("wb") as dst:
-                if target == "win-x64":
+                if windows:
                     with zipfile.ZipFile(archive) as z, z.open("uv.exe") as src:
                         shutil.copyfileobj(src, dst)
                 else:

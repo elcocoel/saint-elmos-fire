@@ -1063,7 +1063,7 @@ class Homes:
 
     def _live(self, home_id: str) -> dict | None:
         live = registry.read_json(self.homes_dir / f"{home_id}.live.json")
-        if not isinstance(live, dict) or not registry.pid_alive(live.get("pid", 0)):
+        if not isinstance(live, dict) or not registry.writer_alive(live):
             return None
         url = str(live.get("url") or "")
         if not (url.startswith("ws+unix:/") or url.startswith("ws://127.0.0.1:")) or not live.get("token"):

@@ -1,11 +1,15 @@
 {
- "about": "Per-platform data, one entry for every platform or the reason there is none (AGENTS.md, Mac, Windows and Linux move together). tools/release/check_platform_data.py rejects a missing entry, an unknown or empty reason, a path that points nowhere and a platform left out. Fire is the same on every system: the only reason for a difference is that the maker or the hardware makes it impossible. reasons: each has its words (text) and its kind. impossible: with its sources (the maker's own pages) and the day they were last checked; tools/release/check_platform_data.py --weekly lists them, oldest first, to open and check once a week. internal: a user sees no difference between the systems, and why says how. open: work nobody has done yet (not tried, not built), allowed only for the entries OPEN_WORK in that check names, a list that only gets shorter. platforms: desktop = the Windows and Linux builds (the desktop overlay recipes, locks under locks/desktop/<platform>/, a recipe digest that holds its lock). boxes: each voice box's recipe file (its environment is the recipe's own venv; pins: native programs the box runs, from apps/desktop/scripts/native-pins.json; blocked: why it can't start here). runtimes: each environment's lock (cuda: the lock for a machine with an NVIDIA driver new enough, from desktop_gpu.PROFILES) and the words the receipt uses; chip and python: the environment is for another kind of processor than the build's, and uv's name of the Python it is made with. A box's ownChip names such an environment: its listener runs there where the system translates Fire (boxes/own_chip.py). layers: the libraries that come later (uvArgs: what uv pip install is given besides the lock; on Windows and Linux Voice ID's torch is the CPU build, from PyTorch's own index). installers: how setup installs an app: scripts = how a vendor's own script is run on each platform (its suffix, the ACP table's family for its address, the command, {script} and {execution-policy} filled by setup); apps = each offered app's cell per platform: kind script (url, or \"acp\": the ACP table's own address) or desktop (the release asset to pick, how to open it), offered: false with a reason where setup doesn't offer it, mb = the space its installer takes, measured or added up from the maker's files for that chip: setup shows it beside Get on every system (UNMEASURED in the check names what is still missing). needs: what an app needs on the machine that isn't always there; a name stands for a system part in installers.needs, that the app doesn't start without and its maker leaves to the person (libraries: the files that tell it is here, from: its own maker's installer, run as Windows' administrator, so Windows asks too, maker: who signed it); earlier.needs: the same for the program the app was before. A table is what the maker's own installer adds first, only after a question in a terminal, so Fire brings it (needed.py) and says so before the press: its name for that line, the program that tells it is here and its oldest version, where its maker publishes it and the file per chip, the folder that installer keeps it in, mb. source (an app's extra table): a machine Fire ships no build for but runs from source, filed under desktop_platform.machine_key (an Intel Mac keeps Orca's x64 release asset). orcaHost: whether Fire keeps Orca's headless server on the user's profile and hands it to Orca's app when Fire opens the app (keeps: headless), or why not. gpuReading: the GPU readers machine_readings.GpuReader tries on a platform, first that this machine has (mactop; pdh = Windows' own counters, any vendor; nvml = NVIDIA's library; drm = the Linux kernel's per-program figures and AMD's sysfs), and none: the reason it gives when none of them reads here. capture: what the page asks the browser's audio processing for when it opens the mic (/api/intake-config): the Mac's window captures through Apple's voice processing, the Windows and Linux windows through Chromium's, whose auto gain lifts the room's voices in the user's pauses, so there it is off. terminalPaste: how a message goes into an agent's terminal on the system Orca runs on (terminal_agents.send), in Orca's own numbers: how long after the paste Enter waits (settleMs, plus a millisecond for every bytesPerMs, plus keyReaderMsPerCharacter for an agent that reads a paste as keys), and whether its line breaks go as returns. updates: how Settings › Updates finds each app it lists (connected_updates._discover), per platform: found = app (the desktop app or the copy it carries, through Applications or the platform layer), command (a command on the search path) or hermes (Hermes's own Node folder); or the reason it isn't there. engine/tests/test_connected_updates.py finds each one in a made-up install for every system.",
+ "about": "Per-platform data, one entry for every platform or the reason there is none (AGENTS.md, Mac, Windows and Linux move together). tools/release/check_platform_data.py rejects a missing entry, an unknown or empty reason, a path that points nowhere and a platform left out. Fire is the same on every system: the only reason for a difference is that the maker or the hardware makes it impossible. reasons: each has its words (text) and its kind. impossible: with its sources (the maker's own pages) and the day they were last checked; tools/release/check_platform_data.py --weekly lists them, oldest first, to open and check once a week. internal: a user sees no difference between the systems, and why says how. open: work nobody has done yet (not tried, not built), allowed only for the entries OPEN_WORK in that check names, a list that only gets shorter. platforms: desktop = the Windows and Linux builds (the desktop overlay recipes, locks under locks/desktop/<platform>/, a recipe digest that holds its lock); python = uv's name of the Python its environments are made with, where the version alone would bring another kind (on Windows on ARM uv takes the x64 one). boxes: each voice box's recipe file (its environment is the recipe's own venv; pins: native programs the box runs, from apps/desktop/scripts/native-pins.json; blocked: why it can't start here). runtimes: each environment's lock (cuda: the lock for a machine with an NVIDIA driver new enough, from desktop_gpu.PROFILES) and the words the receipt uses; chip and python: the environment is for another kind of processor than the build's, and uv's name of the Python it is made with. A box's ownChip names such an environment: its listener runs there where the system translates Fire (boxes/own_chip.py). layers: the libraries that come later (uvArgs: what uv pip install is given besides the lock; on Windows and Linux Voice ID's torch is the CPU build, from PyTorch's own index). installers: how setup installs an app: scripts = how a vendor's own script is run on each platform (its suffix, the ACP table's family for its address, the command, {script} and {execution-policy} filled by setup); apps = each offered app's cell per platform: kind script (url, or \"acp\": the ACP table's own address) or desktop (the release asset to pick, how to open it), offered: false with a reason where setup doesn't offer it, mb = the space its installer takes, measured or added up from the maker's files for that chip: setup shows it beside Get on every system (UNMEASURED in the check names what is still missing). needs: what an app needs on the machine that isn't always there; a name stands for a system part in installers.needs, that the app doesn't start without and its maker leaves to the person (libraries: the files that tell it is here, from: its own maker's installer, run as Windows' administrator, so Windows asks too, maker: who signed it); earlier.needs: the same for the program the app was before. A table is what the maker's own installer adds first, only after a question in a terminal, so Fire brings it (needed.py) and says so before the press: its name for that line, the program that tells it is here and its oldest version, where its maker publishes it and the file per chip, the folder that installer keeps it in, mb. source (an app's extra table): a machine Fire ships no build for but runs from source, filed under desktop_platform.machine_key (an Intel Mac keeps Orca's x64 release asset). orcaHost: whether Fire keeps Orca's headless server on the user's profile and hands it to Orca's app when Fire opens the app (keeps: headless), or why not. gpuReading: the GPU readers machine_readings.GpuReader tries on a platform, first that this machine has (mactop; pdh = Windows' own counters, any vendor; nvml = NVIDIA's library; drm = the Linux kernel's per-program figures and AMD's sysfs), and none: the reason it gives when none of them reads here. capture: what the page asks the browser's audio processing for when it opens the mic (/api/intake-config): the Mac's window captures through Apple's voice processing, the Windows and Linux windows through Chromium's, whose auto gain lifts the room's voices in the user's pauses, so there it is off. terminalPaste: how a message goes into an agent's terminal on the system Orca runs on (terminal_agents.send), in Orca's own numbers: how long after the paste Enter waits (settleMs, plus a millisecond for every bytesPerMs, plus keyReaderMsPerCharacter for an agent that reads a paste as keys), and whether its line breaks go as returns. updates: how Settings › Updates finds each app it lists (connected_updates._discover), per platform: found = app (the desktop app or the copy it carries, through Applications or the platform layer), command (a command on the search path) or hermes (Hermes's own Node folder); or the reason it isn't there. engine/tests/test_connected_updates.py finds each one in a made-up install for every system.",
  "platforms": {
   "mac-arm64": {
    "desktop": false
   },
   "win-x64": {
    "desktop": true
+  },
+  "win-arm64": {
+   "desktop": true,
+   "python": "cpython-3.12.13-windows-aarch64-none"
   },
   "linux-x64": {
    "desktop": true
@@ -17,6 +21,7 @@
  "activation": {
   "mac-arm64": {"method": "open"},
   "win-x64": {"method": "AllowSetForegroundWindow"},
+  "win-arm64": {"method": "AllowSetForegroundWindow"},
   "linux-x64": {"method": "XDG_ACTIVATION_TOKEN"},
   "linux-arm64": {"method": "XDG_ACTIVATION_TOKEN"}
  },
@@ -24,17 +29,17 @@
   "runs-on-asr-latest": {
    "kind": "internal",
    "text": "This voice runs in the speech-recognition environment here, so it has none of its own.",
-   "why": "Chatterbox and VoxCPM2 are offered on all four systems; on the Mac they share the listener's environment instead of having their own."
+   "why": "Chatterbox and VoxCPM2 are offered on every system; on the Mac they share the listener's environment instead of having their own."
   },
   "no-conversion-here": {
    "kind": "internal",
    "text": "No voice here converts a model, so there is no conversion environment.",
-   "why": "Parakeet is offered on all four systems; only the Mac's recipe converts the model on the machine, the others download it ready to run."
+   "why": "Parakeet is offered on every system; only the Mac's recipe converts the model on the machine, the others download it ready to run."
   },
   "built-for-its-chip": {
    "kind": "internal",
    "text": "Fire's build is for this machine's own kind of processor, so its listener needs no environment beside it.",
-   "why": "Only Windows runs Fire translated, on a machine with an ARM processor; there the listener alone gets an environment for ARM. It hears the same words, only sooner."
+   "why": "Only Fire's x64 build for Windows runs translated, on a machine with an ARM processor; there the listener alone gets an environment for ARM. It hears the same words, only sooner."
   },
   "no-cuda-arm64": {
    "kind": "open",
@@ -43,6 +48,10 @@
   "no-speech-program-arm64": {
    "kind": "open",
    "text": "Fish Audio Drama 3 can't start on this machine: its speech program isn't built for Linux ARM64."
+  },
+  "no-speech-program-windows-arm64": {
+   "kind": "open",
+   "text": "Fish Audio Drama 3 can't start on this machine: its speech program isn't built for Windows on ARM."
   },
   "orca-linux-x64-appimage": {
    "kind": "open",
@@ -111,6 +120,9 @@
    "win-x64": {
     "recipe": "boxes/recipes/core.json"
    },
+   "win-arm64": {
+    "recipe": "boxes/recipes/core.json"
+   },
    "linux-x64": {
     "recipe": "boxes/recipes/core.json"
    },
@@ -123,6 +135,9 @@
     "recipe": "boxes/recipes/kokoro.json"
    },
    "win-x64": {
+    "recipe": "boxes/recipes/desktop/kokoro.json"
+   },
+   "win-arm64": {
     "recipe": "boxes/recipes/desktop/kokoro.json"
    },
    "linux-x64": {
@@ -140,6 +155,9 @@
     "recipe": "boxes/recipes/desktop/parakeet.json",
     "ownChip": "listener-arm64"
    },
+   "win-arm64": {
+    "recipe": "boxes/recipes/desktop/parakeet.json"
+   },
    "linux-x64": {
     "recipe": "boxes/recipes/desktop/parakeet.json"
    },
@@ -152,6 +170,9 @@
     "recipe": "boxes/recipes/chatterbox.json"
    },
    "win-x64": {
+    "recipe": "boxes/recipes/desktop/chatterbox.json"
+   },
+   "win-arm64": {
     "recipe": "boxes/recipes/desktop/chatterbox.json"
    },
    "linux-x64": {
@@ -169,6 +190,9 @@
     "recipe": "boxes/recipes/desktop/unified.json",
     "ownChip": "listener-arm64"
    },
+   "win-arm64": {
+    "recipe": "boxes/recipes/desktop/unified.json"
+   },
    "linux-x64": {
     "recipe": "boxes/recipes/desktop/unified.json"
    },
@@ -185,6 +209,9 @@
     "pins": [
      "nemo"
     ]
+   },
+   "win-arm64": {
+    "recipe": "boxes/recipes/desktop/whisper.json"
    },
    "linux-x64": {
     "recipe": "boxes/recipes/desktop/whisper.json",
@@ -206,6 +233,9 @@
    "win-x64": {
     "recipe": "boxes/recipes/desktop/voxcpm2.json"
    },
+   "win-arm64": {
+    "recipe": "boxes/recipes/desktop/voxcpm2.json"
+   },
    "linux-x64": {
     "recipe": "boxes/recipes/desktop/voxcpm2.json"
    },
@@ -218,6 +248,9 @@
     "recipe": "boxes/recipes/kitten.json"
    },
    "win-x64": {
+    "recipe": "boxes/recipes/kitten.json"
+   },
+   "win-arm64": {
     "recipe": "boxes/recipes/kitten.json"
    },
    "linux-x64": {
@@ -236,6 +269,13 @@
     "pins": [
      "speech"
     ]
+   },
+   "win-arm64": {
+    "recipe": "boxes/recipes/desktop/fish.json",
+    "pins": [
+     "speech"
+    ],
+    "blocked": "no-speech-program-windows-arm64"
    },
    "linux-x64": {
     "recipe": "boxes/recipes/desktop/fish.json",
@@ -262,6 +302,10 @@
     "lock": "boxes/locks/desktop/win-x64/core.txt",
     "label": "Core speech libraries"
    },
+   "win-arm64": {
+    "lock": "boxes/locks/desktop/win-arm64/core.txt",
+    "label": "Core speech libraries"
+   },
    "linux-x64": {
     "lock": "boxes/locks/desktop/linux-x64/core.txt",
     "label": "Core speech libraries"
@@ -279,6 +323,9 @@
    "win-x64": {
     "lock": "boxes/locks/desktop/win-x64/asr-latest.txt"
    },
+   "win-arm64": {
+    "lock": "boxes/locks/desktop/win-arm64/asr-latest.txt"
+   },
    "linux-x64": {
     "lock": "boxes/locks/desktop/linux-x64/asr-latest.txt"
    },
@@ -295,6 +342,9 @@
     "chip": "arm64",
     "python": "cpython-3.12.13-windows-aarch64-none"
    },
+   "win-arm64": {
+    "reason": "built-for-its-chip"
+   },
    "linux-x64": {
     "reason": "built-for-its-chip"
    },
@@ -309,6 +359,16 @@
    "win-x64": {
     "lock": "boxes/locks/desktop/win-x64/chatterbox.txt",
     "cuda": "boxes/locks/desktop/win-x64/chatterbox-cuda.txt"
+   },
+   "win-arm64": {
+    "lock": "boxes/locks/desktop/win-arm64/chatterbox.txt",
+    "chip": "x64",
+    "python": "cpython-3.12.13-windows-x86_64-none",
+    "platform": "x86_64-pc-windows-msvc",
+    "vcrt": "vcrt-x64",
+    "cuda": {
+     "reason": "no-cuda-arm64"
+    }
    },
    "linux-x64": {
     "lock": "boxes/locks/desktop/linux-x64/chatterbox.txt",
@@ -328,6 +388,16 @@
    "win-x64": {
     "lock": "boxes/locks/desktop/win-x64/voxcpm2.txt",
     "cuda": "boxes/locks/desktop/win-x64/voxcpm2-cuda.txt"
+   },
+   "win-arm64": {
+    "lock": "boxes/locks/desktop/win-arm64/voxcpm2.txt",
+    "chip": "x64",
+    "python": "cpython-3.12.13-windows-x86_64-none",
+    "platform": "x86_64-pc-windows-msvc",
+    "vcrt": "vcrt-x64",
+    "cuda": {
+     "reason": "no-cuda-arm64"
+    }
    },
    "linux-x64": {
     "lock": "boxes/locks/desktop/linux-x64/voxcpm2.txt",
@@ -349,6 +419,10 @@
     "lock": "boxes/locks/desktop/win-x64/kitten.txt",
     "label": "KittenTTS and ONNX Runtime"
    },
+   "win-arm64": {
+    "lock": "boxes/locks/desktop/win-arm64/kitten.txt",
+    "label": "KittenTTS and ONNX Runtime"
+   },
    "linux-x64": {
     "lock": "boxes/locks/desktop/linux-x64/kitten.txt",
     "label": "KittenTTS and ONNX Runtime"
@@ -364,6 +438,9 @@
     "label": "Parakeet conversion tools"
    },
    "win-x64": {
+    "reason": "no-conversion-here"
+   },
+   "win-arm64": {
     "reason": "no-conversion-here"
    },
    "linux-x64": {
@@ -382,6 +459,16 @@
    },
    "win-x64": {
     "lock": "boxes/locks/desktop/win-x64/layers/turn.txt",
+    "input": "boxes/locks/desktop/layers/turn.in",
+    "uvArgs": [
+     "--index",
+     "https://download.pytorch.org/whl/cpu",
+     "--index-strategy",
+     "unsafe-best-match"
+    ]
+   },
+   "win-arm64": {
+    "lock": "boxes/locks/desktop/win-arm64/layers/turn.txt",
     "input": "boxes/locks/desktop/layers/turn.in",
     "uvArgs": [
      "--index",
@@ -426,6 +513,16 @@
      "unsafe-best-match"
     ]
    },
+   "win-arm64": {
+    "lock": "boxes/locks/desktop/win-arm64/layers/kokoro.txt",
+    "input": "boxes/locks/desktop/layers/kokoro.in",
+    "uvArgs": [
+     "--index",
+     "https://download.pytorch.org/whl/cpu",
+     "--index-strategy",
+     "unsafe-best-match"
+    ]
+   },
    "linux-x64": {
     "lock": "boxes/locks/desktop/linux-x64/layers/kokoro.txt",
     "input": "boxes/locks/desktop/layers/kokoro.in",
@@ -455,6 +552,16 @@
    "win-x64": {
     "lock": "boxes/locks/desktop/win-x64/layers/voice-id.txt",
     "input": "boxes/locks/desktop/layers/voice-id.in",
+    "uvArgs": [
+     "--index",
+     "https://download.pytorch.org/whl/cpu",
+     "--index-strategy",
+     "unsafe-best-match"
+    ]
+   },
+   "win-arm64": {
+    "lock": "boxes/locks/desktop/win-arm64/layers/voice-id.txt",
+    "input": "boxes/locks/desktop/win-arm64/layers/voice-id.in",
     "uvArgs": [
      "--index",
      "https://download.pytorch.org/whl/cpu",
@@ -495,6 +602,17 @@
     ]
    },
    "win-x64": {
+    "suffix": "ps1",
+    "family": "win32",
+    "run": [
+     "powershell.exe",
+     "-NoProfile",
+     "{execution-policy}",
+     "-Command",
+     "{quiet-script}"
+    ]
+   },
+   "win-arm64": {
     "suffix": "ps1",
     "family": "win32",
     "run": [
@@ -556,6 +674,14 @@
       },
       "mb": 912
      },
+     "win-arm64": {
+      "kind": "desktop",
+      "index": "latest.yml",
+      "assets": {
+       "setup": "orca-windows-setup\\.exe"
+      },
+      "mb": 912
+     },
      "linux-x64": {
       "kind": "desktop",
       "index": "latest-linux.yml",
@@ -602,6 +728,11 @@
       "url": "https://claude.ai/install.ps1",
       "mb": 658
      },
+     "win-arm64": {
+      "kind": "script",
+      "url": "https://claude.ai/install.ps1",
+      "mb": 658
+     },
      "linux-x64": {
       "kind": "script",
       "url": "https://claude.ai/install.sh",
@@ -627,6 +758,11 @@
       "url": "https://chatgpt.com/codex/install.ps1",
       "mb": 603
      },
+     "win-arm64": {
+      "kind": "script",
+      "url": "https://chatgpt.com/codex/install.ps1",
+      "mb": 603
+     },
      "linux-x64": {
       "kind": "script",
       "url": "https://chatgpt.com/codex/install.sh",
@@ -648,6 +784,16 @@
       "mb": 329
      },
      "win-x64": {
+      "kind": "script",
+      "url": "acp",
+      "mb": 2107,
+      "earlier": {
+       "needs": [
+        "visual-c++"
+       ]
+      }
+     },
+     "win-arm64": {
       "kind": "script",
       "url": "acp",
       "mb": 2107,
@@ -684,6 +830,13 @@
       "program": "opencode.exe",
       "mb": 273
      },
+     "win-arm64": {
+      "kind": "release",
+      "repo": "anomalyco/opencode",
+      "asset": "opencode-windows-x64-baseline\\.zip",
+      "program": "opencode.exe",
+      "mb": 273
+     },
      "linux-x64": {
       "kind": "script",
       "url": "https://opencode.ai/install",
@@ -707,6 +860,16 @@
       "mb": 185
      },
      "win-x64": {
+      "kind": "release",
+      "repo": "aaif-goose/goose",
+      "asset": "goose-x86_64-pc-windows-msvc\\.zip",
+      "program": "goose.exe",
+      "mb": 175,
+      "needs": [
+       "visual-c++"
+      ]
+     },
+     "win-arm64": {
       "kind": "release",
       "repo": "aaif-goose/goose",
       "asset": "goose-x86_64-pc-windows-msvc\\.zip",
@@ -760,6 +923,14 @@
       ],
       "seconds": 1800
      },
+     "win-arm64": {
+      "kind": "script",
+      "url": "https://hermes-agent.nousresearch.com/install.ps1",
+      "args": [
+       "-NonInteractive"
+      ],
+      "seconds": 1800
+     },
      "linux-x64": {
       "kind": "script",
       "url": "https://hermes-agent.nousresearch.com/install.sh",
@@ -806,6 +977,47 @@
       "mb": 165
      },
      "win-x64": {
+      "kind": "script",
+      "url": "https://pi.dev/install.ps1",
+      "needs": [
+       {
+        "name": "Node.js",
+        "program": "node",
+        "version": "22.19.0",
+        "with": [
+         "npm"
+        ],
+        "from": "https://nodejs.org/dist/latest-v22.x/",
+        "sums": "SHASUMS256.txt",
+        "files": {
+         "x64": "node-v[0-9.]+-win-x64\\.zip",
+         "arm64": "node-v[0-9.]+-win-arm64\\.zip"
+        },
+        "folder": "pi-node",
+        "mb": 99
+       },
+       {
+        "name": "Git Bash",
+        "program": "bash.exe",
+        "places": [
+         "%ProgramFiles%/Git/bin/bash.exe",
+         "%ProgramFiles(x86)%/Git/bin/bash.exe"
+        ],
+        "repo": "git-for-windows/git",
+        "files": {
+         "x64": "PortableGit-[0-9.]+-64-bit\\.7z\\.exe",
+         "arm64": "PortableGit-[0-9.]+-arm64\\.7z\\.exe"
+        },
+        "home": "~/.pi/agent",
+        "folder": "win-git-bash",
+        "in": "bin",
+        "setting": "shellPath",
+        "mb": 446
+       }
+      ],
+      "mb": 126
+     },
+     "win-arm64": {
       "kind": "script",
       "url": "https://pi.dev/install.ps1",
       "needs": [
@@ -912,6 +1124,9 @@
    "win-x64": {
     "reason": "pi-app-windows"
    },
+   "win-arm64": {
+    "reason": "pi-app-windows"
+   },
    "linux-x64": {
     "reason": "pi-app-linux"
    },
@@ -925,6 +1140,9 @@
    "keeps": "headless"
   },
   "win-x64": {
+   "reason": "orca-host-windows-chats"
+  },
+  "win-arm64": {
    "reason": "orca-host-windows-chats"
   },
   "linux-x64": {
@@ -942,6 +1160,13 @@
    "none": "gpu-needs-mactop"
   },
   "win-x64": {
+   "readers": [
+    "pdh",
+    "nvml"
+   ],
+   "none": "gpu-not-reported"
+  },
+  "win-arm64": {
    "readers": [
     "pdh",
     "nvml"
@@ -974,6 +1199,11 @@
    "noise_suppression": true,
    "auto_gain": false
   },
+  "win-arm64": {
+   "echo_cancellation": true,
+   "noise_suppression": true,
+   "auto_gain": false
+  },
   "linux-x64": {
    "echo_cancellation": true,
    "noise_suppression": true,
@@ -993,6 +1223,12 @@
    "returnsForNewlines": false
   },
   "win-x64": {
+   "settleMs": 500,
+   "bytesPerMs": 64,
+   "keyReaderMsPerCharacter": 3,
+   "returnsForNewlines": true
+  },
+  "win-arm64": {
    "settleMs": 500,
    "bytesPerMs": 64,
    "keyReaderMsPerCharacter": 3,
@@ -1019,6 +1255,9 @@
    "win-x64": {
     "found": "app"
    },
+   "win-arm64": {
+    "found": "app"
+   },
    "linux-x64": {
     "found": "app"
    },
@@ -1031,6 +1270,9 @@
     "found": "command"
    },
    "win-x64": {
+    "found": "command"
+   },
+   "win-arm64": {
     "found": "command"
    },
    "linux-x64": {
@@ -1047,6 +1289,9 @@
    "win-x64": {
     "found": "app"
    },
+   "win-arm64": {
+    "found": "app"
+   },
    "linux-x64": {
     "found": "app"
    },
@@ -1059,6 +1304,9 @@
     "found": "app"
    },
    "win-x64": {
+    "found": "app"
+   },
+   "win-arm64": {
     "found": "app"
    },
    "linux-x64": {
@@ -1075,6 +1323,9 @@
    "win-x64": {
     "found": "command"
    },
+   "win-arm64": {
+    "found": "command"
+   },
    "linux-x64": {
     "found": "command"
    },
@@ -1087,6 +1338,9 @@
     "found": "command"
    },
    "win-x64": {
+    "found": "command"
+   },
+   "win-arm64": {
     "found": "command"
    },
    "linux-x64": {
@@ -1103,6 +1357,9 @@
    "win-x64": {
     "found": "command"
    },
+   "win-arm64": {
+    "found": "command"
+   },
    "linux-x64": {
     "found": "command"
    },
@@ -1115,6 +1372,9 @@
     "found": "command"
    },
    "win-x64": {
+    "found": "command"
+   },
+   "win-arm64": {
     "found": "command"
    },
    "linux-x64": {
@@ -1131,6 +1391,9 @@
    "win-x64": {
     "found": "command"
    },
+   "win-arm64": {
+    "found": "command"
+   },
    "linux-x64": {
     "found": "command"
    },
@@ -1143,6 +1406,9 @@
     "found": "command"
    },
    "win-x64": {
+    "found": "command"
+   },
+   "win-arm64": {
     "found": "command"
    },
    "linux-x64": {
@@ -1159,6 +1425,9 @@
    "win-x64": {
     "found": "command"
    },
+   "win-arm64": {
+    "found": "command"
+   },
    "linux-x64": {
     "found": "command"
    },
@@ -1171,6 +1440,9 @@
     "found": "hermes"
    },
    "win-x64": {
+    "reason": "hermes-managed-windows-unverified"
+   },
+   "win-arm64": {
     "reason": "hermes-managed-windows-unverified"
    },
    "linux-x64": {
@@ -1187,6 +1459,9 @@
    "win-x64": {
     "reason": "hermes-managed-windows-unverified"
    },
+   "win-arm64": {
+    "reason": "hermes-managed-windows-unverified"
+   },
    "linux-x64": {
     "found": "hermes"
    },
@@ -1201,6 +1476,9 @@
    "win-x64": {
     "reason": "hermes-managed-windows-unverified"
    },
+   "win-arm64": {
+    "reason": "hermes-managed-windows-unverified"
+   },
    "linux-x64": {
     "found": "hermes"
    },
@@ -1213,6 +1491,9 @@
     "found": "app"
    },
    "win-x64": {
+    "found": "app"
+   },
+   "win-arm64": {
     "found": "app"
    },
    "linux-x64": {

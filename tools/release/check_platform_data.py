@@ -45,24 +45,32 @@ CAPTURE_SWITCHES = ("echo_cancellation", "noise_suppression", "auto_gain")
 TERMINAL_PASTE = {"settleMs": int, "bytesPerMs": int, "keyReaderMsPerCharacter": int, "returnsForNewlines": bool}
 
 #: The open work: every entry that differs because nobody has tried or built it yet. It only gets shorter: close one,
-#: then take its line out. Never add one (engine/tests/test_platform_data.py holds the list as it was on 26 December 2026).
+#: then take its line out. Never add one (engine/tests/test_platform_data.py holds the list as it was on 26 December 2026;
+#: Fire for Windows on ARM, a platform since 30 December, came with the ones its x64 build had, and the ARM ones Linux had).
 OPEN_WORK = (
     # Setup's Get for Orca, to be pressed once for real: its deb, its rpm and its AppImage each open their own way.
     "installers.apps.orca.linux-x64",
     "installers.apps.orca.linux-arm64",
     # Fire's live connection and host switch know only Orca's Mac bundle.
     "orcaHost.win-x64",
+    "orcaHost.win-arm64",
     "orcaHost.linux-x64",
     "orcaHost.linux-arm64",
     # Where agents installed with Hermes's own Node land on Windows, to be seen on a real install.
     "updates.hermes-codex.win-x64",
     "updates.hermes-claude.win-x64",
     "updates.hermes-gemini.win-x64",
+    "updates.hermes-codex.win-arm64",
+    "updates.hermes-claude.win-arm64",
+    "updates.hermes-gemini.win-arm64",
     # PyTorch publishes both builds for ARM64; the locks, and a run on an NVIDIA ARM64 machine, are missing.
     "runtimes.chatterbox.linux-arm64.cuda",
     "runtimes.voxcpm2.linux-arm64.cuda",
+    "runtimes.chatterbox.win-arm64.cuda",
+    "runtimes.voxcpm2.win-arm64.cuda",
     # speech.cpp releases no Linux ARM64 build, and documents building it from source.
     "boxes.fish.linux-arm64.blocked",
+    "boxes.fish.win-arm64.blocked",
     # The Mac reads its GPU only through mactop, which the user has to install.
     "gpuReading.mac-arm64.none",
 )
@@ -70,6 +78,7 @@ OPEN_WORK = (
 UNMEASURED = (
     # Hermes's installer stopped on the Windows machine with an ARM chip, building a part of its own; an Intel one is needed.
     "installers.apps.hermes.win-x64",
+    "installers.apps.hermes.win-arm64",
     "installers.apps.hermes.linux-x64",
 )
 KINDS = {"impossible": {"kind", "text", "sources", "checked"}, "internal": {"kind", "text", "why"}, "open": {"kind", "text"}}

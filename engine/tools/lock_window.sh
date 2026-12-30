@@ -12,9 +12,10 @@
 # someone records their voice. Each is resolved against its window lock (-c), so every package they share is the same
 # version, and installs with --no-deps on top of it. <name>.exclude names packages left out of a resolution: onnxruntime's
 # sympy (inference never imports it), mlx-audio's librosa chain (numba, llvmlite, scikit-learn: Kokoro never imports them).
+# A target whose layer can't be the others' has its own <name>.in and <name>.exclude in desktop/<target>/layers/.
 # KEEP=<a file of name==version lines> holds those versions as well (every version of the previous lock was kept).
 #
-#   engine/tools/lock_window.sh [mac|win-x64|linux-x64|linux-arm64 ...]     (all of them by default)
+#   engine/tools/lock_window.sh [mac|win-x64|win-arm64|linux-x64|linux-arm64 ...]     (all of them by default)
 set -euo pipefail
 engine="$(cd "$(dirname "$0")/.." && pwd)"
 locks="$engine/fire_engine/boxes/locks"
@@ -49,6 +50,7 @@ desktop() {
     local target="$1" triple
     case "$target" in
         win-x64) triple=x86_64-pc-windows-msvc ;;
+        win-arm64) triple=aarch64-pc-windows-msvc ;;
         linux-x64) triple=x86_64-unknown-linux-gnu ;;
         linux-arm64) triple=aarch64-unknown-linux-gnu ;;
     esac
@@ -60,17 +62,18 @@ desktop() {
     pins "$d/$target/core.txt" "$work/$target-window.txt"
     mkdir -p "$d/$target/layers"
     for input in "$d"/layers/*.in; do
-        local name; name="$(basename "$input" .in)"
-        "${compile[@]}" -c "$work/$target-window.txt" $(excludes "$d/layers/$name.exclude") "$input" \
+        local name from; name="$(basename "$input" .in)" from="$d/layers"
+        [[ ! -f "$d/$target/layers/$name.in" ]] || from="$d/$target/layers"  # this target's own
+        "${compile[@]}" -c "$work/$target-window.txt" $(excludes "$from/$name.exclude") "$from/$name.in" \
             -o "$d/$target/layers/$name.txt"
     done
 }
 
-for target in "${@:-mac win-x64 linux-x64 linux-arm64}"; do
+for target in "${@:-mac win-x64 win-arm64 linux-x64 linux-arm64}"; do
     for one in $target; do
         case "$one" in
             mac) mac ;;
-            win-x64|linux-x64|linux-arm64) desktop "$one" ;;
+            win-x64|win-arm64|linux-x64|linux-arm64) desktop "$one" ;;
             *) echo "unknown target $one" >&2; exit 2 ;;
         esac
     done

@@ -326,11 +326,13 @@ def test_a_windows_source_run_needs_no_app_local_runtime(boxes, monkeypatch):
 # ── the payload's pin ──────────────────────────────────────────────────────────────
 
 
-def test_only_the_windows_payload_pins_the_runtime_from_microsofts_own_package():
+def test_only_the_windows_payloads_pin_the_runtime_from_microsofts_own_package():
     pins = json.loads(PINS.read_text())
-    assert [t for t in pins if "vcrt" in pins[t]] == ["win-x64"]
-    pin = pins["win-x64"]["vcrt"]
-    assert pin["url"].startswith("https://download.visualstudio.microsoft.com/download/pr/")
-    assert f"/{pin['sha256']}/" in pin["url"]  # the URL is the content's own address
-    assert sorted(Path(m).name for m in pin["files"]) == sorted(desktop_vcrt.DLLS)
-    assert all("/debug_nonredist/" not in m and len(h) == 64 for m, h in pin["files"].items())
+    assert {t: sorted(n for n in pins[t] if n.startswith("vcrt")) for t in pins if "vcrt" in pins[t]} == {
+        "win-x64": ["vcrt"], "win-arm64": ["vcrt", "vcrt-x64"]}  # Better's Python is x64 on ARM too
+    assert pins["win-arm64"]["vcrt-x64"] == pins["win-x64"]["vcrt"]
+    for chip, pin in (("x64", pins["win-x64"]["vcrt"]), ("arm64", pins["win-arm64"]["vcrt"])):
+        assert pin["url"].startswith("https://download.visualstudio.microsoft.com/download/pr/")
+        assert f"/{pin['sha256']}/" in pin["url"]  # the URL is the content's own address
+        assert sorted(Path(m).name for m in pin["files"]) == sorted(desktop_vcrt.DLLS)
+        assert all(f"/{chip}/" in m and "/debug_nonredist/" not in m and len(h) == 64 for m, h in pin["files"].items())

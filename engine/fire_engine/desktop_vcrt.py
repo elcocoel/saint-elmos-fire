@@ -1,8 +1,9 @@
 """Microsoft's C++ runtime for the extension modules in Fire's own venvs on Windows.
 
 A fresh Windows PC has no ``msvcp140.dll``, and since Python 3.8 extension modules ignore PATH, so onnxruntime (the
-engine's start), torch, ctranslate2, spaCy and the rest fail to load. The win-x64 payload carries the runtime
-app-locally in ``engine/native/vcrt`` (``apps/desktop/scripts/native-pins.json``). Each venv Fire makes gets two files in its
+engine's start), torch, ctranslate2, spaCy and the rest fail to load. Windows' payloads carry the runtime
+app-locally in ``engine/native/vcrt`` (``apps/desktop/scripts/native-pins.json``), for the processor they are built for;
+the ARM one also carries the x64 runtime, in ``engine/native/vcrt-x64``, for the one environment that is x64 there. Each venv Fire makes gets two files in its
 site-packages:
 
 * ``_fire_vcrt.py`` adds that folder with ``os.add_dll_directory``. The folder is this payload version's own, written as
@@ -53,9 +54,10 @@ def packaged(env: dict | None = None) -> bool:
     return windows() and bool(env.get("FIRE_PAYLOAD_VERSION", "").strip())
 
 
-def folder(engine: Path | str) -> Path:
-    """The payload's runtime folder, absolute (``engine`` is this payload version's ``engine``)."""
-    return Path(os.path.abspath(Path(engine) / "native" / "vcrt"))
+def folder(engine: Path | str, name: str = "vcrt") -> Path:
+    """The payload's runtime folder, absolute (``engine`` is this payload version's ``engine``). ``name``: another one than
+    this build's own, for an environment of another kind (``vcrt`` in its platform_data.json cell)."""
+    return Path(os.path.abspath(Path(engine) / "native" / name))
 
 
 def site_packages(venv: Path) -> Path:
@@ -106,14 +108,14 @@ def write(venv: Path, runtime: Path) -> None:
 
 
 def ensure(venv: Path, engine: Path | str, python: Path, run: Callable[[list[str]], None], *, fresh: bool = False,
-           on_windows: bool | None = None) -> str:
+           on_windows: bool | None = None, name: str = "vcrt") -> str:
     """The venv's registration of the payload's runtime: ``""`` off Windows, ``"present"`` (a warm venv that has it),
     or ``"written"``: written and checked by ``run([python, "-c", CHECK])``, which raises when the venv's Python fails
     it. ``fresh`` (a venv just synced) always writes and checks. A failed check leaves no ``.pth``, so the next start
     tries again instead of taking the venv as registered."""
     if not (windows() if on_windows is None else on_windows):
         return ""
-    runtime = folder(engine)
+    runtime = folder(engine, name)
     missing = [name for name in DLLS if not (runtime / name).is_file()]  # checked on the warm path too: no subprocess
     if missing:
         raise VcrtError(f"the payload's C++ runtime is incomplete ({runtime}): {', '.join(missing)}")

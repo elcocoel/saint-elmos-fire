@@ -43,9 +43,10 @@ def requested() -> bool:
 
 def shipped() -> bool:
     """An installed payload or a shell-started engine: the switch is never honoured there."""
+    from fire_engine.desktop_platform import programs_folder
     engine = Path(__file__).resolve().parents[1]
     return bool(os.environ.get("FIRE_SHELL_VERSION") or os.environ.get("FIRE_PAYLOAD_VERSION")
-                or "payload" in engine.parts)
+                or programs_folder("payload") in engine.parts)
 
 
 def on() -> bool:

@@ -25,10 +25,10 @@ ROOT = Path(__file__).resolve().parents[2]
 ENGINE = ROOT / "engine/fire_engine"
 DATA = ENGINE / "platform_data.json"
 OUT = ENGINE / "boxes/runtime_sizes.json"
-TAGS = {"mac-arm64": ("macosx", "arm64"), "win-x64": ("win_amd64",), "linux-x64": ("linux", "x86_64"),
-        "linux-arm64": ("linux", "aarch64")}
+TAGS = {"mac-arm64": ("macosx", "arm64"), "win-x64": ("win_amd64",), "win-arm64": ("win_arm64",),
+        "linux-x64": ("linux", "x86_64"), "linux-arm64": ("linux", "aarch64")}
 #: An environment for another kind of chip than the build's ("chip" in its cell).
-CHIP_TAGS = {("win-x64", "arm64"): ("win_arm64",)}
+CHIP_TAGS = {("win-x64", "arm64"): ("win_arm64",), ("win-arm64", "x64"): ("win_amd64",)}
 AGENT = {"User-Agent": "fire-runtime-sizes"}
 
 

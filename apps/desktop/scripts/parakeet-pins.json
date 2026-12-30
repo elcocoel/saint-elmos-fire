@@ -9,6 +9,10 @@
     "libparakeet-vulkan.so": "135385bacaf514e25e4c4688b3d1fb4e8fa3d2722fa190a00758f600312a6de9",
     "libparakeet.so": "b665b7e223f09a75d1433bd876591adc31e45a50799cda3f4a7f69beeceed053"
   },
+  "win-arm64": {
+    "libparakeet-arm64-dotprod.dll": "98c939ead2247be9ab4ab98ebb69ff303cfd65ee0de5f7e9d71986e9dd421ff8",
+    "libparakeet-arm64.dll": "6a13184dc5d6f53b0a436901caebd3b8fca2b28f4ebd0170589e3e30adaeaced"
+  },
   "win-x64": {
     "libparakeet-arm64-dotprod.dll": "98c939ead2247be9ab4ab98ebb69ff303cfd65ee0de5f7e9d71986e9dd421ff8",
     "libparakeet-arm64.dll": "6a13184dc5d6f53b0a436901caebd3b8fca2b28f4ebd0170589e3e30adaeaced",

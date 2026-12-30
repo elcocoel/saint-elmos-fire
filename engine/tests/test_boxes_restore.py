@@ -422,15 +422,15 @@ def test_nothing_is_restored_that_wasnt_installed_or_cant_run(updated, monkeypat
 
 def test_on_windows_the_rebuilt_venv_registers_the_new_payloads_cpp_runtime(updated, monkeypatch):
     new, old = updated["new"], updated["old"]
-    registered: list[tuple[Path, Path, bool]] = []
+    registered: list[tuple[Path, Path, bool, str]] = []
     monkeypatch.setattr(desktop_vcrt, "packaged", lambda env=None: True)
     monkeypatch.setattr(desktop_vcrt, "ensure",
-                        lambda venv, engine, python, run, fresh=False: registered.append((venv, Path(engine), fresh))
+                        lambda venv, engine, python, run, fresh=False, name="vcrt": registered.append((venv, Path(engine), fresh, name))
                         or "written")
     mgr = downloads(updated)
     assert mgr.restore_venvs() == ["kitten"]
     assert mgr.wait_idle(5) and mgr.list()[0]["state"] == "ready"
-    assert registered == [(new.venvs["kitten"].resolve(), new.engine, True)]  # the payload that runs it
+    assert registered == [(new.venvs["kitten"].resolve(), new.engine, True, "vcrt")]  # the payload that runs it
     assert json.loads((new.venvs["kitten"] / steps.VENV_MARKER).read_text())["lock"] == rc.lock_digest("kitten")
     assert old.engine != new.engine  # the old venv keeps its own payload's (never rewritten here)
 

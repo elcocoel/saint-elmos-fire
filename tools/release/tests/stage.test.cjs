@@ -45,7 +45,8 @@ function scratch({dataExit = 0, boundaryExit = 0, guards} = {}) {
   for (const [k, v] of [['user.email', 'fixture@example.test'], ['user.name', 'fixture'], ['commit.gpgsign', 'false']]) sh(r, 'git', 'config', k, v);
   sh(r, 'git', 'add', '-A'); sh(r, 'git', 'commit', '-qm', 'fixture');
   const native = path.join(root, 'native');
-  for (const [t, ...libs] of [['win-x64', 'libparakeet.dll', 'libparakeet-avx2.dll', 'libparakeet-arm64.dll', 'libparakeet-arm64-dotprod.dll', 'libparakeet-vulkan.dll'], ['linux-x64', 'libparakeet.so', 'libparakeet-avx2.so', 'libparakeet-vulkan.so'], ['linux-arm64', 'libparakeet.so', 'libparakeet-dotprod.so', 'libparakeet-vulkan.so']]) {
+  for (const [t, ...libs] of [['win-x64', 'libparakeet.dll', 'libparakeet-avx2.dll', 'libparakeet-arm64.dll', 'libparakeet-arm64-dotprod.dll', 'libparakeet-vulkan.dll'],
+    ['win-arm64', 'libparakeet-arm64.dll', 'libparakeet-arm64-dotprod.dll'], ['linux-x64', 'libparakeet.so', 'libparakeet-avx2.so', 'libparakeet-vulkan.so'], ['linux-arm64', 'libparakeet.so', 'libparakeet-dotprod.so', 'libparakeet-vulkan.so']]) {
     fs.mkdirSync(path.join(native, t), {recursive: true});
     for (const f of [...libs, 'PARAKEET-LICENSE', 'GGML-LICENSE']) fs.writeFileSync(path.join(native, t, f), `${t} ${f}`);
   }
@@ -60,21 +61,21 @@ function scratch({dataExit = 0, boundaryExit = 0, guards} = {}) {
   return {root, repo: r, native, stage, ran, left, outParent};
 }
 
-test('all four targets pass: the folder appears once, with provenance and the guards result', () => {
+test('all five targets pass: the folder appears once, with provenance and the guards result', () => {
   const s = scratch();
   const r = s.stage();
   assert.equal(r.code, 0, r.out);
-  assert.deepEqual(s.ran(), ['mac-arm64', 'win-x64', 'linux-x64', 'linux-arm64']);
+  assert.deepEqual(s.ran(), ['mac-arm64', 'win-x64', 'win-arm64', 'linux-x64', 'linux-arm64']);
   assert.deepEqual(s.left(), ['stage', 'stage.logs']);
   const files = fs.readdirSync(path.join(s.outParent, 'stage')).sort();
-  assert.equal(files.filter(f => /^(manifest|payload-)/.test(f)).length, 8);
+  assert.equal(files.filter(f => /^(manifest|payload-)/.test(f)).length, 10);
   assert.ok(files.includes('provenance.json') && files.includes('guards'));
   const g = JSON.parse(fs.readFileSync(path.join(s.outParent, 'stage/guards/guards.json'), 'utf8'));
   assert.deepEqual(g.guards.map(x => [x.name, x.status]), [['platform-data', 'pass'], ['platform-boundary', 'pass']]);
 });
 
 test('a missing library of either level stops the stage before any builder', () => {
-  for (const [t, lib] of [['win-x64', 'libparakeet-avx2.dll'], ['win-x64', 'libparakeet-arm64-dotprod.dll'], ['linux-x64', 'libparakeet-avx2.so'], ['linux-arm64', 'libparakeet-dotprod.so'], ['win-x64', 'libparakeet-vulkan.dll'], ['linux-arm64', 'libparakeet-vulkan.so']]) {
+  for (const [t, lib] of [['win-x64', 'libparakeet-avx2.dll'], ['win-x64', 'libparakeet-arm64-dotprod.dll'], ['win-arm64', 'libparakeet-arm64-dotprod.dll'], ['linux-x64', 'libparakeet-avx2.so'], ['linux-arm64', 'libparakeet-dotprod.so'], ['win-x64', 'libparakeet-vulkan.dll'], ['linux-arm64', 'libparakeet-vulkan.so']]) {
     const s = scratch();
     fs.rmSync(path.join(s.native, t, lib));
     const r = s.stage();
@@ -84,11 +85,11 @@ test('a missing library of either level stops the stage before any builder', () 
   }
 });
 
-test('a failing fourth target leaves no stage folder and no partial sibling', () => {
+test('a failing last target leaves no stage folder and no partial sibling', () => {
   const s = scratch();
   const r = s.stage({STAGE_TEST_FAIL: 'linux-arm64'});
   assert.notEqual(r.code, 0);
-  assert.deepEqual(s.ran(), ['mac-arm64', 'win-x64', 'linux-x64', 'linux-arm64']);
+  assert.deepEqual(s.ran(), ['mac-arm64', 'win-x64', 'win-arm64', 'linux-x64', 'linux-arm64']);
   assert.deepEqual(s.left(), ['stage.logs']);   // diagnostics only: no manifests, no payloads, no .stage.partial.*
   assert.match(fs.readFileSync(path.join(s.outParent, 'stage.logs/linux-arm64.log'), 'utf8'), /builder failed for linux-arm64/);
 });
@@ -122,7 +123,7 @@ test('the Windows and Linux apps carry the notices, and the check reads an app f
 test('the release number is given once: every builder gets it, provenance records it, and without one nothing is built', () => {
   let s = scratch();
   assert.equal(s.stage().code, 0);
-  assert.deepEqual(fs.readFileSync(path.join(s.root, 'builder-ran.txt.release'), 'utf8').trim().split('\n'), Array(4).fill('0.2.109'));
+  assert.deepEqual(fs.readFileSync(path.join(s.root, 'builder-ran.txt.release'), 'utf8').trim().split('\n'), Array(5).fill('0.2.109'));
   assert.equal(JSON.parse(fs.readFileSync(path.join(s.outParent, 'stage/provenance.json'), 'utf8')).release, '0.2.109');
   for (const wrong of ['', 'v0.2.109', '0.2']) {
     s = scratch();
@@ -174,7 +175,7 @@ test('refusals before any builder runs', () => {
   assert.notEqual(r.code, 0); assert.match(r.out, /Missing native input: .*linux-arm64\/GGML-LICENSE/);
   assert.deepEqual(s.ran(), []); assert.deepEqual(s.left(), []);
   const p = spawnSync(path.join(s.repo, 'tools/release/stage.sh'), ['HEAD', path.join(s.outParent, 'stage')], {encoding: 'utf8'});
-  assert.notEqual(p.status, 0); assert.match(p.stderr, /all four targets are required/);
+  assert.notEqual(p.status, 0); assert.match(p.stderr, /all five targets are required/);
 });
 
 test('verify-mac.sh failing before its listener starts signals nothing outside itself', () => {

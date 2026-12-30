@@ -19,6 +19,8 @@ from saint_elmo_kit import kit_platform
 
 #: macOS caps sun_path at 104 bytes, terminator included.
 UNIX_PATH_MAX = 103
+#: A live file says when it was written in whole seconds.
+ROUNDING_S = 5
 
 
 def homes_dir(env: dict | None = None) -> Path:
@@ -117,6 +119,20 @@ def pid_alive(pid: int) -> bool:
     return kit_platform.pid_alive(pid)
 
 
+def writer_alive(live: dict) -> bool:
+    """Whether the bridge that wrote this live file still runs. A program that started after the file was written has only
+    its number: the bridge was ended before it could remove the file. Without both times, the number alone decides."""
+    pid = live.get("pid", 0)
+    if not pid_alive(pid):
+        return False
+    try:
+        written = datetime.fromisoformat(live["startedAt"])
+    except (KeyError, TypeError, ValueError):
+        return True
+    started = kit_platform.pid_started(pid) if written.tzinfo else None
+    return started is None or started <= written.timestamp() + ROUNDING_S
+
+
 def clear_stale_live(homes: Path, home_id: str) -> bool:
     """A bridge removes its own stale live file when it starts. True when one was removed."""
     path = live_path(homes, home_id)
@@ -126,7 +142,7 @@ def clear_stale_live(homes: Path, home_id: str) -> bool:
             path.unlink()
             return True
         return False
-    if not pid_alive(live.get("pid", 0)) or live.get("pid") == os.getpid():
+    if not writer_alive(live) or live.get("pid") == os.getpid():
         path.unlink(missing_ok=True)
         return True
     return False

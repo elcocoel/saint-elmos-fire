@@ -1,7 +1,7 @@
 {
  "about": [
   "Every part of the voice loop, one entry each: what runs it on each platform, what it can use, how long it may take, and the times it passed. speech_rules.py turns this and one reading of the machine into the part's settings; tools/release/check_platform_data.py refuses a part without an entry; one without a time is not known, never passed.",
-  "work: 'steady' runs on every piece of sound; 'ask' is a small question, asked again and again while others work; 'listen' is a listener's work; 'answer' is other longer work a person waits for. most: the threads beyond which the model gains nothing (measured), or null. work_kind.py tells the system which of them someone waits for. levels: the payload carries a library for each level of instructions. graphics: the platforms with a library that works on a graphics card (in the payload, or downloaded where there is one: boxes/graphics_files.py), its engine where that is another one, and its level (boxes/graphics.py). cuda: its PyTorch runs on an NVIDIA card where the driver allows. limit: seconds Fire waits for one answer, null where nothing waits with a limit; start: for its first.",
+  "work: 'steady' runs on every piece of sound; 'ask' is a small question, asked again and again while others work; 'listen' is a listener's work; 'answer' is other longer work a person waits for. most: the threads beyond which the model gains nothing (measured), or null. work_kind.py tells the system which of them someone waits for. levels: the payload carries a library for each level of instructions. graphics: the platforms with a library that works on a graphics card (in the payload, or downloaded where there is one: boxes/graphics_files.py), its engine where that is another one, and its level (boxes/graphics.py). cuda: its PyTorch runs on an NVIDIA card where the driver allows. limit: seconds Fire waits for one answer, null where nothing waits with a limit; start: for its first. computeType: the number format CTranslate2 is asked for on a platform whose library has no int8; auto is the fastest it has.",
   "keeps: what a part keeps against the rules, with the numbers that say why."
  ],
  "numbers": {
@@ -83,6 +83,11 @@
   "windows-on-arm": {
    "what": "Windows on ARM, 4 cores, the x64 program translated",
    "platform": "win-x64",
+   "turns": true
+  },
+  "windows-arm64": {
+   "what": "Windows on ARM, 4 cores, Fire's ARM build, a server's virtual machine",
+   "platform": "win-arm64",
    "turns": true
   },
   "linux-arm64-8": {
@@ -217,6 +222,7 @@
    "engine": {
     "mac-arm64": "onnxruntime",
     "win-x64": "onnxruntime",
+    "win-arm64": "onnxruntime",
     "linux-x64": "onnxruntime",
     "linux-arm64": "onnxruntime"
    },
@@ -318,6 +324,7 @@
    "engine": {
     "mac-arm64": "onnxruntime",
     "win-x64": "onnxruntime",
+    "win-arm64": "onnxruntime",
     "linux-x64": "onnxruntime",
     "linux-arm64": "onnxruntime"
    },
@@ -420,6 +427,7 @@
    "engine": {
     "mac-arm64": "torch",
     "win-x64": "numpy",
+    "win-arm64": "numpy",
     "linux-x64": "numpy",
     "linux-arm64": "numpy"
    },
@@ -521,6 +529,7 @@
    "engine": {
     "mac-arm64": "onnxruntime",
     "win-x64": "onnxruntime",
+    "win-arm64": "onnxruntime",
     "linux-x64": "onnxruntime",
     "linux-arm64": "onnxruntime"
    },
@@ -622,6 +631,7 @@
    "engine": {
     "mac-arm64": "torch",
     "win-x64": "torch",
+    "win-arm64": "torch",
     "linux-x64": "torch",
     "linux-arm64": "torch"
    },
@@ -723,6 +733,7 @@
    "engine": {
     "mac-arm64": "torch",
     "win-x64": "torch",
+    "win-arm64": "torch",
     "linux-x64": "torch",
     "linux-arm64": "torch"
    },
@@ -824,6 +835,7 @@
    "engine": {
     "mac-arm64": "mlx",
     "win-x64": "parakeet.cpp",
+    "win-arm64": "parakeet.cpp",
     "linux-x64": "parakeet.cpp",
     "linux-arm64": "parakeet.cpp"
    },
@@ -913,6 +925,7 @@
    "engine": {
     "mac-arm64": "mlx",
     "win-x64": "sherpa-onnx",
+    "win-arm64": "sherpa-onnx",
     "linux-x64": "sherpa-onnx",
     "linux-arm64": "sherpa-onnx"
    },
@@ -993,8 +1006,12 @@
    "engine": {
     "mac-arm64": "mlx",
     "win-x64": "ctranslate2",
+    "win-arm64": "ctranslate2",
     "linux-x64": "ctranslate2",
     "linux-arm64": "ctranslate2"
+   },
+   "computeType": {
+    "win-arm64": "auto"
    },
    "work": "listen",
    "most": 4,
@@ -1023,6 +1040,7 @@
    "engine": {
     "mac-arm64": "onnxruntime",
     "win-x64": "onnxruntime",
+    "win-arm64": "onnxruntime",
     "linux-x64": "onnxruntime",
     "linux-arm64": "onnxruntime"
    },
@@ -1143,6 +1161,7 @@
    "engine": {
     "mac-arm64": "mlx",
     "win-x64": "torch",
+    "win-arm64": "torch",
     "linux-x64": "torch",
     "linux-arm64": "torch"
    },
@@ -1169,6 +1188,7 @@
    "engine": {
     "mac-arm64": "mlx",
     "win-x64": "onnxruntime",
+    "win-arm64": "onnxruntime",
     "linux-x64": "onnxruntime",
     "linux-arm64": "onnxruntime"
    },
@@ -1182,6 +1202,7 @@
    "engine": {
     "mac-arm64": "mlx",
     "win-x64": "torch",
+    "win-arm64": "torch",
     "linux-x64": "torch",
     "linux-arm64": "torch"
    },
@@ -1200,6 +1221,7 @@
    "engine": {
     "mac-arm64": "mlx",
     "win-x64": "speech.cpp",
+    "win-arm64": "speech.cpp",
     "linux-x64": "speech.cpp",
     "linux-arm64": "speech.cpp"
    },

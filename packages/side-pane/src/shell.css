@@ -787,6 +787,11 @@
   --fm-safe-left: env(safe-area-inset-left, 0px);
 }
 
+/* ── the tablet's sides: a folding phone's inner screen has the clock and the camera in a strip along one side, which
+   changes sides as the phone turns. The window's ground runs on under it and nothing of Fire's does. Each side is its own;
+   an iPad, a Mac and a desktop window have none, and the phone's layout has its own below. ── */
+:root:not([data-phone]) .fm-shell { padding-right: var(--fm-safe-right); padding-left: var(--fm-safe-left); }
+
 /* ── the iPad's foot (Fire for iPad runs the page under the bottom safe area; the band above the page is the app's own,
    apps/ios/Sources/PadEdges.swift) ──────────────────────────────────────────────────────────────────────────────────
    The usage line keeps its look but sits down in the bottom safe area along the rounded bottom, its contents moved in
@@ -810,7 +815,7 @@
       bar's colour runs up behind the status bar, the hairline under the clock, and everything sits inside the safe areas.
    2. The usage strip is the screen's rounded foot: the safe area under the home indicator holds its small type.
    3. The rail and the panel come up together as one sheet from the panel button at the top left, over almost the
-      whole screen; a chat picked, a tap outside, a swipe back or Escape puts it away. Its motion is the panel's own fold.
+      whole screen held upright; a chat picked, a tap outside, a swipe back or Escape puts it away. Its motion is the panel's own fold.
    4. On top, the chat in view and nothing else: one pane (a split shows its focused pane), its tab alone in the bar.
       A file opens in that pane (split-store's setOnePane): a phone has no beside.
    5. No field is small enough for iOS to zoom the window into it. */
@@ -818,12 +823,18 @@
   --fm-rail-track: 0px;
   --fm-panel-track: 0px;
   --fm-panel-height-track: 0px;
-  /* the sheet leaves one rail's width of the chat beside it: where a tap puts it away */
-  --fm-sheet-width: calc(100vw - var(--size-rail)); /* ui-gate-ok: the screen's own width, which the sheet covers */
+  /* on its side the sheet is as wide as the rail and the panel, whose width is the iPad's and the desktop's (--fm-panel, .fm-shell) */
   --fm-sheet-rail: calc(var(--size-rail) + var(--fm-safe-left));
-  --fm-panel: calc(var(--fm-sheet-width) - var(--fm-sheet-rail));
+  --fm-sheet-width: calc(var(--fm-sheet-rail) + var(--fm-panel));
   padding: var(--fm-safe-top) var(--fm-safe-right) 0 var(--fm-safe-left);
   background: var(--orca-tab-bar, var(--surface-card));
+}
+@media (max-width: 40rem) { /* ui-gate-ok: a media query cannot read a token */
+  /* held upright it leaves one rail's width of the chat beside it: where a tap puts it away */
+  :root[data-phone] .fm-shell {
+    --fm-sheet-width: calc(100vw - var(--size-rail)); /* ui-gate-ok: the screen's own width, which the sheet covers */
+    --fm-panel: calc(var(--fm-sheet-width) - var(--fm-sheet-rail));
+  }
 }
 /* The line under the clock, as the iPad's app draws it over its page (PadEdges.swift): the hairline under the tabs again,
    the last of the clock's room, so nothing moves for it. On its side an iPhone has no clock, and the line lies outside.
@@ -890,6 +901,7 @@
   padding-right: var(--fm-safe-right);
 }
 :root[data-phone] .fm-shell[data-standalone-panel] .fm-sidebar > * { width: 100%; }
+@media not all and (max-width: 40rem) { :root[data-phone] .fm-shell[data-standalone-panel] .fm-sidebar { box-sizing: content-box; } } /* ui-gate-ok: a media query cannot read a token */
 :root[data-phone] .fm-shell[data-sheet='open'] .fm-rail,
 :root[data-phone] .fm-shell[data-sheet='open'] .fm-sidebar {
   visibility: visible;
@@ -966,6 +978,67 @@
    whichever screen draws it, has words of that size. The message box keeps a larger chat size of the user's own. */
 :root[data-phone] :where(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, [contenteditable='true']) { font-size: var(--font-size-lg) !important; }
 :root[data-phone] .se-composer-textarea { font-size: max(var(--font-size-lg), var(--fm-chat-text-size, 0px)) !important; } /* ui-gate-ok: no size of the user's own */
+
+/* ── a folding phone ─────────────────────────────────────────────────────────────────────────────────────────────────
+   Closed it is the iPhone, open the iPad, as they are above and to every edge. Its clock, camera and battery stand along
+   one side (html[data-side-strip='right'|'left']) or, held open upright, in the corner at the top right
+   (html[data-top-signs]; phone.ts, from the app's word, apps/ios/Sources/Typing.swift), and iOS lays a soft backing of
+   its own behind them. Two things give way, and nothing else:
+   the curve    --fm-curve, the least that keeps a corner of anything off the screen's round one: one number, said once
+                (phone.ts), for whatever stands in a corner at the top; windows read it in signs-edge.ts;
+   the buttons  what is pressed at the top ends before the signs, sideways. How much of a pane's end is theirs is handed
+                down (--fm-edge-right, --fm-edge-left); a pane with another beside it on that side, or above it, has none.
+   Words, pictures, cards, the message box and the usage line run on under them. An iPhone, an iPad and a browser have no
+   such mark, and an app from before this keeps to the padding above. */
+:root:is([data-side-strip], [data-top-signs]) .fm-shell { --fm-edge-right: 0px; --fm-edge-left: 0px; padding-right: 0; padding-left: 0; }
+:root[data-top-signs] .fm-main { --fm-edge-right: var(--fm-signs-wide); }
+:root[data-side-strip='right'] .fm-main { --fm-edge-right: var(--fm-safe-right); }
+:root[data-side-strip='left'][data-phone] .fm-shell { --fm-edge-left: var(--fm-safe-left); }
+:root[data-side-strip='left']:not([data-phone]) .fm-main:not([data-tools-rail]) { --fm-edge-right: var(--fm-curve); } /* no clock there: the curve alone */
+/* Two panes beside each other: the inner one has no edge there. The phone's one in view has them both. */
+:root:is([data-side-strip], [data-top-signs]):not([data-phone]) .fm-split[style*='row'] > .fm-split-side:first-child { --fm-edge-right: 0px; }
+:root:is([data-side-strip], [data-top-signs]):not([data-phone]) .fm-split[style*='column'] > .fm-split-side:last-child { --fm-edge-right: 0px; --fm-edge-left: 0px; }
+:root[data-side-strip]:not([data-phone]) .fm-split[style*='row'] > .fm-split-side:last-child { --fm-edge-left: 0px; }
+:root:is([data-side-strip], [data-top-signs]) .fm-bot-window > :not(:last-child) { --fm-edge-right: 0px; }
+
+/* The rail begins off the curve; under the clock its buttons move in from it. */
+:root:is([data-side-strip], [data-top-signs]):not([data-phone]) .fm-shell :is(.fm-rail, .fm-context-rail) { padding-top: calc(var(--space-2) + var(--fm-curve)); }
+:root[data-side-strip='left']:not([data-phone]) .fm-shell { --fm-rail-track: calc(var(--size-rail) + var(--fm-safe-left)); }
+:root[data-side-strip='left']:not([data-phone]) .fm-shell .fm-rail { padding-left: calc(var(--space-2) + var(--fm-safe-left)); }
+:root[data-side-strip='right'] .fm-main[data-tools-rail]:not([data-section-page]) { --fm-edge-right: 0px; }
+:root[data-side-strip='right'] .fm-main > .fm-context-rail { flex-basis: calc(var(--size-rail) + var(--fm-safe-right)); padding-right: calc(var(--space-2) + var(--fm-safe-right)); }
+:root[data-top-signs] .fm-main[data-tools-rail]:not([data-section-page]) { --fm-edge-right: max(0px, var(--fm-signs-wide) - var(--size-rail)); }
+:root[data-top-signs]:not([data-phone]) .fm-shell .fm-main > .fm-context-rail { padding-top: var(--fm-signs-high); }
+
+/* The iPad's usage line, but this window has no resize grip to clear: Fire's margin and the curve, at both ends. */
+:root:is([data-side-strip], [data-top-signs]):not([data-phone]) .fm-shell .fm-usage-strip { padding-inline: calc(var(--space-3) + var(--fm-curve)); }
+
+/* A pane: its bars' ground and lines run on, their contents end before the signs. */
+:root:is([data-side-strip], [data-top-signs]) .fm-main .fm-window-group-head { padding-inline: calc(var(--space-1) + var(--fm-edge-left)) calc(var(--space-1) + var(--fm-edge-right)); }
+:root:is([data-side-strip], [data-top-signs]) .fm-main [data-tab-group-strip-id] { padding-inline: var(--fm-edge-left) var(--fm-edge-right); }
+/* The phone's bar goes from corner to corner, with the panel button in the one. */
+:root[data-side-strip][data-phone] .fm-shell { --fm-bar-left: max(var(--fm-edge-left), var(--fm-curve)); }
+:root[data-side-strip][data-phone] .fm-shell .fm-phone-sheet-button { left: var(--fm-bar-left); }
+:root[data-side-strip][data-phone] .fm-main [data-tab-group-strip-id] { padding-inline: calc(var(--size-control) + var(--fm-bar-left)) max(var(--fm-edge-right), var(--fm-curve)); }
+/* The phone's sheet on its side stands at the screen's edge, the camera over its corner: the rail's buttons begin below the
+   camera, the logo and the field under it, or a page's head, beside it (--fm-camera-high, --fm-camera-wide: phone.ts), and all that is lower is as ever. */
+:root[data-side-strip='left'][data-phone] .fm-shell:not([data-standalone-panel]) { --fm-sheet-rail: var(--size-rail); }
+:root[data-side-strip='left'][data-phone] .fm-shell .fm-rail { padding-top: calc(var(--fm-camera-high) + var(--space-3)); padding-left: var(--space-2); }
+:root[data-side-strip='left'][data-phone] .fm-shell .fm-sidebar :is(.fm-sidehead, .fm-sidehead + :not(.fm-sidebody), .fm-panel-head) { padding-left: calc(var(--fm-camera-wide) + var(--space-3) - var(--fm-sheet-rail)); }
+/* What a file, a page in the panes' place and the find field have at their top is pressed too, and ends before the signs;
+   their words and rows run on like the chat's. */
+:root:is([data-side-strip], [data-top-signs]) .fm-main :is(.fm-section-page-head, .fm-section-page-tools) {
+  border-inline: 0 solid transparent;
+  border-inline-width: var(--fm-edge-left) var(--fm-edge-right);
+}
+:root:is([data-side-strip], [data-top-signs]) .fm-main .fm-file-header { padding-inline: calc(var(--space-3) + var(--fm-edge-left)) calc(var(--space-2) + var(--fm-edge-right)); }
+:root:is([data-side-strip], [data-top-signs]):not([data-phone]) .fm-main .fm-bot-tabs { padding-inline-end: calc(var(--space-2) + var(--fm-edge-right)); }
+:root:is([data-side-strip], [data-top-signs])[data-phone] .fm-main .fm-bot-tabs { padding-inline-end: var(--fm-edge-right); }
+:root:is([data-side-strip], [data-top-signs]) .fm-main :is(.fm-chat-find, .fm-file-find) { margin-inline-end: var(--fm-edge-right); max-width: calc(100% - var(--space-4) - var(--fm-edge-right)); }
+
+/* What stands over the message box (a question, the files' chips) is lower than the signs, but where the window is low. */
+:root[data-side-strip][data-keyboard] .fm-main .fm-app-ground ~ :not(.fm-app-box, dialog) { margin-inline: var(--fm-edge-left) var(--fm-edge-right); }
+@media (max-height: 40rem) { :root[data-side-strip] .fm-main .fm-app-ground ~ :not(.fm-app-box, dialog) { margin-inline: var(--fm-edge-left) var(--fm-edge-right); } } /* ui-gate-ok: a media query cannot read a token */
 
 /* Orca workspace controls, in the panel's existing row and menu surfaces. */
 .fm-workspace-tools {

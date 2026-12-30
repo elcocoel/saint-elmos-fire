@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// One release candidate: four payloads (mac-arm64, win-x64, linux-x64, linux-arm64) from one commit and one sequence, checked
+// One release candidate: five payloads (mac-arm64, win-x64, win-arm64, linux-x64, linux-arm64) from one commit and one sequence, checked
 // against the last public release, then assembled into an upload folder with a generated publish command. Nothing here
 // publishes, signs or writes to GitHub; `served` only reads. No dependencies beyond Node.
 //
@@ -33,7 +33,7 @@
 //       publishing: an announcement without its files leaves installed apps with an update they can't get.
 //       The folder's payloads must carry the tag's number.
 //   latest   --plan OUT/release.json [--release-json FILE]
-//       Before publication (read only): the public latest release is still the one assembled from (tag and the four
+//       Before publication (read only): the public latest release is still the one assembled from (tag and the
 //       active manifest digests). --release-json reads `gh release view --json tagName,assets` output from a file.
 //   served   --plan OUT/release.json [--assets-json FILE] [--base URL]
 //       After publication: the served manifests and new archives (tag and latest alias) match the plan.
@@ -45,11 +45,11 @@ const path = require('node:path');
 const {execFileSync, spawnSync} = require('node:child_process');
 
 const repo = path.resolve(__dirname, '..', '..');
-const TARGETS = ['mac-arm64', 'win-x64', 'linux-x64', 'linux-arm64'];
+const TARGETS = ['mac-arm64', 'win-x64', 'win-arm64', 'linux-x64', 'linux-arm64'];
 const DESKTOP = TARGETS.slice(1);
 const CHECKS = ['install', 'setup', 'first-chat', 'voice', 'update'];
 const MODES = ['native', 'automated', 'simulated'];
-const HOSTS = {'mac-arm64': ['darwin', 'arm64'], 'win-x64': ['win32', 'x64'], 'linux-x64': ['linux', 'x64'], 'linux-arm64': ['linux', 'arm64']};
+const HOSTS = {'mac-arm64': ['darwin', 'arm64'], 'win-x64': ['win32', 'x64'], 'win-arm64': ['win32', 'arm64'], 'linux-x64': ['linux', 'x64'], 'linux-arm64': ['linux', 'arm64']};
 const REQUIRED_GUARDS = ['platform-data', 'platform-boundary'];
 // What a run may stand in for. Allowed in a native row (the real packaged app on the real OS still runs the path):
 // fixture-agent (first chat through the real chat path), audio-source and small-model (the shipped recognition/playback
@@ -63,12 +63,13 @@ const DISQUALIFY = {install: ['installer-stub', 'payload-stub', 'runtime-stub'],
                     'first-chat': ['chat-stub', 'runtime-stub'], voice: ['voice-stub', 'runtime-stub'],
                     update: ['installer-stub', 'payload-stub', 'runtime-stub']};
 // Active Fire downloads and feed names. Older feed assets are carried through byte for byte.
-const SITE_NAMES = ['fire-manifest.json', 'fire-manifest-win-x64.json', 'fire-manifest-linux-x64.json', 'fire-manifest-linux-arm64.json', 'fire-appcast.xml',
+const SITE_NAMES = ['fire-manifest.json', 'fire-manifest-win-x64.json', 'fire-manifest-win-arm64.json', 'fire-manifest-linux-x64.json', 'fire-manifest-linux-arm64.json', 'fire-appcast.xml',
   'Fire.dmg', 'Fire-Setup.exe', 'Fire-Setup-x64.exe', 'Fire.AppImage', 'Fire-arm64.AppImage',
   'Fire.deb', 'Fire-arm64.deb', 'Fire.rpm', 'Fire-arm64.rpm'];
 // Builder output -> the public names it is published as (aliases carry identical bytes).
 const INSTALLERS = {
-  'win-x64': {built: 'win-x64/Fire-Setup-x64.exe', names: ['Fire-Setup-x64.exe', 'Fire-Setup.exe']},
+  'win-x64': {built: 'win/Fire-Setup-x64.exe', names: ['Fire-Setup-x64.exe', 'Fire-Setup.exe']},   // one file holds both chips' apps
+  'win-arm64': {built: 'win/Fire-Setup-x64.exe', names: ['Fire-Setup.exe']},
   'linux-x64': {built: 'linux-x64/Fire-linux-x86_64.AppImage', names: ['Fire.AppImage']},
   'linux-arm64': {built: 'linux-arm64/Fire-linux-arm64.AppImage', names: ['Fire-arm64.AppImage']},
 };
@@ -178,7 +179,7 @@ function openManifest(bytes, keys) {
 // ---- the Windows and Linux apps' own announcements (announce-app.py; read by apps/desktop/app-update.cjs) ------------
 const appName = t => `fire-app-${t}.json`;
 // Each announced under its fixed name, so latest/download/<name> never changes; a package also under its own system's.
-const APP_FILES = {'win-x64': {nsis: 'Fire-Setup-x64.exe'}, 'linux-x64': {appimage: 'Fire.AppImage', deb: 'Fire.deb', rpm: 'Fire.rpm'},
+const APP_FILES = {'win-x64': {nsis: 'Fire-Setup-x64.exe'}, 'win-arm64': {nsis: 'Fire-Setup.exe'}, 'linux-x64': {appimage: 'Fire.AppImage', deb: 'Fire.deb', rpm: 'Fire.rpm'},
   'linux-arm64': {appimage: 'Fire-arm64.AppImage', deb: 'Fire-arm64.deb', rpm: 'Fire-arm64.rpm'}};
 const packageNames = (t, v) => Object.fromEntries(Object.entries(PACKAGES[t] || {}).map(([kind, p]) => [kind, p.built(v)]));
 const versionOver = (a, b) => {
@@ -247,9 +248,9 @@ function verifyArchive(m, file, keys) {
 }
 
 // ---- installer seeds, read from the installer bytes themselves -------------------------------------------------------
-// 7-Zip reads the DMG (HFS), the AppImage (SquashFS) and the NSIS installer (its $PLUGINSDIR/app-64.7z) without mounting or
+// 7-Zip reads the DMG (HFS), the AppImage (SquashFS) and the NSIS installer (its $PLUGINSDIR/app-64.7z, or app-arm64.7z) without mounting or
 // running anything. The binary is electron-builder's own cached 7zz, or FIRE_7ZZ.
-const SEED_INSTALLER = {'mac-arm64': 'Fire.dmg', 'win-x64': 'Fire-Setup.exe', 'linux-x64': 'Fire.AppImage', 'linux-arm64': 'Fire-arm64.AppImage'};
+const SEED_INSTALLER = {'mac-arm64': 'Fire.dmg', 'win-x64': 'Fire-Setup.exe', 'win-arm64': 'Fire-Setup.exe', 'linux-x64': 'Fire.AppImage', 'linux-arm64': 'Fire-arm64.AppImage'};
 function sevenZip() {
   if (process.env.FIRE_7ZZ) return fs.existsSync(process.env.FIRE_7ZZ) ? process.env.FIRE_7ZZ : null;
   for (const cache of [path.join(os.homedir(), 'Library/Caches/electron-builder'), path.join(os.homedir(), '.cache/electron-builder')]) {
@@ -277,10 +278,11 @@ function installerSeed(z, installer, target) {
   };
   try {
     let src = installer;
-    if (target === 'win-x64') {
-      run7(['e', '-y', '-bso0', '-bsp0', `-o${path.join(work, 'nsis')}`, installer, '$PLUGINSDIR/app-64.7z']);
-      src = path.join(work, 'nsis', 'app-64.7z');
-      if (!fs.existsSync(src)) throw Error(`no $PLUGINSDIR/app-64.7z in ${path.basename(installer)}`);
+    if (target.startsWith('win-')) {
+      const app = target === 'win-x64' ? 'app-64.7z' : 'app-arm64.7z';
+      run7(['e', '-y', '-bso0', '-bsp0', `-o${path.join(work, 'nsis')}`, installer, '$PLUGINSDIR/' + app]);
+      src = path.join(work, 'nsis', app);
+      if (!fs.existsSync(src)) throw Error(`no $PLUGINSDIR/${app} in ${path.basename(installer)}`);
     }
     const entries = run7(['l', '-slt', '-ba', src]).split('\n').filter(l => l.startsWith('Path = ')).map(l => l.slice(7).trim());
     const files = entries.filter(e => /(^|\/)(Contents\/Resources|resources)\/FirstPayload\/[^/]+$/.test(e) && !entries.some(x => x.startsWith(e + '/')));
@@ -519,12 +521,12 @@ function assemble(o) {
   for (const n of prevNames) if (publicSha[n] !== prevSha[n]) fail(`previous ${n}: local ${prevSha[n].slice(0, 12)} is not the public ${String(publicSha[n] || 'missing').slice(0, 12)}`);
   for (const n of Object.keys(publicSha)) if (!(n in prevSha)) fail(`public asset ${n} is missing from ${previousDir}`);
 
-  // Every sequence published before: the previous release's four manifests and any history folders.
+  // Every sequence published before: the previous release's manifests and any history folders.
   const previous = {};
   const published = [];
   const scan = (dir, label) => {
     for (const n of fs.readdirSync(dir)) {
-      if (!/^(fire-)?manifest(-(win-x64|linux-x64|linux-arm64))?\.json$/.test(n)) continue;
+      if (!/^(fire-)?manifest(-(win-x64|win-arm64|linux-x64|linux-arm64))?\.json$/.test(n)) continue;
       try {
         const m = openManifest(fs.readFileSync(path.join(dir, n)), keys);
         published.push({target: m.target || 'mac-arm64', sequence: m.sequence, version: m.version, from: `${label}/${n}`});
@@ -537,10 +539,11 @@ function assemble(o) {
   };
   scan(previousDir, 'previous');
   for (const h of o.history || []) scan(path.resolve(h), path.resolve(h));
-  for (const t of TARGETS) if (!previous[t]) fail(`previous release has no ${manifestName(t)}`);
+  // A target's first release has no earlier one: nothing public carries its name.
+  for (const t of TARGETS) if (!previous[t] && (t === 'mac-arm64' || prevNames.some(n => n.includes(t)))) fail(`previous release has no ${manifestName(t)}`);
   const maxPublished = Math.max(0, ...published.map(p => p.sequence));
 
-  // The stage: four signed payloads, one commit, one sequence.
+  // The stage: five signed payloads, one commit, one sequence.
   const targets = {};
   const versions = new Set(), sequences = new Set();
   for (const t of TARGETS) {
@@ -827,9 +830,10 @@ function latest(o) {
   for (const [name, digest] of Object.entries(plan.previous.manifests || {})) {
     if (listed[name] !== digest) problems.push(`latest ${name} is ${String(listed[name] || 'missing').slice(0, 12)}, assembled from ${digest.slice(0, 12)}`);
   }
-  if (Object.keys(plan.previous.manifests || {}).length !== 4) problems.push('the plan does not record the four previous manifests');
+  const before = Object.keys(plan.previous.manifests || {}).length;
+  if (!before || before !== Object.values(plan.previous.sequences || {}).filter(Boolean).length) problems.push('the plan does not record the previous manifests');
   if (problems.length) die(problems.join('; '));
-  console.log(`public latest is still ${rel.tagName} with the four assembled manifests`);
+  console.log(`public latest is still ${rel.tagName} with the ${before} assembled manifests`);
 }
 
 function check(o) {

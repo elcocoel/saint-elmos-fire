@@ -930,7 +930,8 @@ export const CompanionShell = memo(function CompanionShell({
               <Sidebar aria-hidden="true" focusable="false" />
             </button>
           ) : null}
-          <main className="fm-main" ref={mainRef} data-terminal-open={terminal ? '' : undefined} data-section-page={pageView ? '' : undefined}>
+          <main className="fm-main" ref={mainRef} data-terminal-open={terminal ? '' : undefined} data-section-page={pageView ? '' : undefined}
+            data-tools-rail={desktopTools ? '' : undefined}>
             {pageView && <HomeSectionPage key={`${home}:${pageView.section.id}`} {...pageView} page />}
             <BotSurfaceContext.Provider value={botSurface}>{children}</BotSurfaceContext.Provider>
             {(rightView?.view.centerDetail || leftUsesCenter) && <div className="fm-section-detail" ref={setCenterDetail} />}

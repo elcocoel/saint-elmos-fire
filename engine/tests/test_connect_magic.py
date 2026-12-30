@@ -516,6 +516,7 @@ def test_engine_opens_claude_code_from_its_button(computer, monkeypatch, system,
     monkeypatch.setattr(connection_setup.desktop, "_open_on_mac", open_on_mac)
     monkeypatch.setattr(connection_setup.desktop, "open_outside", open_outside)
     monkeypatch.setattr(connection_setup.desktop, "launch_outside", launch_outside)
+    monkeypatch.setattr(connection_setup.needed, "here", lambda _need: {})  # what other apps need of a machine is not asked of this one
     async def check():
         monkeypatch.setattr(sys, "platform", system)
         await setup.connect(real.id)

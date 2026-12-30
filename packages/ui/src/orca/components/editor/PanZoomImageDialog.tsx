@@ -12,7 +12,7 @@
 //   4. Copy as PNG writes through the browser's clipboard (lib/clipboard-image-copy.ts); its two words ("Copied as
 //      PNG", "Could not copy image" and why) go to the host's one-line notice (`onNotice`: the floor's lifecycle
 //      toast) instead of sonner.
-//   5. Drawn in Fire's tokens (pan-zoom-image.css).
+//   5. Drawn in Fire's tokens (pan-zoom-image.css); the whole viewer keeps clear of a folding phone's clock and camera.
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';

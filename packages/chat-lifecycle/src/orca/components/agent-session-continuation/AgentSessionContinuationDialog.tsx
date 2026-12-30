@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useDismiss } from '@elmo/ui/dismiss';
+import { useClearOfSigns } from '@elmo/ui/signs-edge';
 import { CloseButton } from '@elmo/ui/CloseButton';
 import { desktopWindows, FloatingSurface, windowHome } from '@elmo/ui/FireWindow';
 import './agent-session-continuation.css';
@@ -303,6 +304,8 @@ function HandOffFrame({ titleId, startButton, homeHeight, close, children }: {
   const title = 'Hand Off to Another Agent';
   const frame = useRef<HTMLDivElement>(null);
   const desktop = desktopWindows();
+  const head = useRef<HTMLDivElement>(null);
+  useClearOfSigns(head);
   useDismiss(!desktop, close, [frame], { outside: false });
   // Portal events bubble through the pane that owns the dialog. Keep presses inside the window.
   if (desktop) return (
@@ -332,7 +335,7 @@ function HandOffFrame({ titleId, startButton, homeHeight, close, children }: {
         aria-labelledby={titleId}
         aria-describedby={`${titleId}-description`}
       >
-        <div className="fm-window-head">
+        <div ref={head} className="fm-window-head">
           <h2 id={titleId} className="fm-window-title fm-handoff-title">
             <Chats aria-hidden="true" />
             {title}

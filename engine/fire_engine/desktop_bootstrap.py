@@ -10,7 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .desktop_platform import interpreter, target
+from .desktop_platform import interpreter, programs_folder, target
 from .desktop_vcrt import ensure as ensure_vcrt
 
 VERSION = "3.12.13"
@@ -21,7 +21,7 @@ def paths(engine, env):
     lock = engine / "fire_engine" / "boxes" / "locks" / "desktop" / target() / "core.txt"
     digest = hashlib.sha256(lock.read_bytes()).hexdigest()
     # Keep the environment of an earlier release intact for rollback.
-    runtime = data / "rt" / "environments" / env["FIRE_PAYLOAD_VERSION"]
+    runtime = data / "rt" / programs_folder("environments") / env["FIRE_PAYLOAD_VERSION"]
     return runtime, lock, digest
 
 
@@ -73,9 +73,9 @@ def tried(cmd, env):
     return not done.returncode, done.stdout or ""
 
 
-def here(uv, python, lock, env, index=()):
+def here(uv, python, lock, env, options=()):
     """Whether every package of a lock is on this machine. Changes nothing, asks nobody."""
-    ok, words = tried([uv, "pip", "sync", "--dry-run", "--offline", "--require-hashes", *index, "--python", str(python),
+    ok, words = tried([uv, "pip", "sync", "--dry-run", "--offline", "--require-hashes", *options, "--python", str(python),
                        str(lock)], env)
     return ok and "Would download" not in words
 
@@ -93,13 +93,15 @@ def boxes_missing(uv, python, before, env):
     out = []
     for marker in sorted(before.glob(".venv-*/" + steps.VENV_MARKER)):
         name = marker.parent.name.removeprefix(".venv-")
-        if steps.own_chip(name):
+        other = steps.own_chip(name)
+        if other and not steps.venv_users(name):
             continue  # the voice works without it
         try:
             lock = recipes.lock_path(name)
         except (KeyError, OSError):
             continue  # this release has no such voice
-        if not here(uv, python, lock, {**env, **steps.index_env(name)}):
+        kind = ("--python-platform", other["platform"]) if other else ()
+        if not here(uv, python, lock, {**env, **steps.index_env(name)}, kind):
             out.append(name)
     return out
 
