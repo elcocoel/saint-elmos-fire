@@ -106,3 +106,21 @@ test('the failed chip says so, with Retry and the same ×', () => {
   assert.deepEqual(pressed, ['retry a', 'remove a']);
   act(() => view.unmount());
 });
+
+test('a stored file opens on a press, whatever kind it is; one still uploading does not', () => {
+  const opened: string[] = [];
+  const press = (attachment: { id: string; path: string; name: string; pending?: boolean }) => {
+    let view!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      view = TestRenderer.create(<NativeChatImageAttachmentPreview attachment={attachment} srcOf={() => null} onRemove={() => {}}
+        onOpenText={(path) => opened.push(path)} />);
+    });
+    const chip = view.root.findAll((n) => n.props['data-text-preview'] === '' && typeof n.type === 'string')[0];
+    if (chip) act(() => chip.props.onClick({ preventDefault() {} }));
+    act(() => view.unmount());
+  };
+  press({ id: 'a', path: '/store/1/tide times.pdf', name: 'tide times.pdf' });
+  press({ id: 'b', path: '/store/2/code.py', name: 'code.py' });
+  press({ id: 'c', path: '', name: 'notes.md', pending: true });
+  assert.deepEqual(opened, ['/store/1/tide times.pdf', '/store/2/code.py']);
+});

@@ -103,6 +103,9 @@ def test_a_window_still_on_the_earlier_page_gets_that_pages_parts(tmp_path, monk
         assert part.status_code == 200 and part.text == "part of a" and "javascript" in part.headers["content-type"]
         for gone in ("/assets/Tasks-c.js", "/notes.txt", "/assets/%2e%2e/%2e%2e/secret.txt", "/assets/%2e%2e/notes.txt"):
             assert client.get(gone, headers=AUTH).status_code == 404, gone
+        shutil.rmtree(payloads / old)  # deleted since (old_versions.py): not found, so that page loads again
+        assert client.get("/assets/Tasks-a.js", headers=AUTH).status_code == 404
+        assert client.get("/", headers=AUTH).status_code == 200
     env = {"FIRE_DIR": str(data)}
     assert update_routes.earlier_asset(tmp_path / "dist", "assets/Tasks-a.js", env) is None, "a dev page folder is left alone"
 

@@ -24,7 +24,7 @@ from typing import Awaitable, Callable
 from fire_engine import orca_connection, orca_live
 from fire_engine.homes.supervisor import split_chat_id
 from fire_engine.lane import EMPTY_QUEUE, item_change_key, live_page, queue_of, view_item
-from fire_engine.orca_chat import OrcaCallError, item_text
+from fire_engine.orca_chat import AppAway, OrcaCallError, item_text
 from fire_engine.orca_home import SILENT, OrcaOff, OrcaReconnecting
 from fire_engine.orca_rpc import OrcaUnavailable
 
@@ -52,6 +52,7 @@ class ChatWatch:
         self.queue: dict = dict(EMPTY_QUEUE)  # Orca's queued cards for this chat
         self.error: str | None = None
         self.polled = False
+        self.read = False  # its app has given the chat: until then no items means nothing is known, not an empty chat
         self.live = False
         self.telling: int | None = None  # an app's chat: which telling its items are from (homes/chat.py)
         self._wake = asyncio.Event()
@@ -62,7 +63,7 @@ class ChatWatch:
         items = sorted(self.items.values(), key=lambda i: (i.get("sequence") or 0))
         return {"event": "watch_snapshot", "sessionId": self.session_id, "items": items,
                 "working": self.working, "actionablePromptIds": list(self.actionable), "queue": self.queue,
-                "error": self.error}
+                "error": self.error, "read": self.read}
 
     async def poll_once(self) -> list[dict]:
         """One history read; the frames for what changed since the last one."""
@@ -78,6 +79,8 @@ class ChatWatch:
         except (OrcaUnavailable, OrcaCallError) as exc:
             if self.live:
                 return []
+            if isinstance(exc, AppAway) and exc.coming:
+                return self._no_error()  # Fire connects it by itself: the chat and the panel say so already
             if (isinstance(exc, OrcaUnavailable) and split_chat_id(self.session_id) is None
                     and orca_connection.available(orca_live.hub())):
                 return frames  # one failed read is not an outage: the paired status stream says whether Orca is up
@@ -93,11 +96,14 @@ class ChatWatch:
             return frames
         return [] if self.live else self.apply_page(page)
 
+    def _no_error(self) -> list[dict]:
+        if self.error is None:
+            return []
+        self.error = None
+        return [{"event": "watch_error", "sessionId": self.session_id, "error": None}]
+
     def apply_page(self, page: dict) -> list[dict]:
-        frames = []
-        if self.error is not None:
-            self.error = None
-            frames.append({"event": "watch_error", "sessionId": self.session_id, "error": None})
+        frames = self._no_error()
         for item in page.get("items") or []:
             item_id = item.get("itemId")
             if not item_id:
@@ -117,7 +123,7 @@ class ChatWatch:
             frames.append({"event": "watch_removed", "sessionId": self.session_id, "itemIds": removed})
         working = bool(page.get("working"))
         actionable = tuple(page.get("actionablePromptIds") or ())
-        if working != self.working or actionable != self.actionable or not self.polled:
+        if working != self.working or actionable != self.actionable or not self.read:
             self.working, self.actionable = working, actionable
             frames.append({"event": "watch_state", "sessionId": self.session_id,
                            "working": working, "actionablePromptIds": list(actionable)})
@@ -125,7 +131,7 @@ class ChatWatch:
         if queue != self.queue:
             self.queue = queue
             frames.append({"event": "watch_queue", "sessionId": self.session_id, **queue})
-        self.polled = True
+        self.polled = self.read = True
         return frames
 
     def use_journal(self, chat: dict, frame: dict) -> None:

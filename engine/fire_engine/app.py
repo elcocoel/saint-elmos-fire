@@ -37,6 +37,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 
+from fire_engine.desktop_platform import for_system
 from fire_engine.homes.chat import NoAnswerYet
 from fire_engine.boxes.said import why
 from fire_engine.homes.client import HomeWriteRefused, agent_request
@@ -1225,8 +1226,8 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
             chat = await lane.select(session_id)
         except ChatNotAllowed as exc:
             return JSONResponse({"ok": False, "error": str(exc)}, status_code=403)
-        except ChatNotFound as exc:
-            return JSONResponse({"ok": False, "error": str(exc)}, status_code=404)
+        except ChatNotFound as exc:  # its app is still connecting: the page asks again
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=504 if exc.coming else 404)
         except NoAnswerYet as exc:  # the page asks again
             return JSONResponse({"ok": False, "error": str(exc)}, status_code=504)
         except (OrcaUnavailable, OrcaCallError) as exc:
@@ -1675,6 +1676,8 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
         # The page's own id (update_routes.page_id): a page in Fire for iPad and iPhone compares it with /api/page and
         # reloads once the Mac serves another (packages/ui/src/page-follow.ts).
         meta = b'<meta name="fire-page" content="' + update_routes.page_id(html).encode() + b'">'
+        # This computer's system, whose words the page uses on a paired phone too (packages/ui/src/client-platform.ts).
+        meta += b'<meta name="fire-system" content="%s">' % for_system(mac=b"darwin", windows=b"win32", linux=b"linux")
         opening = surface.opening
         if opening is not None and door_id == opening.door and (left := opening.page_ms()):
             # Fire is opening: the page keeps the shell's splash until its chat is drawn (fire_engine/opening.py).

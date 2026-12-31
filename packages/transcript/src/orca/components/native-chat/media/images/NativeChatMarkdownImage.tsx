@@ -29,16 +29,19 @@
 //      NativeChatMarkdownLink.tsx. Any other scheme the default rule drops, as Orca's does.
 //   7. A picture from the web is a link, never loaded (Orca loads it): ../../../../../web-pictures.ts. The web URLs
 //      that still come here are this machine's own.
+//   8. A file's address with a space in it, or a Windows path, is read as Orca reads it (../../../../../file-addresses.ts);
+//      the URL rule keeps a Windows drive's path (`C:\…`), which the default rule takes for a scheme.
 'use client';
 
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { defaultUrlTransform, type Components, type UrlTransform } from 'react-markdown';
 import type { MarkdownViewHost } from '@/shared/transcript-widgets/MarkdownView';
 import { PanZoomImageDialog } from '@elmo/ui/orca/components/editor/PanZoomImageDialog';
-import { routeNativeChatHref } from '../../../../shared/native-chat-href-routing';
+import { isWindowsDrivePath, routeNativeChatHref } from '../../../../shared/native-chat-href-routing';
 import { observeTranscriptVisibility } from './native-chat-image-visibility';
 import { NativeChatMarkdownLink } from '../../links/NativeChatMarkdownLink';
 import { botItemReferenceNumber } from '../../../../../item-link-context';
+import { FILE_ADDRESSES } from '../../../../../file-addresses';
 import { webPictureLinks } from '../../../../../web-pictures';
 import '../../../../native-chat-media.css';
 
@@ -95,7 +98,9 @@ function NativeChatMarkdownImagePreview({
     const element = triggerRef.current;
     if (!element) return;
     return observeTranscriptVisibility(element, (nextNear) => {
-      if (!nextNear) {
+      if (nextNear) {
+        setFailedSrc(undefined); // one that failed is asked for again when it comes back into view
+      } else {
         const { width, height } = element.getBoundingClientRect();
         if (width > 0 && height > 0) setFootprint({ width, aspectRatio: `${width} / ${height}` });
       }
@@ -159,11 +164,12 @@ function NativeChatMarkdownImagePreview({
   );
 }
 
-/** Keep a `file:` image source or link (react-markdown's default rule drops them: Orca rewrites them before its sanitizer,
- *  native-chat-markdown-file-destinations.ts), and an `item:<n>` link (Orca's item link); everything else as
+/** Keep a `file:` or Windows drive's image source or link (react-markdown's default rule drops them: Orca rewrites them
+ *  before its sanitizer, native-chat-markdown-file-destinations.ts), and an `item:<n>` link (Orca's item link); everything else as
  *  react-markdown's. */
 export const nativeChatMarkdownUrlTransform: UrlTransform = (url, key, node) =>
-  (((key === 'src' && node.tagName === 'img') || (key === 'href' && node.tagName === 'a')) && /^file:/i.test(url.trim()))
+  (((key === 'src' && node.tagName === 'img') || (key === 'href' && node.tagName === 'a'))
+      && (/^file:/i.test(url.trim()) || isWindowsDrivePath(url.trim())))
     || (key === 'href' && node.tagName === 'a' && botItemReferenceNumber(url) !== null)
     ? url
     : defaultUrlTransform(url);
@@ -186,6 +192,7 @@ const MARKDOWN_IMAGE_COMPONENTS: Components = { img: NativeChatOwnedMarkdownImag
  *  Orca's links. One constant, so nothing in the markdown remounts when the pane re-renders. */
 export const NATIVE_CHAT_MARKDOWN_IMAGE_HOST: MarkdownViewHost = Object.freeze({
   components: MARKDOWN_IMAGE_COMPONENTS,
+  remarkPlugins: FILE_ADDRESSES,
   rehypePlugins: [webPictureLinks],
   urlTransform: nativeChatMarkdownUrlTransform,
 });

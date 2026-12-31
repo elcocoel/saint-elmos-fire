@@ -67,6 +67,10 @@ def _version(program, _size, _changed):
     return []
 
 
+def _numbers(version: str) -> list[int]:
+    return [int(n) for n in version.split(".")]
+
+
 def folder(need) -> Path:
     """Where the app's own installer keeps it."""
     if "home" in need:
@@ -111,7 +115,7 @@ def here(need) -> dict | None:
     for program, path in _paths(need):
         with contextlib.suppress(OSError):
             now = os.stat(program)
-            if (_version(program, now.st_size, now.st_mtime_ns) >= [int(n) for n in need["version"].split(".")]
+            if (_version(program, now.st_size, now.st_mtime_ns) >= _numbers(need["version"])
                     and all(shutil.which(name, path=path) for name in need.get("with", ()))):
                 return {"PATH": path}
     return None
@@ -125,6 +129,37 @@ def missing(cell) -> list[dict]:
 def lacking(cell) -> list[dict]:
     """The parts of the system without which an app that is on this machine doesn't start."""
     return [need for need in missing(cell) if "libraries" in need]
+
+
+def _too_old(need, path) -> bool:
+    """Whether the program ``path`` finds first is older than the app takes, or there is none."""
+    found = shutil.which(need["program"], path=path)
+    if found is None:
+        return True
+    with contextlib.suppress(OSError):
+        now = os.stat(found)
+        return _version(found, now.st_size, now.st_mtime_ns) < _numbers(need["version"])
+    return True
+
+
+def versioned(cell) -> bool:
+    """Whether the app needs a program of a certain age."""
+    return any("version" in need for need in parts(cell))
+
+
+def outdated(cell, path: str) -> list[dict]:
+    """What the app's program doesn't get, or gets too old, from the PATH it runs with. Not proof that it needs it: an app
+    can bring its own, so this is asked once its program didn't start."""
+    return [need for need in parts(cell) if "version" in need and _too_old(need, path)]
+
+
+def ahead(cell, path: str) -> str:
+    """``path`` with one that will do in front, where the first one on it is too old and this machine has a newer one:
+    the person's own, or the one that was brought (Pi's own launcher does the same)."""
+    for need in outdated(cell, path):
+        if env := here(need):
+            path = os.pathsep.join([os.path.dirname(shutil.which(need["program"], path=env["PATH"])), path])
+    return path
 
 
 def _published(need):

@@ -39,9 +39,9 @@ def test_pids_sockets_and_groups(monkeypatch):
     assert kit_platform.pid_alive(os.getpid()) and registry.pid_alive(os.getpid())
     assert not kit_platform.pid_alive("not a pid")
     monkeypatch.setattr(os, "name", "posix")
-    assert kit_platform.unix_sockets() and kit_platform.process_groups()
+    assert kit_platform.unix_sockets() and kit_platform.own_leaders() == (os.getpgrp(),)
     monkeypatch.setattr(os, "name", "nt")
-    assert not kit_platform.unix_sockets() and not kit_platform.process_groups()
+    assert not kit_platform.unix_sockets() and kit_platform.own_leaders() == (os.getpid(), os.getppid())
     from fire_engine import desktop_platform
     assert desktop_platform.unix_sockets() is False  # the engine asks the kit
 

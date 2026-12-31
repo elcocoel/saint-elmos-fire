@@ -5,8 +5,10 @@
 // MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
 // Changes: a run's calls are OrcaToolCalls (one ItemView each, its result folded
 // into its state), so Orca's call/result pairing is the call itself; Orca's toolFilePath is createToolInputDisplay's
-// file path (the same normalisation); macOS paths only, so "absolute" is a leading slash.
+// file path (the same normalisation); "absolute" is a leading slash or a Windows drive;
+// another app's call can carry its pictures itself (`images`).
 import type { NativeChatImageRefBlock } from '../components/native-chat/media/images/native-chat-image-label';
+import { isWindowsDrivePath } from './native-chat-href-routing';
 import {
   createToolInputDisplay,
   isNativeChatAskCall,
@@ -39,18 +41,23 @@ function imageReadPath(call: OrcaToolCall): string | null {
     return null;
   }
   const path = createToolInputDisplay(call.input).filePath;
-  return path !== null && path.startsWith('/') && isRasterImagePath(path) ? path : null;
+  return path !== null && (path.startsWith('/') || isWindowsDrivePath(path)) && isRasterImagePath(path) ? path : null;
 }
 
-/** Image files a run's tools read; their results hold only the bytes, so each call's path names its image. */
+/** Image files a run's tools read (Orca's results hold only the bytes, so each call's path names its image), and the
+ *  pictures another app's calls gave back, which stand for the path when a call has both. */
 export function nativeChatToolRunViewedImages(calls: readonly OrcaToolCall[]): NativeChatImageRefBlock[] {
   // Most runs read no images, so they skip the rest.
-  if (!calls.some((call) => imageReadPath(call) !== null)) {
+  if (!calls.some((call) => call.images || imageReadPath(call) !== null)) {
     return NO_IMAGES;
   }
   const paths = new Set<string>();
   for (const call of calls) {
     if (isNativeChatAskCall(call)) continue; // Orca reads the run's work, not its asks
+    if (call.images) {
+      for (const image of call.images) if (image.path) paths.add(image.path);
+      continue;
+    }
     const path = imageReadPath(call);
     // Only a read that finished without error showed the agent its image.
     if (path !== null && nativeChatToolLineLabel(call).verb === 'read') {

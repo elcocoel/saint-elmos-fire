@@ -364,3 +364,24 @@ def test_aliases_stay_where_their_model_is_not_listed_and_for_other_agents():
     pair = [{"id": "opus", "resolvedModel": "claude-opus-5-5"}, {"id": "claude-opus-5-5", "resolvedModel": "claude-opus-5-5"}]
     assert one_row_per_model(pair, None, "codex") == pair
     assert [m["id"] for m in one_row_per_model(pair, None, "claude")] == ["claude-opus-5-5"]
+
+
+# ── what a chat really runs on ─────────────────────────────────────────
+
+
+def test_the_model_a_chat_fell_back_to_and_pis_own_effort_are_shown():
+    """What Orca says of the chat, over what was asked for it, as Orca's own pickers show it."""
+    from fire_engine.orca_chat import options_view
+    efforts = [{"value": "low", "label": "Low"}, {"value": "high", "label": "High"}]
+    models = [{"id": "m1", "label": "One", "efforts": efforts}, {"id": "m2", "label": "Two", "efforts": efforts}]
+    result = {"current": {"model": "m1", "fallbackModel": "m2", "effort": "high", "reportedEffort": "low"}, "models": models}
+    assert [options_view(OTHER, result, agent)[key] for agent in ("claude", "pi") for key in ("model", "effort")] == ["m2", "high", "m2", "low"]
+    result["current"].update(fallbackModel=None, reportedEffort=None)
+    assert [options_view(OTHER, result, "pi")[key] for key in ("model", "effort")] == ["m1", "high"]
+
+
+def test_orcas_live_status_speaks_the_pages_words():
+    from fire_engine.companion_projection import live_options
+    assert live_options({"model": "m1", "fallbackModel": "m2", "fastMode": "off", "agentType": "claude"}) == {"model": "m2", "fastMode": False}
+    assert live_options({"fastMode": "on", "effort": "low"}) == {"fastMode": True, "effort": "low"}
+    assert live_options({"agentType": "claude"}) == {}  # what it doesn't say stays as it was

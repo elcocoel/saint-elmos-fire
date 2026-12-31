@@ -1,6 +1,6 @@
 // One launch of the shell's real main.cjs, payload.cjs and broker.py on a machine folder the test made, headless: only
 // Electron, the uv that names Python and the feed are stand-ins. The engine folders are the test's. It ends once Fire's
-// page is asked for, or at LAUNCH_LIMIT, and prints what the splash said and when. offline-update.test.mts runs it:
+// page is asked for, or at LAUNCH_LIMIT, and prints what the splash said and when, and what the page reads of updates. offline-update.test.mts runs it:
 //   LAUNCH_ROOT=<folder> LAUNCH_AS=linux|win32 LAUNCH_PYTHON=<python> node apps/desktop/test/offline-fixture.cjs
 // <folder>/network holds up, slow or down; with LAUNCH_BACK the internet is back once the splash says it waits.
 const crypto = require('node:crypto');
@@ -16,7 +16,7 @@ Object.defineProperty(process, 'arch', {value: 'x64'});
 process.resourcesPath = path.join(root, 'resources');
 const network = () => fs.readFileSync(path.join(root, 'network'), 'utf8');
 const began = Date.now(), lines = [], quits = [];
-let page = null, broker = null, dialog = null;
+let page = null, broker = null, dialog = null, command = null, open = null;
 
 /** Anything of Electron's that this launch only passes through. */
 const nothing = (own = {}) => new Proxy(own, {get: (it, name) => name in it ? it[name] : name === 'then' ? undefined : () => undefined});
@@ -39,18 +39,18 @@ class BrowserWindow extends EventEmitter {
   }
   getBounds() { return {x: 0, y: 0, width: 1040, height: 740}; }
   loadFile() { setTimeout(() => { this.emit('ready-to-show'); this.webContents.emit('did-finish-load'); }); }
-  async loadURL(url) { if (/^http:/.test(url)) page ??= Date.now() - began; }
+  async loadURL(url) { if (/^http:/.test(url)) { open = this.webContents; open.mainFrame.url = url; page ??= Date.now() - began; } }
   destroy() { this.emit('closed'); }
 }
 const area = {x: 0, y: 0, width: 1536, height: 834}, display = {bounds: area, workArea: area};
 const electron = {
-  app: nothing({commandLine: nothing(), getVersion: () => '0.2.0', getPath: () => root, requestSingleInstanceLock: () => true, whenReady: async () => {},
+  app: nothing({commandLine: nothing(), getVersion: () => '0.2.0', getPreferredSystemLanguages: () => [], getPath: () => root, requestSingleInstanceLock: () => true, whenReady: async () => {},
     on: (name, act) => { if (name === 'before-quit') quits.push(act); }}),
-  BrowserWindow, WebContentsView, ipcMain: nothing(), Menu: nothing(), Notification: {isSupported: () => false},
+  BrowserWindow, WebContentsView, ipcMain: nothing({handle: (_, answer) => { command = answer; }}), Menu: nothing(), Notification: {isSupported: () => false},
   nativeImage: {createFromPath: () => ({resize: () => ({})})}, nativeTheme: nothing({shouldUseDarkColors: false}),
   net: {isOnline: () => network() !== 'down'}, powerMonitor: nothing(), powerSaveBlocker: nothing(), shell: nothing(), clipboard: nothing(),
   screen: nothing({getPrimaryDisplay: () => display, getDisplayMatching: () => display, getAllDisplays: () => [display]}),
-  session: {fromPartition: () => nothing({webRequest: nothing(), cookies: {set: async () => {}}})}, Tray: class { constructor() { return nothing({on() {}}); } },
+  session: {fromPartition: () => nothing({availableSpellCheckerLanguages: [], webRequest: nothing(), cookies: {set: async () => {}}})}, Tray: class { constructor() { return nothing({on() {}}); } },
   dialog: {showMessageBox: (_, options) => { dialog = options.message; return new Promise(() => {}); }},
 };
 // uv names the Python that is on this machine; the broker and all it starts are real processes.
@@ -77,8 +77,10 @@ Module._load = function (request, parent) {
 require(main);
 (async () => {
   while (page == null && !dialog && Date.now() - began < Number(process.env.LAUNCH_LIMIT || 40000)) await new Promise(done => setTimeout(done, 20));
+  // What Settings and the rail's link read, asked as the page does.
+  const update = open && await command({sender: open, senderFrame: open.mainFrame}, {type: 'update.status'});
   const closed = broker && new Promise(done => broker.once('close', done));
   for (const act of quits) act();
   await closed;
-  process.stdout.write(JSON.stringify({page, dialog, lines}) + '\n', () => process.exit(0));
+  process.stdout.write(JSON.stringify({page, dialog, lines, update}) + '\n', () => process.exit(0));
 })();

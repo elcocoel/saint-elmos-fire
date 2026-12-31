@@ -33,7 +33,6 @@ import logging
 import os
 import re
 import shutil
-import signal
 import subprocess
 import threading
 import time
@@ -60,6 +59,7 @@ from fire_engine.homes import handoff, said
 from fire_engine.homes.at_work import at_work, reads_files
 from fire_engine.homes.client import HomeRpcError
 from fire_engine.homes.order import ORCA_ID, ConnectOrder
+from fire_engine.orca_chat import AppAway
 from fire_engine.orca_home import ROW
 from fire_engine.process_watch import exit_notification
 from fire_engine.store_watch import REPAIR_S, store_changes
@@ -609,13 +609,12 @@ class Homes:
         self._mark_handoff(None)
 
     def _mark_handoff(self, until: float | None) -> None:
-        if worker_process.process_groups():
-            for home in self.homes.values():
-                if home.bridge_running():
-                    handoff.mark_handoff(self.homes_dir, home.id, until)
+        for home in self.homes.values():
+            if home.bridge_running():
+                handoff.mark_handoff(self.homes_dir, home.id, until)
 
     def handing_off(self) -> bool:
-        return worker_process.process_groups() and time.monotonic() < self._handoff_until
+        return time.monotonic() < self._handoff_until
 
     def _leave_running(self, home: Home) -> None:
         pid = home.bridge_pid()
@@ -1137,14 +1136,15 @@ class Homes:
         server = window_mcp.spec(env)
         if server is not None:
             env[window_mcp.SPEC_ENV] = json.dumps(server)
-        if worker_process.process_groups():
-            env.setdefault(handoff.ORPHAN_ENV, str(handoff.ORPHAN_EXIT_S))
-            env[handoff.ENGINE_ENV] = str(os.getpid())
-            env[handoff.OWNER_ENV] = str(handoff.owner_path(self.homes_dir, home.id))
+        env.setdefault(handoff.ORPHAN_ENV, str(handoff.ORPHAN_EXIT_S))
+        env[handoff.ENGINE_ENV] = str(os.getpid())
+        env[handoff.OWNER_ENV] = str(handoff.owner_path(self.homes_dir, home.id))
         begun = os.fstat(log).st_size
         try:
-            home.proc = subprocess.Popen(command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, env=env,
-                                         start_new_session=worker_process.process_groups())
+            # A shipped bridge ends itself once Fire is gone; an agent's own may not
+            home.proc, outlives = desktop_platform.start_bridge(
+                command, cwd=cwd, env=env, log=log,
+                outlives=self.library is not None and entry.get("library") == home.id)
         except OSError as exc:
             # A program that is gone is the app's own; a shipped connection's program is Fire's.
             gone = isinstance(exc, FileNotFoundError) and not home.entry.get("library")
@@ -1158,7 +1158,7 @@ class Homes:
         ready = asyncio.Event()
         home.exited = self._watch_exit(home.proc, ready)
         self._bridge_ready[home.id] = ready
-        if worker_process.process_groups():
+        if outlives:
             code = handoff.code_digest(self.library, home.id, home.entry)
             await asyncio.to_thread(handoff.record_start, self.homes_dir, home.id, home.proc.pid, code,
                                   handoff.release_folder(self.library))
@@ -1262,11 +1262,11 @@ class Homes:
             if proof:
                 group = adopted["pgid"]
                 with contextlib.suppress(ProcessLookupError, PermissionError):
-                    os.killpg(group, signal.SIGTERM)
+                    await asyncio.to_thread(worker_process.signal_group, group)
                 if not await self._adopted_exit(adopted["pid"], 3):
                     with contextlib.suppress(ProcessLookupError, PermissionError):
                         if handoff.proven(adopted):
-                            os.killpg(group, signal.SIGKILL)
+                            await asyncio.to_thread(worker_process.signal_group, group, force=True)
                     await self._adopted_exit(adopted["pid"], 5)
         stopped = proc.pid if proc is not None else (adopted or {}).get("pid")
         if stopped is not None:
@@ -1432,6 +1432,9 @@ class Homes:
         if self.library is not None and home_id in self.library:  # a shipped connection: its entry, then the watcher
             status, body = self.library.connect(home_id, program=program)
             if status == 200:
+                home = self.homes.get(home_id)
+                if home is not None and home.link is not None and home.entry != self.library._entry(home_id):
+                    home.stale = True  # its bridge runs with what the entry said before
                 self._changed()
                 self._wake.set()
                 if self.on_entries_changed is not None:
@@ -1452,10 +1455,27 @@ class Homes:
         """It has an entry the watcher hasn't met yet: the engine has only just started."""
         return home_id not in self.homes and (self.homes_dir / f"{home_id}.json").exists()
 
+    def coming(self, home_id: str) -> bool:
+        """Fire is connecting it by itself: the engine or its bridge has just started, or its link was lost this moment.
+        Not while it waits for the person (a sign-in, an update), nor between two tries of one that can't start."""
+        home = self.homes.get(home_id)
+        if home is None:
+            return self.expects(home_id)
+        if home.state == "starting":
+            return home.cause in ("", "again", "agent", *said.TRIES)
+        return home.state == "connected" or (home.state == "waiting" and not home.reason)
+
     def away(self, home_id: str) -> str:
         """What a read or write of an app that isn't connected says."""
         home = self.homes.get(home_id)
-        return said.AWAY.format(name=home.name if home is not None else said.name_of(home_id, None))
+        name = home.name if home is not None else said.name_of(home_id, None)
+        if self.coming(home_id):
+            return (home.reason if home is not None else "") or said.COMING.format(name=name)
+        return said.AWAY.format(name=name)
+
+    def refusal(self, home_id: str) -> AppAway:
+        """``away`` to raise."""
+        return AppAway(self.away(home_id), coming=self.coming(home_id))
 
     def connected(self, home_id: str) -> Home | None:
         home = self.homes.get(home_id)

@@ -16,7 +16,7 @@ from conftest import THROWAWAY, FakeOrcaChat, FakeResources, FakeStack
 from fire_engine.app import create_app
 from fire_engine.homes.chat import NoAnswerYet
 from fire_engine.lane import ChatLane
-from fire_engine.orca_chat import OrcaCallError
+from fire_engine.orca_chat import AppAway, OrcaCallError
 from voice.speech_pipelines import speech_pipeline_catalog
 from test_pipeline import APPROVAL_ID, _approval_page
 
@@ -51,6 +51,17 @@ def test_a_chat_whose_app_has_not_answered_yet_is_no_refusal(served, monkeypatch
         monkeypatch.setattr(chat, "history", history)
         answer = client.post("/api/chats/select", json={"sessionId": THROWAWAY}, headers=ORIGIN)
         assert (answer.status_code, answer.json()["error"]) == (status, str(error))
+
+
+def test_a_chat_whose_app_is_away_is_only_not_known(served, monkeypatch):
+    """The line over the chat says where the app stands; the page asks again while Fire connects it."""
+    client, chat, _lane, _app = served
+    for coming, status in ((True, 504), (False, 404)):
+        async def history(*_args, coming=coming, **_more):
+            raise AppAway("Mango isn’t connected. Press its icon", coming=coming)
+        monkeypatch.setattr(chat, "history", history)
+        answer = client.post("/api/chats/select", json={"sessionId": THROWAWAY}, headers=ORIGIN)
+        assert (answer.status_code, answer.json()["error"]) == (status, f"no Orca chat {THROWAWAY}")
 
 
 def _select(client, chat_id=THROWAWAY):

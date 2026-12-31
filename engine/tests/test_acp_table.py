@@ -129,7 +129,8 @@ def test_the_shared_bridge_connects_each_launch_shape_and_runs_a_turn(root, monk
 
 
 @pytest.mark.parametrize("agent", NEW)
-def test_a_new_agents_row_shows_only_when_its_program_is_found(root, monkeypatch, agent):
+def test_a_new_agents_row_shows_only_when_its_program_is_found(root, monkeypatch, tmp_path, agent):
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))  # not what this computer's owner has installed
     monkeypatch.delenv("FIRE_LIBRARY", raising=False)
     monkeypatch.setenv(acp_agents.TRY_ENV, agent)  # the finder's part; the verified gate is tested below
     monkeypatch.setattr(connections, "_which", lambda name: None)
@@ -295,6 +296,7 @@ def test_an_app_installed_as_a_flatpak_is_found_with_its_own_folders(root, monke
     window = _made(flatpak / "app" / name / "current/active/files" / program)
     entry = _made(flatpak / "exports/share/applications" / f"{name}.desktop", "[Desktop Entry]\nExec=/bin/sh run app %U\n")
     monkeypatch.setattr(connections.desktop.Path, "home", staticmethod(lambda: home))
+    monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("XDG_DATA_HOME", str(home / ".local/share"))
     monkeypatch.setenv("XDG_DATA_DIRS", str(flatpak / "exports/share"))
     connections.desktop._registered_app.cache_clear()

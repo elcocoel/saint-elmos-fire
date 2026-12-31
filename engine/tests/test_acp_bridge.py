@@ -758,7 +758,8 @@ def test_the_setting_that_decides_whether_an_app_asks_is_in_the_permission_contr
 
     said = _recorded(home_id)
     new = next(step["result"] for step in said["new"] if "result" in step)
-    said["options"] = {f"{heard.get('configId')}={pick}": {key: new[key] for key in ("configOptions",) if key in new}}
+    said["options"] = {f"{heard.get('configId')}={pick}": {"configOptions": [  # the app's answer has what was set in it
+        {**option, "currentValue": pick} if option["id"] == heard.get("configId") else option for option in new.get("configOptions") or []]}}
     log = _talk(root, home_id, said, play)
     asked = [m["params"] for m in log if m.get("method") == method]
     assert len(asked) == 1 and heard.items() <= asked[0].items(), "under the name the app gave it"

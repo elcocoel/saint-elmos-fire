@@ -56,7 +56,8 @@ async def read_status(reader, runtime_id):
 
 
 async def probe(install, sidecar, home):
-    from fire_engine.orca_keeper import BUNDLE_ROOT, NODE_SERVE
+    from fire_engine.desktop_platform import orca_parts
+    from fire_engine.orca_keeper import NODE_SERVE
     from fire_engine.orca_rpc import OrcaRpc
 
     profile = home / "profile"
@@ -65,7 +66,7 @@ async def probe(install, sidecar, home):
     env = {"HOME": str(home), "TMPDIR": str(home), "USER": home.owner(), "PATH": os.defpath,
            "ORCA_USER_DATA": str(profile), "ORCA_USER_DATA_PATH": str(profile),
            "ORCA_SERVE_RUNTIME": "orcad", "ELECTRON_RUN_AS_NODE": "1"}
-    async with child(install.binary, NODE_SERVE, install.app / BUNDLE_ROOT, cwd=home, env=env,
+    async with child(install.binary, NODE_SERVE, orca_parts(install.app).unpacked, cwd=home, env=env,
                      stdout=asyncio.subprocess.PIPE, start_new_session=True) as launcher:
         try:
             async with asyncio.timeout(90):
@@ -132,15 +133,16 @@ async def check_profile_backup(app, profile):
 
 
 def check_keeper_bundle(install, home):
-    from fire_engine.orca_keeper import BUNDLE_ROOT, NODE_SERVE
+    from fire_engine.desktop_platform import orca_parts
+    from fire_engine.orca_keeper import NODE_SERVE
     from fire_engine.orca_settings_apply import WRITER
 
-    root = install.app / BUNDLE_ROOT
+    root = orca_parts(install.app).unpacked
     # The selector is a child entry point. The web client and the speech engine are asked of Orca's own
     # finders by the keeper's --check-bundle below (1.4.282 replaced sherpa-onnx with another engine).
     for file in (root / "out/main/orcad/orcad-local-serve-selection-entry.js",):
         if not file.is_file():
-            raise RuntimeError(f"Orca {install.version} is missing keeper bundle file {file.relative_to(install.app)}")
+            raise RuntimeError(f"Orca {install.version} is missing keeper bundle file {file.relative_to(root)}")
     # Orca for Windows ships no speech engine.
     without = ["--without-speech-engine"] if sys.platform == "win32" else []
     run = subprocess.run([install.binary, NODE_SERVE, root, "--check-bundle", *without],
@@ -164,8 +166,7 @@ def check(engine):
     for entry in (NODE_SERVE, WRITER):
         if not entry.is_file():
             raise RuntimeError(f"release payload is missing {entry.name}")
-    raw = os.getenv(orca_live.APP_ENV)
-    apps = (Path(raw),) if raw else orca_live.APP_PATHS
+    apps = orca_live.installed_apps()
     if not orca_live.SIDECAR.is_file():
         raise RuntimeError("release payload is missing the Orca sidecar")
     if not any(os.path.lexists(app) for app in apps):

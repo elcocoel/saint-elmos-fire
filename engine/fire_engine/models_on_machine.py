@@ -937,12 +937,15 @@ def mount(app, resources, state_root: Callable[[], Path] | Path | None, *, model
     return models
 
 
-async def policy_loop(models: Models, every: float = POLICY_EVERY_S, *, changes=None, unload=True) -> None:
-    """The idle policy, every ``every`` seconds, for the engine's life."""
+async def policy_loop(models: Models, every: float = POLICY_EVERY_S, *, changes=None, unload=True, tidy=None) -> None:
+    """The idle policy, every ``every`` seconds, for the engine's life. ``tidy``: another quick look at each pass
+    (old_versions.py)."""
     loop = asyncio.get_running_loop()
     while True:
         await asyncio.sleep(every)
         try:
+            if tidy is not None:
+                await asyncio.to_thread(tidy)
             if unload:
                 await loop.run_in_executor(None, models.idle_pass)
             if changes is not None and changes.has_readers:

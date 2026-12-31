@@ -122,8 +122,7 @@ def _app_folder(lane, app: str, folder: str) -> dict:
     nothing is sent until its chat starts there (createSession), and its tree then lists the new folder."""
     layers = getattr(lane, "layers", None)
     if layers is None or layers.homes.connected(app) is None:
-        raise OrcaCallError(layers.homes.away(app) if layers is not None else
-                            said.AWAY.format(name=said.name_of(app, None)))
+        raise layers.homes.refusal(app) if layers is not None else OrcaCallError(said.AWAY.format(name=said.name_of(app, None)))
     return {"ok": True, "worktreeId": f"{app}~{folder}", "name": os.path.basename(folder) or folder, "path": folder,
             "added": "folder"}
 

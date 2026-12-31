@@ -11,11 +11,12 @@ import asyncio
 import contextlib
 import json
 import logging
+import shlex
 import uuid
 from dataclasses import dataclass
 
 from fire_engine import acp_dialect
-from fire_engine.desktop_platform import open_link
+from fire_engine.desktop_platform import open_link, path_from_uri
 from saint_elmo_kit import approval_words
 from saint_elmo_kit.tool_facts import patch_change
 
@@ -26,23 +27,48 @@ COMMAND, FILES = "item/commandExecution/requestApproval", "item/fileChange/reque
 #: The requests the user answers. Codex's others (a sign-in's proof, a tool of the client's own) are none of theirs.
 FOR_THE_USER = (QUESTION, PERMISSIONS, COMMAND, FILES, SERVER_ASKS)
 RESOLVED = "serverRequest/resolved"
+#: What Codex names a question it asked without waiting for the answer, and what its own apps write around a reply to one
+#: (codex-rs 0.180.0: tui/src/bottom_pane/async_questions/state.rs, context-fragments/src/answered_question.rs).
+LATER, REPLY = "request_user_input_async", ("<send_user_message_question_reply>", "</send_user_message_question_reply>")
+#: Where a message keeps what Codex gets in place of the words the chat shows.
+REPLY_TO = "saint-elmo/codexReply"
 GRANTS = [{"id": "turn", "label": approval_words.TURN, "kind": "approve", "group": 0},
           {"id": "session", "label": approval_words.SESSION, "kind": "approve", "group": 1},
           {"id": "decline", "label": approval_words.DENY, "kind": "deny", "group": 0}]
 
 
 def approval_choices(options: list[dict], decisions: list | None) -> list[dict]:
-    """The choices Codex takes for this request."""
+    """The choices Codex takes for this request, those that last for good after the usual ones of their kind."""
     if decisions is None:
         return options
     plain = {decision for decision in decisions if isinstance(decision, str)}
-    return [option for option in options if option["id"] in plain]
+    usual, lasting = [option for option in options if option["id"] in plain], [option for option, _, _ in lasting_choices(decisions)]
+    return [option for kind in ("approve", "deny") for option in (*usual, *lasting) if option["kind"] == kind]
+
+
+def lasting_choices(decisions: list | None) -> list[tuple[dict, dict, str]]:
+    """The choices Codex keeps as a rule of its own (0.180.0): each with the decision it is and what the rule is for, the
+    start of a command or an address. One that can't be read on one line isn't offered, as in Codex's terminal."""
+    found = []
+    for decision in decisions or []:
+        match decision:
+            case {"acceptWithExecpolicyAmendment": {"execpolicy_amendment": [*words]}} if words and all(isinstance(w, str) for w in words):
+                shell = len(words) == 3 and words[0].rsplit("/", 1)[-1] in ("bash", "zsh", "sh") and words[1] in ("-lc", "-c")
+                ident, word, covers = "acceptAlways", approval_words.ALWAYS, words[2] if shell else shlex.join(words)
+            case {"applyNetworkPolicyAmendment": {"network_policy_amendment": {"host": str(covers), "action": "allow" | "deny" as action}}}:
+                ident, word = ("allowHost", approval_words.ALWAYS) if action == "allow" else ("denyHost", approval_words.NEVER)
+            case _:
+                continue
+        if covers.isprintable() and ident not in [option["id"] for option, _, _ in found]:
+            found.append(({"id": ident, "label": word, "kind": "deny" if ident == "denyHost" else "approve", "group": 1}, decision, covers))
+    return found
 
 
 def helper_choices(offered: list[dict], every: list[dict]) -> list[dict]:
     """A helper's choices: its no is Decline, never Cancel. A cancel ends the helper without a word to the chat that waits
     for it, which then works on for up to an hour (0.179.0). Codex takes a decline also where it lists only a cancel."""
-    return [*[option for option in offered if option["kind"] == "approve"], *[option for option in every if option["id"] == "decline"]]
+    return [*[option for option in offered if option["kind"] == "approve"], *[option for option in every if option["id"] == "decline"],
+            *[option for option in offered if option["id"] == "denyHost"]]
 
 
 def asked_title(request: dict, changes, files: bool) -> str:
@@ -124,8 +150,16 @@ def tool_words(item):
     command=item.get('command')
     if isinstance(command,list):command=' '.join(str(word) for word in command)
     given=item.get('arguments')
-    return command or item.get('query') or (json.dumps(given,ensure_ascii=False)[:2000] if given else '') or \
-        ', '.join(str(c.get('path')) for c in (item.get('changes') if isinstance(item.get('changes'),list) else [])) or str(item.get('server') or '')
+    viewed=path_from_uri(str(item.get('path') or '')) or item.get('path')
+    return command or item.get('query') or viewed or item.get('revisedPrompt') or item.get('revised_prompt') or (json.dumps(given,ensure_ascii=False)[:2000] if given else '') or \
+        ', '.join(str(c.get('path')) for c in (item.get('changes') if isinstance(item.get('changes'),list) else [])) or searched(item.get('action')) or str(item.get('server') or '')
+
+
+def searched(action):
+    """What a web search without a query of its own looked at: its queries, the page it opened, the words it sought there."""
+    if not isinstance(action,dict):return ''
+    queries=action.get('queries') if isinstance(action.get('queries'),list) else []
+    return str(action.get('query') or ', '.join(map(str,queries)) or ' '.join(str(action[key]) for key in ('pattern','url') if action.get(key)))
 
 
 def file_changes(item):
@@ -142,6 +176,47 @@ def typed_answers(action):
         given = [str(x) for x in value] if isinstance(value, list) else [str(value)] if held else []
         answers[qid] = {"answers": given + [str(x) for x in held.get("freeformValues") or a.get("freeformValues") or []]}
     return answers
+
+
+def later_questions(item: dict) -> list[dict]:
+    """The questions Codex puts in a message and goes on after, as AHP's: each has a title, and perhaps choices."""
+    asked = item.get("questions") if isinstance(item.get("questions"), list) else []
+    if not all(isinstance(q, dict) and isinstance(q.get("title"), str) for q in asked):
+        return []
+    return [{"id": f"q{n}", "message": q["title"], "required": False,
+             **({"kind": "single-select", "allowFreeformInput": True, "options": [{"id": words, "label": words} for words in given]}
+                if (given := [words for words in q.get("options") or [] if isinstance(words, str) and words]) else {"kind": "text"})}
+            for n, q in enumerate(asked)]
+
+
+def reply_message(item: str, questions: list[dict], answers: dict) -> dict | None:
+    """The user's answers as the message Codex's own apps send for them, with the words the chat shows; None without any."""
+    said = [(n, q["message"], words) for n, q in enumerate(questions) if (words := "\n".join(answers.get(q["id"], {}).get("answers") or []).strip())]
+    if not said:
+        return None
+    def own(words: str) -> str:  # Codex looks for tools and files in the whole text: what it wrote itself names none
+        return json.dumps(words, ensure_ascii=False).replace("$", "\\u0024").replace("@", "\\u0040")
+
+    replies = []
+    for n, asked, words in said:
+        question = asked.encode()[:512].decode(errors="ignore").replace("\n", " ").replace("\r", " ")
+        ident = json.dumps([LATER, item, n], separators=(",", ":"), ensure_ascii=False)
+        replies.append(f'{{"answer":{json.dumps(words, ensure_ascii=False)},"question":{own(question)},"questionItemId":{own(ident)}}}')
+    text = f"{REPLY[0]}\n[{','.join(replies)}]\n{REPLY[1]}"
+    return {"text": reply_words(text), "origin": {"kind": "user"}, "_meta": {REPLY_TO: text}}
+
+
+def reply_words(text: str) -> str:
+    """A message as the user reads it: a reply to such a question as the question and the answer, any other as it is."""
+    inner = text.strip()
+    if not (inner.startswith(REPLY[0]) and inner.endswith(REPLY[1])):
+        return text
+    try:
+        replies = json.loads(inner[len(REPLY[0]):-len(REPLY[1])])
+        replies = replies if isinstance(replies, list) else [replies]
+        return "\n\n".join(f"> {reply['question']}\n\n{reply['answer']}" for reply in replies) or text
+    except (ValueError, KeyError, TypeError):
+        return text
 
 
 def tool_approval(params: dict) -> bool:
@@ -174,13 +249,14 @@ class Open:
     task: asyncio.Task | None = None
     over: bool = False  # answered, or taken back
     resolved: bool = False  # Codex waits for no answer any more
+    said: dict | None = None  # the message a question came in that Codex doesn't wait for: shown as words when nobody answers it
 
 
 class Asks:
     """The requests of one turn. ``heard`` gives what the turn shows for a message; the answers go to Codex from here."""
 
     def __init__(self, app, chat, queue: asyncio.Queue, ask, *, over: bool = False):
-        self.app, self.queue, self.ask = app, queue, ask
+        self.app, self.chat, self.queue, self.ask = app, chat, queue, ask
         self.thread, self.over = app.native[chat.id], over  # over: only helpers still ask
         self.open: dict[object, Open] = {}
         self.tools: set[str] = set()  # the rows the turn has
@@ -210,9 +286,10 @@ class Asks:
             return []
         return self._withdraw([key for key, it in self.open.items() if it.thread == self.thread and it.server == server])
 
-    def turn_done(self) -> list[dict]:
-        """The chat's own turn ended, and its own requests with it. A helper's still wait for the user."""
-        events = self._withdraw([key for key, it in self.open.items() if it.thread == self.thread])
+    def turn_done(self, finished: bool = True) -> list[dict]:
+        """The chat's own turn ended, and its own requests with it. A helper's still wait for the user, and so does a question
+        Codex didn't wait for, unless the turn was stopped or failed (``finished``)."""
+        events = self._withdraw([key for key, it in self.open.items() if it.thread == self.thread and not (it.said and finished)])
         self.over = True
         return events
 
@@ -227,6 +304,34 @@ class Asks:
         for it in self.open.values():
             if not it.over:
                 (it.question or it.task).cancel()
+
+    # ── a question Codex goes on after ──
+
+    def asked(self, item: dict, questions: list[dict]) -> list[dict]:
+        """Codex asked in a message and works on: the question card. The answer goes to it as a message of the user's."""
+        it = Open(item["id"], self.thread, asyncio.get_running_loop().create_future(), said=item)
+        self._wait((LATER, item["id"]), it, self._replied(it, questions))
+        return [{"asks": {"id": it.card, "questions": questions}, "answer": it.question}]
+
+    def waits_for_words(self) -> bool:
+        """Only questions Codex goes on after are open: what the user writes next is as good an answer."""
+        return bool(self.open) and all(it.said for it in self.open.values())
+
+    def answered_in_words(self) -> None:
+        self.queue.put_nowait({"said": self._withdraw([key for key, it in self.open.items() if it.said])})
+
+    async def _replied(self, it: Open, questions: list[dict]):
+        await asyncio.wait({it.question})
+        message = None if it.question.cancelled() else reply_message(it.card, questions, typed_answers(it.question.result()))
+        if message:
+            self.app.on_reply(self.chat, message)
+        elif not it.over:
+            self.queue.put_nowait({"said": [self._words(it)]})
+        return None, True
+
+    @staticmethod
+    def _words(it: Open) -> dict:
+        return {"text": it.said.get("text") or "", "partId": it.card, "delivery": it.said.get("delivery")}
 
     # ── one request ──────────────────────────────────────────────────────────
 
@@ -296,6 +401,10 @@ class Asks:
                     "reason": reason if command or changes else None, "title": asked_title(params, changes, files)}
             if command and (more := params.get("additionalPermissions")) and (more := access_lines(more)):
                 said["given"] = {"command": command, approval_words.MORE_ACCESS: more}
+            lasting = lasting_choices(params.get("availableDecisions"))
+            if lasting:  # a button says only that it lasts: what for stands on the card
+                said["given"] = {**(said.get("given") or ({"command": command} if command else {})),
+                                 **{option["label"]: covers for option, _, covers in lasting}}
             if files and (root := params.get("grantRoot")):  # the yes is for all of this folder, not only for these files
                 said |= {"given": {approval_words.MORE_ACCESS: access_lines({"fileSystem": {"write": [root]}})}, "reason": reason}
 
@@ -305,7 +414,8 @@ class Asks:
                     picked = next((i for i in ("cancel", *kinds) if kinds.get(i) == "deny"), None)
                 if picked is None:
                     return {"error": {"code": -32601, "message": "Approval was not granted"}}, False
-                return {"result": {"decision": picked}}, kinds[picked] == "approve"
+                rule = next((decision for option, decision, _ in lasting if option["id"] == picked), picked)
+                return {"result": {"decision": rule}}, kinds[picked] == "approve"
         if not mine:
             call = f"{call}-{uuid.uuid4().hex[:6]}"  # a helper can ask more than once about one call
         start = None if call in self.tools else {"tool": call, "name": name, "label": label, "input": words,
@@ -362,7 +472,7 @@ class Asks:
             del self.open[key]
             it.over, it.resolved = True, resolved
             if it.question is not None:
-                events.append({"withdrawn": it.card})  # ends the wait for it, too
+                events += [{"withdrawn": it.card}, *([self._words(it)] if it.said else [])]  # ends the wait for it, too
                 continue
             it.task.cancel()
             if it.ends:

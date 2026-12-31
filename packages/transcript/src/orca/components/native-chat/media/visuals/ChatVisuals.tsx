@@ -1,12 +1,14 @@
 import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { readChatVisual, type ChatVisualPage } from '@elmo/orca-client/attachments-api';
 import { openLink } from '@elmo/ui/open-link';
+import { PanZoomImageDialog } from '@elmo/ui/orca/components/editor/PanZoomImageDialog';
 import { visualBlocks } from './visual-blocks';
-import { browserLink, MAX_HEIGHT, MIN_HEIGHT, visualDocument, visualTheme } from './visual-document';
+import { browserLink, pagePicture, MAX_HEIGHT, MIN_HEIGHT, visualDocument, visualTheme } from './visual-document';
 
 function VisualFrame({ page, title }: { page: ChatVisualPage; title: string }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
+  const [picture, setPicture] = useState<{ src: string; title: string } | null>(null);
   useLayoutEffect(() => {
     const frame = ref.current;
     if (!frame) return;
@@ -53,6 +55,8 @@ function VisualFrame({ page, title }: { page: ChatVisualPage; title: string }) {
           pending = Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, Math.ceil(data.height)));
           if (!timer) timer = window.setTimeout(fit, 50);
         } else {
+          const src = pagePicture(data?.image);
+          if (src) setPicture({ src, title: (typeof data.title === 'string' && data.title.trim()) || title });
           const href = browserLink(data?.href);
           if (href) openLink(href);
         }
@@ -69,11 +73,12 @@ function VisualFrame({ page, title }: { page: ChatVisualPage; title: string }) {
       system.removeEventListener('change', refresh);
       window.removeEventListener('message', connect);
     };
-  }, [page]);
+  }, [page]); // eslint-disable-line react-hooks/exhaustive-deps -- the title only names a picture
   return <div className="relative pb-[var(--rhythm-group)] last:pb-0">
     {!ready && <p>{title}</p>}
     <iframe ref={ref} sandbox="allow-scripts" referrerPolicy="no-referrer" title={title}
       className={ready ? 'block w-full border-0' : 'absolute top-0 invisible w-full border-0'} height={MIN_HEIGHT} />
+    <PanZoomImageDialog open={picture !== null} onOpenChange={() => setPicture(null)} src={picture?.src} title={picture?.title ?? title} showTitle />
   </div>;
 }
 

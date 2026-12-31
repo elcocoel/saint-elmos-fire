@@ -213,7 +213,9 @@ def test_without_internet_and_without_the_package_the_last_release_goes_on_at_on
     assert os.readlink(machine.payloads / "last-good") == "one"
     machine.current("two")
     machine.internet(True)
-    assert "ENGINE RUNS two two" in machine.start().stdout
+    ran = machine.start()
+    assert "ENGINE RUNS two two" in ran.stdout
+    assert "progress: Updating… 100%" in ran.stdout and "First-time" not in ran.stdout
     assert machine.window() == {**MORE, **TURN} and machine.stamp() == stamped(MORE)
 
 
@@ -362,6 +364,14 @@ def test_windows_and_linux_open_from_the_cache_with_the_voices_libraries(desktop
     assert desktop_bootstrap.setup(desktop.engine, desktop.env) is not None
     assert desktop.synced == {"fastapi==1", "numpy==2", "httpx==3", "transformers==5"}
     assert desktop.stamp.is_file() and all("--offline" in call for call in desktop.calls if call[1] == "pip")
+    assert capfd.readouterr().out == "progress: Updating…\n"
+
+
+def test_only_a_first_setup_on_windows_and_linux_says_it_is_one(desktop, capfd):
+    shutil.rmtree(desktop.old)
+    desktop.online = True
+    assert desktop_bootstrap.setup(desktop.engine, desktop.env) is not None
+    assert capfd.readouterr().out == "progress: First-time setup…\n"
 
 
 @pytest.mark.parametrize("gone", ["httpx==3", "transformers==5", "kittentts==1"])

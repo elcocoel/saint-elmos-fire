@@ -28,6 +28,7 @@ from fastapi import WebSocket
 
 from fire_engine import orca_connection, orca_live
 from fire_engine.crew import OrcaCrew, _empty, crew_view, merge_home_crews
+from fire_engine.homes import said
 from fire_engine.orca_chat import OrcaCallError
 from fire_engine.orca_home import SILENT, OrcaOff
 from fire_engine.orca_rpc import OrcaUnavailable
@@ -43,6 +44,16 @@ ORCA_WAIT_S = 0.5
 READING = "Loading your chats…"
 READER_LIMIT = 16
 OPTION_FIELDS = ("model", "effort", "permissionMode", "interactionMode", "serviceTier", "fastMode")
+
+
+def live_options(record: dict) -> dict:
+    """A chat's options as Orca's status names them now, in the words the page's options have."""
+    out = {key: record[key] for key in OPTION_FIELDS if key in record}
+    if "fastMode" in out:  # the status writes it in letters
+        out["fastMode"] = out["fastMode"] in (True, "on", "true")
+    if record.get("fallbackModel"):
+        out["model"] = record["fallbackModel"]
+    return out
 
 
 def _changes(before: dict, after: dict) -> dict:
@@ -139,7 +150,7 @@ def _tree_fields(tree: dict) -> dict:
 
 def _waiting_line(home) -> str:
     """What the panel says of an app that has given no chats yet."""
-    return home.reason or f"Connecting {home.name}."
+    return home.reason or said.COMING.format(name=home.name)
 
 
 def _chat_labels(trees: dict) -> dict:
@@ -271,7 +282,7 @@ class CompanionProjection:
         options = {sid: view for home in self._home_options.values() for sid, view in home.items()
                    if self.allowed is None or sid in self.allowed}
         option_fields = {
-            sid: {key: record[key] for key in OPTION_FIELDS if key in record}
+            sid: live_options(record)
             for sid, record in live.state.status.items() if self.allowed is None or sid in self.allowed
         } if connected else {}
         usage = self.usage.view(live.state.usage if connected else None)

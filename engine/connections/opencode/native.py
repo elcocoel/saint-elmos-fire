@@ -79,8 +79,21 @@ class Native:
         return await asyncio.to_thread(self._request, path, params, binary=True)
 
     async def ask(self, method, path, payload=None, *, timeout=30, **params):
-        """Any request of a chat: its JSON answer, or None for one that answers with nothing."""
+        """Any request of a chat: its JSON answer, or None for one that answers with nothing. ``timeout`` None: it takes as
+        long as it takes, and hangs up when it is cancelled."""
+        if timeout is None:
+            return await self._ask_patiently(method, path, payload)
         return await asyncio.to_thread(self._request, path, params, method=method, payload=payload, expected=None, timeout=timeout)
+
+    async def _ask_patiently(self, method, path, payload):
+        try:
+            async with httpx.AsyncClient(trust_env=False, timeout=httpx.Timeout(30, read=None)) as client:
+                response = await client.request(method, f"http://127.0.0.1:{self.port}{path}", json=payload, headers=self._headers)
+            if response.status_code not in (200, 204):
+                raise NativeHttpError(path, response.status_code, _said(response))
+            return response.json() if response.content else None
+        except (httpx.HTTPError, ValueError) as exc:
+            raise NativeError(f"OpenCode {path} did not return a readable V2 response.") from exc
 
     async def routes(self):
         """What this server offers, by its own description: {path: its methods}."""
@@ -203,7 +216,7 @@ async def event_data(chunks):
 
 def _said(response):
     try:
-        body = json.loads(response.read(64 * 1024) or b"null")
+        body = json.loads((response.content if isinstance(response, httpx.Response) else response.read(64 * 1024)) or b"null")
     except (OSError, HTTPException, ValueError):
         return None
     return str(body.get("message") or body.get("_tag") or "") or None if isinstance(body, dict) else None

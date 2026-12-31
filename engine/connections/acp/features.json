@@ -1,10 +1,9 @@
 {
   "capabilities": {
-    "yes": ["start", "models", "queuePause", "queueEdit", "attachments", "attachmentUpload", "where"],
+    "yes": ["start", "handoff", "models", "queuePause", "queueEdit", "attachments", "attachmentUpload", "where"],
     "app-cant": {},
     "not-built": {
       "closeReopen": "Not known.",
-      "handoff": "Not built in the shared bridge.",
       "reveal": "Not known.",
       "olderHistory": "The whole chat comes at once, not in pages.",
       "outline": "Fire reads the outline from the chat itself.",

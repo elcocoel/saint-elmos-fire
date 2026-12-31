@@ -4,9 +4,11 @@ The file is read in a thread, from where the last reading ended. Nobody has the 
 there too (``Book``) and come into its state at once. Somebody has it open: each thing is told as an action."""
 from __future__ import annotations
 import json,os
-from asks import tool_words
+import codex_pictures,notices,permissions,recorded
+from asks import file_changes,reply_words,tool_words
 from saint_elmo_kit.ahp_reducers import IS_ARCHIVED,reduce
-from saint_elmo_kit.tool_facts import output
+from saint_elmo_kit.pictures import of_result
+from saint_elmo_kit.tool_facts import changes_meta,output,steered_id,steered_part
 
 #: How much of a file is read at a time, and how many of its events are told before others have their turn.
 PIECE,TOLD=32*1024*1024,20
@@ -18,52 +20,111 @@ def piece(path,offset,inode):
     with open(path,'rb') as file:
         stat=os.fstat(file.fileno());anew=inode is not None and (stat.st_ino!=inode or stat.st_size<offset)
         if anew:offset=0
-        file.seek(offset);end=offset+PIECE;events=[]
+        file.seek(offset);end=offset+PIECE;events=[];sent_at=None
         while offset<end:
             line=file.readline()
             if not line.endswith(b'\n'):return events,offset,True,stat.st_ino,anew
-            if b'event_msg' in line:  # the rest is what the model was sent, most of the file
+            if b'"input_image"' in line and b'"role":"user"' in line:sent_at=offset  # the pictures of the message told next
+            if b'event_msg' in line or b'"turn_context"' in line[:200] or b'"image_generation_call"' in line:  # the rest is what the model was sent, most of the file
                 try:event=json.loads(line)
                 except ValueError:event=None
-                if isinstance(event,dict) and event.get('type')=='event_msg':events.append((offset,event))
+                if isinstance(event,dict) and isinstance(event.get('payload'),dict) and (event.get('type') in ('event_msg','turn_context') or event['payload'].get('type')=='image_generation_call'):
+                    if sent_at is not None and codex_pictures.item_of(event).get('type')=='UserMessage':event['sent_at'],sent_at=sent_at,None
+                    events.append((offset,event))
             offset+=len(line)
         return events,offset,False,stat.st_ino,anew
 
 
-def told(start,event,active,chat,words):
-    """One event as the chat's actions. ``active``: the id of the turn that runs; ``words``: a call's and a thought's."""
-    q=event['payload'];typ=q.get('type');label,reasoning=words
-    ended=[{'type':'chat/turnComplete','turnId':active,'duration':0}] if active else []
-    if typ in ('task_started','turn_started'):chat.source_turn=q.get('turn_id') or q.get('turnId')
-    elif typ=='user_message':
-        tid=q.get('turn_id') or getattr(chat,'source_turn',None) or 'stored-'+str(start)
-        return [*ended,{'type':'chat/turnStarted','turnId':tid,'startedAt':event['timestamp'],'message':{'text':q.get('message') or ''}}]
-    elif typ=='item_completed' and (q.get('item') or {}).get('type')=='UserMessage':
-        text='\n'.join(x.get('text','') for x in q['item'].get('content',[]))
-        return [*ended,{'type':'chat/turnStarted','turnId':q.get('turn_id') or 'history','startedAt':event['timestamp'],'message':{'text':text}}]
-    if not active:return []
+def runs_with(events,since):
+    """What the chat runs with after these events, as far as they say it: those written later than ``since``, the last of each."""
+    out={}
+    for _,event in events:
+        q=event['payload'];said=q if event['type']=='turn_context' else q.get('thread_settings') if q.get('type')=='thread_settings_applied' else None
+        if isinstance(said,dict) and str(event.get('timestamp') or '')>since:out|=permissions.recorded(said)
+    return out
+
+
+#: What ``source_turn`` says while Codex reviews: the review's turn is the chat's, and its helper's own turn and the words
+#: Codex gives it are none of the user's.
+REVIEW='review:'
+
+
+def place(chat,back=None):
+    """What reading the file so far left on the chat (its ``source_…``); ``back``: put there again, for a reading that doesn't count."""
+    if back is None:return {key:said for key,said in vars(chat).items() if key.startswith('source_')}
+    for key in place(chat):delattr(chat,key)
+    vars(chat).update(back)
+
+
+def told(start,event,active,chat,words,pictures=lambda start,event:[]):
+    """One event as the chat's actions. ``active``: the id of the turn that runs; ``words``: a call's name, what it gave
+    and a thought's words. Codex writes a plan before the words that lead up to it, which end after it does: it waits for them.
+    ``pictures``: the files its pictures get when somebody looks at them (codex_pictures.py ``recorded``)."""
+    plan=getattr(chat,'source_plan',None);chat.source_plan=None;item=event['payload'].get('item') or {}
+    if active and event['payload'].get('type')=='item_completed' and item.get('type')=='Plan' and item.get('text'):
+        chat.source_plan={'type':'chat/responsePart','turnId':active,'part':{'kind':'markdown','id':item['id'],'content':item['text']}}
+        return [plan] if plan else []
+    actions=actions_of(start,event,active,chat,words,pictures(start,event));held=[plan] if plan and plan['turnId']==active else []
+    return [*actions,*held] if item.get('type')=='AgentMessage' else [*held,*actions]
+
+
+def actions_of(start,event,active,chat,words,seen=()):
+    q=event['payload'];typ=q.get('type');running=getattr(chat,'source_turn',None);turn=q.get('turn_id') or q.get('turnId')
+    reviewing=str(running or '').startswith(REVIEW)
+    ended=[{'type':'chat/turnComplete','turnId':active,'duration':int(q.get('duration_ms') or 0)}] if active else []
+    if typ in ('task_started','turn_started'):
+        if not reviewing:chat.source_turn=turn
+        return []
+    if typ in ('task_complete','task_completed','turn_aborted'):
+        if reviewing and turn and REVIEW+turn!=running:return []  # the helper's turn
+        chat.source_turn=None
+        return ended if typ!='turn_aborted' else [{'type':'chat/turnCancelled','turnId':active,'duration':int(q.get('duration_ms') or 0)}] if active else []
+    recorded_item=codex_pictures.item_of(event);it=recorded_item.get('type')
+    if it=='UserMessage':
+        if reviewing:return []
+        said=codex_pictures.message([{'text':q.get('message')}] if typ=='user_message' else recorded_item.get('content') or [],seen)
+        said['text']=reply_words(said['text'])
+        tid=turn or running or 'stored-'+str(start)
+        if active==tid:  # the user added words while the turn ran
+            return [{'type':'chat/responsePart','turnId':active,'part':steered_part(steered_id(recorded_item.get('client_id') or recorded_item.get('id') or 'stored-'+str(start)),said['text'],said.get('attachments'))}]
+        return [*ended,{'type':'chat/turnStarted','turnId':tid,'startedAt':event['timestamp'],'message':said}]
+    if it=='ImageGeneration':  # said twice in older ones
+        if recorded_item.get('id') in (made:=getattr(chat,'source_made',())):return []
+        if active and seen:chat.source_made=(*made[-20:],recorded_item.get('id'))
+    if active:return shown(start,event,active,recorded_item,words,seen)
+    # A turn nobody wrote a message for (the chat was shortened, a review), and a command that ended after its turn did.
+    if it=='EnteredReviewMode':chat.source_turn=running=REVIEW+str(turn or start)
+    own=turn if turn and running in (turn,REVIEW+turn) else None;tid=own or 'stored-'+str(start)
+    if not (it in ('ContextCompaction','EnteredReviewMode') or recorded.live(recorded_item)['type'] in recorded.CALLS):return []
+    return [{'type':'chat/turnStarted','turnId':tid,'startedAt':event['timestamp'],'message':{'text':'','origin':{'kind':'systemNotification'}}},
+            *shown(start,event,tid,recorded_item,words,seen),*([] if own else [{'type':'chat/turnComplete','turnId':tid,'duration':0}])]
+
+
+def shown(start,event,active,item,words,seen=()):
+    """What one event adds to the turn that runs."""
+    q=event['payload'];typ=q.get('type');label,printed,reasoning=words;it=item.get('type')
     part=lambda kind,ident,content,**more:[{'type':'chat/responsePart','turnId':active,'part':{'kind':kind,'id':ident,'content':content,**more}}]
     if typ=='agent_reasoning':
         return part('reasoning','stored-'+str(start),q['text'],startedAt=event['timestamp']) if q.get('text') else []
     if typ=='agent_message':return part('markdown','stored-'+str(start),q.get('message') or '')
-    if typ=='item_completed':
-        item=q.get('item') or {};it=item.get('type')
-        if it=='AgentMessage':
-            text='\n'.join(x.get('text','') for x in item.get('content',[]))
-            return part('markdown',item['id'],text,**({'_meta':{'saint-elmo/delivery':'async'}} if item.get('delivery')=='async' else {})) if text else []
-        if it=='Reasoning':
-            text=reasoning(item);return part('reasoning',item['id'],text,startedAt=event['timestamp']) if text else []
-        if it in ('CommandExecution','McpToolCall'):
-            call={'turnId':active,'toolCallId':item['id']};said=tool_words(item);content,cut=output(str(item.get('aggregated_output') or ''))
-            return [{'type':'chat/toolCallStart',**call,'toolName':it,'displayName':label(item)},
-                    {'type':'chat/toolCallReady',**call,'invocationMessage':said,'toolInput':said,'confirmed':'not-needed'},
-                    {'type':'chat/toolCallComplete',**call,**({'_meta':cut} if cut else {}),'result':{'success':True,'pastTenseMessage':'Completed','content':content}}]
-    elif typ=='token_count' and isinstance(q.get('info'),dict):
+    if it=='AgentMessage':
+        text='\n'.join(x.get('text','') for x in item.get('content',[]))
+        return part('markdown',item['id'],text,**({'_meta':{'saint-elmo/delivery':'async'}} if item.get('delivery')=='async' else {})) if text else []
+    if it=='Reasoning':
+        text=reasoning(item);return part('reasoning',item['id'],text,startedAt=event['timestamp']) if text else []
+    if said:=notices.of_item(recorded.live(item)):return [{'type':'chat/responsePart','turnId':active,'part':said}]
+    if item and ((now:=recorded.live(item))['type'] in recorded.CALLS or seen):
+        call={'turnId':active,'toolCallId':item['id']};given=tool_words(now);gave=printed(now);content,cut=output(gave)
+        done=item.get('status') not in ('failed','declined')
+        meta={**(changes_meta(file_changes(now)) if done and now['type']=='fileChange' and isinstance(now.get('changes'),list) else {}),**cut}
+        return [{'type':'chat/toolCallStart',**call,'toolName':now['type'],'displayName':label(now),
+                 **({'_meta':{'mcpServer':now['server']}} if now['type']=='mcpToolCall' and isinstance(now.get('server'),str) else {})},
+                {'type':'chat/toolCallReady',**call,'invocationMessage':given,'toolInput':given,'confirmed':'not-needed'},
+                {'type':'chat/toolCallComplete',**call,**({'_meta':meta} if meta else {}),'result':{'success':done,'pastTenseMessage':gave[:300],'content':[*content,*of_result(seen)]}}]
+    if typ=='token_count' and isinstance(q.get('info'),dict):
         info=q['info'];u=info.get('last_token_usage') or {}
         room={k:v for k,v in {'contextTokens':u.get('total_tokens'),'contextWindow':info.get('model_context_window')}.items() if v is not None}
         return [{'type':'chat/usage','turnId':active,'usage':{'inputTokens':u.get('input_tokens',0),'outputTokens':u.get('output_tokens',0),'cacheReadTokens':u.get('cached_input_tokens',0),'_meta':room}}]
-    elif typ in ('task_complete','task_completed'):return ended
-    elif typ=='turn_aborted':return [{'type':'chat/turnCancelled','turnId':active,'duration':0}]
     return []
 
 

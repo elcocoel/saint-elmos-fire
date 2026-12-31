@@ -9,6 +9,7 @@ import asyncio
 import base64
 import contextlib
 import json
+import re
 
 import httpx
 import pytest
@@ -386,6 +387,14 @@ def test_a_send_carries_an_attachment_the_app_stored(tmp_path):
                 return next((t for t in turns if t["message"]["text"] == "look at this"), None)
             turn = await _until(answered, "the turn with its attachment")
             assert [a["label"] for a in turn["message"].get("attachments") or []] == ["dot.png"], "only the app's own upload"
+            # Its bytes read as the page's preview takes them: a piece names its file's version, the same for each.
+            pieces = [(await client.get(f"/api/chats/{CHECK}/attachment-text", params={
+                "path": committed["path"], "offset": offset, "length": 8})).json() for offset in (0, 8)]
+            assert [base64.b64decode(piece["contentBase64"]) for piece in pieces] == [PNG[:8], PNG[8:16]]
+            assert re.fullmatch("[a-f0-9]{64}", pieces[0]["snapshot"]) and pieces[0]["snapshot"] == pieces[1]["snapshot"]
+            lane.layers.stored.clear()  # Fire started again since
+            image = await client.get(f"/api/chats/{CHECK}/image", params={"path": committed["path"]})
+            assert image.status_code == 200 and image.content == PNG, "a sent picture still shows"
             _orca_free(orca)
 
     run(scenario())

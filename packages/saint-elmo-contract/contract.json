@@ -214,6 +214,7 @@
       "saint-elmo/pace":      {"on": ["SubscribeParams"], "def": "PaceMeta", "capability": "pace"},
       "saint-elmo/row":       {"on": ["SubscribeParams"], "def": "RowMeta", "note": "read for the chat's row in the list; a bridge that doesn't know it opens the chat, as ever"},
       "saint-elmo/retry":     {"on": ["SystemNotificationResponsePart"], "def": "RetryMeta"},
+      "saint-elmo/notice":    {"on": ["SystemNotificationResponsePart"], "def": "NoticeMeta"},
       "saint-elmo/agentRef":  {"on": ["SessionSummary"], "def": "AgentRefMeta", "capability": "agentRef"},
       "saint-elmo/check":     {"on": ["SessionSummary"], "def": "CheckMeta"},
       "saint-elmo/context":   {"on": ["SessionSummary"], "def": "ContextMeta"},

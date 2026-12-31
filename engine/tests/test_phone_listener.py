@@ -8,6 +8,7 @@ import logging
 import socket
 import ssl
 import sys
+from types import SimpleNamespace
 import time
 from pathlib import Path
 
@@ -649,18 +650,52 @@ def test_engine_shutdown_withdraws_the_advertisement(tmp_path, stacks, monkeypat
     assert not dnssd.live and dnssd.log == [("add", 4), ("remove", 4)]
 
 
-def test_other_systems_skip_the_advertisement_and_say_so_once(monkeypatch, caplog):
-    async def exercise():
-        advertiser = phone_bonjour.Advertiser()
-        with caplog.at_level(logging.INFO, logger="fire_engine.phone_bonjour"):
-            await advertiser.follow("AbCdEfGhIjKlMnOpQrSt", 8851, [("192.168.1.30", 2)])
-            await advertiser.follow("AbCdEfGhIjKlMnOpQrSt", 8851, [("192.168.1.31", 2)])
-            await advertiser.withdraw()
-        assert advertiser.advertised is None
-        return [r.message for r in caplog.records]
+def test_linux_advertises_through_avahi_while_its_connection_is_open(monkeypatch):
+    from types import ModuleType
 
-    for system in ("linux", "win32"):
-        caplog.clear()
-        monkeypatch.setattr(sys, "platform", system)
-        messages = asyncio.run(exercise())
-        assert len(messages) == 1 and "no Bonjour advertisement" in messages[0]
+    MessageType = SimpleNamespace(ERROR="error", METHOD_RETURN="return")
+    calls, buses = [], []
+
+    class Bus:
+        def __init__(self, bus_type):
+            self.open = False
+            buses.append(self)
+
+        async def connect(self):
+            self.open = True
+            return self
+
+        async def call(self, message):
+            calls.append((message.member, message.body))
+            if refused:
+                return SimpleNamespace(message_type=MessageType.ERROR, error_name="ServiceUnknown")
+            return SimpleNamespace(message_type=MessageType.METHOD_RETURN, body=["/Client/EntryGroup1"])
+
+        def disconnect(self):
+            self.open = False
+
+    for name, held in {"dbus_next": {"BusType": SimpleNamespace(SYSTEM="system"), "MessageType": MessageType,
+                                     "Message": SimpleNamespace},
+                       "dbus_next.aio": {"MessageBus": Bus}, "dbus_next.errors": {"DBusError": ValueError}}.items():
+        module = ModuleType(name)  # the package is on Linux alone
+        vars(module).update(held)
+        monkeypatch.setitem(sys.modules, name, module)
+    monkeypatch.setattr(sys, "platform", "linux")
+    refused, fp = False, "AbCdEfGhIjKlMnOpQrSt"
+
+    async def exercise():
+        nonlocal refused
+        advertiser = phone_bonjour.Advertiser()
+        await advertiser.follow(fp, 8851, [("192.168.1.30", 2)])
+        assert advertiser.advertised and buses[0].open
+        assert [member for member, _ in calls] == ["EntryGroupNew", "AddService", "Commit"]
+        assert calls[1] == (
+            "AddService", [2, -1, 0, phone_bonjour.instance_name(fp), "_firephone._tcp", "", "", 8851,
+                           [b"v=1", b"fp=AbCdEfGhIjKlMnOp"]])
+        await advertiser.withdraw()
+        assert not buses[0].open
+        refused = True  # no Avahi here
+        await advertiser.follow(fp, 8851, [("192.168.1.30", 2)])
+        assert advertiser.advertised is None and not buses[1].open
+
+    asyncio.run(exercise())

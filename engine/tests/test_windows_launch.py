@@ -40,7 +40,19 @@ class Win32:
         self.kernel32 = SimpleNamespace(**{name: getattr(self, name) for name in (
             "OpenProcess", "InitializeProcThreadAttributeList", "UpdateProcThreadAttribute",
             "DeleteProcThreadAttributeList", "CreateProcessW", "ResumeThread", "WaitForSingleObject", "GetExitCodeProcess",
-            "CloseHandle")})
+            "CloseHandle", "DuplicateHandle", "GetCurrentProcess")})
+
+    def os_handle(self, fd):
+        return 0x700 + fd
+
+    def GetCurrentProcess(self):
+        return -1
+
+    def DuplicateHandle(self, source, handle, target, copy, access, inherit, options):
+        self.calls.append(("DuplicateHandle", source, getattr(handle, "value", handle), target, inherit, options))
+        if copy is not None:
+            copy._obj.value = 0x900
+        return 1
 
     def last_error(self):
         return self.error
@@ -399,3 +411,56 @@ def test_a_store_app_is_found_without_starting_powershell(tmp_path, monkeypatch)
     assert lib._resources("hermes") == hermes / "app/resources"  # a Store package has the app in a folder of its own
     assert desktop._registered_app("codex", "win32", -2) == here
     assert desktop._registered_app("claude", "win32", -2) is None
+
+
+def _bridge(api, monkeypatch, **options):
+    monkeypatch.setattr(sys, "platform", "win32")
+    started = []
+    monkeypatch.setattr(desktop.subprocess, "Popen", lambda *args, **kwargs: started.append((args, kwargs)) or "inside")
+    return (*desktop.start_bridge(["C:\\py.exe", "-m", "bridge"], cwd="C:\\engine", env={"A": "1", "B": "ø"}, log=7,
+                                  api=api, **options), started)
+
+
+def test_a_shipped_bridge_starts_outside_fires_job_with_only_its_log(monkeypatch):
+    api = Win32()
+    proc, outlives, started = _bridge(api, monkeypatch, outlives=True)
+    assert outlives and proc.pid == 4321 and not started
+    created = api.created()
+    assert created[1:3] == ("C:\\py.exe", "C:\\py.exe -m bridge") and created[8] == "C:\\engine"
+    assert created[7][:] == "A=1\0B=ø\0\0\0" and created[5] is True  # its own environment; it inherits
+    assert [call[2:4] for call in api.calls if call[0] == "UpdateProcThreadAttribute"] == [
+        (0x00020000, SHELL_HANDLE), (0x00020002, 0x900)]  # the shell is its parent, the log is all it inherits
+    assert [call[1:] for call in api.calls if call[0] == "DuplicateHandle"] == [
+        (-1, 0x707, SHELL_HANDLE, True, 2), (SHELL_HANDLE, 0x900, None, False, 1)]  # and the shell doesn't keep it
+    api.waited, api.exit_code = 0x102, 3
+    assert proc.poll() is None and proc.returncode is None
+    api.waited = 0
+    assert proc.wait() == 3 == proc.returncode
+
+
+@pytest.mark.parametrize("outlives, window", [(False, SHELL_WINDOW), (True, 0)])
+def test_any_other_bridge_or_one_without_a_shell_ends_with_fire(monkeypatch, outlives, window):
+    proc, stays, started = _bridge(Win32(window=window), monkeypatch, outlives=outlives)
+    assert (proc, stays) == ("inside", False) and len(started) == 1
+
+
+@pytest.mark.parametrize("found, path, line", [
+    ("C:\\VS Code\\bin\\code.CMD", "C:\\R&D 100%\\a!b.md",
+     '"C:\\Windows\\System32\\cmd.exe" /d /v:off /s /c ""C:\\VS Code\\bin\\code.CMD" "C:\\R&D 100%\\a!b.md""'),
+    ("C:\\zed.exe", "C:\\a b", 'C:\\zed.exe "C:\\a b"'),
+])
+@pytest.mark.parametrize("waited, code, answer", [(0, 0, 0), (0, 2, 2), (0x102, 0, 0)])
+def test_an_app_the_user_added_is_found_as_windows_does_and_opens_outside_fire(
+        monkeypatch, found, path, line, waited, code, answer):
+    monkeypatch.setenv("SystemRoot", "C:\\Windows")
+    monkeypatch.setattr(desktop.shutil, "which", lambda name: found)
+    monkeypatch.setattr(desktop.os.path, "join", lambda *parts: "\\".join(map(str, parts)))
+    api = Win32(waited=waited, exit_code=code)
+    assert desktop._open_command(["code", path], 0.05, api) == answer
+    assert api.created()[2] == line
+
+
+def test_an_app_that_is_not_there_does_not_open(monkeypatch):
+    monkeypatch.setattr(desktop.shutil, "which", lambda name: None)
+    with pytest.raises(FileNotFoundError):
+        desktop._open_command(["code", "C:\\a"], 0.05, Win32())

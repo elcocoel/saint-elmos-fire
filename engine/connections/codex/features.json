@@ -13,10 +13,9 @@
   "behaviours": {
     "yes": ["reply", "order", "reasoning", "toolOutput", "changes", "approvals", "stop", "queue", "effort", "modes", "titles",
             "resume", "toolsInOldChats", "subagents", "live", "errors", "find", "convertFiles", "messageTools", "unheardReplies",
-            "spokenAnswers"],
+            "spokenAnswers", "commands"],
     "app-cant": {},
     "not-built": {
-      "commands": "Codex has them; the bridge doesn't list them.",
       "subagentChats": "The rows show; their own chat doesn't open.",
       "rewind": "The app has it; Fire has no shared form for it yet.",
       "goal": "The app has it; Fire has no shared form for it yet."

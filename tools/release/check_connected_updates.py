@@ -64,7 +64,7 @@ def check_sites(engine):
             raise RuntimeError(f"{filename} must start its Orca helper in Node mode")
     keeper = (engine / "fire_engine/orca_keeper.py").read_text()
     node = (engine / "fire_engine/orca_node_serve.cjs").read_text()
-    if ('"ELECTRON_RUN_AS_NODE=1"' not in keeper or 'str(NODE_SERVE)' not in keeper
+    if ('"ELECTRON_RUN_AS_NODE": "1", **policy_env' not in keeper or '[parts.binary, NODE_SERVE,' not in keeper
             or "delegated_environment(agent, os.environ)" not in keeper
             or "usesMacUpdateHandoff: false" not in node or "selected.kind !== 'orcad'" not in node
             or "assertNoUpdateHandoff();\n  return serveWithOrcad" not in node):

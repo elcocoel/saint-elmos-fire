@@ -21,7 +21,7 @@ const browser = await launchBrowser(chromium, {headless:true,args:['--disable-au
 async function openPage(source, archiveDist) {
   const {outputFiles} = await build({
     absWorkingDir:source, tsconfig:path.join(source,'tsconfig.json'), bundle:true, write:false,
-    stdin:{contents:fixture,resolveDir:source,loader:'tsx'},loader:{'.css':'empty'},jsx:'automatic',
+    stdin:{contents:fixture,resolveDir:source,loader:'tsx'},loader:{'.css':'empty'},external:['pdfjs-dist/*'],jsx:'automatic',
     globalName:'noticeFixtures',format:'iife',define:{'process.env.NODE_ENV':'"production"','import.meta.url':'location.href'},
   });
   const context = await browser.newContext({viewport:{width:1440,height:1000},deviceScaleFactor:1,reducedMotion:'reduce'});

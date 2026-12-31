@@ -43,6 +43,22 @@ items, not every live token or runtime approval inside the desktop's private ser
 chats poll around 100 ms while active and 500 ms otherwise; glance-only subscriptions poll at one second.
 Hosted chats push native notifications. Successful hosted history and settings survive bridge restarts.
 
+A chat begun in Codex itself holds what one begun in Fire holds (recorded.py turns a recorded item into the app-server's own,
+journal.py puts the chat together): changed files, commands and their output, servers' tools, web searches with what they
+found, helpers, plans, words sent into a running turn, a chat it shortened, a review, and a command that ended after its
+turn. Codex's desktop app wraps a message in headings of its own: the user's words are shown, the files it names as
+attachments, and the chat's title is those words. Codex records no warnings and no change of model: those show for the
+turns Fire runs. `engine/tests/recordings/codex/every_kind.jsonl` is one real chat of every kind (codex-cli 0.180.0).
+
+## "/" commands and what Codex says itself
+
+commands.py has Codex's own commands that mean something outside its terminal, and the skills Codex lists for the chat's
+folder (`skills/list`). The app-server runs no "/" command, it has a call for what each does: compact
+(`thread/compact/start`), review (`review/start`), init (Codex's own prompt), plan (the mode), rename (`thread/name/set`),
+ps and stop (`thread/backgroundTerminals`), mcp (`mcpServerStatus/list`), status, and diff (git, as the terminal does it). A
+skill is sent as Codex takes one, `$name` with its file. A command sent while a turn runs waits for its end.
+notices.py has what Codex says itself (`contextCompaction`, `warning`, `model/rerouted`, `configWarning` …), in its words.
+
 ## Status, tools, approvals, and settings
 
 working = active turn (8); blocked = approval/question (24); failed = error (2); done/idle = no active turn
@@ -56,9 +72,19 @@ the same from its recording. A model that sends neither shows none. Transcript r
 Command/file approval IDs: accept, acceptForSession, decline, cancel, with approve/deny and group 0/1. Their words: Allow,
 Allow for session (Codex keeps that yes to the same command, the same files, the host or the added permissions), Deny, and
 Deny and stop: `cancel` ends the turn. A helper's no is always Deny.
+A choice Codex keeps as a rule of its own is Always allow or Always deny, and what the rule is for stands on the card: the
+start of a command (`acceptWithExecpolicyAmendment`) or an address (`applyNetworkPolicyAmendment`). The decision goes back
+whole, as Codex sent it. As in Codex's terminal, a rule with a line break in it isn't offered (run with 0.180.0).
 Native permission grants retain turn/session scope. Unknown native server requests fail closed; auth proof,
 attestation, and device-verification requests are not proxied or fabricated. Native structured questions map to inputRequested / draft /
-completed answers. Codex's question tool is available in Plan mode.
+completed answers. Codex's question tool is available in Plan mode; a question may stay open, as in its terminal.
+
+Outside Plan mode Codex asks without waiting (`request_user_input_async`, 0.180.0): an `agentMessage` with `delivery: async`
+and its `questions`. The card shows while Codex works, and stays when the turn is over. The answer goes to Codex as its own
+apps send one, a user message inside `<send_user_message_question_reply>`: `turn/steer` into the running turn, else the next
+turn. The chat shows it as the question and the answer. Words typed instead go in at once and close the card; the question
+then stays as Codex's words, as it does when the user dismisses it. In a chat that runs in another Codex program the question
+shows as words only: Codex lets one program write to a chat.
 
 What a connected server (MCP) asks comes as `mcpServer/elicitation/request` and is answered `{action, content, _meta}`
 (source rust-v0.179.0: app-server-protocol, codex-mcp/src/elicitation.rs; each case run with Codex 0.179.0):
@@ -185,9 +211,38 @@ Every thread Codex lists (the Codex app, CLI, VS Code, exec, sub-agents) is the 
 Fire follows it live from Codex's own record (its rollout file, as Orca follows a CLI session), and a send
 continues that very thread: `thread/resume` (which also reloads every turn the other program wrote), the turn
 (streamed, approvals, stop, as any chat here), then `thread/unsubscribe` so the other program can write again.
-Fire's own turns stream live and are skipped when they reappear in the rollout. Its settings are the thread's own.
+Fire's own turns stream live and are skipped when they reappear in the rollout. Its settings are the thread's own (below).
+
+Every input takes the chat like that, not only a message (`on_thread` in bridge.py, the one way an input reaches a chat):
+it is taken unless something here has it already, the input is done, and it is let go after the last one that used it, so an
+input during a turn leaves the chat to the turn. Seen with 0.180.0, for a thread that isn't open:
+
+| Codex does it | Codex says "thread not found" |
+|---|---|
+| `thread/name/set`, `thread/archive`, `thread/unarchive`, `thread/read` | `thread/settings/update`, `turn/start`, `turn/steer`, `turn/interrupt`, `thread/backgroundTerminals/list` |
+
+Those on the left need nobody to take the chat, so a chat begun in Codex is renamed, closed and reopened before its first
+message here too. A rename also works while another program writes in the chat; closing doesn't. Answers go to the request
+Codex made, in a turn that has the chat.
+A closed thread keeps its model, effort, speed, mode and approvals. Its sandbox can come back as Codex's own config has it
+(workspace-write came back read-only), so Fire says the permissions the user picked here again when it takes the chat.
+Codex ends a thread's background terminals when it closes it: their rows go then.
+
+What Fire shows of such a chat is what it runs with, never a guess (`runs_with` in bridge.py; whoever has the chat open is
+told of a change):
+- not opened yet: the model and effort Codex's list names (`thread/list`);
+- opened: the last `turn_context` or `thread_settings_applied` in its file, read with the messages, also when they change in
+  Codex itself. A file Codex has packed (`.jsonl.zst`) isn't read: until the chat is continued the list's two values are
+  right, and permissions, mode and speed are the defaults;
+- taken: Codex's own answer to `thread/resume`, until it says `thread/closed`; what the file says after that is another
+  program's again.
+A model that isn't in Codex's list shows by the name Codex gives it. Permissions picked in Fire stand (state/codex/picked.json)
+until the file says others were chosen in Codex. Where Codex opens a chat with other permissions than its file says, only
+narrower ones are said again: nothing the user didn't pick in Fire widens what a chat may do.
 A rollout can be hundreds of megabytes: it is read (journal.py) when its chat is shown or continued, in a thread and from
 where the last reading ended; the list, who runs whom and where a chat is read none.
+Codex's own window keeps its chat's file open, and a Mac tells of a write only once such a file is closed: the files of the
+chats open in Fire are followed one by one (`follow_held_open`), so what is written or chosen there shows at once.
 
 Codex's real limit, measured on this machine (0.169.1): one process writes a thread at a time ("thread ... already
 has an active writer", a lock in `~/.codex/thread-writer-locks`). A process holds a thread while subscribed and

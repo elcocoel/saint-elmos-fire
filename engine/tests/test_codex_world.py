@@ -247,8 +247,22 @@ def test_only_native_approval_choices_are_offered():
     choose = runpy.run_path(str(path))["approval_choices"]
     defaults = [{"id": "accept"}, {"id": "acceptForSession"}, {"id": "decline"}, {"id": "cancel"}]
     offered = ["cancel", {"acceptWithExecpolicyAmendment": {"execpolicy_amendment": ["printf"]}}, "accept"]
-    assert choose(defaults, offered) == [{"id": "accept"}, {"id": "cancel"}]
+    defaults = [{**option, "kind": "approve" if option["id"].startswith("accept") else "deny"} for option in defaults]
+    assert [(o["id"], o.get("label")) for o in choose(defaults, offered)] == [("accept", None), ("acceptAlways", "Always allow"), ("cancel", None)]
     assert choose(defaults, None) == defaults
+
+
+def test_a_choice_that_lasts_says_what_for_and_goes_back_whole():
+    from pathlib import Path
+    import runpy
+
+    lasting = runpy.run_path(str(Path(__file__).resolve().parents[1] / "connections" / "codex" / "asks.py"))["lasting_choices"]
+    rule = lambda *words: {"acceptWithExecpolicyAmendment": {"execpolicy_amendment": list(words)}}  # noqa: E731
+    host = lambda action: {"applyNetworkPolicyAmendment": {"network_policy_amendment": {"host": "a.example", "action": action}}}  # noqa: E731
+    assert [(o["label"], d, c) for o, d, c in lasting([rule("git", "add"), "accept", host("allow"), host("deny")])] == [
+        ("Always allow", rule("git", "add"), "git add"), ("Always allow", host("allow"), "a.example"), ("Always deny", host("deny"), "a.example")]
+    assert lasting([rule("/bin/zsh", "-lc", "npm test")])[0][2] == "npm test"
+    assert lasting([rule("bash", "-lc", "a\nb"), rule(), {"other": {}}]) == lasting(None) == []
 
 
 def test_mcp_registration_uses_versioned_native_key_and_checks_readback():

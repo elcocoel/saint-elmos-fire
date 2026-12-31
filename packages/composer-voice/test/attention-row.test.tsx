@@ -58,5 +58,5 @@ test('a chat of an app that is not connected: no red line, also as the app comes
 });
 
 test("the words it looks for are the engine's", () => {
-  assert.match(readFileSync(new URL('../../../engine/fire_engine/lane.py', import.meta.url), 'utf8'), /ChatNotFound\(f"no Orca chat \{session_id\}"\)/);
+  assert.match(readFileSync(new URL('../../../engine/fire_engine/lane.py', import.meta.url), 'utf8'), /super\(\).__init__\(f"no Orca chat \{session_id\}"\)/);
 });

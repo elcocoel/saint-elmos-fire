@@ -2,6 +2,7 @@
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 import json
 import os
 from pathlib import Path
@@ -9,6 +10,7 @@ import re
 
 from saint_elmo_kit import approval_words, usage as shape
 from saint_elmo_kit.chat_files import listing
+from saint_elmo_kit.pictures import of_message, of_result
 from saint_elmo_kit.usage_days import day_of
 from saint_elmo_kit.tool_facts import asks_meta, changes_meta, output, patch_change, steered_part, text_change
 
@@ -180,10 +182,23 @@ def tool_changes(name, args, details):
     return [patch_change(path, "update", "".join(part["patch"] for part in parts if part))] if any(parts) else []
 
 
-def tool_result(name, args, result, failed):
+def message_pictures(message, keep):
+    """The pictures of a message or a call's result, each through ``keep`` (its number, its block): the files they are."""
+    content = message.get("content") if keep else None
+    return [path for index, block in enumerate(content if isinstance(content, list) else [])
+            if isinstance(block, dict) and block.get("type") == "image" and (path := keep(index, block))]
+
+
+def picture_at(path, ident, index):
+    """The bytes (base64) of one picture of a session's file."""
+    return journal_entries(path)[0][ident]["message"]["content"][index]["data"]
+
+
+def tool_result(name, args, result, failed, keep=None):
     """A finished call in the form every bridge sends: ``(result, _meta)``."""
     result = result if isinstance(result, dict) else {}
     content, cut = output(message_text(result))
+    content = [*content, *of_result(message_pictures(result, keep))]
     meta = {**asks_meta(args), **({} if failed else changes_meta(tool_changes(name, args, result.get("details")))), **cut}
     return {"success": not failed, "pastTenseMessage": name, **({"content": content} if content else {})}, meta
 
@@ -232,7 +247,7 @@ class Replay:
     level: str | None = None
 
 
-def session_replay(path, windows=None):
+def session_replay(path, windows=None, pictures=None):
     """Replay the active branch: words, reasoning, tool calls with what they printed and changed, and messages steered
     into a running turn. Pi restores the model and thinking level from their changes and assistant messages in order."""
     entries, leaf = journal_entries(path)
@@ -251,12 +266,15 @@ def session_replay(path, windows=None):
         if row.get("type") != "message" or not isinstance(message, dict):
             continue
         role = message.get("role")
+        keep = pictures and (lambda index, block, ident=row["id"]: pictures.later(
+            f"{path}:{ident}:{index}", block.get("mimeType"), partial(picture_at, path, ident, index)))
+        sent = [of_message(found) for found in message_pictures(message, keep)] if role == "user" else []
         parts = turns[-1]["responseParts"] if turns else []
         if role == "user" and working and turns:
-            parts.append(steered_part(f"pi-{row['id']}", message_text(message)))
+            parts.append(steered_part(f"pi-{row['id']}", message_text(message), sent))
         elif role == "user":
             turns.append({"id": f"pi-{row['id']}", "startedAt": row["timestamp"], "duration": 0,
-                          "message": {"text": message_text(message)}, "responseParts": [], "state": "complete"})
+                          "message": {"text": message_text(message), **({"attachments": sent} if sent else {})}, "responseParts": [], "state": "complete"})
         elif role == "assistant":
             replay.model = session_model(message.get("provider"), message.get("model"))
             stopped = message.get("stopReason")
@@ -270,7 +288,7 @@ def session_replay(path, windows=None):
                 usage = context_usage(message.get("usage"), (windows or {}).get(replay.model)) or usage
         elif role == "toolResult" and (known := calls.pop(message.get("toolCallId"), None)):
             call, args = known
-            result, meta = tool_result(call["toolName"], args, message, bool(message.get("isError")))
+            result, meta = tool_result(call["toolName"], args, message, bool(message.get("isError")), keep)
             call.update(status="completed", **result, **({"_meta": meta} if meta else {}))
     if usage and turns:
         turns[-1]["usage"] = usage

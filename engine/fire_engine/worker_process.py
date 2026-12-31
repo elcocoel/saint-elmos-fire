@@ -6,15 +6,22 @@ import threading
 
 
 def process_groups():
-    """Whether a child here can lead its own session, be signalled as a group and outlive the engine (POSIX). On
-    Windows the shell's job ends Fire's whole tree, and taskkill ends one."""
+    """Whether a child here can lead its own session and be signalled as a group (POSIX). On Windows the shell's job ends
+    Fire's whole tree, and taskkill ends one."""
     return os.name != "nt"
 
 
 def group_and_start(pid):
     """``{"pgid", "started"}`` of a live process read from the system, or None when it couldn't be read. Linux: /proc,
-    the start in clock ticks since boot. The Mac: ``ps``, the start to the second (in UTC)."""
+    the start in clock ticks since boot. The Mac: ``ps``, the start to the second (in UTC). Windows, which ends a process
+    with its tree: the pid itself, and the system's own start time."""
     import sys
+    if os.name == "nt":
+        import psutil
+        try:
+            return {"pgid": pid, "started": str(psutil.Process(pid).create_time())}
+        except psutil.Error:
+            return None
     if sys.platform.startswith("linux"):
         try:
             return _linux_stat(pid)
@@ -51,6 +58,17 @@ def _linux_stat(pid):
         return None
     fields = text[text.rindex(")") + 2:].split()  # after "pid (comm) ": state is field 3, so field N is fields[N - 3]
     return {"pgid": int(fields[2]), "started": f"ticks {fields[19]}"}
+
+
+def signal_group(pid, *, force=False):
+    """Ask the group ``pid`` leads to stop, or end it at once (``force``). Windows ends its tree either way."""
+    import signal
+    if os.name == "nt":
+        subprocess.run(["taskkill.exe", "/F", "/T", "/PID", str(pid)], stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10,
+                       creationflags=subprocess.CREATE_NO_WINDOW)
+    else:
+        os.killpg(pid, signal.SIGKILL if force else signal.SIGTERM)
 
 
 async def stop_group(proc, exited):

@@ -9,6 +9,7 @@
 //      clipboard preview (a blob URL) shows while the upload runs.
 //   3. A settled file that isn't an image stays a chip (FileText and its name) until Orca's pills come (plan A10);
 //      no `#N` badge before then. Orca's right-click copy is not ported.
+//      A press on it opens the file (Orca: only a pasted text's).
 //   4. lucide becomes Phosphor (X, Image, ImageBroken for ImageOff, FileText, CircleNotch for LoadingSpinner);
 //      Tailwind becomes fm-chip-* (native-chat-attachment-chips.css, Fire's tokens); i18n is English.
 //   5. A pending chip may carry its own words (`pendingLabel`): "Converting <name>…" while
@@ -23,7 +24,7 @@ import { FINGER_HOLD } from '@elmo/ui/finger-hold';
 import { imageClipboardPngDataUrl } from '@elmo/ui/orca/components/editor/image-png-export';
 import { clipboardImageCopyErrorDescription, imageCopyFailedMessage, writeClipboardPng } from '@elmo/ui/orca/lib/clipboard-image-copy';
 import { PanZoomImageDialog } from '@elmo/ui/orca/components/editor/PanZoomImageDialog';
-import { attachmentLabel, isImageDropPath, isNativeChatPastedImagePath, isNativeChatPastedTextPath, type NativeChatComposerImageAttachment } from './native-chat-image-attachment';
+import { attachmentLabel, isImageDropPath, isNativeChatPastedImagePath, type NativeChatComposerImageAttachment } from './native-chat-image-attachment';
 import './native-chat-attachment-chips.css';
 
 type Props = {
@@ -111,7 +112,7 @@ function NativeChatImageThumbnail({ attachment, srcOf, onRemove, onNotice, copyI
   const pendingLabel = attachment.pendingLabel ?? (attachment.pendingName ? `Uploading ${attachment.pendingName}…` : 'Saving pasted image…');
   const label = isPending ? (attachment.pendingName ?? pendingLabel) : attachmentLabel(fileName);
   const KindIcon = isFile ? FileText : ImageIcon;
-  const textPreview = onOpenText && !isPending && isNativeChatPastedTextPath(attachment.path);
+  const textPreview = onOpenText && !isPending && isFile && !!attachment.path;
   const copy = async (size: { width: number; height: number }) => {
     if (!storedSrc) return;
     try {

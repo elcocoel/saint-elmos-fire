@@ -31,6 +31,12 @@ const BINARY_FILE_EXTENSION_SET = new Set([
   ...NON_IMAGE_BINARY_EXTENSIONS,
 ]);
 
+/** Host: a picture by its name, for whatever opens a file: it shows large instead (NativeChatFilePreview). */
+export function isPicturePath(path: string): boolean {
+  const name = (path.split(/[\\/]/).at(-1) ?? path).toLowerCase();
+  return IMAGE_FILE_EXTENSIONS.some((extension) => name.length > extension.length && name.endsWith(extension));
+}
+
 /** Guess by extension only without bytes; use isBinaryBuffer for content-based detection. */
 export function hasBinaryFileExtension(filePath: string | undefined): boolean {
   if (filePath === undefined) {

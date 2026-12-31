@@ -68,9 +68,33 @@ def test_what_is_wrong_stays_in_view_while_fire_tries_again(tmp_path):
 
 def test_a_refused_read_says_the_apps_name_not_its_id(tmp_path):
     homes = Homes(tmp_path, tmp_path / "state")
-    homes.homes["mango-2"] = Home("mango-2", {"name": "Mango"})
+    homes.homes["mango-2"] = Home("mango-2", {"name": "Mango"}, state="unreachable")
     assert homes.away("mango-2") == "Mango isn’t connected. Press its icon"
     assert homes.away("my-app").endswith(said.AWAY.partition("}")[2])  # a connected app looks for these words
+
+
+def test_a_press_is_asked_for_only_once_fire_has_given_up(tmp_path):
+    """While Fire connects an app by itself, for whatever reason, a refused read says that it connects."""
+    homes = Homes(tmp_path, tmp_path / "state")
+    home = homes.homes["mango"] = Home("mango", {"name": "Mango"})
+    press = "Mango isn’t connected. Press its icon"
+    said_now = lambda: (homes.refusal("mango").coming, str(homes.refusal("mango")))  # noqa: E731
+    assert said_now() == (True, "Connecting Mango.")  # its entry was just met
+    homes._show(home, "starting")
+    assert said_now() == (True, "Connecting Mango.")
+    homes._show(home, "connected")
+    assert said_now() == (True, "Connecting Mango.")  # its link was lost this moment
+    homes._show(home, "starting", "again")
+    assert said_now() == (True, "Mango stopped. Starting again…")
+    for why, coming in (("silent", True), ("start", True), ("error", True), ("sign-in", False), ("missing", False)):
+        homes._show(home, "unreachable", why)
+        assert said_now() == (False, press)
+        homes._show(home, "starting")
+        assert homes.coming("mango") is coming and (str(homes.refusal("mango")) != press) is coming
+    assert homes.refusal("papaya").coming is False
+    (homes.homes_dir).mkdir(parents=True, exist_ok=True)
+    (homes.homes_dir / "papaya.json").write_text("{}")
+    assert str(homes.refusal("papaya")) == "Connecting Papaya."  # the engine has only just started
 
 
 @pytest.mark.parametrize("why,action,reason", [

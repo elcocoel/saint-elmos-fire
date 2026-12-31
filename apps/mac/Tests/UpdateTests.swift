@@ -227,6 +227,17 @@ func testLaunchChoices(in folder: URL) throws {
     try store.prepareLaunch(bundle: bundle, shell: "0.1.1")
     precondition(link(store, "current") == own)
 
+    // The app looks while the newest release still runs; that one goes back for want of a package (engine/start): the
+    // page hears that an update is there.
+    (store, updater) = fresh("went-back", feeds: [feed])
+    try store.prepareLaunch(bundle: bundle, shell: "0.1.1")
+    let took = await updater.prepareNewest(bundle: bundle, share: count)
+    try store.prepareLaunch(bundle: bundle, shell: "0.1.1")
+    await updater.check()
+    precondition(took && link(store, "current") == newest && updater.status["available"] as? Bool == false)
+    try store.point("current", to: own)
+    precondition(updater.status["available"] as? Bool == true)
+
     // Two callers of stage() share one download. The staged release has the same engine as the running one and
     // another page: only the page changes, so the update link's click reloads instead of restarting.
     (store, updater) = fresh("twice", feeds: [feed])

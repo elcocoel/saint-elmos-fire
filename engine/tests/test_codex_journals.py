@@ -21,7 +21,8 @@ from test_connections import _program, _shipped, _until, _with_env, root  # noqa
 CHATS, BIG = 40, 3_000_000
 WATCH = """import os,sys,threading
 def seen(event,args):
-    if event=='open' and isinstance(args[0],(str,os.PathLike)) and '/sessions/' in str(args[0]):
+    following=getattr(os,'O_EVTONLY',0)  # opened only to be told of changes: nothing is read
+    if event=='open' and isinstance(args[0],(str,os.PathLike)) and '/sessions/' in str(args[0]) and not (args[2] or 0)&following:
         with_=os.open(os.environ['OPENED'],os.O_WRONLY|os.O_APPEND|os.O_CREAT,0o600)
         os.write(with_,(('loop ' if threading.current_thread() is threading.main_thread() else 'thread ')+os.path.basename(args[0])+chr(10)).encode());os.close(with_)
 if any('connections/codex' in word for word in sys.orig_argv):sys.addaudithook(seen)
@@ -105,7 +106,7 @@ def test_looking_for_a_chat_reads_no_file_and_showing_one_never_holds_the_rest(r
 def journal(monkeypatch):
     """The bridge's own module, as the bridge imports it."""
     monkeypatch.syspath_prepend(str(LIBRARY_DIR / "codex"))
-    before = {name: sys.modules.pop(name, None) for name in ("journal", "asks")}
+    before = {name: sys.modules.pop(name, None) for name in ("journal", "asks", "recorded", "notices", "permissions")}
     yield importlib.import_module("journal")
     for name, module in before.items():
         sys.modules.pop(name, None)
@@ -117,7 +118,7 @@ def journal(monkeypatch):
 @pytest.mark.parametrize("change", ["grown", "another file"])
 def test_turns_put_together_at_once_are_the_turns_told_one_by_one(journal, tmp_path, monkeypatch, piece, change):
     monkeypatch.setattr(journal, "PIECE", piece)
-    file, words = tmp_path / "rollout.jsonl", (lambda item: item["type"], lambda item: "\n".join(item["summary_text"]))
+    file, words = tmp_path / "rollout.jsonl", (lambda item: item["type"], lambda item: item.get("aggregatedOutput") or "", lambda item: "\n".join(item["summary_text"]))
     chat = type("Chat", (), {})()
     begun = {"status": 1, "modifiedAt": "2026-12-01T09:00:00Z", "turns": [], "title": "A chat"}
     old = "".join([_turn("one"), _event(1, type="task_started", turn_id="two"), _event(2, type="user_message", message="Again"),

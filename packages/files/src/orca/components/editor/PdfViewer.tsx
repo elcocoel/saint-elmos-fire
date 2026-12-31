@@ -7,7 +7,7 @@
 //      focused editor); Orca's zoom commands from the app menu have no counterpart here (the buttons and the pinch do).
 //   4. The toolbar and the error in our tokens (fm-file-* in ../../../files.css); Phosphor for lucide; English words.
 //      pdf.js's own page look (pdf_viewer.css) is pdf.js's; the area behind the pages is our recessed surface.
-import { getShortcutState, keyHint, shortcutLabel, shortcutsEnabled, subscribeToShortcuts } from '@elmo/ui/shortcuts'
+import { clickKey, getShortcutState, keyHint, shortcutLabel, shortcutsEnabled, subscribeToShortcuts } from '@elmo/ui/shortcuts'
 import { useScopedCommands } from '@elmo/surface/keys'
 import { ok } from '@elmo/surface/command-kit'
 import { type JSX, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -46,7 +46,7 @@ function PdfDocumentViewer({ src, filePath }: PdfViewerProps): JSX.Element {
   const [pdfError, setPdfError] = useState<string | null>(null)
   const [findOpen, setFindOpen] = useState(false)
   useSyncExternalStore(subscribeToShortcuts, getShortcutState)
-  const findShortcut = shortcutsEnabled ? shortcutLabel('editor.find') : keyHint('⌘F')
+  const findShortcut = shortcutsEnabled ? shortcutLabel('editor.find') : keyHint(clickKey() === '⌘' ? '⌘F' : 'Ctrl+F')
   const [scale, setScale] = useState(1)
   const eventBusRef = useRef<InstanceType<typeof EventBus> | null>(null)
   const findControllerRef = useRef<InstanceType<typeof PDFFindController> | null>(null)

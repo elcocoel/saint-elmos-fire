@@ -308,3 +308,33 @@ def test_an_install_set_up_before_keeps_everything_with_no_press(world):
     assert {"unified", "kitten"} <= set(after["downloads listed"]), "its voices carry on"
     ledger = json.loads((world.fire / "window-tools.json").read_text())
     assert {"claude-code", "opencode"} <= set(ledger["apps"]) and "claude-code" in ledger["throughOrca"]
+
+
+def test_a_connected_pi_whose_node_became_too_old_says_so_until_one_that_will_do_is_here(world):
+    """Its bridge runs without Pi, so the row said connected (Linux, the first hour)."""
+    def node(folder, version, body):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "node").write_text(f'#!/bin/sh\n[ "$1" = --version ] && {{ echo {version}; exit 0; }}\n{body}\n')
+        (folder / "npm").write_text("#!/bin/sh\necho 10\n")
+        for name in ("node", "npm"):
+            (folder / name).chmod(0o755)
+    works = f'export FAKE_LOG={world.home}/pi.jsonl\nshift\nexec {sys.executable} {FAKES}/fake_pi.py "$@"'
+    node(world.home / "bin", "v22.24.0", works)
+    (world.home / "bin/pi").write_text("#!/usr/bin/env node\n")
+    world.start()
+    assert world.call("POST", "/api/homes/pi/connect")[0] == 200
+    until(lambda: world.rows()["pi"]["state"] == "connected", 40, "Pi to connect", world)
+    time.sleep(3)
+    assert world.rows()["pi"]["state"] == "connected"
+    world.stop()
+    node(world.home / "bin", "v18.19.1", "echo 'SyntaxError: no export named styleText' >&2\nexit 1")
+    world.start()
+    row = until(lambda: (row := world.rows()["pi"]).get("reason") == "Update Node.js" and row, 40, "what Pi needs", world)
+    assert row["state"] == "available" and row["action"] == "install" and row["bytes"] and "note" not in row
+
+    node(world.home / ".local/share/pi-node/current/bin", "v22.24.0", works)  # as Pi's own installer or Get leaves it
+    asked = len(world.lines("pi.jsonl"))
+    until(lambda: world.rows()["pi"]["state"] == "connected", 60, "Pi to connect again", world)
+    until(lambda: "runs older code and its chats are idle" in world.tail(), 40, "its bridge to start with the new Node", world)
+    until(lambda: world.rows()["pi"]["state"] == "connected", 40, "Pi with its new bridge", world)
+    until(lambda: len(world.lines("pi.jsonl")) > asked + 1, 20, "the bridge to reach Pi", world)

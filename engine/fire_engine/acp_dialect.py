@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ipaddress
 import logging
+import mimetypes
 import os
 import re
 from collections.abc import Callable
@@ -22,6 +23,7 @@ import yaml
 from fire_engine import acp_agents
 from saint_elmo_kit import approval_words
 from saint_elmo_kit.attached import own_words
+from saint_elmo_kit.pictures import ENDINGS
 from saint_elmo_kit.tool_facts import ACP_KIND, WORDS, changes_meta, output, patch_change, text_change
 
 logger = logging.getLogger("fire.acp")
@@ -530,6 +532,34 @@ def tool_text(facts: dict, dialect: dict) -> str:
     for pattern, replacement in dialect.get("outputTidy") or []:
         text = re.sub(pattern, lambda found, to=replacement: found.expand(to) if to else "", text)
     return text
+
+
+#: Where an app leaves a call's pictures in ``rawOutput`` when its ``content`` has none (Copilot: a server's own answer, else
+#: what the model got).
+RAW_PICTURES = ("contents", "binaryResultsForLlm")
+
+
+def tool_pictures(facts: dict) -> list[tuple]:
+    """The pictures a call gave back, in their order: each one's bytes (base64) or None, and the file or address it
+    is named after, which is where one without bytes is."""
+    found, raw = [], facts.get("rawOutput")
+    for block in _blocks(facts):
+        inner = block.get("content") if block.get("type") == "content" and isinstance(block.get("content"), dict) else {}
+        held = inner.get("resource") if inner.get("type") == "resource" and isinstance(inner.get("resource"), dict) else {}
+        if inner.get("type") == "image":
+            found.append((inner.get("data"), inner.get("uri")))
+        elif str(held.get("mimeType")).startswith("image/"):
+            found.append((held.get("blob"), held.get("uri")))
+    for key in RAW_PICTURES if isinstance(raw, dict) else ():
+        if not found and isinstance(raw.get(key), list):
+            found = [(block.get("data"), None) for block in raw[key] if isinstance(block, dict) and block.get("type") == "image"]
+    return [(data, name if isinstance(name, str) else None) for data, name in found if data or name]
+
+
+def looked_at(facts: dict) -> str | None:
+    """The picture's file, for a call that read one and says only which."""
+    places = [place["path"] for place in facts.get("locations") or [] if isinstance(place, dict) and isinstance(place.get("path"), str)]
+    return places[0] if facts.get("kind") == "read" and len(places) == 1 and mimetypes.guess_type(places[0])[0] in ENDINGS else None
 
 
 def tool_end(facts: dict, done: bool, dialect: dict) -> tuple[dict, list]:

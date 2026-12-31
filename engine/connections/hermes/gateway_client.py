@@ -16,6 +16,7 @@ import json
 import logging
 import mimetypes
 import os
+import re
 import signal
 import subprocess
 import time
@@ -49,6 +50,11 @@ MODELS_KEPT_S = 600
 ANSWER, TYPED = "answer", "answer_custom"
 #: What Hermes' status line says, in an update's ``_meta``.
 STATUS_LINE = "hermes/statusLine"
+#: Where Hermes names a picture it kept, in the words of a tool's answer; and the fields of an answer that name one.
+MEDIA = re.compile(r"MEDIA:([^\n\"]+?\.(?:png|jpe?g|gif|webp))(?![\w.])", re.I)
+#: The lines of a stored message that name the images sent with it, as Hermes writes them for one model or another.
+SENT = re.compile(r"@image:(.+)$|\[Image attached at: (.+)\]$")
+RESULT_PICTURES = ("image_path", "screenshot_path")
 IMAGES = ("image/png", "image/jpeg", "image/gif", "image/webp")
 
 KINDS = {name: kind for kind, names in {
@@ -75,6 +81,7 @@ COMMANDS = {
     "retry": "Resend the last user message",
 }
 EDITS = [("ask", "Default"), ("workspace_session", "Accept Edits"), ("session", "Don't Ask")]
+RUNS_ON = ("model", "provider", "reasoning_effort", "edit_approval_policy", "service_tier")  # what a chat has, of Hermes' facts about it
 #: The same choice under ACP's older name for it, which a chat's saved settings can hold.
 MODES = {"ask": "default", "workspace_session": "accept_edits", "session": "dont_ask"}
 EFFORTS = ("default", "none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra")
@@ -131,6 +138,9 @@ def said(result, diff=None):
             return result
     else:
         data = result
+    if isinstance(data, dict) and data.get("_multimodal"):
+        parts = data["content"] if isinstance(data.get("content"), list) else []
+        return "\n".join(part["text"] for part in parts if isinstance(part, dict) and isinstance(part.get("text"), str))
     if not isinstance(data, dict):
         return result if isinstance(result, str) else "" if data is None else json.dumps(data, ensure_ascii=False, indent=2)
     words = next((data[key] for key in WORDS if isinstance(data.get(key), str) and data[key].strip()), "")
@@ -148,13 +158,44 @@ def tool_start(tool, name, args, context=None):
             "kind": KINDS.get(name, "other"), "status": "pending", "rawInput": args}
 
 
+def picture(address):
+    """A picture as ACP's block: the bytes Hermes sends (a ``data:`` address), or the file it names."""
+    if address.startswith("data:"):
+        return {"type": "image", "data": address, "mimeType": address[5:].partition(";")[0]}
+    with contextlib.suppress(ValueError):  # not a whole path
+        if not address.startswith(("http:", "https:")):
+            return {"type": "image", "uri": Path(path_from_uri(address) or address).as_uri(), "mimeType": mimetypes.guess_type(address)[0]}
+    return None
+
+
+def pictures(name, args, result):
+    """What a tool gave its agent to see: in the answer itself while it is new; in a stored chat the files Hermes kept them in
+    (``MEDIA:`` lines), or the one the tool is about (as its own window reads it, agent/terminal_image.py)."""
+    data = result
+    if isinstance(result, str):
+        with contextlib.suppress(ValueError):
+            data = json.loads(result)
+    data = data if isinstance(data, dict) else {}
+    parts = data["content"] if data.get("_multimodal") and isinstance(data.get("content"), list) else []
+    found = [part["image_url"].get("url") for part in parts if isinstance(part, dict) and isinstance(part.get("image_url"), dict)]
+    found = found or [path.replace("\\\\", "\\") for path in MEDIA.findall(result if isinstance(result, str) else "")]
+    if not found:
+        meta = data["meta"] if isinstance(data.get("meta"), dict) else {}
+        named = [args.get("image_url")] if name == "vision_analyze" else [data.get("image")] if name == "image_generate" else []
+        named += [source.get(key) for key in RESULT_PICTURES for source in (data, meta)]
+        found = [path for path in named if isinstance(path, str) and path][:1]
+    return [block for address in found if isinstance(address, str) and (block := picture(address))]
+
+
 def tool_end(tool, name, args, result, *, failed=False, diff=None):
     edit = KINDS.get(name) == "edit"
     words = said(result, diff)
     if edit and not failed and any(isinstance(args.get(key), str) for key in ("content", "new_string")):
         words = ""  # the change itself is shown
+    content = [{"type": "text", "text": words}] if words else []
+    content += [] if failed else pictures(name, args, result)
     return {"sessionUpdate": "tool_call_update", "toolCallId": tool, "status": "failed" if failed else "completed",
-            **({"content": [{"type": "content", "content": {"type": "text", "text": words}}]} if words else {})}
+            **({"content": [{"type": "content", "content": block} for block in content]} if content else {})}
 
 
 def text_update(kind, text, message=None):
@@ -167,7 +208,20 @@ def words_of(content):
         content = "\n".join(part["text"] for part in content if isinstance(part, dict) and isinstance(part.get("text"), str))
     if not isinstance(content, str):
         return ""
-    return "\n".join(line for line in content.split("\n") if not line.startswith("@image:")).strip()
+    lines = [line for line in content.split("\n") if not SENT.match(line)]
+    if len(lines) < content.count("\n") + 1:  # and what stands for the picture itself, which the words end with
+        while lines and lines[-1] == "[screenshot]":
+            lines.pop()
+    return "\n".join(lines).strip()
+
+
+def sent_with(content):
+    """The images that came with a stored message, from the lines ``words_of`` leaves out."""
+    if isinstance(content, list):
+        content = "\n".join(part["text"] for part in content if isinstance(part, dict) and isinstance(part.get("text"), str))
+    lines = content.split("\n") if isinstance(content, str) else []
+    named = [(found[1] or found[2]).strip() for line in lines if (found := SENT.match(line))]
+    return [block for path in named if (block := picture(path[1:-1] if path[:1] in ("`", '"', "'") else path))]
 
 
 def failed(result):
@@ -190,6 +244,8 @@ def history(messages):
                 text = shown  # a line for the user; the rest is for the model
             if text and kind != "hidden":
                 yield text_update("user_message_chunk", text, ident), bool(kind), said
+            for block in sent_with(message.get("content", message.get("text"))) if kind != "hidden" else ():
+                yield {"sessionUpdate": "user_message_chunk", "content": block, "messageId": ident}, bool(kind), said
         elif role == "assistant":
             if thought := message.get("reasoning") or message.get("reasoning_content"):
                 yield text_update("agent_thought_chunk", str(thought), ident), False, said
@@ -537,7 +593,10 @@ class HermesClient:
             known = missed and not missed.get("snapshot_required") and not missed.get("truncated")
             if known:
                 chat.waiting[:0] = missed.get("events") or []
+            before = runs_on(chat)
             self.adopt(chat, snapshot, seq=not known)
+            if runs_on(chat) != before:
+                self.spawn(self.tell_settings(chat))
             await self.show_reasoning(chat)
             if not known:
                 await self.catch_up(chat, snapshot)
@@ -652,7 +711,8 @@ class HermesClient:
             if chat.running != number:
                 chat.running, chat.read, chat.opens, chat.done, chat.calls = number, {}, {}, set(), {}
             row = next((row for row in chat.pending if row.get("admission_id") == number), {"admission_id": number})
-            if self.on_turn(chat.id, {**row, **({"note": said.get("display_text")} if said.get("display_kind") else {})}):
+            if self.on_turn(chat.id, {**row, **({"note": said.get("display_text")} if said.get("display_kind") else {}),
+                                       "pictures": sent_with(said.get("user_attachment_refs") and "\n".join(said["user_attachment_refs"]))}):
                 chat.awaited.add(number)
         elif kind in ("message.delta", "message.interim"):
             if kind == "message.interim" and said.get("already_streamed"):
@@ -747,8 +807,10 @@ class HermesClient:
         chat.generation = said.get("execution_generation", chat.generation)
         if said.get("title"):
             update({"sessionUpdate": "session_info_update", "title": said["title"]})
-        chat.info.update({key: said[key] for key in ("title", "model", "provider", "reasoning_effort", "edit_approval_policy",
-                                                     "archived", "service_tier") if key in said})
+        before = runs_on(chat)
+        chat.info.update({key: said[key] for key in ("title", "archived", *RUNS_ON) if key in said})
+        if runs_on(chat) != before:
+            self.spawn(self.tell_settings(chat))
         if "pending" in said:
             chat.pending, chat.held = said["pending"] or [], bool(said.get("queue_held"))
             if chat.running is not None:
@@ -1187,6 +1249,10 @@ class HermesClient:
         return {"configOptions": found, "modes": {"currentModeId": MODES.get(info.get("edit_approval_policy"), "default"),
                                                   "availableModes": [{"id": MODES[value], "name": name} for value, name in EDITS]}}
 
+    async def tell_settings(self, chat):
+        """Another model or setting, chosen in Hermes itself or by a command: the open chat shows it."""
+        self.on_update({"sessionId": chat.id, "update": {"sessionUpdate": "config_option_update", **await self.options(chat)}})
+
     async def set_mode(self, params):
         policy = next((policy for policy, mode in MODES.items() if mode == params["modeId"]), "ask")
         return await self.set_option({"sessionId": params["sessionId"], "configId": "edit_approval_policy", "value": policy})
@@ -1257,6 +1323,10 @@ class HermesClient:
         running = [chat for chat in self.attached.values() if chat.running is not None]
         if running and (await asyncio.to_thread(users_of, gateway_state(self.endpoint)["pid"], urlsplit(origin).port))[1] <= self.connections[origin]:
             await asyncio.gather(*(self.stop(chat) for chat in running))
+
+
+def runs_on(chat):
+    return [chat.info.get(key) for key in RUNS_ON]
 
 
 def model_id(provider, model):

@@ -25,6 +25,7 @@ const hud = process.env.RHYTHM_HUD === '1';
 const { outputFiles } = await build({
   absWorkingDir: repo, tsconfig: path.join(repo, 'tsconfig.json'), bundle: true, write: false,
   stdin: { contents: fs.readFileSync(path.join(here, 'transcript_rhythm_fixture.tsx'), 'utf8'), resolveDir: repo, loader: 'tsx' },
+  external: ['pdfjs-dist/*'], // a PDF's pages, read only when one opens
   loader: { '.css': 'empty', '.svg': 'empty', '.png': 'empty' }, jsx: 'automatic', globalName: 'rhythm', format: 'iife',
   define: { 'process.env.NODE_ENV': '"production"', 'import.meta.url': 'location.href' }, logLevel: 'error',
 });

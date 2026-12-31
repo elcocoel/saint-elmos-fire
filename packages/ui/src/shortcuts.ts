@@ -148,11 +148,14 @@ export function shortcutKeys(chord: string, platform = shortcutPlatform()): stri
   const code = keys.pop() ?? '';
   const labels: Record<string, string> = platform === 'darwin'
     ? { Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Meta: '⌘' }
-    : { Ctrl: 'Ctrl', Alt: 'Alt', Shift: 'Shift', Meta: 'Win' };
+    : { Ctrl: 'Ctrl', Alt: 'Alt', Shift: 'Shift', Meta: platform === 'win32' ? 'Win' : 'Super' };
   const order: readonly string[] = platform === 'darwin' ? ['Meta', 'Ctrl', 'Alt', 'Shift'] : modifiers;
   return [...order.filter(key => keys.includes(key)).map(key => labels[key]),
     platform === 'darwin' && code === 'Enter' ? '⏎' : keyLabels[code] ?? code.replace(/^(Key|Digit)/, '')];
 }
+
+/** The key held for a second way to click ("⌘ Click", "Ctrl-click"), as Orca names it (LinkActionPopover.tsx). */
+export function clickKey(platform = shortcutPlatform()): string { return platform === 'darwin' ? '⌘' : 'Ctrl'; }
 
 // What the page shows of a shortcut comes from here or carries `data-key-hint`; both are nothing where there are no keys
 // (client-platform.ts, keysAtHand). The keys themselves work as they are set, there too.

@@ -5,10 +5,12 @@ from pathlib import Path
 from base import file_uri
 from native import HOME,find_rg
 from saint_elmo_kit import find_text
+from saint_elmo_kit.pictures import Pictures
 from saint_elmo_kit.host import RpcError,PERMISSION_DENIED,NOT_FOUND,ALREADY_EXISTS,CONFLICT,INVALID_PARAMS
 
 #: The bridge's attachment store (Fire's uploads for Codex chats), in Fire's folder, never in ~/.codex.
 ATTACHMENTS=HOME/'attachments'/'codex'
+PICTURES=Pictures(ATTACHMENTS)
 UPLOAD_LIMIT=50*1024*1024
 
 def uri_path(uri):
@@ -79,6 +81,7 @@ class Files:
 
     async def resource_read(self, conn: Conn, params: dict) -> dict:
         path = self._path(params)
+        await asyncio.to_thread(PICTURES.fetch, path)
         if not path.is_file():
             raise RpcError(NOT_FOUND, "No such file.")
         data = path.read_bytes()

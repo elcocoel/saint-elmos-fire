@@ -131,7 +131,8 @@ async def look(play: Play, homes_folder: Path) -> None:
 
     # a hand-off knows the chat it is given is up to date
     if "handoff" in yes:
-        assert (await play.lane.layers.handoff_context(play.chat))["status"] == "current"
+        context = await play.lane.layers.handoff_context(play.chat)
+        assert context["status"] == "current" and context["agents"] and refused.ASKED in context["capturedText"], context
 
     # the app's bridge starts again: the same messages, once, no finished turn cut off, and nothing new to read aloud
     await said(play, "Good morning")

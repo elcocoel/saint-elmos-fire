@@ -367,11 +367,13 @@ def test_mac_still_offers_every_app_with_its_measured_size(world):
     assert [(row["id"], row.get("bytes")) for row in rows] == [("claude-code", 370_000_000), ("codex", 450_000_000)]
 
 
-def test_linux_holds_back_only_orca_and_says_so_when_asked(world, monkeypatch):
+def test_linux_offers_orca_and_an_app_held_back_says_so_when_asked(world, monkeypatch):
     setup, _ = world
     calls = inert_installers(monkeypatch)
     monkeypatch.setattr(setup.homes.orca_home, "status", lambda: "absent")
     monkeypatch.setattr(sys, "platform", "linux")
+    assert {"orca", "codex"} <= set(offered(setup))
+    monkeypatch.setattr(connection_setup, "_offered", lambda key: key != "orca")
     assert "orca" not in offered(setup) and "codex" in offered(setup)
     assert asyncio.run(setup.download("orca")) == (409, {"error": "Setup can’t install this app on this computer."})
     assert not calls and not setup.jobs

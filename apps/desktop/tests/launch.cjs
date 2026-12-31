@@ -72,14 +72,14 @@ async function fixture(scenario) {
           return Promise.resolve();
         }});
     }
-    loadFile() {} loadURL() {} restore() {} show() {} focus() {} setMenu() {} removeMenu() {} isDestroyed() { return this.destroyed; }
+    loadFile() {} loadURL() {} restore() {} show() {} focus() {} setMenu() {} setMenuBarVisibility() {} removeMenu() {} isDestroyed() { return this.destroyed; }
     setMinimumSize() {} setBounds(bounds) { Object.assign(this.options, bounds); } showInactive() {} maximize() {} isVisible() { return true; } isMinimized() { return false; } isMaximized() { return false; }
     isFullScreen() { return false; } isFocused() { return false; }
     getBounds() { return this.options; }
     destroy() { if (!this.destroyed) { this.destroyed = true; this.emit('closed'); } }
   }
   const app = {
-    getVersion: () => '0.1.80', setPath() {}, setAppUserModelId() {}, requestSingleInstanceLock: () => true,
+    getVersion: () => '0.1.80', getPreferredSystemLanguages: () => [], setPath() {}, setAppUserModelId() {}, requestSingleInstanceLock: () => true,
     commandLine: {appendSwitch() {}},
     on: (name, handler) => (events[name] ??= []).push(handler),
     whenReady: () => Promise.resolve(),
@@ -100,7 +100,7 @@ async function fixture(scenario) {
       getAllDisplays: () => [display, nextDisplay].filter(Boolean).map(shown),
       getDisplayMatching: () => shown(scenario.endsWith('small-display') ? nextDisplay : display),
     },
-    session: {fromPartition: () => ({webRequest: {onBeforeRequest() {}}, setPermissionCheckHandler() {},
+    session: {fromPartition: () => ({availableSpellCheckerLanguages: [], setSpellCheckerLanguages() {}, webRequest: {onBeforeRequest() {}}, setPermissionCheckHandler() {},
       setPermissionRequestHandler() {}, on() {}, cookies: {set: async () => {}}})},
     shell: {openPath: async () => '', openExternal: async () => {}},
     Tray: class { on() {} setToolTip() {} setContextMenu() {} destroy() {} },

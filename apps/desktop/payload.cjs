@@ -75,7 +75,7 @@ const FEEDS = ['https://github.com/elcocoel/fire-releases/releases/latest/downlo
 class Payloads {
   constructor(root, seed, target, shell, feeds = FEEDS) {
     this.writes = Promise.resolve();
-    Object.assign(this, {root, seed, target, shell, feeds, state: {}, offer: null, reason: '', staging: null, page: null});
+    Object.assign(this, {root, seed, target, shell, feeds, state: {}, newest: null, reason: '', staging: null, page: null});
   }
   save(patch) {
     const operation = this.writes.then(() => this.writeState(patch));
@@ -214,23 +214,23 @@ class Payloads {
     await this.save({setupFailures: Object.fromEntries(Object.entries(counts).slice(-16))});
     return counts[version];
   }
+  // The newest release seen, while it is one to take. Asked for each time: a return to an older version (rollback) makes
+  // the one left behind an update again, unless it is blamed: that one isn't offered while its blame is pending either.
+  get offer() {
+    return this.newest && this.newest.sequence > Math.max(this.state.sequence || 0, this.state.blame || 0) ? this.newest : null;
+  }
   async latest(timeout = 10000) {
     for (const base of this.feeds) {
       try {
         const res = await fetch(base + 'fire-manifest-' + this.target + '.json',
           {signal: AbortSignal.timeout(timeout), cache: 'no-store', headers: {'Cache-Control': 'no-cache'}});
         if (!res.ok) continue;
-        return readManifest(await res.text(), this.target);
+        return this.newest = readManifest(await res.text(), this.target);
       } catch {}
     }
     return null;
   }
-  // While a blame is pending (the version returned to is on probation), the release it names isn't offered either.
-  async check() {
-    const m = await this.latest();
-    if (m) this.offer = m.sequence > Math.max(this.state.sequence || 0, this.state.blame || 0) ? m : null;
-    return !!m;
-  }
+  async check() { return !!await this.latest(); }
   // One archive at a time, read as it arrives: `share` gets the part done (the manifest names the size). A connection
   // that sends nothing for 15 s gives up; a slow one is waited out.
   async download(m, share = () => {}) {
@@ -284,7 +284,6 @@ class Payloads {
     if (!compatible(m, this.shell)) throw Error('No compatible update available');
     if (!await this.download(m)) throw Error('Could not download and verify the update');
     await this.save({staged: m.version, sequence: m.sequence, sequences: this.known(m)});
-    this.offer = null;
     this.page = {current: this.state.current, staged: m.version, only: await this.onlyPage(this.state.current, m.version)};
     return this.status();
   }

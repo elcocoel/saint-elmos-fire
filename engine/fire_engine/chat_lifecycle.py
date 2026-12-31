@@ -32,6 +32,7 @@ import time
 from typing import Any, Awaitable, Callable
 
 from fire_engine import terminal_agents
+from fire_engine.desktop_platform import for_system
 from fire_engine.handoff import HandoffChatMissing, launchable_agents
 from fire_engine.orca_chat import OrcaCallError, _frame_result, client_operation_id
 from fire_engine.orca_rpc import OrcaUnavailable
@@ -47,9 +48,12 @@ LAUNCH_TIMEOUT_S = 90.0
 MAX_FIRST_MESSAGE = 100_000
 START_LAUNCH_SOURCE = "fire_engine_start"
 
+#: The key that opens Orca's settings, as Orca writes it on the computer it runs on.
+ORCA_SETTINGS_KEY = for_system(mac="⌘,", windows="Ctrl+,", linux="Ctrl+,")
+
 #: What "Open in Orca" can land on, and the one line Fire says when it does.
 OPEN_IN_ORCA_HINTS = {
-    "settings": "Opening Orca. Settings: ⌘,",
+    "settings": f"Opening Orca. Settings: {ORCA_SETTINGS_KEY}",
     "add-project": "Opening Orca. Add it with the +",
     "sign-in": "Opening Orca. Sign in under Settings › Accounts",
     "archive": "Opening Orca. Archive it from its menu",
@@ -59,7 +63,7 @@ OPEN_IN_ORCA_HINTS = {
     "bot": "Opening Orca. Set the bot up there",
     # The usage meter (fire_engine/usage_routes.py): accounts and history stay in Orca's settings.
     "accounts": "Opening Orca. See Settings › Accounts",
-    "usage": "Opening Orca. Usage is in Settings (⌘,)",
+    "usage": f"Opening Orca. Usage is in Settings ({ORCA_SETTINGS_KEY})",
 }
 
 

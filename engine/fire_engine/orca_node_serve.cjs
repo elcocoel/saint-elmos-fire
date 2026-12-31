@@ -44,9 +44,12 @@ async function main() {
   if (selected.kind !== 'orcad') {
     throw new Error(selected.reason || 'No Node server was selected.');
   }
+  // Linux: the AppImage this Orca was unpacked from, which its server borrows a browser from (as Orca's own CLI says it).
+  const resolveAppImageBuildWatch = find('resolveAppImageBuildWatch', ['cli/runtime/serve/updates/serve-appimage-update']);
   assertNoUpdateHandoff();
   return serveWithOrcad(selected, { bind: '127.0.0.1', json: true }, userDataPath,
-    stripElectronRunAsNode(process.env), findBundledWebClientRoot(appRoot), findAppSpeechRecognizerDir(appRoot));
+    stripElectronRunAsNode(process.env), findBundledWebClientRoot(appRoot), findAppSpeechRecognizerDir(appRoot),
+    resolveAppImageBuildWatch?.(process.execPath)?.appImagePath);
 }
 
 main().then(code => { process.exitCode = code; }).catch(error => {

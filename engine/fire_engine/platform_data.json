@@ -53,22 +53,6 @@
    "kind": "open",
    "text": "Fish Audio Drama 3 can't start on this machine: its speech program isn't built for Windows on ARM."
   },
-  "orca-linux-x64-appimage": {
-   "kind": "open",
-   "text": "Orca's Linux x64 AppImage is published, but opening it from Fire isn't proven here yet; a deb or rpm needs the system's package app."
-  },
-  "orca-linux-arm64-appimage": {
-   "kind": "open",
-   "text": "Orca's Linux ARM64 AppImage is published, but opening it from Fire isn't proven here yet; a deb or rpm needs the system's package app."
-  },
-  "orca-host-windows-chats": {
-   "kind": "open",
-   "text": "Fire doesn't switch Orca's hosts on Windows yet; it opens Orca's app."
-  },
-  "orca-host-linux": {
-   "kind": "open",
-   "text": "Orca's headless server runs on Linux, but Fire doesn't start it there yet; Fire opens Orca's app."
-  },
   "gpu-needs-mactop": {
    "kind": "open",
    "text": "GPU readings need mactop on an Apple Silicon Mac."
@@ -676,11 +660,11 @@
      },
      "win-arm64": {
       "kind": "desktop",
-      "index": "latest.yml",
+      "index": "latest-arm64.yml",
       "assets": {
-       "setup": "orca-windows-setup\\.exe"
+       "setup": "orca-windows-setup-arm64\\.exe"
       },
-      "mb": 912
+      "mb": 858
      },
      "linux-x64": {
       "kind": "desktop",
@@ -690,8 +674,7 @@
        "rpm": "orca-ide-[0-9.]+\\.x86_64\\.rpm",
        "appimage": "orca-linux\\.AppImage"
       },
-      "offered": false,
-      "reason": "orca-linux-x64-appimage"
+      "mb": 831
      },
      "linux-arm64": {
       "kind": "desktop",
@@ -701,8 +684,7 @@
        "rpm": "orca-ide-[0-9.]+\\.aarch64\\.rpm",
        "appimage": "orca-linux-arm64\\.AppImage"
       },
-      "offered": false,
-      "reason": "orca-linux-arm64-appimage"
+      "mb": 821
      }
     },
     "source": {
@@ -1140,16 +1122,16 @@
    "keeps": "headless"
   },
   "win-x64": {
-   "reason": "orca-host-windows-chats"
+   "keeps": "headless"
   },
   "win-arm64": {
-   "reason": "orca-host-windows-chats"
+   "keeps": "headless"
   },
   "linux-x64": {
-   "reason": "orca-host-linux"
+   "keeps": "headless"
   },
   "linux-arm64": {
-   "reason": "orca-host-linux"
+   "keeps": "headless"
   }
  },
  "gpuReading": {

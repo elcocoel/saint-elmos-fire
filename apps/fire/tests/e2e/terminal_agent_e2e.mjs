@@ -10,6 +10,7 @@
 //     terminal; the pane, the tab and the session stay the same (nothing forked: the transcript's turns are the terminal's);
 //   - voice and typing follow it; Fire's composer is under its chat view, and under its terminal its voice and strip;
 //   - a structured chat still has no terminal: ⌘⇧J says so;
+//   - files dropped on its terminal: their paths typed, quoted (the app hands them over; without it, Orca's words why);
 //   - a reload keeps the tab and its view; the same at iPad width; no page error.
 // Step 2, Fire's composer on the agent's PTY; its terminal's voice and strip:
 //   - under its terminal there is no text box: the voice controls float over the terminal, at its top right to begin
@@ -140,6 +141,30 @@ await page.keyboard.press('Control+c');
 check('Ctrl-C reaches it (and does not end it)', /Ctrl-C: the line is cleared/.test(await waitText(/Ctrl-C: the line is cleared/, 5000)));
 await shot('02-terminal-keys');
 
+// ── files dropped on the terminal: their paths typed, quoted, as Orca's desktop does ──────────
+const dropFiles = (names) => page.evaluate((list) => {
+  const target = document.querySelector('.fm-agent-view .fm-terminal-emulator[data-active] .xterm-screen');
+  const data = new DataTransfer();
+  for (const name of list) data.items.add(new File(['x'], name, { type: 'text/plain' }));
+  for (const type of ['dragover', 'drop']) target.dispatchEvent(new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }));
+}, names);
+await dropFiles(['notes.md']);
+await page.waitForTimeout(400);
+check('a drop where the app hands over no path types nothing and says Orca’s words',
+  /couldn’t read a path for the dropped files/.test(await page.locator('.fm-agent-view .fm-terminal-error').first().textContent().catch(() => '')));
+await shot('02a-drop-without-paths');
+// The app's side, as the Windows and Linux app's preload gives it (webUtils.getPathForFile); the Mac app's is asked.
+await page.evaluate(() => { window.fireShell = { version: 1, capabilities: [], send: async () => ({}),
+  pathsForFiles: (files) => files.map((file) => `/tmp/drop/${file.name}`) }; });
+await dropFiles(['my notes.md', 'a.md']);
+const dropped = await waitText(/'\/tmp\/drop\/my notes\.md' \/tmp\/drop\/a\.md/, 5000);
+check('a drop types each file’s path, quoted for the shell', /› '\/tmp\/drop\/my notes\.md' \/tmp\/drop\/a\.md/.test(dropped)
+  && !(await page.locator('.fm-agent-view .fm-terminal-error').count()), dropped.split('\n').filter(Boolean).slice(-1).join(''));
+await shot('02b-dropped-paths-typed');
+await page.evaluate(() => { delete window.fireShell; });
+await terminal.click();
+await page.keyboard.press('Control+c');
+await waitText(/Ctrl-C: the line is cleared/, 5000);
 
 // ── Continue in chat: the same tab, the agent's own transcript ──────────────────────────────
 await page.locator('[data-agent-view-switch]').click();

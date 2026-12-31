@@ -30,11 +30,13 @@
 //   - workRunSegments stands in for Orca's transcript slots: one turn's ItemViews in order, each row's
 //     member / draws / scope facts read from its Orca item, then Orca's spans. A lone call is a run of one.
 //   - English only: Orca's i18n fallbacks, which are its shared English records.
+//   - Another app's call carries the pictures it gave back (`images`), for the run's strip.
 //   - A Codex Diff carries its patch (`patch`), for the line's diff view.
 //   - Not carried: lead rows (prose heading a run: journal prose and calls are separate items), subagent
 //     rosters, background tasks, task lists, viewed images, browser page buttons, web search hits,
 //     command languages (highlighting).
 import type { ItemView } from '@elmo/orca-client/companion-api';
+import type { NativeChatImageRefBlock } from '../components/native-chat/media/images/native-chat-image-label';
 import { sliceAtCodeUnitLimit } from '@elmo/ui/orca/shared/surrogate-safe-text-slice';
 
 // ── the call, read from an ItemView ─────────────────────────────────────────
@@ -65,6 +67,8 @@ export type OrcaToolCall = Readonly<{
   mcpIdentity?: OrcaMcpIdentity;
   /** A Codex Diff's unified patch as the page holds it (the engine may keep only its head). */
   patch?: Readonly<{ head: string; truncated: boolean }>;
+  /** The pictures the call gave back, as its app sent them (engine homes/chat.py `_call_pictures`). */
+  images?: readonly NativeChatImageRefBlock[];
 }>;
 
 type Body = Readonly<Record<string, unknown>>;
@@ -207,6 +211,15 @@ function readMcpIdentity(value: unknown): OrcaMcpIdentity | undefined {
   return typeof server === 'string' && typeof tool === 'string' ? { server, tool } : undefined;
 }
 
+/** The pictures of an app's call: `image-ref` blocks beside its input. Orca's own calls have none. */
+function readImages(body: Body): { images?: readonly NativeChatImageRefBlock[] } {
+  const images = (Array.isArray(body.blocks) ? body.blocks : []).flatMap((block): NativeChatImageRefBlock[] => {
+    const path = block?.type === 'image-ref' ? str(block.path) : null;
+    return path ? [{ type: 'image-ref', path }] : [];
+  });
+  return images.length > 0 ? { images } : {};
+}
+
 /** One tool call from one ItemView (Orca's tool-call or diff item), or null for any other row. */
 export function toolCallFromItem(item: ItemView): OrcaToolCall | null {
   const body = bodyOf(item);
@@ -225,6 +238,7 @@ export function toolCallFromItem(item: ItemView): OrcaToolCall | null {
       outputChars: nonNegative(body.outputChars),
       ...(body.detailAvailable === true ? { detailAvailable: true } : {}),
       ...(mcpIdentity ? { mcpIdentity } : {}),
+      ...readImages(body),
     };
   }
   if (body?.kind === 'diff') {
@@ -243,6 +257,7 @@ export function toolCallFromItem(item: ItemView): OrcaToolCall | null {
       inputTruncated: false,
       outputChars: nonNegative(patch?.byteLength) ?? (head === null ? 0 : head.length),
       ...(head !== null ? { patch: { head, truncated: patch?.truncated === true } } : {}),
+      ...readImages(body),
     };
   }
   if (!body && item.kind === 'tool-call' && item.tool) {

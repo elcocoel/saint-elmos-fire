@@ -28,6 +28,11 @@ written as plain text or as inline code, once the chat's host finds it (``native
 exactly as the words write it, so the words name it (``names_link``'s ``written`` check): the path must stand whole in
 a text block, between path boundaries (a space, a quote, a backtick, a bracket, the end, or the ``:line`` and
 punctuation after it), never as a piece of a longer path, so ``/Users`` is not named by ``/Users/someone/a.md``.
+
+A destination with a space in it, and a ``#`` in a folder's name (``/src/C#/App.cs``), are read as the page reads them
+(``packages/transcript/src/orca/shared/markdown-spaced-file-destination.ts`` and ``fileLinkFragmentIndex`` in
+``native-chat-href-routing.ts``; Orca's rules, ported from stablyai/orca @ v1.4.324, MIT, THIRD-PARTY-NOTICES.md): what
+the page draws as a link or picture is what the words name, and a change there is made here too.
 """
 
 from __future__ import annotations
@@ -58,6 +63,22 @@ _MD_DEFINITION = re.compile(r"^[ ]{0,3}\[[^\]\n]+\]:[ \t]*(?:<([^<>\n]+)>|(\S+))
 #: A scheme (``https:``, ``data:``, ``file:``): never a plain path (Orca's SCHEME_PATTERN).
 _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 _TRAILING = ".,:;!?"
+#: Orca's rules for a destination with a space in it (markdown-spaced-file-destination.ts, its names and reasons there).
+_LOCAL_ROOT = re.compile(r"(?:file:(?://(?:localhost)?)?/|[A-Za-z]:[\\/]|~/|\.{1,2}[\\/]|/[^/]+/)(?!/)", re.IGNORECASE)
+_RELATIVE_ROOT = re.compile(r"(?!#|www\.|[a-z][\w+.-]*:)[^\s\\/]+[\\/]", re.IGNORECASE)
+_FILE_OR_FOLDER_END = re.compile(r"(?:\.(?=[0-9]*[a-z_])[a-z0-9_]{1,16}(?:[:#][a-z0-9_-]+)*|[\\/])\Z", re.IGNORECASE)
+_URL_SYNTAX = re.compile(r"\?|%[0-9a-f]{2}", re.IGNORECASE)
+_PAST_ONE_PATH = re.compile(r"[\\/]\s|\s(?:~|\.{1,2})?[\\/]|[^\s\\/]\.[a-z][a-z0-9_]{0,15}(?:[:#][a-z0-9_-]+)*[,;:]?\s", re.IGNORECASE)
+_TITLE = re.compile(r"\s(?:'[^']*'|\([^()]*\))\Z")
+_NEVER_IN_PATH = frozenset('"<>`')
+_ESCAPED = re.compile(r"\\([!-/:-@\[-`{-~])")
+#: Orca's fileLinkFragmentIndex (file-link-location.ts), and its names that are files without an extension.
+_PATH_MARK = re.compile(r".*(?:[\\/]|[^0-9]\.|\.[^0-9]|\.[0-9]+[A-Za-z])", re.DOTALL)
+_BEFORE_NAME = re.compile(r"\A.*[\\/]|(?::[0-9]+){1,2}\Z", re.DOTALL)
+_FILE_NAME = re.compile(r"\.[A-Za-z][A-Za-z0-9_]*\Z")
+_EXTENSIONLESS = frozenset(("Makefile", "makefile", "GNUmakefile", "Dockerfile", "Containerfile", "justfile", "Justfile",
+                            "Rakefile", "Gemfile", "Procfile", "LICENSE", "README", "CHANGELOG", "AUTHORS", "NOTICE",
+                            "CONTRIBUTING"))
 #: What may stand before and after a path written whole in the words (Orca's SAFE_LEADING_BOUNDARY_PATTERN and
 #: SAFE_TRAILING_BOUNDARY_PATTERN, with markdown's own marks: a backtick, emphasis, a table's bar). Not ``~`` before:
 #: ``~/a`` must never name ``/a``.
@@ -83,12 +104,68 @@ def clean(path: str) -> str | None:
     return os.path.normpath(path)
 
 
+def _path_end(href: str) -> int:
+    """Where a destination's path stops: at its query or fragment, or at its end (Orca's fileLinkPathEnd)."""
+    mark = _PATH_MARK.match(href)
+    last = mark.end() - 1 if mark else -1
+    previous, index = 0, href.find("#")
+    while index != -1 and (index < last or index == len(href) - 1):
+        name = _BEFORE_NAME.sub("", href[previous:index])
+        if _FILE_NAME.search(name) or name in _EXTENSIONLESS:
+            break
+        previous, index = index, href.find("#", index + 1)
+    return min(at for at in (index, href.find("?"), len(href)) if at != -1)
+
+
+def _plain_file_url(url: str) -> str:
+    """A ``file:`` URL without its query and fragment, and with the ``#`` of its names encoded."""
+    return url[:_path_end(url)].replace("#", "%23")
+
+
+def _spaced(text: str, start: int) -> str | None:
+    """The destination from ``start`` when Markdown reads it as text for its spaces and it is clearly one local path."""
+    drive = bool(re.match(r"[A-Za-z]:", text[start:start + 2]))
+    depth, at = 0, start
+    while at < len(text):
+        char = text[at]
+        if ord(char) < 32 or char == "\x7f" or char in _NEVER_IN_PATH or (char == "(" and text[at - 1] == "]"):
+            return None
+        if char == "\\" and not drive:
+            if ord(text[at + 1:at + 2] or "\n") < 32:
+                return None
+            at += 2
+            continue
+        if char == ")" and depth == 0:
+            break
+        depth += (char == "(") - (char == ")")
+        at += 1
+    else:
+        return None
+    found = text[start:at]
+    if (" " not in found or found != found.strip() or _TITLE.search(found) or _URL_SYNTAX.search(found)
+            or not (_LOCAL_ROOT.match(found) or _RELATIVE_ROOT.match(found))
+            or not _FILE_OR_FOLDER_END.search(found) or _PAST_ONE_PATH.search(found)):
+        return None
+    return found if drive else _ESCAPED.sub(r"\1", found)
+
+
+def _destinations(text: str, pattern: re.Pattern) -> Iterator[str]:
+    """Each destination ``pattern`` finds, whole when it has spaces; a spaced ``file:`` one as the path it names."""
+    for match in pattern.finditer(text):
+        spaced = _spaced(text, match.start(2)) if pattern is not _MD_DEFINITION and match.group(2) else None
+        if spaced and spaced[:5].lower() == "file:":
+            url = _plain_file_url(spaced)
+            yield (desktop_paths.from_uri(url) if _WINDOWS else urlparse(url).path.replace("%23", "#")) or ""
+        else:
+            yield (spaced or match.group(1) or match.group(2) or "").strip()
+
+
 def paths_in_text(text: str) -> Iterator[str]:
     """Every absolute path a piece of text names, as written."""
     if _WINDOWS:
         text = text[:MAX_STRING_CHARS]
         for match in _FILE_URL.finditer(text):
-            if path := desktop_paths.from_uri(match.group().rstrip(_TRAILING)):
+            if path := desktop_paths.from_uri(_plain_file_url(match.group().rstrip(_TRAILING))):
                 yield path
         yield from desktop_paths.mentioned(_FILE_URL.sub(" ", text))
         return
@@ -104,7 +181,7 @@ def paths_in_text(text: str) -> Iterator[str]:
         yield match.group(1)
     for match in _FILE_URL.finditer(text):
         spans.append(match.span())
-        parsed = urlparse(match.group(0).rstrip(_TRAILING))
+        parsed = urlparse(_plain_file_url(match.group(0).rstrip(_TRAILING)))
         if parsed.path:
             yield unquote(parsed.path)
     # A quoted path with a space must not also name its first word ("/Users/someone/Library/Application").
@@ -122,11 +199,10 @@ def markdown_image_destinations(text: str) -> Iterator[str]:
         return
     text = text[:MAX_STRING_CHARS]
     for pattern in (_MD_IMAGE, _MD_DEFINITION):
-        for match in pattern.finditer(text):
-            destination = (match.group(1) or match.group(2) or "").strip()
+        for destination in _destinations(text, pattern):
             if not destination or destination.startswith("#") or (_SCHEME.match(destination) and not (_WINDOWS and desktop_paths.absolute(destination))):
                 continue
-            path = re.split(r"[?#]", destination, maxsplit=1)[0]
+            path = destination[:_path_end(destination)]
             try:
                 path = unquote(path, errors="strict")
             except UnicodeDecodeError:
@@ -142,15 +218,14 @@ def markdown_link_destinations(text: str) -> Iterator[str]:
         return
     text = text[:MAX_STRING_CHARS]
     for pattern in (_MD_LINK, _MD_DEFINITION):
-        for match in pattern.finditer(text):
-            destination = (match.group(1) or match.group(2) or "").strip()
+        for destination in _destinations(text, pattern):
             if not destination or destination.startswith("#"):
                 continue
             # A scheme is never a plain path; `README.md:5` is a file location, not a scheme (Orca's
             # BARE_FILE_LOCATION_PATTERN).
             if _SCHEME.match(destination) and not (_WINDOWS and re.match(r"^[a-zA-Z]:[\\/]", destination)) and not re.match(r"^[^\s:/\\?#]+\.[\w+-]+:\d+(?::\d+)?$", destination):
                 continue
-            path = re.split(r"[?#]", destination, maxsplit=1)[0]
+            path = destination[:_path_end(destination)]
             try:
                 path = unquote(path, errors="strict")
             except UnicodeDecodeError:
@@ -357,12 +432,15 @@ class NamedPaths:
 
     async def names(self, session_id: str, path: str) -> bool:
         cleaned = clean(path)
-        return bool(cleaned) and cleaned in await self.paths(session_id)
+        # A path once named stays named: a picture seen before never waits for the chat to be read again.
+        known = self._index.get(session_id)
+        return bool(cleaned) and (known is not None and cleaned in known.paths or cleaned in await self.paths(session_id))
 
     async def names_ref(self, session_id: str, ref: str) -> bool:
         """Does the chat's markdown name this relative or ``~/`` image destination (``clean_ref``)?"""
         cleaned = clean_ref(ref)
-        return bool(cleaned) and cleaned in (await self._indexed(session_id)).refs
+        known = self._index.get(session_id)
+        return bool(cleaned) and (known is not None and cleaned in known.refs or cleaned in (await self._indexed(session_id)).refs)
 
     async def names_link(self, session_id: str, path: str) -> bool:
         """Does the chat's history name this path: absolute, or as a link's relative / ``~/`` destination, or written

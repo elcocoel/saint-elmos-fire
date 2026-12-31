@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 
@@ -412,6 +413,22 @@ def prepare_listener(sock):
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 
 
+def interface_index(name):
+    """The system's number for a network interface, by the name its list gives it (psutil's: on Windows the name in its
+    settings, which ``socket.if_nametoindex`` doesn't know). OSError when it is gone."""
+    if sys.platform != "win32":
+        import socket
+        return socket.if_nametoindex(name)
+    import ctypes
+    helper = ctypes.WinDLL("iphlpapi")
+    luid, index = ctypes.c_uint64(), ctypes.c_ulong()
+    error = (helper.ConvertInterfaceAliasToLuid(ctypes.c_wchar_p(name), ctypes.byref(luid))
+             or helper.ConvertInterfaceLuidToIndex(ctypes.byref(luid), ctypes.byref(index)))
+    if error:
+        raise ctypes.WinError(error)
+    return index.value
+
+
 def others_can_change(path):
     """Why a file another account on this machine could change is not run from, or "" (the user's own precaution):
     Windows reads its access list, elsewhere its owner and mode."""
@@ -568,6 +585,8 @@ async def open_in_front(*args, kind="link", timeout=None, quiet=True, env=None, 
         return await run(*args, timeout=timeout, **options)
     if kind == "administrator":
         return await asyncio.to_thread(_elevate, *args)
+    if kind == "command" and sys.platform == "win32":
+        return await asyncio.to_thread(_open_command, args, timeout)
     if kind == "command":
         from fire_engine.worker_process import group_options
         options.update(group_options(session=True))
@@ -1318,6 +1337,278 @@ def orca_endpoint(meta):
                  and t.get("kind") in kinds), None)
 
 
+def pipe_server_pid(stream):
+    """The process that serves the pipe behind ``stream`` (``open_orca_pipe``'s writer), as the system knows it."""
+    import struct
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes as w
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.GetNamedPipeServerProcessId.argtypes = [w.HANDLE, ctypes.POINTER(w.ULONG)]
+        pid = w.ULONG()
+        if not kernel.GetNamedPipeServerProcessId(stream.get_extra_info("pipe").handle, ctypes.byref(pid)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return pid.value
+    socket_ = stream.get_extra_info("socket")
+    if sys.platform == "darwin":
+        return struct.unpack("i", socket_.getsockopt(0, 2, 4))[0]  # LOCAL_PEERPID at SOL_LOCAL
+    return struct.unpack("3i", socket_.getsockopt(1, 17, 12))[0]  # SO_PEERCRED at SOL_SOCKET: pid, uid, gid
+
+
+# ── Orca, as each system installs it ─────────────────────────────────────────────────────────────────────────────────
+
+@dataclass(frozen=True)
+class OrcaParts:
+    """Where an installed Orca keeps what Fire uses: its program (also a Node, with ELECTRON_RUN_AS_NODE=1), its
+    resources, the file that names its version and the file that holds Electron's fuses."""
+    app: Path
+    binary: Path
+    resources: Path
+    about: Path
+    fuses: Path
+
+    @property
+    def unpacked(self):
+        """Orca's own code outside its archive: ``out/{cli,main,shared}``."""
+        return self.resources / "app.asar.unpacked"
+
+
+def orca_parts(app):
+    """The parts of the Orca at ``app``: a Mac bundle, the program itself (Windows, and Linux' deb and rpm), or an
+    AppImage. Told from the path alone, so each layout is the same on any machine. Nothing here says they exist."""
+    app = Path(app)
+    if app.suffix == ".app" or app.is_dir():
+        inside = app / "Contents"
+        return OrcaParts(app, inside / "MacOS/Orca", inside / "Resources", inside / "Info.plist",
+                         inside / "Frameworks/Electron Framework.framework/Electron Framework")
+    if app.suffix.lower() == ".appimage":
+        binary = _orca_unpacked(app) / "orca-ide"
+    else:
+        binary = app.resolve()  # /usr/bin/orca-ide is a link to its command, <folder>/resources/bin/orca-ide
+        if binary.parent.name == "bin" and binary.parent.parent.name == "resources":
+            binary = binary.parents[2] / binary.name
+    resources = binary.parent / "resources"
+    return OrcaParts(app, binary, resources, resources / "app.asar.unpacked/out/package.json", binary)
+
+
+def _orca_unpacked(image):
+    """Where Orca unpacks its AppImage as it first opens (its appimage-cache-identity.ts): a folder named after the
+    file's path, and in it one named after the file itself, so an updated AppImage has a new one."""
+    import hashlib
+
+    def key(value):
+        return hashlib.sha256(value.encode()).hexdigest()[:24]
+    image = image.resolve()
+    cache = Path(os.getenv("XDG_CACHE_HOME") or "")
+    folder = (cache if cache.is_absolute() else Path.home() / ".cache") / "orca/appimage" / key(f"generation-lease-v1\0{image}")
+    try:
+        info = image.lstat()
+    except OSError:
+        return folder / "none"
+    seconds, rest = divmod(info.st_mtime_ns, 10**9)
+    changed = repr(seconds * 1e3 + rest / 1e6).removesuffix(".0")  # Node's mtimeMs, as JavaScript writes a number
+    return folder / key(f"{info.st_dev}\0{info.st_ino}\0{info.st_size}\0{changed}")
+
+
+def orca_program():
+    """The name of Orca's app in the system's list of processes."""
+    return for_system(mac="Orca", windows="Orca.exe", linux="orca-ide")
+
+
+def orca_app_of(command):
+    """The app when ``command`` (``machine_readings.process_command``'s answer) is Orca's app itself, as the user starts
+    it; else None. Not Orca run as Node (Fire's sidecar, Orca's command, the keeper's launcher, its terminal daemon: a
+    script), one of the app's own helpers, its server, or an app on a profile of its own."""
+    if command is None:
+        return None
+    executable, args, env = command
+    path = Path(executable)
+    if env.get("ELECTRON_RUN_AS_NODE", "") not in ("", "0"):
+        return None
+    if sys.platform == "darwin":
+        bundle = path.parent.parent.parent
+        if (path.name != "Orca" or path.parent.name != "MacOS" or path.parent.parent.name != "Contents"
+                or bundle.suffix != ".app" or any(not arg.startswith("-psn_") for arg in args[1:])):
+            return None
+        return bundle
+    if path.name.lower() != orca_program().lower():
+        return None
+    # A running Chromium on Linux writes its words anew: a helper's in one string, the app's followed by blanks.
+    first, *rest = args or [""]
+    words = [f"--{word}" for word in first.split(" --")[1:]] + [word for word in rest if word.strip()]
+    if any(not word.startswith(("--", "orca:")) or word.split("=")[0] in ("--type", "--serve", "--user-data-dir")
+           for word in words):
+        return None
+    # An AppImage's program runs off a mount that goes with it: the app is the file.
+    return registered_app("orca") if "/.mount_" in str(path) else path
+
+
+def orca_instance(profile):
+    """(pid, since) of the Orca app that holds Electron's single-instance lock in ``profile``, else None: a link named
+    after it (POSIX), or its hidden window's title and the lock's file (Windows)."""
+    try:
+        if sys.platform != "win32":
+            link = profile / "SingletonLock"  # to "<host>-<pid>"
+            return int(os.readlink(link).rpartition("-")[2]), os.lstat(link).st_mtime
+        import ctypes
+        from ctypes import wintypes as w
+        user = ctypes.WinDLL("user32", use_last_error=True)
+        user.FindWindowExW.restype = w.HWND
+        user.FindWindowExW.argtypes = [w.HWND, w.HWND, w.LPCWSTR, w.LPCWSTR]
+        user.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+        window = user.FindWindowExW(w.HWND(-3), None, "Chrome_MessageWindow", str(profile))  # HWND_MESSAGE
+        pid = w.DWORD()
+        if not window or not user.GetWindowThreadProcessId(window, ctypes.byref(pid)):
+            return None
+        return pid.value, (profile / "lockfile").stat().st_mtime
+    except (OSError, ValueError):
+        return None
+
+
+def orca_installing():
+    """Windows: whether Orca's installer or update is replacing its files now. It writes its process in
+    ``install.lock`` and ends what runs from Orca's folder, so Fire runs nothing from there meanwhile (Orca's own rule,
+    serve-bundle-coordination.ts: while that process lives, ten minutes at most). A Mac or Linux Orca is replaced
+    beside what runs."""
+    if sys.platform != "win32":
+        return False
+    from saint_elmo_kit.kit_platform import pid_alive
+    lock = Path(os.environ["LOCALAPPDATA"]) / "Orca/install.lock"
+    try:
+        return time.time() - lock.stat().st_mtime < 600 and pid_alive(int(lock.read_text(encoding="ascii").split()[0]))
+    except (OSError, ValueError, IndexError):
+        return False
+
+
+def stop_orca_server(pid, args):
+    """Ask Orca's headless server to stop the bounded way it knows; ``args``: its own. A signal, or on Windows, where a
+    signal would end it at once, the file it looks for in its folder (Orca's ORCAD_STOP_REQUEST_FILENAME)."""
+    if sys.platform != "win32":
+        import signal
+        os.kill(pid, signal.SIGTERM)  # the server only, never its process group or the terminal daemon
+        return
+    entry = next((Path(arg) for arg in args if Path(arg).name in ORCA_SERVER_ENTRIES), None)
+    if entry is None:
+        raise OSError("Orca's server has no folder to ask in")
+    (entry.parent / ".orcad-stop-request").touch()
+
+
+#: The script Orca's headless server runs: ``orcad-server.js`` in 1.4.315, ``orcad.js`` in 1.4.327.
+ORCA_SERVER_ENTRIES = ("orcad.js", "orcad-server.js")
+
+
+def node_environment(path):
+    """What a program run as Node needs around it: the user's folder and ``path``; on Windows the user's own
+    environment, without which no program there finds the system's libraries."""
+    if sys.platform == "win32":
+        return login_environment()
+    return {"HOME": str(Path.home()), "PATH": path}
+
+
+def login_environment():
+    """A clean start for a program that outlives Fire, never the engine's own environment: who the user is, and what
+    their desktop session gave them where a login shell doesn't know it (Linux: its display, bus and folders)."""
+    if sys.platform == "win32":
+        return _windows_environment()
+    import getpass
+    env = {"HOME": str(Path.home()), "USER": os.environ.get("USER") or getpass.getuser(),
+           "PATH": os.environ.get("PATH") or "/usr/bin:/bin:/usr/sbin:/sbin"}
+    if sys.platform != "darwin":
+        env |= {key: value for key, value in os.environ.items()
+                if key.startswith(("XDG_", "LC_")) or key in ("LANG", "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY",
+                                                              "DBUS_SESSION_BUS_ADDRESS", "SSH_AUTH_SOCK")}
+        if own := os.environ.get("APPDIR"):  # Fire's AppImage puts its own folder in lists of folders; it goes with Fire
+            env = {key: ":".join(part for part in value.split(":") if part != own and not part.startswith(own + "/"))
+                   for key, value in env.items()}
+    return env
+
+
+def _windows_environment():
+    """What Windows gives this user's next program: read from where it keeps it, so nothing of Fire's own is in it."""
+    import ctypes
+    from ctypes import wintypes as w
+    kernel, advapi, userenv = (ctypes.WinDLL(name, use_last_error=True) for name in ("kernel32", "advapi32", "userenv"))
+    kernel.GetCurrentProcess.restype = w.HANDLE
+    kernel.CloseHandle.argtypes = [w.HANDLE]
+    advapi.OpenProcessToken.argtypes = [w.HANDLE, w.DWORD, ctypes.POINTER(w.HANDLE)]
+    userenv.CreateEnvironmentBlock.argtypes = [ctypes.POINTER(ctypes.c_void_p), w.HANDLE, w.BOOL]
+    userenv.DestroyEnvironmentBlock.argtypes = [ctypes.c_void_p]
+    token, block, found = w.HANDLE(), ctypes.c_void_p(), {}
+    if not advapi.OpenProcessToken(kernel.GetCurrentProcess(), 0x000A, ctypes.byref(token)):  # TOKEN_QUERY | _DUPLICATE
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        if not userenv.CreateEnvironmentBlock(ctypes.byref(block), token, False):
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            at = block.value
+            while line := ctypes.wstring_at(at):  # name=value, each ending in a zero; an empty one ends them
+                name, _, value = line[1:].partition("=")  # "=C:=C:\\" is a drive's own folder
+                found[line[0] + name] = value
+                at += (len(line) + 1) * ctypes.sizeof(ctypes.c_wchar)
+        finally:
+            userenv.DestroyEnvironmentBlock(block)
+    finally:
+        kernel.CloseHandle(token)
+    return found
+
+
+# Puts the program in the background, in its own session and with only the user's files, and prints its pid.
+_BACKGROUND = 'umask 077; out=$1; log=$2; shift 2; "$@" </dev/null >"$out" 2>"$log" & echo $!'
+# The same on Windows, under the shell (_spawn_under_shell): it exits with the program's pid.
+_BACKGROUND_WINDOWS = ("import json,subprocess as s,sys;j=json.loads(sys.argv[1]);"
+                       "sys.exit(s.Popen(j['argv'],stdin=s.DEVNULL,stdout=open(j['out'],'wb'),stderr=open(j['log'],'wb'),"
+                       "creationflags=s.CREATE_NO_WINDOW).pid)")
+
+
+def _login_shell():
+    try:
+        import pwd
+        shell = pwd.getpwuid(os.getuid()).pw_shell
+    except (ImportError, KeyError):
+        shell = ""
+    if shell and Path(shell).is_absolute() and os.access(shell, os.X_OK):
+        return shell
+    return for_system(mac="/bin/zsh", windows=None, linux="/bin/sh")
+
+
+def start_in_background(argv, *, variables, without, out, log, env):
+    """Start ``argv`` so it outlives Fire, its output in ``out`` and ``log``, and return its pid. ``env`` is what it
+    starts from; ``variables`` are set, and the names in ``without`` left out, after the user's login scripts ran
+    (POSIX; Windows has none)."""
+    if sys.platform != "win32":
+        line = [*(word for name in without for word in ("-u", name)),
+                *(f"{key}={value}" for key, value in variables.items()), *map(str, argv)]
+        started = subprocess.run(["/bin/sh", "-c", _BACKGROUND, "sh", str(out), str(log),
+                                  _login_shell(), "-lc", 'exec /usr/bin/env "$@"', "sh", *line],
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                 env=env, cwd=Path.home(), start_new_session=True, text=True)
+        return int(started.stdout.strip())
+    import json
+    env = {**{key: value for key, value in env.items() if key not in without}, **variables}
+    words = [str(_relay_python()), "-I", "-c", _BACKGROUND_WINDOWS,
+             json.dumps({"argv": [str(word) for word in argv], "out": str(out), "log": str(log)})]
+    try:
+        import ctypes
+        from ctypes import wintypes as w
+        api = _Win32()
+        process, _ = _spawn_under_shell(words, Path.home(), api, env=env)
+        try:
+            code = w.DWORD()
+            if (api.kernel32.WaitForSingleObject(process, 30_000) != _WAIT_OBJECT_0
+                    or not api.kernel32.GetExitCodeProcess(process, ctypes.byref(code))):
+                raise OSError("Windows did not say whether it started")
+            pid = code.value
+        finally:
+            api.kernel32.CloseHandle(process)
+    except ShellUnavailable as error:
+        import logging
+        logging.getLogger(__name__).warning("No shell to start this outside Fire, so it closes with Fire: %s", error)
+        pid = subprocess.run(words, env=env, cwd=Path.home(), creationflags=_CREATE_NO_WINDOW).returncode
+    if pid < 4:  # a process here is numbered from 4; 1 is the relay's own failure
+        raise OSError("It did not start")
+    return pid
+
+
 def file_command(*args):
     """The file route has already classified the target for reveal or open."""
     import shutil
@@ -1337,12 +1628,15 @@ def file_command(*args):
 # bridges and workers stay in the broker's kill-on-close job and under the engine's process tree, which taskkill /T ends
 # on every stop. A process created with PROC_THREAD_ATTRIBUTE_PARENT_PROCESS takes the job and token of the process
 # named as its parent instead of the creator's (UpdateProcThreadAttribute), so a relay parented to the shell runs
-# outside both; it hands the target to ShellExecuteEx (os.startfile) and exits.
+# outside both; it hands the target to ShellExecuteEx (os.startfile) and exits. A bridge starts the same way
+# (start_bridge), so a restart for an update leaves it running.
 _RELAY = "import os,sys;os.startfile(sys.argv[1], show_cmd=9)"
 _PROCESS_CREATE_PROCESS = 0x0080
 _PARENT_PROCESS = 0x00020000  # PROC_THREAD_ATTRIBUTE_PARENT_PROCESS
 _EXTENDED_STARTUPINFO_PRESENT, _CREATE_UNICODE_ENVIRONMENT, _CREATE_NO_WINDOW = 0x00080000, 0x00000400, 0x08000000
 _ERROR_ACCESS_DENIED, _WAIT_OBJECT_0, _WAIT_TIMEOUT = 5, 0, 0x102
+_PROCESS_DUP_HANDLE, _HANDLE_LIST, _STARTF_USESTDHANDLES = 0x0040, 0x00020002, 0x100
+_DUPLICATE_CLOSE_SOURCE, _DUPLICATE_SAME_ACCESS, _INFINITE = 1, 2, 0xFFFFFFFF
 
 
 def _win_error(code):
@@ -1401,6 +1695,14 @@ class _Win32:
         kernel.WaitForSingleObject.argtypes = [w.HANDLE, w.DWORD]
         kernel.GetExitCodeProcess.argtypes = [w.HANDLE, ctypes.POINTER(w.DWORD)]
         kernel.CloseHandle.argtypes = [w.HANDLE]
+        kernel.GetCurrentProcess.restype = w.HANDLE
+        kernel.DuplicateHandle.argtypes = [w.HANDLE, w.HANDLE, w.HANDLE, ctypes.POINTER(w.HANDLE), w.DWORD, w.BOOL,
+                                           w.DWORD]
+
+    @staticmethod
+    def os_handle(fd):
+        import msvcrt
+        return msvcrt.get_osfhandle(fd)
 
 
 class ShellUnavailable(OSError):
@@ -1416,10 +1718,11 @@ def _relay_python():
     return Path(os.path.abspath(sys.executable))
 
 
-def _spawn_under_shell(argv, cwd, api):
+def _spawn_under_shell(argv, cwd, api, *, line=None, env=None, output=None):
     """CreateProcessW with the shell as parent. argv[0] is the fully qualified program, passed as lpApplicationName
-    so CreateProcessW never searches for it, and kept as the command line's first word. Returns the process handle;
-    raises ShellUnavailable when the shell can't be the parent, and the Windows error otherwise."""
+    so CreateProcessW never searches for it, and kept as the command line's first word. ``line``: the whole
+    command line, for a program with quoting rules of its own (cmd). ``env``: its environment (None: this process's own). ``output``: an open file for what it says. Returns the process handle and its pid; raises
+    ShellUnavailable when the shell can't be the parent, and the Windows error otherwise."""
     import ctypes
     from ctypes import wintypes as w
     window = api.user32.GetShellWindow()
@@ -1429,15 +1732,22 @@ def _spawn_under_shell(argv, cwd, api):
     api.user32.GetWindowThreadProcessId(window, ctypes.byref(pid))
     if not pid.value:
         raise ShellUnavailable("The shell window has no process")
-    shell = api.kernel32.OpenProcess(_PROCESS_CREATE_PROCESS, False, pid.value)
+    rights = _PROCESS_CREATE_PROCESS | (_PROCESS_DUP_HANDLE if output is not None else 0)
+    shell = api.kernel32.OpenProcess(rights, False, pid.value)
     if not shell:
         raise ShellUnavailable(api.last_error(), "The shell process refused PROCESS_CREATE_PROCESS")
     StartupInfoEx, ProcessInformation = _win32_structs()
+    theirs = w.HANDLE()  # ``output`` in the shell: a process inherits from its parent, and only this one handle
     try:
+        if output is not None and not api.kernel32.DuplicateHandle(
+                api.kernel32.GetCurrentProcess(), api.os_handle(output), shell, ctypes.byref(theirs), 0, True,
+                _DUPLICATE_SAME_ACCESS):
+            raise _win_error(api.last_error())
+        count = 1 if output is None else 2
         size = ctypes.c_size_t()
-        api.kernel32.InitializeProcThreadAttributeList(None, 1, 0, ctypes.byref(size))
+        api.kernel32.InitializeProcThreadAttributeList(None, count, 0, ctypes.byref(size))
         attributes = ctypes.create_string_buffer(size.value)
-        if not api.kernel32.InitializeProcThreadAttributeList(attributes, 1, 0, ctypes.byref(size)):
+        if not api.kernel32.InitializeProcThreadAttributeList(attributes, count, 0, ctypes.byref(size)):
             raise _win_error(api.last_error())
         try:
             parent = w.HANDLE(shell)
@@ -1446,13 +1756,21 @@ def _spawn_under_shell(argv, cwd, api):
                 raise _win_error(api.last_error())
             info = StartupInfoEx()
             info.StartupInfo.cb = ctypes.sizeof(info)
+            if output is not None:
+                if not api.kernel32.UpdateProcThreadAttribute(attributes, 0, _HANDLE_LIST, ctypes.byref(theirs),
+                                                              ctypes.sizeof(theirs), None, None):
+                    raise _win_error(api.last_error())
+                info.StartupInfo.dwFlags = _STARTF_USESTDHANDLES
+                info.StartupInfo.hStdOutput = info.StartupInfo.hStdError = theirs
+            block = None if env is None else ctypes.create_unicode_buffer(
+                "".join(f"{name}={value}\0" for name, value in sorted(env.items(), key=lambda item: item[0].upper())) + "\0")
             info.lpAttributeList = ctypes.addressof(attributes)
             process = ProcessInformation()
             # CREATE_SUSPENDED: even a fast relay must wait for the foreground grant.
             flags = _EXTENDED_STARTUPINFO_PRESENT | _CREATE_UNICODE_ENVIRONMENT | _CREATE_NO_WINDOW | 0x4
-            line = ctypes.create_unicode_buffer(subprocess.list2cmdline([str(part) for part in argv]))
-            if not api.kernel32.CreateProcessW(str(argv[0]), line, None, None, False, flags, None, str(cwd),
-                                               ctypes.byref(info), ctypes.byref(process)):
+            words = ctypes.create_unicode_buffer(line or subprocess.list2cmdline([str(part) for part in argv]))
+            if not api.kernel32.CreateProcessW(str(argv[0]), words, None, None, output is not None, flags, block,
+                                               str(cwd), ctypes.byref(info), ctypes.byref(process)):
                 code = api.last_error()
                 if code == _ERROR_ACCESS_DENIED:
                     raise ShellUnavailable(code, "The shell can't be this process's parent")
@@ -1460,6 +1778,8 @@ def _spawn_under_shell(argv, cwd, api):
         finally:
             api.kernel32.DeleteProcThreadAttributeList(attributes)
     finally:
+        if theirs.value:
+            api.kernel32.DuplicateHandle(shell, theirs, None, None, 0, False, _DUPLICATE_CLOSE_SOURCE)
         api.kernel32.CloseHandle(shell)
     # Ask for foreground permission for this relay alone. Windows can decline (e.g. the
     # user switched windows). SW_RESTORE requests activation even for a minimised app.
@@ -1470,7 +1790,7 @@ def _spawn_under_shell(argv, cwd, api):
             api.kernel32.TerminateProcess(process.hProcess, 1)
             api.kernel32.CloseHandle(process.hProcess)
             raise error
-        return process.hProcess
+        return process.hProcess, process.dwProcessId
     finally:
         api.kernel32.CloseHandle(process.hThread)
 
@@ -1488,7 +1808,7 @@ def launch_outside(target, *, wait=30.0, api=None):
     from ctypes import wintypes as w
     try:
         api = api or _Win32()
-        process = _spawn_under_shell([_relay_python(), "-I", "-c", _RELAY, str(target)], Path.home(), api)
+        process, _ = _spawn_under_shell([_relay_python(), "-I", "-c", _RELAY, str(target)], Path.home(), api)
     except ShellUnavailable as error:
         import logging
         logging.getLogger(__name__).warning("No shell to open this outside Fire, so it closes with Fire: %s", error)
@@ -1507,6 +1827,80 @@ def launch_outside(target, *, wait=30.0, api=None):
             raise OSError(f"The system could not open it ({code.value}).")
     finally:
         api.kernel32.CloseHandle(process)
+
+
+class _OutsideProcess:
+    """A process started under the shell, with what the engine uses of a ``subprocess.Popen``."""
+
+    def __init__(self, handle, pid, api):
+        self._handle, self.pid, self._api, self.returncode = handle, pid, api, None
+
+    def __del__(self):
+        self._api.kernel32.CloseHandle(self._handle)
+
+    def poll(self):
+        return self._ended(0)
+
+    def wait(self):
+        return self._ended(_INFINITE)
+
+    def _ended(self, wait):
+        import ctypes
+        from ctypes import wintypes as w
+        if self.returncode is None and self._api.kernel32.WaitForSingleObject(self._handle, wait) == _WAIT_OBJECT_0:
+            code = w.DWORD()
+            self._api.kernel32.GetExitCodeProcess(self._handle, ctypes.byref(code))
+            self.returncode = code.value
+        return self.returncode
+
+
+def start_bridge(command, *, cwd, env, log, outlives, api=None):
+    """Start a bridge, its words to the open file ``log``. The second answer: whether it can outlive the engine.
+    POSIX: every bridge leads its own session. Windows: one that ``outlives`` (it ends itself once Fire is gone) starts
+    under the shell, outside Fire's job; any other, and all of them where no shell can be the parent, ends with Fire."""
+    if sys.platform != "win32":
+        return subprocess.Popen(command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, env=env,
+                                start_new_session=True), True
+    if outlives:
+        try:
+            api = api or _Win32()
+            return _OutsideProcess(*_spawn_under_shell(command, cwd, api, env=env, output=log), api), True
+        except ShellUnavailable as error:
+            import logging
+            logging.getLogger(__name__).warning("No shell to start a bridge outside Fire, so it ends with Fire: %s", error)
+    return subprocess.Popen(command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, env=env), False
+
+
+def _batch_line(cmd, words):
+    """cmd's command line for a batch file and its arguments, each quoted as cmd reads it (Orca's own:
+    @orca/process-host/windows-command-line): /v:off keeps an exclamation mark, /s takes only the outer quotes away."""
+    if any('"' in word for word in words):
+        raise ValueError("A batch file cannot be given a quotation mark.")
+    quoted = " ".join(f'"{word}{chr(92) if word.endswith(chr(92)) else ""}"' for word in words)
+    return f'"{cmd}" /d /v:off /s /c "{quoted}"'
+
+
+def _open_command(args, timeout, api=None):
+    """Windows: run the command line the user saved for an app, outside Fire's job, so the app stays when Fire quits. Its
+    program is found as Windows finds it (``code`` is code.cmd). Its exit status, or 0 when it runs on."""
+    program = shutil.which(args[0])
+    if program is None:
+        raise FileNotFoundError(args[0])
+    argv, line = [program, *map(str, args[1:])], None
+    if program.lower().endswith((".cmd", ".bat")):
+        cmd = os.path.join(os.environ.get("SystemRoot") or r"C:\Windows", "System32", "cmd.exe")
+        argv, line = [cmd], _batch_line(cmd, argv)
+    try:
+        api = api or _Win32()
+        process = _OutsideProcess(*_spawn_under_shell(argv, Path.home(), api, line=line), api)
+    except ShellUnavailable as error:
+        import logging
+        logging.getLogger(__name__).warning("No shell to open this outside Fire, so it closes with Fire: %s", error)
+        process = subprocess.Popen(line or argv, executable=argv[0], creationflags=_CREATE_NO_WINDOW)
+    deadline = time.monotonic() + timeout
+    while process.poll() is None and time.monotonic() < deadline:
+        time.sleep(0.02)
+    return process.returncode or 0
 
 
 class OrcaOpenError(Exception):

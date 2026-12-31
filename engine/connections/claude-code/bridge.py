@@ -68,7 +68,7 @@ from claude_sections import (  # noqa: E402
     hook_scope, mcp_servers, plugin_rows, read_text, scheduled_tasks, skill_definitions, task_view,
 )
 
-from saint_elmo_kit import approval_words, find_text, helper_chats, registry  # noqa: E402
+from saint_elmo_kit import approval_words, find_text, helper_chats, pictures, registry  # noqa: E402
 from saint_elmo_kit import usage as usage_shape  # noqa: E402
 from saint_elmo_kit.chat_files import Disk, NewestFiles, listing  # noqa: E402
 from saint_elmo_kit.chat_list import BATCH, ROOM, ChatList, Lists, Row, first_words  # noqa: E402
@@ -104,6 +104,7 @@ STATE_FILE = FIRE / "state" / "claude-code" / "hosted.json"
 #: Each model's context window, as Claude Code last said it: its transcripts don't, so a chat read back needs it here.
 WINDOWS_FILE = STATE_FILE.with_name("context-windows.json")
 ATTACHMENTS = FIRE / "attachments" / "claude-code"
+PICTURES = pictures.Pictures(ATTACHMENTS)
 # Fire's guides (the agency and themes guides: engine/fire_engine/homes/connect.py installs them here). Every
 # chat the user starts may read them without a prompt (Claude Code's --add-dir), so the first chat isn't a row of
 # permission questions about Fire's own files (found on a clean install). Nothing secret lives there.
@@ -201,19 +202,29 @@ PERMISSION_LABELS = ["Ask before every command", "Ask permissions", "Accept edit
 MANAGED_SETTINGS = claude_managed_folder() / "managed-settings.json"
 
 
-def users_permission_default(folder: Path) -> str:
-    """The user's own permission default for a chat in ``folder``: ``permissions.defaultMode`` from Claude Code's
-    settings, as Claude Code resolves it; "default" when none is set, or when it names a mode this bridge doesn't
-    offer (bypassPermissions, dontAsk: left out on purpose)."""
+def users_defaults(folder: Path) -> dict:
+    """What a chat in ``folder`` starts with where nobody chose, from the user's own Claude Code settings, as Claude Code
+    resolves them: only what they set."""
+    out: dict = {}
     for path in (MANAGED_SETTINGS, folder / ".claude" / "settings.local.json", folder / ".claude" / "settings.json",
                  CONFIG_DIR / "settings.json"):
         try:
-            mode = (json.loads(path.read_text()).get("permissions") or {}).get("defaultMode")
+            own = json.loads(path.read_text())
+            found = {"model": own.get("model"), "effort": own.get("effortLevel"),
+                     "permissions": (own.get("permissions") or {}).get("defaultMode")}
         except (OSError, ValueError, AttributeError):
             continue
-        if isinstance(mode, str) and mode:
-            return mode if mode in PERMISSIONS else "default"
-    return "default"
+        out = {**{key: value for key, value in found.items() if isinstance(value, str) and value}, **out}
+    return out
+
+
+def users_permission_default(folder: Path) -> str:
+    """The user's own permission default for a chat in ``folder``; "default" when none is set, or when it names a mode this
+    bridge doesn't offer (bypassPermissions, dontAsk: left out on purpose)."""
+    mode = users_defaults(folder).get("permissions")
+    return mode if mode in PERMISSIONS else "default"
+
+
 TOOL_LABELS = {
     "Bash": ("Run command", "Ran"), "BashOutput": ("Read command output", "Read output of"),
     "KillShell": ("Stop command", "Stopped"), "Read": ("Read file", "Read"), "Write": ("Write file", "Wrote"),
@@ -248,23 +259,6 @@ def retry_of(data: dict) -> dict:
     codes = " ".join(filter(None, (f"HTTP {status}" if status else "", named)))
     return retry_part(attempt=data.get("attempt"), limit=data.get("max_retries"), status=status,
                       cause=f"Last error: {codes}" if codes else None)
-
-
-def result_text(content) -> str:
-    if content is None:
-        return ""
-    if isinstance(content, str):
-        return content
-    out = []
-    for block in content:
-        if isinstance(block, dict):
-            if block.get("type") == "text":
-                out.append(block.get("text") or "")
-            elif block.get("type") == "image":
-                out.append("[image]")
-        else:
-            out.append(str(block))
-    return "\n".join(out)
 
 
 @dataclass(eq=False)
@@ -303,7 +297,9 @@ class Chat:
     title: str
     folder: Path
     cli_session: str
-    settings: dict
+    settings: dict  # what Fire starts Claude Code with
+    said: dict = field(default_factory=dict)  # what Claude Code says it runs on: shown over ``settings``
+    ran: dict = field(default_factory=dict)  # the same of the process that runs now, to see a change made in the chat itself
     check: bool = False  # only the process that reads the models at start: bare, never a chat in any list
     created_at: str = field(default_factory=now_iso)
     has_history: bool = False
@@ -354,6 +350,7 @@ class WindowChat:
     meta_file: Path
     reader: TranscriptReader
     created_at: str
+    runs: dict = field(default_factory=dict)  # what its transcript said it runs on when that was last shown
     archived: bool = False
     app_idle: bool | None = None
     last_active: int = field(default_factory=now_ms)
@@ -688,17 +685,78 @@ class ClaudeCodeHome:
             raise RpcError(INVALID_PARAMS, "Choose a changed file in this workspace.")
         return await asyncio.to_thread(file_diff, root, name)
 
-    def config_schema(self) -> dict:
-        values = [m["value"] for m in self.models]
-        labels = [m.get("displayName") or m["value"] for m in self.models]
+    def config_schema(self, shown: dict | None = None) -> dict:
+        """``shown``: a chat's own values. One Claude Code doesn't list (an older model) is there under its own name."""
+        def choices(key, values, labels):
+            own = [value for value in [(shown or {}).get(key)] if value and value not in values]
+            return {"enum": [*values, *own], "enumLabels": [*labels, *own], "chatMutable": True, "default": "default"}
+
+        models = choices("model", [m["value"] for m in self.models], [m.get("displayName") or m["value"] for m in self.models])
         return {"type": "object", "properties": {
-            "model": {"type": "string", "title": "Model", "enum": values, "enumLabels": labels, "chatMutable": True,
-                      "default": "default"},
-            "effort": {"type": "string", "title": "Effort", "enum": EFFORTS, "enumLabels": EFFORT_LABELS,
-                       "chatMutable": True, "default": "default"},
+            "model": {"type": "string", "title": "Model", **models},
+            "effort": {"type": "string", "title": "Effort", **choices("effort", EFFORTS, EFFORT_LABELS)},
             "permissions": {"type": "string", "title": "Permissions", "enum": PERMISSIONS,
                             "enumLabels": PERMISSION_LABELS, "chatMutable": True, "default": "default"},
         }}
+
+    def model_value(self, model: str | None, chosen: str | None = None) -> str | None:
+        """The row of Claude Code's own list a model is: Claude Code names the model it runs in full, its list by a short
+        name. ``chosen``: the row the user took, where more than one is this model."""
+        def bare(name):
+            return (name or "").removesuffix("[1m]")
+
+        if not model or any(m["value"] == model for m in self.models):
+            return model
+        rows = sorted((m for m in self.models if m["value"] != "default"), key=lambda m: m["value"] != chosen)
+        for same in (lambda m: m.get("resolvedModel") == model,
+                     lambda m: bare(model) in (bare(m.get("resolvedModel")), bare(m["value"]))):
+            if row := next(filter(same, rows), None):
+                return row["value"]
+        return model
+
+    @staticmethod
+    def _shown(chat: Chat) -> dict:
+        return {**chat.settings, **chat.said}
+
+    def _show_settings(self, chat: Chat) -> None:
+        if chat.chat in self.host.states:
+            shown = self._shown(chat)
+            self.host.settings_are(chat.chat, shown, self.config_schema(shown))
+
+    def _claude_says(self, chat: Chat, model=None, effort=None, permissions=None) -> None:
+        """What this chat runs on, in Claude Code's own words: the chat shows it. Something changed in the chat itself
+        (``/model``, a plan the user said yes to) is also what its next process starts with."""
+        if chat.check:
+            return
+        before = (dict(chat.settings), dict(chat.said))
+        found = {"model": self.model_value(model, chat.settings.get("model"))}
+        if chat.client_effort == chat.settings.get("effort"):  # else the process that says it is about to be replaced
+            found["effort"] = effort
+        for key, value in found.items():
+            if not isinstance(value, str) or not value:
+                continue
+            if chat.ran.get(key, value) != value:
+                chat.settings[key] = value
+                if key == "effort":
+                    chat.client_effort = value
+            chat.ran[key] = chat.said[key] = value
+        # "ask" is Fire's own, over Claude Code's default mode
+        if permissions in PERMISSIONS and permissions != self._sdk_mode(chat.settings.get("permissions")):
+            chat.settings["permissions"] = permissions
+        if (chat.settings, chat.said) != before:
+            self.save_hosted()
+        self._show_settings(chat)
+
+    async def _ask_settings(self, chat: Chat) -> None:
+        """Ask the running Claude Code what the chat runs on. It answers by itself, without the model."""
+        client, chosen = chat.client, dict(chat.settings)
+        if client is None or chat.check:
+            return
+        with contextlib.suppress(CLIError, TimeoutError):
+            applied = (await client.effective_settings() or {}).get("applied")
+            if isinstance(applied, dict) and chat.client is client:  # a choice made meanwhile is newer than this answer
+                self._claude_says(chat, **{key: applied.get(key) for key in ("model", "effort")
+                                           if chosen.get(key) == chat.settings.get(key)})
 
     def root_state(self) -> dict:
         models = [{"id": m["value"], "provider": AGENT, "name": m.get("displayName") or m["value"]} for m in self.models]
@@ -813,7 +871,7 @@ class ClaudeCodeHome:
             told = bool(row.get("hasHistory")) or said.exists()
             used = row.get("lastActive") or (told and said.exists() and int(said.stat().st_mtime * 1000))
             out.append(Chat(row["sid"], row.get("title") or "Claude Code chat", folder, session,
-                            settings, created_at=row.get("createdAt") or now_iso(), has_history=told,
+                            settings, dict(row.get("said") or {}), created_at=row.get("createdAt") or now_iso(), has_history=told,
                             closed=bool(row.get("closed")), shared=bool(row.get("shared")), last_active=used or now_ms()))
         return out
 
@@ -835,7 +893,7 @@ class ClaudeCodeHome:
             return {"queue": [{**item, "kind": "queued"} for item in items]} if items else {}
 
         rows = [{"sid": c.sid, "title": c.title, "folder": str(c.folder), "cliSession": c.cli_session,
-                 "settings": c.settings, "createdAt": c.created_at, "lastActive": c.last_active, "hasHistory": c.has_history, "closed": c.closed,
+                 "settings": c.settings, "said": c.said, "createdAt": c.created_at, "lastActive": c.last_active, "hasHistory": c.has_history, "closed": c.closed,
                  **({"shared": True} if c.shared else {}), **waiting(c)}
                 for c in self.chats.values() if not c.check]
         STATE_FILE.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -888,7 +946,7 @@ class ClaudeCodeHome:
         project = self._project(chat.folder)
         summary = {"resource": chat.chat, "title": chat.title, "status": chat.status_bits, "modifiedAt": stamp,
                    "interactivity": "full", "workingDirectories": [file_uri(chat.folder)]}
-        state = {**summary, "turns": [], "config": {"schema": self.config_schema(), "values": dict(chat.settings)},
+        state = {**summary, "turns": [], "config": {"schema": self.config_schema(self._shown(chat)), "values": self._shown(chat)},
                  "_meta": {"saint-elmo/queue": self._queue_meta(chat, [])}}
         if waiting := self.kept_queues.pop(chat.sid, None):  # Fire closed before they went: the user sends them on
             chat.paused = "cancelled"
@@ -914,7 +972,7 @@ class ClaudeCodeHome:
             state = self.state(chat)
 
             def read():
-                reader = TranscriptReader(transcript_path(chat.folder, chat.cli_session), describe_tool, self.context_window)
+                reader = TranscriptReader(transcript_path(chat.folder, chat.cli_session), describe_tool, self.context_window, PICTURES)
                 actions = reader.read_new()
                 if reader.turn is not None:  # the last turn: Claude Code ended it, or the bridge's own stop cut it off
                     actions += reader._end("complete" if reader.turn["pendingEnd"] else "cancelled")
@@ -924,6 +982,11 @@ class ClaudeCodeHome:
                 return
             if chat.shared:
                 reader.skip_own, chat.follower = True, reader
+                if not reader.runs_own:
+                    self._goes_on_as(chat, reader)
+            if not chat.said:
+                chat.said = self._runs(reader)
+            self._show_settings(chat)
             shown = self.state(chat)
             self.host.states[chat.chat] = {**{key: value for key, value in built.items() if key != "queuedMessages"}, **{
                 key: shown[key] for key in ("title", "config", "_meta", "queuedMessages") if key in shown}}
@@ -1131,7 +1194,7 @@ class ClaudeCodeHome:
         settings = self._window_settings(meta)
         if settings and settings != w.settings:
             w.settings = settings
-            self.host.emit(w.chat, {"type": "chat/configChanged", "config": self._adopted_settings(w)})
+            self._show_window_settings(w)
 
     def _drop_window(self, sid: str) -> None:
         w = self.window.pop(f"ahp-chat:/{sid}", None)
@@ -1148,7 +1211,7 @@ class ClaudeCodeHome:
         folder = Path(meta.get("cwd") or meta.get("originCwd") or str(Path.home()))
         created = (meta.get("createdAt") or now_ms()) / 1000
         w = WindowChat(sid, meta.get("title") or "Claude chat", folder, cli, self._window_settings(meta), path,
-                       TranscriptReader(path if path.suffix == ".jsonl" else transcript_path(folder, cli), describe_tool, self.context_window),
+                       TranscriptReader(path if path.suffix == ".jsonl" else transcript_path(folder, cli), describe_tool, self.context_window, PICTURES),
                        iso(created),
                        archived=bool(meta.get("isArchived")), app_idle=self._app_idle(meta),
                        last_active=int(meta.get("lastActivityAt") or now_ms()))
@@ -1157,8 +1220,9 @@ class ClaudeCodeHome:
         # the same chat here: followed from Claude Code's transcript, and the first write continues that session
         summary = {"resource": w.chat, "title": w.title, "status": IDLE, "modifiedAt": modified,
                    "interactivity": "full", "workingDirectories": [file_uri(folder)]}
-        state = {**summary, "turns": [], "config": {"schema": self.config_schema(), "values": self._adopted_settings(w)}}
         actions = w.reader.read_new()
+        settings, w.runs = self._adopted_settings(w), dict(w.reader.runs)
+        state = {**summary, "turns": [], "config": {"schema": self.config_schema(settings), "values": settings}}
         actions += w.reader.settle(app_idle=self._idle_hint(w), quiet_s=0)
         state = self._built(w.chat, state, actions, READ_ONLY_TURNS)
         if archived := w.archived:
@@ -1179,14 +1243,32 @@ class ClaudeCodeHome:
         self._follow_window(w)
 
     def _adopted_settings(self, w: WindowChat) -> dict:
-        """A followed chat's settings as this bridge runs them: the session's own where it names one this bridge
-        offers, else the user's own defaults."""
-        props = self.config_schema()["properties"]
-        out = {"model": "default", "effort": "default", "permissions": users_permission_default(w.folder)}
-        for key in out:
-            if w.settings.get(key) in props[key]["enum"]:
-                out[key] = w.settings[key]
-        return out
+        """A followed chat's settings as this bridge runs them: the session's own, from the Claude app's record of it or
+        else its transcript, and the user's own defaults for what neither says. A permission mode this bridge doesn't
+        offer isn't taken over."""
+        own = {**w.reader.runs, **w.settings}
+        users = users_defaults(w.folder)
+        mode = next((said for said in (own.get("permissions"), users.get("permissions")) if said in PERMISSIONS), "default")
+        return {"model": self.model_value(own.get("model") or users.get("model")) or "default",
+                "effort": own.get("effort") or users.get("effort") or "default", "permissions": mode}
+
+    def _show_window_settings(self, w: WindowChat) -> None:
+        w.runs, shown = dict(w.reader.runs), self._adopted_settings(w)
+        self.host.settings_are(w.chat, shown, self.config_schema(shown))
+
+    def _runs(self, reader: TranscriptReader) -> dict:
+        """The model and effort of a transcript's last answer."""
+        found = {"model": self.model_value(reader.runs.get("model")), "effort": reader.runs.get("effort")}
+        return {key: value for key, value in found.items() if value}
+
+    def _goes_on_as(self, chat: Chat, reader: TranscriptReader) -> None:
+        """The other program went on with a shared chat: it runs on what that chose. Its permissions stay what they are here."""
+        if found := {key: value for key, value in self._runs(reader).items() if self._shown(chat).get(key) != value}:
+            chat.settings.update(found)
+            for key in found:
+                chat.said.pop(key, None)
+            self.save_hosted()
+            self._show_settings(chat)
 
     def _adopt(self, w: WindowChat) -> Chat:
         """The other program's session, continued here: the same session (``--resume``), its channel
@@ -1198,7 +1280,7 @@ class ClaudeCodeHome:
         self.window.pop(w.chat, None)
         self.chats[chat.chat] = chat
         state = self.host.states[w.chat]
-        state["config"] = {"schema": self.config_schema(), "values": dict(chat.settings)}
+        state["config"] = {"schema": self.config_schema(chat.settings), "values": dict(chat.settings)}
         state["_meta"] = {**(state.get("_meta") or {}), "saint-elmo/queue": self._queue_meta(chat, [])}
         self.host.update_session(chat.session, self._summary(chat))
         self.save_hosted()
@@ -1216,6 +1298,7 @@ class ClaudeCodeHome:
             except Exception:  # noqa: BLE001
                 logger.debug("a live transcript action was refused: %s", action.get("type"))
         if actions:
+            self._goes_on_as(chat, chat.follower)
             chat.foreign_seen = True
             chat.last_active = now_ms()
             self._sync_status(chat)
@@ -1284,6 +1367,8 @@ class ClaudeCodeHome:
                 logger.debug("a live transcript action was refused: %s", action.get("type"))
         if actions:
             window.last_active = now_ms()
+        if reader.runs != window.runs:
+            self._show_window_settings(window)
         self._sync_window(window, touched=bool(actions))
         idle_at = time.time() if window.app_idle else (
             reader.last_entry_at + 3600 if window.app_idle is None and reader.last_entry_at else None)
@@ -1507,7 +1592,7 @@ class ClaudeCodeHome:
                 waiter.set_result(action)
                 self._sync_status(chat)
         elif kind == "chat/configChanged":
-            props = self.config_schema()["properties"]
+            props = self.config_schema(self._shown(chat))["properties"]
             config = action.get("config") or {}
             for key, value in config.items():
                 prop = props.get(key)
@@ -1523,10 +1608,13 @@ class ClaudeCodeHome:
             reject(f"{kind} is not taken by the Claude Code bridge.")
 
     async def _apply_settings(self, chat: Chat, config: dict) -> None:
-        changed = {k: v for k, v in config.items() if chat.settings.get(k) != v}
+        changed = {k: v for k, v in config.items() if self._shown(chat).get(k) != v or chat.settings.get(k) != v}
         chat.settings.update(config)
         if not changed:
             return
+        for key in changed:  # the user's word now, until Claude Code says what it made of it
+            chat.said.pop(key, None)
+            chat.ran.pop(key, None)
         if not chat.check:
             self.save_hosted()
         client = chat.client
@@ -1537,10 +1625,22 @@ class ClaudeCodeHome:
                 await client.set_model(None if changed["model"] == "default" else changed["model"])
             if "permissions" in changed:
                 await client.set_permission_mode(self._sdk_mode(changed["permissions"]))
+            if "model" in changed:
+                await self._ask_settings(chat)
         except Exception:  # noqa: BLE001
             logger.exception("changing a setting in Claude Code failed; it applies at the next start")
             self._stop_client(chat)
         # effort takes a fresh start of the chat's process; it happens before the next turn (ensure_client)
+
+    def _mode_is(self, chat: Chat, mode: str) -> None:
+        """Claude Code says its permission mode, also when it changed it itself: an approved plan ends its plan mode."""
+        if mode == self._sdk_mode(chat.settings.get("permissions") or "default") or \
+                mode not in self.config_schema()["properties"]["permissions"]["enum"]:
+            return
+        chat.settings["permissions"] = mode
+        self.host.emit(chat.chat, {"type": "chat/configChanged", "config": {"permissions": mode}})
+        if not chat.check:
+            self.save_hosted()
 
     @staticmethod
     def _sdk_mode(value: str) -> str:
@@ -1594,7 +1694,7 @@ class ClaudeCodeHome:
         loop = asyncio.get_running_loop()
         chat.ready = loop.create_future()
         chat.stop_event = asyncio.Event()
-        chat.client_effort = chat.settings.get("effort")
+        chat.client_effort, chat.ran = chat.settings.get("effort"), {}
         chat.runner = self.host.spawn(self._runner(chat, self._options(chat), chat.ready, chat.stop_event))
         return await asyncio.shield(chat.ready)
 
@@ -1624,6 +1724,7 @@ class ClaudeCodeHome:
             self._observe_catalog(chat, await client.get_server_info() or {})
             ready.set_result(client)
             logger.info("Claude Code started for chat %s", chat.sid)
+            self.host.spawn(self._ask_settings(chat))
 
             async def read():
                 async for message in client.receive_messages():
@@ -1845,8 +1946,12 @@ class ClaudeCodeHome:
         if isinstance(msg, RateLimitEvent):
             return self._on_rate_limit(msg)
         if isinstance(msg, SystemMessage):
+            if msg.subtype in ("init", "status"):
+                self._claude_says(chat, model=msg.data.get("model"), permissions=msg.data.get("permissionMode"))
             if msg.subtype in ("init", "commands_changed"):
                 self._observe_catalog(chat, msg.data)
+            elif msg.subtype == "status" and msg.data.get("permissionMode"):
+                self._mode_is(chat, msg.data["permissionMode"])
             elif (msg.subtype == "api_retry" and not msg.data.get("parent_tool_use_id") and chat.turn is not None
                   and self.state(chat).get("activeTurn")):
                 self._emit(chat, {"type": "chat/responsePart", "turnId": chat.turn.id, "part": retry_of(msg.data)})
@@ -1949,11 +2054,17 @@ class ClaudeCodeHome:
         if tc.denied:
             return  # Fire's "no" already ended it as cancelled
         self._tool_ready(chat, turn, tc)
-        text = result_text(block.content)
+        seen, left = [], []
+        for part in block.content if isinstance(block.content, list) else []:
+            source = part.get("source") if isinstance(part, dict) and part.get("type") == "image" else None
+            path = PICTURES.keep(source.get("data")) if isinstance(source, dict) else None
+            seen.append(path) if path else left.append(part)
+        text = text_of(left if seen else block.content)
         _, _, past = describe_tool(tc.name, tc.input)
         ok = not block.is_error
         content, cut = output(text)
-        result = {"success": ok, "pastTenseMessage": past if ok else f"Failed: {past}", "content": content}
+        result = {"success": ok, "pastTenseMessage": past if ok else f"Failed: {past}",
+                  "content": [*content, *pictures.of_result(seen)]}
         if not ok:
             result["error"] = {"message": text[:2000] or "The tool failed."}
         # Claude Code's own record of the edit, else what the user was shown for their yes, else the call's own words.
@@ -2090,9 +2201,12 @@ class ClaudeCodeHome:
         tc.input = tool_input or tc.input
         _, invocation, _ = describe_tool(name, tc.input)
         rules = [s for s in (ctx.suggestions or []) if getattr(s, "type", None) == "addRules"]
+        # what Claude Code offers to keep in its own settings, and writes there itself
+        lasting = [s for s in rules if s.destination not in (None, "session", "cliArg") and s.behavior == "allow" and s.rules]
         plan = str(tc.input.get("plan") or "").strip() if name == "ExitPlanMode" else ""
         options = [{"id": "allow", "label": approval_words.ALLOW, "kind": "approve", "group": 0},
                    {"id": "allowSession", "label": approval_words.SESSION, "kind": "approve", "group": 1},
+                   *([{"id": "allowAlways", "label": approval_words.ALWAYS, "kind": "approve", "group": 1}] if lasting else []),
                    # the card's line takes the words (WORDS), so the no says only that
                    {"id": "deny", "label": approval_words.KEEP_PLANNING if plan else approval_words.DENY, "_meta": {WORDS: "optional"}, "kind": "deny", "group": 0},
                    {"id": "denyStop", "label": approval_words.STOP, "kind": "deny", "group": 1}]
@@ -2103,6 +2217,9 @@ class ClaudeCodeHome:
         meta = {**changes_meta(tc.changes), **({PLAN: True} if plan else {})}
         if not meta:
             meta[GIVEN] = tc.input  # the row's words are cut; the user sees all of it before they say yes
+        if lasting:  # a button says only that it lasts: what for stands on the card
+            meta[GIVEN] = {**tc.input, approval_words.ALWAYS: "\n".join(
+                rule.rule_content or rule.tool_name for s in lasting for rule in s.rules)}
         self._emit(chat, {"type": "chat/toolCallReady", "turnId": turn.id, "toolCallId": call_id,
                           "invocationMessage": invocation, "toolInput": plan or invocation, **({"_meta": meta} if meta else {}),
                           "confirmationTitle": approval_words.title(name, ctx.title or name, tc.changes), "options": options})
@@ -2112,7 +2229,9 @@ class ClaudeCodeHome:
             tc.denied = True
             return PermissionResultDeny(message="The user stopped the turn.", interrupt=True)
         choice = answer.get("selectedOptionId") or ("allow" if answer.get("approved") else "deny")
-        if answer.get("approved") and choice in ("allow", "allowSession"):
+        if answer.get("approved") and choice in ("allow", "allowSession", "allowAlways"):
+            if choice == "allowAlways" and lasting:
+                return PermissionResultAllow(updated_permissions=lasting)
             if choice == "allowSession":
                 updates = [PermissionUpdate(type="addRules", rules=s.rules, behavior="allow", destination="session")
                            for s in rules] or [PermissionUpdate(type="addRules", rules=[PermissionRuleValue(tool_name=name)],
@@ -2274,7 +2393,10 @@ class ClaudeCodeHome:
         for key, value in (params.get("config") or {}).items():
             if key in props and value in props[key]["enum"]:
                 settings[key] = value
-        chat = Chat(sid, "New chat", folder, sid if is_uuid(sid) else str(uuid.uuid4()), settings)
+        users = users_defaults(folder)
+        users["model"] = self.model_value(users.get("model"))
+        said = {key: users[key] for key in ("model", "effort") if settings[key] == "default" and users.get(key)}
+        chat = Chat(sid, "New chat", folder, sid if is_uuid(sid) else str(uuid.uuid4()), settings, said)
         self.add_chat(chat, lifecycle="creating")
         self.host.emit(chat.session, {"type": "session/ready"})
         self.save_hosted()
@@ -2347,6 +2469,7 @@ class ClaudeCodeHome:
 
     async def resource_read(self, conn: Conn, params: dict) -> dict:
         path = self._path(params)
+        await asyncio.to_thread(PICTURES.fetch, path)
         if not path.is_file():
             raise RpcError(NOT_FOUND, "No such file.")
         data = path.read_bytes()
@@ -2507,13 +2630,13 @@ class ClaudeCodeHome:
             if chat.closed:
                 closed.setdefault(str(chat.folder), []).append({
                     "sessionId": chat.sid, "title": chat.title, "agent": AGENT, "lastActiveAt": chat.last_active,
-                    "messageCount": len(self.state(chat)["turns"]), "model": chat.settings.get("model"),
+                    "messageCount": len(self.state(chat)["turns"]), "model": self._shown(chat).get("model"),
                     "selectable": True})
         for w in self.window.values():
             if w.archived:  # archived in the Claude app: shown with the closed ones, read-only
                 closed.setdefault(str(w.folder), []).append({
                     "sessionId": w.sid, "title": w.title, "agent": AGENT, "lastActiveAt": w.last_active,
-                    "messageCount": len(self.host.states[w.chat]["turns"]), "model": w.settings.get("model"),
+                    "messageCount": len(self.host.states[w.chat]["turns"]), "model": self._adopted_settings(w)["model"],
                     "selectable": True})
         if params.get("workspace"):
             closed = {k: v for k, v in closed.items() if k == params["workspace"]}
@@ -2673,6 +2796,7 @@ class ClaudeCodeHome:
     async def _after_turn(self, chat: Chat, turn_id: str) -> None:
         """What the turn left: the context part by part, for the ring; the limits, once in a while. The turn is over."""
         client = chat.client
+        await self._ask_settings(chat)
         with contextlib.suppress(CLIError, TimeoutError):
             if (report := claude_usage.context(await client.context_usage())) and chat.turn is None:
                 self.host.update_session(chat.session, {"_meta": {"saint-elmo/context": {"turn": turn_id, **report}}})

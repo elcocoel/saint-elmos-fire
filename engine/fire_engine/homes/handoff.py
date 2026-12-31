@@ -16,13 +16,15 @@ What this module keeps:
   Who writes it: the engine it names, while that runs; once that is gone, the bridge (``stoppingAt``: its engine is gone
   and it stops) or the next engine (which takes it over), whichever holds the records first (``registry.records_held``).
   The other reads that and gives way: a bridge that stops isn't taken over, and one taken over doesn't stop.
-- **Whether the bridges may stay** for this restart: never on Windows (the shell ends the engine's whole process tree),
-  never for an app update (the new app may start another release), and on a Mac only when the next release needs the
-  same Python and the same packages. Every Mac release shares one Python environment (``engine/bootstrap``: ``rt/.venv``),
-  and a release with another ``requirements.lock`` re-syncs it in place, under a bridge still running from it. On Linux
-  each release keeps its own environment (``fire_engine/desktop_bootstrap.py``), so nothing changes under a bridge.
+- **Whether the bridges may stay** for this restart: never for an app update (the new app may start another release), and
+  on a Mac only when the next release needs the same Python and the same packages. Every Mac release shares one Python environment (``engine/bootstrap``: ``rt/.venv``),
+  and a release with another ``requirements.lock`` re-syncs it in place, under a bridge still running from it. On Windows
+  and Linux each release keeps its own environment (``fire_engine/desktop_bootstrap.py``), so nothing changes under a bridge.
 - **The code fingerprint** of a shipped bridge, so the next engine can tell a bridge on older code and swap it once
   it's idle (supervisor.py).
+
+On Windows the shell ends the engine's whole process tree, so a shipped bridge starts outside it
+(``desktop_platform.start_bridge``). An agent's own bridge there still ends with the engine, and has no record.
 
 Nothing here starts, stops or signals a program: the supervisor does, after the proof here.
 """
@@ -80,10 +82,9 @@ UNKNOWN = "unknown"
 
 def probe(pid):
     """``{"pgid", "started"}`` of a live process, None when it's gone, or UNKNOWN when it's alive but couldn't be read.
-    ``started`` is its start time (to the second from ``ps`` on a Mac, in boot ticks on Linux); with the group, it names
-    one process, not a reused pid."""
-    if not worker_process.process_groups() or not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0 \
-            or not registry.pid_alive(pid):
+    ``started`` is its start time (to the second from ``ps`` on a Mac, in boot ticks on Linux, as the system keeps it on
+    Windows); with the group, it names one process, not a reused pid."""
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0 or not registry.pid_alive(pid):
         return None
     found = worker_process.group_and_start(pid)
     if found is not None:
@@ -121,7 +122,7 @@ def other_engine_alive(record: dict) -> bool:
 
 # ── the runtime a bridge runs on ──────────────────────────────────────────────
 
-#: Written by engine/bootstrap (Mac) and fire_engine/desktop_bootstrap.py (Linux) once an environment is set up.
+#: Written by engine/bootstrap (Mac) and fire_engine/desktop_bootstrap.py (Windows, Linux) once an environment is set up.
 STAMP = ".fire-bootstrap"
 
 
@@ -178,9 +179,9 @@ def write_owner(homes_dir: Path, home_id: str, record: dict) -> dict:
 
 def release_folder(library) -> str | None:
     """The release folder (its ``engine/``) a shipped bridge runs from, resolved. The fingerprint above ignores it on
-    purpose (the same code built elsewhere is the same code), but a bridge still runs from files in it, and nothing prunes
-    old release folders today, but a clean-up or a disk clear may, and a bridge must run from the current release: so one
-    from another folder is swapped, whatever its code."""
+    purpose (the same code built elsewhere is the same code), but a bridge still runs from files in it, and
+    Fire deletes its old versions (old_versions.py; never one a bridge's record names), so a bridge must run from the
+    current release: one from another folder is swapped, whatever its code."""
     folder = getattr(library, "library_dir", None)
     return str(Path(folder).resolve().parent) if folder is not None else None
 
@@ -235,12 +236,10 @@ def _bootstrap_python(bootstrap: Path) -> str | None:
 
 def bridges_stay(kind: str = "payload", env=os.environ, engine_dir: Path = ENGINE_DIR) -> tuple[bool, str]:
     """Whether a restart into the ready update leaves the engine's bridges running, and why, in words."""
-    if not worker_process.process_groups():
-        return False, "On Windows a restart still ends the chats the engine's bridges run."
     if kind == "frame":
         return False, "An app update may start another release, so the bridges stop with it."
     runtime = str(env.get("FIRE_RUNTIME") or "")
-    if "/rt/environments/" in runtime.replace(os.sep, "/"):
+    if "/rt/environments" in runtime.replace(os.sep, "/"):  # environments-arm64 on Windows on ARM
         return True, "Each release keeps its own Python environment."
     data = env.get("FIRE_DIR")
     pending = Path(data) / "payload" / "pending" if data else None

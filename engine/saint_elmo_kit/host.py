@@ -24,8 +24,6 @@ import hmac
 import json
 import logging
 import os
-import signal
-import threading
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -174,9 +172,6 @@ class Host:
             engine = int(os.environ.get("SAINT_ELMO_ENGINE_PID") or 0)
         except ValueError:
             engine = 0
-        from saint_elmo_kit.kit_platform import process_groups
-        if not process_groups():
-            return
         self._orphan_limit = max(limit, 0.0)
         self._engine_pid = engine if engine > 1 else 0
         self._adjust_alone()
@@ -210,9 +205,10 @@ class Host:
     def _owner(self) -> dict:
         """This bridge's ownership record, as its engine wrote it, or {} (none yet, or another process's)."""
         from saint_elmo_kit import registry
+        from saint_elmo_kit.kit_platform import own_leaders
 
         record = registry.read_json(Path(os.environ.get("SAINT_ELMO_OWNER_FILE") or os.devnull))
-        return record if isinstance(record, dict) and record.get("pid") == os.getpgrp() else {}
+        return record if isinstance(record, dict) and record.get("pid") in own_leaders() else {}
 
     @staticmethod
     def _left_running(record: dict) -> bool:
@@ -271,15 +267,15 @@ class Host:
         self._adjust_alone()  # its engine is here (it connects again), or the next one is on its way
 
     def _stop_group(self, owned: bool) -> None:
-        """Stop as Fire stops this bridge: SIGTERM to its whole group (what it started too), SIGKILL after 3 s."""
-        group = os.getpgrp() if owned or os.getpgrp() == os.getpid() else None
-        stop = (lambda sent: os.killpg(group, sent)) if group is not None else (lambda sent: os.kill(os.getpid(), sent))
-        kill = threading.Timer(3, stop, (signal.SIGKILL,))
-        kill.daemon = True  # gone with a bridge that stops in time
-        kill.start()
-        stop(signal.SIGTERM)
+        """Stop as Fire stops this bridge, with what it started."""
+        from saint_elmo_kit.kit_platform import own_leaders, stop_own_group
+
+        leader = own_leaders()[0]
+        stop_own_group(leader if owned or leader == os.getpid() else None)
 
     def _alone(self) -> None:
+        from saint_elmo_kit.kit_platform import ask_to_stop
+
         self._alone_timer = None
         if self._orphan_limit and not self.busy():
             stops = self._say_stopping(waited=True) if self._engine_pid else True
@@ -291,7 +287,7 @@ class Host:
                 self._adjust_alone()
                 return
             logger.info("no client for %.0f s and no turn running: stopping", self._orphan_limit)
-            os.kill(os.getpid(), signal.SIGTERM)
+            ask_to_stop()
 
     async def close(self) -> None:
         self._orphan_limit, self._engine_pid = 0.0, 0
@@ -563,6 +559,15 @@ class Host:
         self.replay.append(envelope)
         self._broadcast(channel, {"jsonrpc": "2.0", "method": "action", "params": envelope})
         return envelope
+
+    def settings_are(self, channel: str, values: dict, schema: dict | None = None) -> None:
+        """What a chat runs on now, by its app's own word: every open page is told, when it isn't what the chat shows. The
+        one way for every connection to change a value it shows by itself (engine/tests/test_shows_what_runs.py)."""
+        shown = self.states[channel].get("config") or {}
+        if schema is not None and shown.get("schema") != schema:
+            self.emit(channel, {"type": "chat/moved", "schema": schema})
+        if values != shown.get("values"):
+            self.emit(channel, {"type": "chat/configChanged", "config": values, "replace": True})
 
     def accept(self, conn: Conn, channel: str, action: dict, client_seq) -> dict:
         """A client action the bridge took: echoed with its origin, exactly once."""

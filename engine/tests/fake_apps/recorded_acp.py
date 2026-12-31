@@ -26,7 +26,8 @@ A step is one of:
     {"error": {...}}, {"result": {...}}    the answer to the request the steps belong to; the last step
 
 ``{session}``, ``{cwd}``, ``{home}``, after an ``ask`` ``{answer}``, and after a ``wait`` the ids Fire gave (``{interjectionId}``) are filled in. ``RECORDED_ACP_LOG`` gets every message Fire
-sent, one JSON line each. A stop ends a turn that isn't waiting for one, as every app here does.
+sent, one JSON line each. A recorded app keeps what each chat runs on (its options, from Fire or by ``runs_on.py``'s message)
+and says it from then on, also after it was started again. A stop ends a turn that isn't waiting for one, as every app here does.
 """
 import asyncio
 import json
@@ -40,6 +41,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # it may be run from another file
 import many_chats  # noqa: E402
 import refused  # noqa: E402
+import runs_on  # noqa: E402
 
 USED = Path(os.environ.get("HOME", "/tmp"), ".recorded-acp-used")
 OTHER = USED.with_name(".recorded-acp-other")  # the chat began with words the recording doesn't have
@@ -73,8 +75,51 @@ def filled(value, names):
     return value
 
 
+class RunsOn:
+    """What each chat of a recorded app runs on, where it isn't what the recording says: option -> value."""
+    file = USED.with_name(".recorded-acp-runs")
+    legacy = {"model": ("models", "currentModelId"), "mode": ("modes", "currentModeId")}
+
+    def __init__(self):
+        self.chats = json.loads(self.file.read_text(encoding="utf-8")) if self.file.exists() else {}
+        said = next((step["result"] for step in SCRIPT.get("new", []) if "result" in step), {})
+        self.offered = said.get("configOptions") or []
+
+    def option(self, key):
+        """The recording's own name of a setting: its id, or its kind."""
+        kind = {"effort": "thought_level"}.get(key, key)
+        return next((o["id"] for o in self.offered if key == o["id"] or kind == o.get("category")), key)
+
+    def choose(self, session, key, value):
+        self.chats.setdefault(session, {})[self.option(key)] = value
+        self.file.write_text(json.dumps(self.chats), encoding="utf-8")
+
+    def said(self, session, answer):
+        """The app's words with what this chat runs on in them."""
+        if not (runs := self.chats.get(session)) or not isinstance(answer, dict):
+            return answer
+        answer = dict(answer)
+        if answer.get("configOptions"):
+            answer["configOptions"] = [{**o, "currentValue": runs.get(o["id"], o.get("currentValue"))} for o in answer["configOptions"]]
+        for key, (group, current) in self.legacy.items():
+            if answer.get(group) and self.option(key) in runs:
+                answer[group] = {**answer[group], current: runs[self.option(key)]}
+        return answer
+
+    def tell(self, session):
+        """A change made in the app itself, as it tells of one: the older ACP has no word for another model."""
+        updates = []
+        if self.offered:
+            updates.append({"sessionUpdate": "config_option_update", **self.said(session, {"configOptions": self.offered})})
+        if mode := self.chats[session].get("mode"):
+            updates.append({"sessionUpdate": "current_mode_update", "currentModeId": mode})
+        for update in updates:
+            send(method="session/update", params={"sessionId": session, "update": update})
+
+
 class App:
     def __init__(self):
+        self.runs = RunsOn() if "session" in SCRIPT else None
         self.asked, self.waiting, self.turns, self.count, self.cwds, self.made = {}, {}, {}, 0, {}, 0
 
     async def play(self, steps, request, names, params):
@@ -83,7 +128,7 @@ class App:
             if "update" in step:
                 if names["session"].startswith("many-") and step["update"].get("sessionUpdate") == "session_info_update":
                     continue  # a made-up old chat keeps its own name (many_chats.py)
-                send(method="session/update", params={"sessionId": step.get("of") or names["session"], "update": filled(step["update"], names)})
+                send(method="session/update", params={"sessionId": step.get("of") or names["session"], "update": self.said(names, filled(step["update"], names))})
             elif "tell" in step:
                 send(method=step["tell"], params=filled(step["params"], names))
             elif "ask" in step:
@@ -117,7 +162,10 @@ class App:
             elif "error" in step:
                 return send(id=request, error=filled(step["error"], names))
             elif "result" in step:
-                return send(id=request, result=filled(step["result"], names))
+                return send(id=request, result=self.said(names, filled(step["result"], names)))
+
+    def said(self, names, answer):
+        return self.runs.said(names["session"], answer) if self.runs else answer
 
     async def turn(self, steps, message, names):
         try:
@@ -163,6 +211,8 @@ class App:
             steps = SCRIPT.get("chats", {}).get(params.get("sessionId")) or SCRIPT.get("load", [{"result": {}}])
             if OTHER.exists():  # its chat isn't the recorded one: nothing of that is told again
                 steps = [step for step in steps if "result" in step or "error" in step]
+            if self.runs and SCRIPT["app"] == "gemini":
+                self.runs.chats.pop(params["sessionId"], None)  # Gemini opens every chat on its defaults
             self.tasks.add(run(self.play(steps, message["id"], self.names(params), params)))
         elif method == "session/list" and many_chats.asked_for():
             if not many_chats.silent():
@@ -175,12 +225,24 @@ class App:
                 listed = json.loads(Path(filled(listed, {"home": os.environ.get("HOME", "")})).read_text(encoding="utf-8"))
             send(id=message["id"], result=filled(listed, {"cwd": os.environ.get("RECORDED_ACP_CWD", "/tmp"), "session": SCRIPT.get("session", "")}))
         elif method == "session/set_config_option":
-            send(id=message["id"], result=SCRIPT.get("options", {}).get(f"{params['configId']}={params['value']}", {}))
+            answer = SCRIPT.get("options", {}).get(f"{params['configId']}={params['value']}", {})
+            if self.runs:
+                self.runs.choose(params["sessionId"], params["configId"], params["value"])
+                answer = self.said({"session": params["sessionId"]}, answer or {"configOptions": self.runs.offered})
+            send(id=message["id"], result=answer)
         elif method in ("session/set_model", "session/set_mode"):
+            if self.runs:
+                self.runs.choose(params["sessionId"], method.rpartition("_")[2], params.get("modelId") or params.get("modeId"))
             send(id=message["id"], result={})
         elif method == "session/prompt":
             names = self.names(params)
-            word = next((block["text"] for block in params["prompt"] if block.get("type") == "text"), "").split(" ")[0]
+            words = next((block["text"] for block in params["prompt"] if block.get("type") == "text"), "")
+            word = words.split(" ")[0]
+            if self.runs and (chosen := runs_on.asked(words)):
+                for key, value in chosen.items():
+                    self.runs.choose(names["session"], key, value)
+                self.runs.tell(names["session"])
+                word = runs_on.AFTER
             if "session" in SCRIPT:
                 if word not in SCRIPT["prompts"] and not USED.exists():
                     OTHER.touch()

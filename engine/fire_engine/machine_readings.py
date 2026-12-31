@@ -194,6 +194,23 @@ def _ps_table() -> dict[int, tuple[int, str]]:
     return table
 
 
+def working_folders() -> list[str]:
+    """The folders this user's processes work in: lsof on the Mac, psutil elsewhere. A process that can't be read is
+    left out; empty when none can."""
+    if _system() != "mac":
+        psutil = _psutil()
+        if psutil is None:
+            return []
+        found = (proc.info.get("cwd") for proc in psutil.process_iter(["cwd"], ad_value=None))
+        return [folder for folder in found if folder]
+    try:
+        out = subprocess.run(["lsof", "-a", "-u", str(os.getuid()), "-d", "cwd", "-n", "-P", "-w", "-Fn"],
+                             capture_output=True, text=True, errors="replace", timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [line[1:] for line in out.splitlines() if line.startswith("n")]
+
+
 def _darwin_sysctl(mib: tuple[int, ...], size: int | None = None) -> bytes | None:
     """One sysctl read on the Mac; ``size`` None asks the system for it first."""
     global _libc
@@ -219,49 +236,93 @@ def _darwin_sysctl(mib: tuple[int, ...], size: int | None = None) -> bytes | Non
 def processes_named(name: str) -> dict[int, float]:
     """{pid: start time in seconds since the epoch} of this user's running processes whose system name is ``name`` (its
     executable's name; the Mac keeps 16 characters of it, Linux 15). On the Mac one sysctl answers in a fraction of a
-    millisecond and starts nothing; /proc on Linux; psutil elsewhere."""
-    if sys.platform == "darwin":
-        try:
-            raw = _darwin_sysctl((1, 14, 5, os.getuid()))  # CTL_KERN, KERN_PROC, KERN_PROC_UID
-        except (OSError, AttributeError):
-            return {}
-        if raw is None:
-            return {}
-        want = name.encode()[:_MAXCOMLEN] + b"\0"
-        found = {}
-        for at in range(0, len(raw) - _KINFO_PROC + 1, _KINFO_PROC):
-            if raw[at + _K_COMM:at + _K_COMM + len(want)] == want and raw[at + _K_STAT] != _SZOMB:
-                seconds, micro = struct.unpack_from("qi", raw, at + _K_START)
-                found[struct.unpack_from("i", raw, at + _K_PID)[0]] = seconds + micro / 1e6
-        return found
-    if sys.platform.startswith("linux"):
-        found = {}
-        try:
-            boot = next(float(line.split()[1]) for line in Path("/proc/stat").read_text().splitlines()
-                        if line.startswith("btime "))
-            ticks, uid = os.sysconf("SC_CLK_TCK"), os.getuid()
-            entries = list(Path("/proc").iterdir())
-        except (OSError, StopIteration, ValueError, IndexError):
-            return {}
-        for entry in entries:
-            if not entry.name.isdigit():
-                continue
-            try:
-                if entry.stat().st_uid != uid or (entry / "comm").read_text().rstrip("\n") != name[:15]:
-                    continue
-                stat = (entry / "stat").read_text().rsplit(")", 1)[1].split()
-                if stat[0] != "Z":
-                    found[int(entry.name)] = boot + int(stat[19]) / ticks
-            except (OSError, ValueError, IndexError):
-                continue
-        return found
+    millisecond and starts nothing; /proc on Linux and psutil on Windows, where each process is asked once for its name
+    (``_named``)."""
+    if _system() != "mac":
+        return _named(name)
     try:
-        import psutil  # type: ignore
-
-        return {proc.pid: float(proc.info["create_time"]) for proc in psutil.process_iter(["name", "create_time"])
-                if proc.info["name"] == name}
-    except Exception:
+        raw = _darwin_sysctl((1, 14, 5, os.getuid()))  # CTL_KERN, KERN_PROC, KERN_PROC_UID
+    except (OSError, AttributeError):
         return {}
+    if raw is None:
+        return {}
+    want = name.encode()[:_MAXCOMLEN] + b"\0"
+    found = {}
+    for at in range(0, len(raw) - _KINFO_PROC + 1, _KINFO_PROC):
+        if raw[at + _K_COMM:at + _K_COMM + len(want)] == want and raw[at + _K_STAT] != _SZOMB:
+            seconds, micro = struct.unpack_from("qi", raw, at + _K_START)
+            found[struct.unpack_from("i", raw, at + _K_PID)[0]] = seconds + micro / 1e6
+    return found
+
+
+#: Linux: how long after its start a process may still become another program in the same process (a script that ends in
+#: ``exec``, an AppImage's), so its name is asked again.
+_SETTLED_S = 30.0
+#: For each name asked: when, and the processes that have another. Kept only from one look to the next: a system gives an
+#: ended process's number to a new one.
+_others: dict[str, tuple[float, set[int]]] = {}
+_KEPT_S = 5.0
+
+
+def _named(name: str) -> dict[int, float]:
+    """The keeper asks four times a second, and Linux and Windows answer one process at a time: only the numbers are
+    listed each time, and a process is asked for its name while it is new."""
+    linux = _system() == "linux"
+    try:
+        pids = {int(entry) for entry in os.listdir(PROC) if entry.isdigit()} if linux else set(_psutil().pids())
+    except (OSError, AttributeError):
+        return {}
+    looked, others = _others.get(name, (0.0, set()))
+    others = others & pids if time.monotonic() - looked < _KEPT_S else set()
+    settled, found = set(others), {}
+    for pid in pids - others:
+        named = _proc_name(pid) if linux else _psutil_name(pid)
+        if named is None:
+            continue  # ended meanwhile
+        its, started = named
+        if its == (name[:15] if linux else name):
+            found[pid] = started
+        elif not linux or time.time() - started > _SETTLED_S:
+            settled.add(pid)
+    _others[name] = time.monotonic(), settled
+    return found
+
+
+_booted = 0.0
+
+
+def _boot_time() -> float:
+    """Linux: when the machine started, in seconds since the epoch; processes count from it. The same number until the
+    clock is put right, so a process keeps its start."""
+    global _booted
+    now = time.time() - time.clock_gettime(time.CLOCK_BOOTTIME)
+    if abs(now - _booted) > 0.5:
+        _booted = now
+    return _booted
+
+
+def _proc_name(pid: int) -> tuple[str, float] | None:
+    """A Linux process's name and start; no name for another user's or one that ended and waits to be reaped."""
+    base = PROC / str(pid)
+    try:
+        if base.stat().st_uid != os.getuid():
+            return "", 0.0
+        stat = (base / "stat").read_text(encoding="utf-8", errors="replace")
+        name, fields = stat[stat.index("(") + 1:stat.rindex(")")], stat[stat.rindex(")") + 1:].split()
+        return "" if fields[0] == "Z" else name, _boot_time() + int(fields[19]) / os.sysconf("SC_CLK_TCK")
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def _psutil_name(pid: int) -> tuple[str, float] | None:
+    psutil = _psutil()
+    try:
+        proc = psutil.Process(pid)
+        return proc.name(), float(proc.create_time())
+    except psutil.NoSuchProcess:
+        return None
+    except (psutil.Error, OSError):
+        return "", 0.0  # the system's own
 
 
 def process_command(pid: int) -> tuple[str, list[str], dict[str, str]] | None:

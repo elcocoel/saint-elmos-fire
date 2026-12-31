@@ -7,16 +7,17 @@ from __future__ import annotations
 import base64
 import os
 import sys
+import time
 
 import pytest
 from fastapi.testclient import TestClient
 
 from conftest import THROWAWAY, FakeResources, run
-from fire_engine import file_kinds, file_links
+from fire_engine import file_kinds, file_links, named_paths
 from fire_engine.app import create_app
 from fire_engine.lane import ChatLane
 from fire_engine.file_kinds import classify_linked_file, file_kind
-from fire_engine.named_paths import NamedPaths, item_link_names, markdown_link_destinations
+from fire_engine.named_paths import NamedPaths, item_link_names, item_paths, markdown_image_destinations, markdown_link_destinations
 from fire_engine.orca_chat import OrcaCallError
 from test_attachment_routes import BASE, ORIGIN, OTHER, PORT, AttachChat, store  # noqa: F401
 
@@ -108,6 +109,49 @@ def test_link_destinations_read_as_orca_routes_them():
     assert list(markdown_link_destinations(text)) == ["/x/a.py", "docs/s.md", "README.md", "~/g h.md", "/p q/r.md", "a.py", "img.png"]
     absolute, refs = item_link_names(reply(text))
     assert absolute == {"/x/a.py", "/p q/r.md"} and refs == {"docs/s.md", "README.md", "~/g h.md", "a.py", "img.png"}
+
+
+#: What the page draws as a link (packages/transcript/test/spaced-file-links.test.tsx) is what the words name.
+def test_a_destination_with_a_space_or_a_hash_in_a_name_is_read_whole():
+    for written, path in [
+        ("/Volumes/Work/My Project/notes.md", "/Volumes/Work/My Project/notes.md"),
+        ("/x/Application Support/chart (1).png", "/x/Application Support/chart (1).png"),
+        ("/x/my docs/a\\_b.md", "/x/my docs/a_b.md"),
+        ("~/My Docs/a.md", "~/My Docs/a.md"),
+        ("docs/my folder/a.ts:12", "docs/my folder/a.ts"),
+        ("docs/my folder/a.ts#L10", "docs/my folder/a.ts"),
+        ("file:///x/My Docs/a.md", "/x/My Docs/a.md"),
+        ("file:///x/My C# Docs/a.md#L3", "/x/My C# Docs/a.md"),
+        ("/x/C#/App.cs", "/x/C#/App.cs"),
+        ("/x/C#/App.cs#L10", "/x/C#/App.cs"),
+        ("docs/C#/App.cs:7", "docs/C#/App.cs"),
+        ("/x/My C# Work/App.cs", "/x/My C# Work/App.cs"),
+        ("notes.md#a/b", "notes.md"),
+        ("/x/a.md 'a title/b.md'", "/x/a.md"),
+    ]:
+        assert list(markdown_link_destinations(f"see [a]({written}) now")) == [path], written
+        if ":1" not in written and ":7" not in written:
+            assert list(markdown_image_destinations(f"see ![a]({written}) now")) == [path], written
+    whole = {"see src/a.ts and b", "src/a.ts, src/b.ts", "/repo/src/a.ts line 42", "x / y.length", "/x/y z?.md", "/x/y 50%20z.md",
+             "//server/my share/a.md", "file://server/my share/a.md", "javascript:alert(1)/my x.js", "/x/My Docs/a.md\nb.md"}
+    for text in whole:  # none of these is one path with a space
+        assert not [path for path in markdown_link_destinations(f"[a]({text})") if " " in path], text
+    assert "/x/C#/App.cs" in item_paths(reply("file:///x/C#/App.cs"))
+
+
+def test_a_windows_destination_with_a_space_is_read_whole(monkeypatch):
+    monkeypatch.setattr(named_paths, "_WINDOWS", True)
+    absolute, _ = item_link_names(reply("[a](C:\\Work\\me\\a.md) [b](C:\\Work\\me\\My Docs\\b.md:5) [c](C:\\src\\C#\\App.cs) "
+                                        "[d](file:///C:/My C# Docs/d.md)"))
+    assert absolute == {"C:/Work/me/a.md", "C:/Work/me/My Docs/b.md", "C:/src/C#/App.cs", "C:/My C# Docs/d.md"}
+    assert "C:/Work/me/My Docs/p.png" in item_paths(reply("![p](C:\\Work\\me\\My Docs\\p.png)"))
+
+
+def test_a_long_line_of_unfinished_links_is_read_once():
+    began = time.monotonic()
+    for piece in ("[a](/x/my y", "[a](/x/my y](", "[a](x y#", "[a](/x/a b.c d.e "):
+        list(markdown_link_destinations(piece * (named_paths.MAX_STRING_CHARS // len(piece))))
+    assert time.monotonic() - began < 5
 
 
 def test_named_links_reindex_with_the_history():
@@ -273,6 +317,24 @@ def test_a_plain_click_never_runs_a_script_or_a_program(served):
     assert opened == [("-R", f"{ws}/run.sh"), ("-R", f"{ws}/tool"), ("-R", f"{ws}/bundle.zip")]  # nothing was opened
 
 
+def test_a_path_with_a_space_opens_and_a_program_there_never_runs(served):
+    client, chat, opened, ws = served
+    (ws / "My C# Work").mkdir()
+    (ws / "My C# Work" / "a.md").write_text("# a\n")
+    (ws / "My C# Work" / "run.sh").write_text("#!/bin/sh\necho hi\n")
+    (ws / "My C# Work" / "tool.bin").write_bytes(b"\x7fELF\x02\x01\x01")
+    for name in ("run.sh", "tool.bin"):
+        os.chmod(ws / "My C# Work" / name, 0o755)
+    chat_named(chat, f"[a]({ws}/My C# Work/a.md#L1) [s]({ws}/My C# Work/run.sh) [t](My C# Work/tool.bin) [t](./My C# Work/tool.bin)")
+    opened.clear()
+    assert resolve(client, f"{ws}/My C# Work/a.md").json()["exists"] is True
+    assert resolve(client, f"{ws}/My C# Work/b.md").status_code == 404  # not named
+    assert open_(client, path=f"{ws}/My C# Work/a.md", how="default").json() == {"ok": True, "outcome": "opened"}
+    assert open_(client, path=f"{ws}/My C# Work/run.sh", how="default").json() == {"ok": True, "outcome": "revealed"}
+    assert open_(client, path="My C# Work/tool.bin", how="default").json() == {"ok": True, "outcome": "revealed"}
+    assert opened == [(f"{ws}/My C# Work/a.md",), ("-R", f"{ws}/My C# Work/run.sh"), ("-R", f"{ws}/My C# Work/tool.bin")]
+
+
 def chat_named(chat, text):
     """Replace the served chat's one reply (the fixture's history) with these words."""
     chat.named_round = getattr(chat, "named_round", 1) + 1  # a new revision, so the named index is read again
@@ -287,6 +349,16 @@ def stat_(client, path):
 
 def raw(client, path, **headers):
     return client.get(f"/api/chats/{THROWAWAY}/files/raw", params={"path": path}, headers=headers)
+
+
+def test_a_file_saves_under_its_own_name(served):
+    client, _chat, _opened, ws = served
+    (ws / "tide times é.txt").write_text("high\n")
+    url = f"/api/chats/{THROWAWAY}/files/raw"
+    kept = client.get(url, params={"path": f"{ws}/tide times é.txt", "save": "1"})
+    assert kept.content == b"high\n"
+    assert kept.headers["content-disposition"] == "attachment; filename*=UTF-8''tide%20times%20%C3%A9.txt"
+    assert "content-disposition" not in client.get(url, params={"path": f"{ws}/tide times é.txt"}).headers
 
 
 def test_any_file_on_the_machine_reads(served, tmp_path):
@@ -359,6 +431,31 @@ def test_the_neutral_routes_cap_and_range(served, monkeypatch):
     assert client.get("/api/files/stat", params={"path": f"{ws}/doc.pdf"}).json()["tooLarge"] is True
     refused = client.get("/api/files/raw", params={"path": f"{ws}/doc.pdf"})
     assert refused.status_code == 413 and refused.json()["error"] == file_links.TOO_LARGE
+
+
+def test_a_video_of_any_size_goes_out_in_pieces_and_seeks(served, monkeypatch):
+    client, _chat, _opened, ws = served
+    monkeypatch.setattr(file_links, "MAX_READ_BYTES", 1_000_000)
+    size = 3_000_000
+    data = bytes(range(251)) * (size // 251 + 1)
+    (ws / "clip.mp4").write_bytes(data[:size])
+    (ws / "talk.mp3").write_bytes(data[:size])
+    reads = []
+    real = file_links._local_read
+    monkeypatch.setattr(file_links, "_local_read", lambda path, offset, length: reads.append(length) or real(path, offset, length))
+    facts = client.get("/api/files/stat", params={"path": f"{ws}/clip.mp4"}).json()
+    assert (facts["kind"], facts["tooLarge"]) == ("video", False)
+    for name, mime in (("clip.mp4", "video/mp4"), ("talk.mp3", "audio/mpeg")):
+        where = {"path": f"{ws}/{name}"}
+        whole = client.get("/api/files/raw", params=where)
+        assert whole.status_code == 200 and whole.content == data[:size] and whole.headers["content-type"] == mime
+        assert whole.headers["accept-ranges"] == "bytes" and whole.headers["content-length"] == str(size)
+        open_end = client.get("/api/files/raw", params=where, headers={"Range": "bytes=2000000-"})   # a player's seek
+        assert open_end.status_code == 206 and open_end.content == data[2_000_000:size]
+        assert open_end.headers["content-range"] == f"bytes 2000000-{size - 1}/{size}"
+        assert client.get("/api/files/raw", params=where, headers={"Range": "bytes=0-1"}).content == data[:2]
+        assert client.get("/api/files/raw", params=where, headers={"Range": f"bytes={size}-"}).status_code == 416
+    assert max(reads) <= file_links.STORE_CHUNK_BYTES                                     # never the whole of it at once
 
 
 def test_the_neutral_routes_keep_the_guard(store, workspace, tmp_path, monkeypatch):  # noqa: F811

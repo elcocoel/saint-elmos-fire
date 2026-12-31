@@ -13,8 +13,8 @@ from fire_engine.mcp_argv import NAME, launch_fields
 from fire_engine.mcp_inventory import read
 
 LABEL = "Claude Code"
-#: The Mac's sandbox-exec lets the CLI read its registration back with no network or child process; other systems have
-#: no such sandbox, so they never read back.
+#: The Mac's sandbox-exec lets the CLI read its registration back with no network or child process. Other systems have
+#: no such sandbox, and without one the CLI's own reading starts the server: there the files it saves to say it alone.
 SANDBOX = for_system(mac=Path("/usr/bin/sandbox-exec"), windows=None, linux=None)
 LIVE_READBACK = SANDBOX is not None and SANDBOX.is_file()
 # get performs a health check. Let the native binary read the selected profile, but never
@@ -123,8 +123,6 @@ def change(program, profile, managed, folders, name, config, remove):
     expected = config if remove else native_config(name, config)
     if expected is None:
         raise ValueError("These settings cannot be safely passed on Claude Code’s command line.")
-    if not LIVE_READBACK:
-        raise ValueError("Claude Code’s user configuration cannot be verified without starting the server on this system.")
     with tempfile.TemporaryDirectory(prefix="fire-claude-mcp-") as tmp:
         cwd = Path(tmp).resolve()
 
@@ -143,7 +141,7 @@ def change(program, profile, managed, folders, name, config, remove):
 
         def verify(wanted):
             entry = saved(profile_file(profile), managed, folders, name)
-            if entry != wanted or not matches(run(["get", name], reading=True), name, wanted):
+            if entry != wanted or LIVE_READBACK and not matches(run(["get", name], reading=True), name, wanted):
                 raise ValueError("Claude Code’s effective user registration changed.")
             if saved(profile_file(profile), managed, folders, name) != wanted:
                 raise ValueError("Claude Code’s saved registration changed.")

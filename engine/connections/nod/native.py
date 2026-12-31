@@ -7,8 +7,8 @@ from contextlib import closing, suppress
 from http.client import HTTPConnection, HTTPException, HTTPSConnection
 import json
 import socket
-from urllib.parse import urlsplit
-from uuid import UUID
+from urllib.parse import quote, urlsplit
+from uuid import UUID, uuid4
 
 from fire_engine.desktop_platform import download_tls_context
 
@@ -45,12 +45,12 @@ class NodClient:
             return HTTPSConnection(host, port, timeout=timeout, context=download_tls_context())
         return HTTPConnection(host, port, timeout=timeout)
 
-    def _request(self, method, path, body):
+    def _request(self, method, path, body, kind="application/json", timeout=8, raw=False):
         headers = self.headers
         if body is not None:
-            headers = {**headers, "Content-Type": "application/json"}
-            body = json.dumps(body).encode("utf-8")
-        with closing(self._connection(8)) as connection:
+            headers = {**headers, "Content-Type": kind}
+            body = json.dumps(body).encode("utf-8") if kind == "application/json" else body
+        with closing(self._connection(timeout)) as connection:
             connection.request(method, path, body=body, headers=headers)
             with connection.getresponse() as response:
                 data = response.read()
@@ -60,7 +60,7 @@ class NodClient:
                         if isinstance(error, dict) and isinstance(error.get("error"), str):
                             raise NodError(error["error"][:350], response.status)
                     raise HTTPException(str(response.status))
-                return json.loads(data) if data else None
+                return data if raw else json.loads(data) if data else None
 
     async def request(self, method, path, body=None):
         try:
@@ -69,6 +69,23 @@ class NodClient:
             if method == "GET":
                 raise NodError(f"Nod did not return {path}.") from exc
             raise NodError("Nod did not confirm the change. Check its status before retrying.") from exc
+
+    async def upload(self, name, kind, data):
+        """One file into Nod, as its own window sends one (multipart, one part)."""
+        mark = f"fire-{uuid4().hex}"
+        head = (f'--{mark}\r\nContent-Disposition: form-data; name="file"; filename="{quote(name, safe=" ")}"; '
+                f"filename*=UTF-8''{quote(name)}\r\nContent-Type: {kind}\r\n\r\n")
+        body = head.encode("ascii") + data + f"\r\n--{mark}--\r\n".encode("ascii")
+        try:
+            return await asyncio.to_thread(self._request, "POST", "/api/uploads", body, f"multipart/form-data; boundary={mark}", 120)
+        except (OSError, HTTPException, ValueError) as exc:
+            raise NodError("Nod did not take the file.") from exc
+
+    async def download(self, path):
+        try:
+            return await asyncio.to_thread(self._request, "GET", path, None, timeout=120, raw=True)
+        except (OSError, HTTPException, ValueError) as exc:
+            raise NodError("Nod did not return the file.") from exc
 
     def _app_logo(self, path):
         with closing(self._connection(2)) as connection:

@@ -78,7 +78,10 @@ function TranscriptImagePreview({
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
-    return observeTranscriptVisibility(element, setNear);
+    return observeTranscriptVisibility(element, (nextNear) => {
+      if (nextNear) setThumbnailErrorSrc(null); // one that failed is asked for again when it comes back into view
+      setNear(nextNear);
+    });
   }, []);
 
   const previewable = Boolean(source) && resolved !== null;

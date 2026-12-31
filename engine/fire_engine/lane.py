@@ -35,6 +35,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from fire_engine.orca_chat import (
+    AppAway,
     ChatInfo,
     OrcaCallError,
     OrcaChat,
@@ -201,7 +202,11 @@ class ChatNotAllowed(PermissionError):
 
 
 class ChatNotFound(LookupError):
-    pass
+    """No app lists the chat. ``coming``: its app is still connecting, so it can be asked for again."""
+
+    def __init__(self, session_id: str, *, coming: bool = False) -> None:
+        super().__init__(f"no Orca chat {session_id}")
+        self.coming = coming
 
 
 # ── per-selection tracking ──────────────────────────────────────────────────
@@ -816,11 +821,14 @@ class ChatLane:
             return self._sel.chat
         chats = await self.list_chats()
         chat = next((c for c in chats if c.session_id == session_id), None)
-        if chat is None and self.layers is not None and self.layers.names_home(session_id) and await self.layers.reach(session_id):
-            chat = next((c for c in await self.list_chats() if c.session_id == session_id), None)
-        if chat is None:
-            raise ChatNotFound(f"no Orca chat {session_id}")
-        page = await self._chat.history(session_id, BASELINE_LIMIT)
+        try:
+            if chat is None and self.layers is not None and self.layers.names_home(session_id) and await self.layers.reach(session_id):
+                chat = next((c for c in await self.list_chats() if c.session_id == session_id), None)
+            if chat is None:
+                raise ChatNotFound(session_id)
+            page = await self._chat.history(session_id, BASELINE_LIMIT)
+        except AppAway as exc:  # that its app isn't connected is said over the chat (watch.py), once
+            raise ChatNotFound(session_id, coming=exc.coming) from exc
         live = _active_live_chat(session_id)
         if live is not None:
             page = _live_overlay(page, live)

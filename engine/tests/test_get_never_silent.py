@@ -316,7 +316,9 @@ def test_an_account_that_is_refused_though_signed_in_waits_for_its_new_sign_in(w
 # ── Orca's offer ─────────────────────────────────────────────────────────────
 
 def test_orca_stays_on_offer_while_another_app_comes(world, monkeypatch):
+    """Where setup's list of apps to get holds it back; where the list has it, it stays there."""
     setup, exes = world
+    monkeypatch.setattr(connection_setup, "_offered", lambda key: key != "orca")
 
     async def check():
         assert (await rows(setup))["orca"]["action"] == "install"

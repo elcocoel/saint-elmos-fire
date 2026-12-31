@@ -19,6 +19,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -31,6 +32,7 @@ from fire_engine.homes.supervisor import Homes
 from test_acp_bridge import _new_chat
 from test_acp_recordings import NOTES, Play, drawn, made_up_model, old_rows, play_all, text
 from test_agent_cards import _asked, _item, _said
+from test_image_shrink import screenshot_png
 from test_connections import _shipped, _until, _with_env, root  # noqa: F401 - root is a fixture
 
 APP = "opencode"
@@ -445,7 +447,8 @@ def test_a_stopped_turn_isnt_over_while_its_message_is_on_its_way_also_when_its_
         assert thread.run is run and server.asked == [("POST", "prompt")], "it was over, or stopped, before it was there"
         server.arrives.set()
         assert await asyncio.wait_for(run.over, 10) == {"stopReason": "cancelled"}
-        assert server.asked == [("POST", "prompt"), ("DELETE", "msg_1"), ("POST", "interrupt")]
+        await _until(lambda: len(server.asked) == 4, 10, "the whole stop")
+        assert server.asked == [("POST", "prompt"), ("POST", "interrupt"), ("DELETE", "msg_1"), ("POST", "interrupt")]
         thread.close()
     asyncio.run(script())
 
@@ -664,10 +667,12 @@ def test_a_message_sent_right_after_a_stop_isnt_stopped_by_it(world):
     async def script():
         await world.fire()
         play = await world.new()
-        world.hold("begins", "/interrupt")
+        world.hold("begins", "DELETE")
         assert (await play.chats.send(play.chat, "Count from one to thirty")).ok
         await world.logged("wakes")
         stopping = asyncio.create_task(play.chats.cancel(play.chat))
+        await world.logged("hears", "DELETE")
+        world.hold("begins", "/interrupt")
         await world.logged("answers", "DELETE")
         world.pieces(1)
         world.hold("/interrupt")
@@ -706,6 +711,492 @@ def test_the_queue_goes_on_with_the_next_right_after_its_first_was_removed(world
         world.hold()
         page = await until_page(play, through("Last of all"), "the end of the queue")
         assert [row[1] for row in says(page) if row[0] == "user"] == ["Count from one to thirty", "First of all", "Last of all"]
+    run(world, script)
+
+
+# ── one action right after another: neither overtakes the other on its way to the app ──
+
+COUNT = "Count from one to thirty"
+HELD = pytest.mark.skipif(bool(opencode_worlds.REAL), reason="the real app can't be held at the bad moment")
+
+
+async def stopped_queue(world, play, *words):
+    """A turn the user stopped, and these waiting behind it."""
+    assert (await play.chats.send(play.chat, COUNT)).ok
+    await _item(play.chats, play.chat, _said("One, two"), "the count")
+    await queue(play, *words)
+    await world.has(play.chat, *words)
+    await play.chats.cancel(play.chat)
+    return await until_page(play, lambda page: idle(page) and page["queuePause"], "the pause")
+
+
+def asked(page):
+    return [row[1] for row in says(page) if row[0] == "user"]
+
+
+@HELD
+@pytest.mark.parametrize("way", ["queued", "added to the turn"])
+@pytest.mark.parametrize("first", ["Hello", "/review Hello"], ids=["words", "a command"])
+def test_words_sent_right_after_the_first_message_go_after_it(world, first, way):
+    async def script():
+        await world.fire()
+        play = await world.new()
+        world.hold('"text": "Hello"')
+        assert (await play.chats.send(play.chat, first)).ok
+        await world.logged("hears", "POST", '"text": "Hello"')
+        assert (await play.chats.send(play.chat, "ADDED_WORDS for you", queue=way == "queued")).ok
+        await world.chance("answers", "POST", "ADDED_WORDS")
+        assert not world.log("hears", "POST", "ADDED_WORDS"), "they went first"
+        world.hold()
+        page = await until_page(play, lambda page: idle(page) and not queued(page) and len(asked(page)) == 2, "both")
+        assert asked(page) == [first, "ADDED_WORDS for you"]
+    run(world, script)
+
+
+def test_a_command_may_take_longer_than_any_other_request(monkeypatch):
+    """The app answers it once the shell lines in it are through."""
+    monkeypatch.syspath_prepend(str(LIBRARY_DIR / APP))
+    import server_client
+    from native import Native
+    monkeypatch.setitem(Native.ask.__kwdefaults__, "timeout", 0.3)
+
+    async def script():
+        async def answers(reader, writer):
+            await reader.readuntil(b"\r\n\r\n")
+            await asyncio.sleep(1)
+            writer.write(b"HTTP/1.1 204 No Content\r\n\r\n")
+            writer.close()
+        async with await asyncio.start_server(answers, "127.0.0.1", 0) as server:
+            client = server_client.ServerClient("opencode")
+            client.server = Native(f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}", "")
+            run = server_client.Run(None, own=True, begun=False)
+            assert await client._post(server_client.Thread(client, "ses_1", "/"), run, "command", {}) is None
+            assert run.sent
+    asyncio.run(script())
+
+
+@HELD
+def test_a_stop_ends_a_command_whose_shell_line_still_runs(world):
+    async def script():
+        await world.fire()
+        play = await world.new()
+        world.hold('"name": "review"')
+        assert (await play.chats.send(play.chat, f"/review {COUNT}")).ok
+        await world.logged("hears", '"name": "review"')
+        await play.chats.send(play.chat, "Hello", queue=True)
+        await until_page(play, lambda page: queued(page) == ["Hello"], "the queue")
+        await asyncio.wait_for(play.chats.cancel(play.chat), 10)
+        page = await until_page(play, lambda page: idle(page) and page["queuePause"], "the pause", 200)
+        assert page["queuePause"] == {"reason": "cancelled"} and queued(page) == ["Hello"]
+        await world.logged("drops", '"name": "review"')
+        world.hold()
+        await world.has(play.chat, "Hello")
+        assert not world.log("wakes"), "nothing began after the stop"
+        await play.chats.queued_message(play.chat, "resume", page["queuedMessages"][0]["messageId"])
+        page = await until_page(play, through("Hello"), "the queue")
+        assert asked(page) == [f"/review {COUNT}", "Hello"]
+    run(world, script)
+
+
+@HELD
+def test_a_stop_before_the_first_message_is_ready_to_go_stops_it(world):
+    """Its picture is still being made smaller."""
+    async def script():
+        await world.fire()
+        play = await world.new()
+        play.chats.layers = Layers(world.homes)
+        (world.work / "big.png").write_bytes(screenshot_png(1.0))
+        sending = asyncio.create_task(play.chats.send(play.chat, COUNT, attachments=[{"path": str(world.work / "big.png"), "name": "big.png"}]))
+        await until_page(play, lambda page: not idle(page), "the turn")
+        assert not world.log("hears", "POST", "Count from")
+        await play.chats.cancel(play.chat)
+        await sending
+        await until_page(play, idle, "the stop", 200)
+        assert not world.log("wakes"), "it went all the same"
+        assert (await play.chats.send(play.chat, "Hello")).ok
+        await until_page(play, lambda page: idle(page) and text(page["items"]).endswith("Here is a short answer."), "the next turn")
+    run(world, script)
+
+
+@HELD
+def test_a_stop_right_after_a_message_in_a_stopped_queue_leaves_what_waits(world):
+    async def script():
+        await world.fire()
+        play = await world.new()
+        await stopped_queue(world, play, "Hello")
+        world.hold("begins", "DELETE")
+        assert (await play.chats.send(play.chat, "ADDED_WORDS for you")).ok
+        await _until(lambda: len(world.log("wakes")) == 2, 60, "it woke the chat")
+        stopping = asyncio.create_task(play.chats.cancel(play.chat))
+        await world.logged("hears", "DELETE")
+        world.hold("begins", "/interrupt")
+        await world.logged("answers", "DELETE")
+        world.hold("/interrupt")
+        await asyncio.sleep(0.3)
+        world.hold()
+        await stopping
+        page = await until_page(play, lambda page: idle(page) and page["queuePause"], "the pause", 200)
+        assert queued(page) == ["Hello"] and "Hello" not in asked(page)
+    run(world, script)
+
+
+@HELD
+def test_a_stop_goes_through_when_the_connection_breaks_as_it_takes_the_message_back(world):
+    async def script():
+        await world.fire()
+        play = await world.new()
+        world.hold("begins")
+        world.pieces(2)
+        assert (await play.chats.send(play.chat, COUNT)).ok
+        await world.logged("wakes")
+        (world.home / ".recorded-opencode-cut").write_text("DELETE")
+        stopping = asyncio.create_task(play.chats.cancel(play.chat))
+        await world.logged("cuts", "DELETE")
+        world.hold()
+        await world.chance("answers", "/interrupt")
+        assert world.log("answers", "/interrupt"), "the stop was lost"
+        await stopping
+        await until_page(play, idle, "the stop")
+    run(world, script)
+
+
+@HELD
+def test_a_queue_resumed_right_after_a_second_stop_isnt_stopped_by_it(world):
+    """The first stop was through, but Fire hadn't heard so, as the user pressed again."""
+    async def script():
+        await world.fire()
+        play = await world.new()
+        assert (await play.chats.send(play.chat, COUNT)).ok
+        await _item(play.chats, play.chat, _said("One, two"), "the count")
+        await queue(play, "Hello")
+        await world.has(play.chat, "Hello")
+        world.hold("event session.execution.interrupted")
+        stops = [asyncio.create_task(play.chats.cancel(play.chat))]
+        await world.logged("answers", "/interrupt")
+        world.hold("event session.execution.interrupted", "/interrupt")
+        await asyncio.sleep(0.2)
+        stops.append(asyncio.create_task(play.chats.cancel(play.chat)))
+        await _until(lambda: len(world.log("hears", "/interrupt")) == 2, 60, "the second stop")
+        world.hold("/interrupt")
+        page = await until_page(play, lambda page: idle(page) and page["queuePause"], "the pause")
+        world.pieces(1)
+        resuming = asyncio.create_task(play.chats.queued_message(play.chat, "resume", page["queuedMessages"][0]["messageId"]))
+        await world.chance("wakes", "wakes")
+        with contextlib.suppress(AssertionError):
+            await _until(lambda: len(world.log("wakes")) == 2, 1, "it went on")
+        world.hold()
+        await asyncio.gather(resuming, *stops, return_exceptions=True)
+        await _until(lambda: len(world.log("answers", "/interrupt")) == 2, 60, "the second stop")
+        world.pieces(None)
+        page = await until_page(play, through("Hello"), "the queue")
+        assert text(page["items"]).endswith("Here is a short answer."), drawn(page)
+    run(world, script)
+
+
+@HELD
+def test_a_message_sent_right_after_the_queue_was_resumed_goes_after_its_first(world):
+    async def script():
+        await world.fire()
+        play = await world.new()
+        page = await stopped_queue(world, play, "Hello")
+        world.hold("PATCH")
+        resuming = asyncio.create_task(play.chats.queued_message(play.chat, "resume", page["queuedMessages"][0]["messageId"]))
+        await world.logged("hears", "PATCH")
+        assert (await play.chats.send(play.chat, "ADDED_WORDS for you")).ok
+        await world.chance("answers", "POST", "ADDED_WORDS")
+        assert not world.log("hears", "POST", "ADDED_WORDS"), "it went first"
+        world.hold()
+        await resuming
+        page = await until_page(play, lambda page: idle(page) and not queued(page) and len(says(page)) >= 6, "both")
+        assert sorted(asked(page)) == sorted([COUNT, "Hello", "ADDED_WORDS for you"])
+    run(world, script)
+
+
+@HELD
+def test_a_queue_resumed_twice_goes_on_once(world):
+    async def script():
+        await world.fire()
+        play = await world.new()
+        page = await stopped_queue(world, play, "Hello", "Last of all")
+        world.hold("event session.inbox")
+        for _ in range(2):
+            await play.chats.queued_message(play.chat, "resume", page["queuedMessages"][0]["messageId"])
+            await _until(lambda: len(world.log("wakes")) == 2, 60, "it went on")
+            await world.told(play.chat, "Here is a short answer.", 1)
+        world.hold()
+        page = await until_page(play, through("Last of all"), "the queue")
+        assert asked(page) == [COUNT, "Hello", "Last of all"]
+    run(world, script)
+
+
+@HELD
+@pytest.mark.parametrize("order", ["removed, then resumed", "resumed, then removed"])
+def test_the_first_of_a_stopped_queue_removed_as_the_queue_goes_on(world, order):
+    """Whichever the user did first counts, also when it is slow to arrive."""
+    async def script():
+        await world.fire()
+        play = await world.new()
+        page = await stopped_queue(world, play, "Hello", "Last of all")
+        card, removed = page["queuedMessages"][0]["messageId"], order.startswith("removed")
+        late, soon = ("DELETE", "PATCH") if removed else ("PATCH", "DELETE")
+        world.hold(late)
+        first = asyncio.create_task(play.chats.queued_message(play.chat, "delete" if removed else "resume", card))
+        await world.logged("hears", late)
+        second = asyncio.create_task(play.chats.queued_message(play.chat, "resume" if removed else "delete", card))
+        await world.chance("answers", soon)
+        assert not world.log("hears", soon), "it went first"
+        world.hold(soon)
+        await until_page(play, lambda page: "Hello" not in queued(page), "the first")
+        world.hold()
+        await asyncio.gather(first, second)
+        page = await until_page(play, through("Last of all"), "the queue")
+        assert asked(page) == [COUNT, *([] if removed else ["Hello"]), "Last of all"]
+    run(world, script)
+
+
+@HELD
+def test_a_message_sent_right_after_the_first_that_waits_was_removed_doesnt_bring_it_back(world):
+    async def script():
+        await world.fire()
+        play = await world.new()
+        page = await stopped_queue(world, play, "Not this one")
+        world.hold("DELETE")
+        removing = asyncio.create_task(play.chats.queued_message(play.chat, "delete", page["queuedMessages"][0]["messageId"]))
+        await world.logged("hears", "DELETE")
+        sending = asyncio.create_task(play.chats.send(play.chat, "Hello"))
+        await world.chance("answers", "POST", "Hello")
+        world.hold()
+        await asyncio.gather(removing, sending)
+        page = await until_page(play, through("Hello"), "the next turn")
+        assert asked(page) == [COUNT, "Hello"]
+    run(world, script)
+
+
+@HELD
+def test_a_message_removed_before_it_went_to_the_app_never_goes(world):
+    """It was queued as the turn's own message was still on its way."""
+    async def script():
+        await world.fire()
+        play = await world.new()
+        world.hold('"text": "Hello"')
+        assert (await play.chats.send(play.chat, "Hello")).ok
+        await world.logged("hears", "POST", '"text": "Hello"')
+        page = await queue(play, "Not this one", "Last of all")
+        await play.chats.queued_message(play.chat, "delete", page["queuedMessages"][0]["messageId"])
+        await until_page(play, lambda page: queued(page) == ["Last of all"], "one less")
+        world.hold()
+        page = await until_page(play, through("Last of all"), "the queue")
+        assert asked(page) == ["Hello", "Last of all"] and not world.log("Not this one")
+    run(world, script)
+
+
+def test_a_stop_the_app_never_answers_holds_the_next_message_up_for_a_moment_only(monkeypatch):
+    """And that one goes, under the same id, also when the app doesn't answer it at first either."""
+    monkeypatch.syspath_prepend(str(LIBRARY_DIR / APP))
+    import server_client
+    from native import NativeError
+    assert server_client.STOP_S == 30
+    monkeypatch.setattr(server_client, "STOP_S", 0.5)
+
+    class Home:
+        def queue_shown(self, thread):
+            pass
+
+    class Server:
+        asked = []
+
+        async def ask(self, method, path, body=None, **query):
+            if method != "GET":
+                self.asked.append((path.rpartition("/")[2], (body or {}).get("id")))
+                if path.endswith("/interrupt"):
+                    await asyncio.Event().wait()
+                if len(self.asked) == 2:
+                    raise NativeError("no answer in time")
+                return {"data": body}
+            return {"data": {} if path.endswith(("/active", "/ses_1")) else []}
+
+    async def script():
+        client, server = server_client.ServerClient("opencode"), Server()
+        client.server, client.home = server, Home()
+        client.connected.set()
+        thread = client.threads["ses_1"] = server_client.Thread(client, "ses_1", "/")
+        thread.first = {"running": False, "session": {}, "inbox": [], "permission": [], "form": [], "messages": []}
+        thread.follow()
+        client.later(client._interrupt(thread, server_client.Run("msg_0", own=True)))
+        await _until(lambda: server.asked, 10, "the stop")
+        run = thread.run = server_client.Run("msg_1", own=True, begun=False)
+        run.send = lambda: client.later(client._post(thread, run, "prompt", {"id": "msg_1"}))
+        run.send()
+        await asyncio.sleep(0.2)
+        assert server.asked == [("interrupt", None)], "the stop goes first"
+        await _until(lambda: len(server.asked) == 3, 10, "the message")
+        assert server.asked == [("interrupt", None), ("prompt", "msg_1"), ("prompt", "msg_1")] and thread.run is run
+        thread.close()
+    asyncio.run(script())
+
+
+def test_a_message_sent_while_a_frozen_app_is_stopped_waits_and_goes_when_the_user_says(world):
+    async def script():
+        await world.fire()
+        play = await world.new()
+        assert (await play.chats.send(play.chat, COUNT)).ok
+        await _item(play.chats, play.chat, _said("One, two"), "the count")
+        frozen = world.servers()
+        for pid in frozen:
+            os.kill(pid, signal.SIGSTOP)
+        try:
+            stopping = asyncio.create_task(play.chats.cancel(play.chat))
+            await asyncio.sleep(0.3)
+            page = await queue(play, "Hello")
+            await asyncio.sleep(1)
+            page = await play.page()
+            assert not idle(page) and queued(page) == ["Hello"], "it works on, and the message waits"
+        finally:
+            for pid in frozen:
+                os.kill(pid, signal.SIGCONT)
+        await stopping
+        page = await until_page(play, lambda page: idle(page) and page["queuePause"], "the pause")
+        assert queued(page) == ["Hello"] and page["queuePause"] == {"reason": "cancelled"}
+        await play.chats.queued_message(play.chat, "resume", page["queuedMessages"][0]["messageId"])
+        page = await until_page(play, through("Hello"), "the queue")
+        assert asked(page) == [COUNT, "Hello"]
+    run(world, script)
+
+
+def test_a_queue_resumed_as_the_app_says_what_waits_goes_on(monkeypatch):
+    """The user goes on just before Fire hears that the message, told to wait, is there."""
+    monkeypatch.syspath_prepend(str(LIBRARY_DIR / APP))
+    import server_client
+    from server_chats import ServerChats
+    asked, page = [], {"id": "page_1", "message": {"text": "Hello"}}
+
+    class Server:
+        async def ask(self, method, path, body=None, **query):
+            asked.append((method, path.rpartition("/")[2], body))
+            return {"data": body}
+
+    class Chats(ServerChats):
+        def __init__(self, chat, client):
+            self.chats, self.server, self.host = {"chat": chat}, client, SimpleNamespace(spawn=client.later)
+
+        def thread_of(self, chat):
+            return self.server.threads["ses_1"]
+
+        def queued(self, chat):
+            return [page]
+
+        def queue_shown(self, thread):
+            pass
+
+    async def script():
+        client = server_client.ServerClient("opencode")
+        client.server, client.home = Server(), (home := Chats(SimpleNamespace(task=None, stopped=False), client))
+        thread = client.threads["ses_1"] = server_client.Thread(client, "ses_1", "/")
+        thread.first = {"running": False, "session": {}, "inbox": [], "permission": [], "form": [], "messages": []}
+        thread.follow()
+        await asyncio.sleep(0.1)
+        thread.pages["msg_1"], thread.paused = "page_1", "cancelled"
+        async with thread.lock:
+            item = {"type": "user", "payload": {"text": "Hello"}, "delivery": "queue"}
+            thread.queue.put_nowait({"type": "session.inbox.enqueued", "data": {"inboxID": "msg_1", "item": item}})
+            await asyncio.sleep(0.1)
+            resuming = asyncio.create_task(home.resume_queue(None, {"channel": "chat"}))
+            await asyncio.sleep(0.1)
+        await resuming
+        await asyncio.sleep(0.2)
+        assert asked == [("PATCH", "msg_1", {"delivery": "steer"})], "nothing wakes the chat"
+        thread.close()
+    asyncio.run(script())
+
+
+@HELD
+def test_a_stopped_queue_can_still_be_resumed_after_a_command_that_never_began(world):
+    """The app didn't take the first, and the user stopped the second."""
+    async def script():
+        await world.fire()
+        play = await world.new()
+        await stopped_queue(world, play, "Hello")
+        (world.home / ".recorded-opencode-cut").write_text('"name": "review"')
+        assert (await play.chats.send(play.chat, "/review one")).ok
+        await world.logged("cuts", "/command")
+        page = await until_page(play, lambda page: idle(page) and page["queuePause"], "the pause", 200)
+        (world.home / ".recorded-opencode-cut").unlink()
+        world.hold('"name": "review"')
+        assert (await play.chats.send(play.chat, "/review two")).ok
+        await _until(lambda: world.log("hears", '"text": "two"'), 60, "the second")
+        await asyncio.wait_for(play.chats.cancel(play.chat), 10)
+        page = await until_page(play, lambda page: idle(page) and page["queuePause"], "the pause", 200)
+        world.hold()
+        await play.chats.queued_message(play.chat, "resume", page["queuedMessages"][0]["messageId"])
+        page = await until_page(play, through("Hello"), "the queue")
+        assert asked(page) == [COUNT, "/review one", "/review two", "Hello"]
+    run(world, script)
+
+
+@HELD
+def test_a_stop_of_the_next_turn_goes_too_while_the_last_one_is_on_its_way(world):
+    async def script():
+        await world.fire()
+        play = await world.new()
+        world.hold("begins", "DELETE")
+        assert (await play.chats.send(play.chat, "Hello")).ok
+        await world.logged("wakes")
+        stops = [asyncio.create_task(play.chats.cancel(play.chat))]
+        await world.logged("hears", "DELETE")
+        world.hold("/interrupt")
+        await until_page(play, idle, "the stop")
+        assert (await play.chats.send(play.chat, COUNT)).ok
+        await until_page(play, lambda page: not idle(page), "the next turn")
+        await asyncio.sleep(0.5)
+        stops.append(asyncio.create_task(play.chats.cancel(play.chat)))
+        await asyncio.sleep(0.5)
+        world.hold()
+        await asyncio.gather(*stops)
+        page = await until_page(play, idle, "the stop", 200)
+        assert "ten. One" not in text(page["items"]), "it ran to its end"
+    run(world, script)
+
+
+@HELD
+def test_a_message_removed_right_after_a_stop_never_goes(world):
+    async def script():
+        await world.fire()
+        play = await world.new()
+        assert (await play.chats.send(play.chat, COUNT)).ok
+        await _item(play.chats, play.chat, _said("One, two"), "the count")
+        page = await queue(play, "Not this one", "Hello")
+        await world.has(play.chat, "Not this one", "Hello")
+        world.hold("/interrupt")
+        stopping = asyncio.create_task(play.chats.cancel(play.chat))
+        await world.logged("hears", "/interrupt")
+        removing = asyncio.create_task(play.chats.queued_message(play.chat, "delete", page["queuedMessages"][0]["messageId"]))
+        await world.chance("answers", "DELETE")
+        world.hold()
+        await asyncio.gather(stopping, removing)
+        page = await until_page(play, lambda page: idle(page) and page["queuePause"] and queued(page) == ["Hello"], "the pause")
+        await play.chats.queued_message(play.chat, "resume", page["queuedMessages"][0]["messageId"])
+        page = await until_page(play, through("Hello"), "the queue")
+        assert asked(page) == [COUNT, "Hello"]
+    run(world, script)
+
+
+@HELD
+def test_a_queue_resumed_right_after_a_message_was_sent_goes_on_after_it(world):
+    """The message has a picture that is still being made smaller."""
+    async def script():
+        await world.fire()
+        play = await world.new()
+        play.chats.layers = Layers(world.homes)
+        (world.work / "big.png").write_bytes(screenshot_png(1.0))
+        page = await stopped_queue(world, play, "Hello")
+        sending = asyncio.create_task(play.chats.send(play.chat, "ADDED_WORDS for you", attachments=[{"path": str(world.work / "big.png"), "name": "big.png"}]))
+        shown = await until_page(play, lambda page: not idle(page), "the turn")
+        assert not world.log("hears", "POST", "ADDED_WORDS") and shown["queuePause"] is None
+        await play.chats.queued_message(play.chat, "resume", page["queuedMessages"][0]["messageId"])
+        await sending
+        await until_page(play, lambda page: idle(page) and not queued(page) and text(page["items"]).endswith("Here is a short answer."), "both")
+        went = [line for line in world.log("hears") if "ADDED_WORDS" in line or "PATCH" in line]
+        assert "ADDED_WORDS" in went[0], "the queue went first"
     run(world, script)
 
 
@@ -859,6 +1350,68 @@ def test_a_sub_agent_has_its_own_chat_and_asks_there_and_what_it_brings_back_goe
         seen()
         assert play.chat in rows_seen and child.chat not in rows_seen, "and it was never a row of the list"
     run(world, script)
+
+
+@pytest.mark.parametrize("choice", ["approve", "stop"])
+def test_what_a_sub_agent_asks_after_the_turn_that_started_it_shows_in_the_chat_the_user_is_in(world, choice):
+    async def script():
+        await world.fire()
+        play = await world.new()
+        assert (await play.chats.send(play.chat, "WAVE2_A_SUBAGENT")).ok
+        page = await until_page(play, lambda page: page["actionablePromptIds"], "its approval here")
+        asked = next(item for item in page["items"] if item["itemId"] in page["actionablePromptIds"])
+        assert "rm -rf ./gone" in json.dumps(asked["body"])
+        if choice == "stop":  # as a no: the sub-agent doesn't wait for an answer nobody sees the question of
+            await play.chats.cancel(play.chat)
+            return await until_page(play, idle, "the end of it")
+        once = next(option["id"] for option in asked["body"]["options"] if option["kind"] == "approve" and "always" not in option["id"])
+        await play.chats.respond_approval(play.chat, asked["itemId"], asked["revision"], once)
+        page = await until_page(play, lambda page: idle(page) and "Here is a short answer." in text(page["items"]), "what came of it")
+        assert [row[1] for row in says(page) if row[0] == "assistant"] == ["The sub-agent is on it.", "Here is a short answer."]
+    run(world, script)
+
+
+def test_a_connected_servers_form_or_page_is_asked_in_the_chat_that_works_in_its_folder(monkeypatch):
+    """OpenCode 2.7.0 names no chat for one, only the folder. The user's answer goes back to it there."""
+    monkeypatch.syspath_prepend(str(LIBRARY_DIR / APP))
+    from server_client import ServerClient
+
+    async def script():
+        shown, sent = [], []
+
+        class Server:
+            async def ask(self, method, path, body=None, **query):
+                sent.append((method, path, body, query))
+
+        def thread(sid, folder, run):
+            it = SimpleNamespace(id=sid, folder=folder, run=run, tools={})
+            it.heard = lambda event: client.ask(it, "form", event["data"])
+            return it
+
+        async def question(_method, params):
+            shown.append((params["sessionId"], params["message"], params.get("url"), params["fireHelper"]))
+            return {"action": "accept", "content": {"name": "Ada"}}
+        client = ServerClient("opencode")
+        client.server = client.own = Server()
+        client.on_question = question
+        client.threads = {sid: thread(sid, folder, run) for sid, folder, run in (
+            ("works", "/w", object()), ("rests", "/w", None), ("elsewhere", "/v", object()), ("has-a-helper", "/x", None))}
+
+        async def asks(ident, folder, field):
+            client._heard({"type": "form.created", "location": {"directory": folder}, "data": {"form": {
+                "id": ident, "sessionID": "global", "title": "asks is requesting input", "fields": [field],
+                "metadata": {"kind": "mcp-elicitation", "server": "asks", "message": "Who is it for?"}}}})
+            await asyncio.gather(*client.tasks)
+        await asks("frm_1", "/w", {"key": "name", "type": "string", "required": True})
+        await asks("frm_2", "/w", {"key": "url", "type": "external", "url": "https://notes.example/in"})
+        client.knows_child("helper", "has-a-helper", "help")
+        client._heard({"type": "session.execution.started", "data": {"sessionID": "helper"}})
+        await asks("frm_3", "/x", {"key": "name", "type": "string"})
+        assert shown == [("works", "Who is it for?", None, False), ("works", "Who is it for?", "https://notes.example/in", False),
+                         ("has-a-helper", "Who is it for?", None, True)]
+        assert sent == [("POST", f"/api/session/global/form/{ident}/reply", {"answer": answer}, {"location[directory]": folder})
+                        for ident, answer, folder in (("frm_1", {"name": "Ada"}, "/w"), ("frm_2", {"url": True}, "/w"), ("frm_3", {"name": "Ada"}, "/x"))]
+    asyncio.run(script())
 
 
 def test_a_sub_agents_chat_opened_as_it_asks_shows_the_command(world):

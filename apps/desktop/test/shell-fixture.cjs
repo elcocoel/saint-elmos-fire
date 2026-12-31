@@ -33,7 +33,7 @@ class BrowserWindow extends EventEmitter {
     this.destroyed = false;
     if (options.webPreferences.preload) seen.page = this;
     this.webContents = Object.assign(new EventEmitter(), {isLoading: () => false, send() {}, setWindowOpenHandler() {},
-      mainFrame: {url: 'http://127.0.0.1:18848/'}, executeJavaScript: async code => { if (code.includes('fonts.ready')) { await new Promise(done => setTimeout(done, 100)); this.step('drawn with its font'); } return true; }, capturePage: async () => {}, loadURL: async () => {}, focus() {}, navigationHistory: {clear() {}}});
+      mainFrame: {url: 'http://127.0.0.1:18848/'}, executeJavaScript: async code => { if (code === '[innerWidth, innerHeight]') return [1040, 740]; if (code.includes('fonts.ready')) { await new Promise(done => setTimeout(done, 100)); this.step('drawn with its font'); } return true; }, capturePage: async () => {}, loadURL: async () => {}, focus() {}, navigationHistory: {clear() {}}});
     // Linux's splash: a cover on the main window. What it loads is the window's.
     this.contentView = Object.assign(new EventEmitter(), {getBounds: () => this.getBounds(), removeChildView: () => { this.seen.uncovered = true; }, addChildView: view => {
       // It takes a while to draw what it has loaded.
@@ -48,15 +48,15 @@ class BrowserWindow extends EventEmitter {
   setOpacity(value) { this.step('opacity ' + value); } showInactive() { this.visible = true; } focus() {}
   maximize() { this.seen.maximized = true; this.step('maximized'); } isVisible() { return !!this.visible; } isMinimized() { return false; } isMaximized() { return false; }
   isFullScreen() { return false; } isFocused() { return false; }
-  setMinimumSize() {} isDestroyed() { return this.destroyed; }
-  getBounds() { return {x: 0, y: 0, width: 1040, height: 740}; }
+  setMinimumSize() {} setMenu() {} setMenuBarVisibility() {} isDestroyed() { return this.destroyed; }
+  getBounds() { return {x: 0, y: 0, width: 1040, height: 740}; } getContentBounds() { return this.getBounds(); }
   destroy() { if (!this.destroyed) { this.destroyed = true; this.emit('closed'); } }
 }
 const display = {bounds: {x: 0, y: 0, width: 1536, height: 864}, workArea: {x: 0, y: 0, width: 1536, height: 834}};
 const electron = {
   app: {
     commandLine: {getSwitchValue: () => '', appendSwitch: (name, value) => seen.switches.push([name, value])},
-    getVersion: () => '0.2.0', getPath: name => ['documents', 'home'].includes(name) ? path.join(root, name) : seen.userData, setPath: (name, folder) => { seen.userData = folder; }, requestSingleInstanceLock: () => true, on() {}, quit() {}, exit: () => { seen.exited = true; seen.stood = Date.now() - seen.windowsNow?.[0]?.since; },
+    getVersion: () => '0.2.0', getPreferredSystemLanguages: () => [], getPath: name => ['documents', 'home'].includes(name) ? path.join(root, name) : seen.userData, setPath: (name, folder) => { seen.userData = folder; }, requestSingleInstanceLock: () => true, on() {}, quit() {}, exit: () => { seen.exited = true; seen.stood = Date.now() - seen.windowsNow?.[0]?.since; },
     setAppUserModelId: id => { seen.appUserModelId = id; },
     whenReady: () => Promise.resolve(),
   },
@@ -69,7 +69,7 @@ const electron = {
   Notification: {isSupported: () => false},
   powerMonitor: {on() {}}, powerSaveBlocker: {start: () => 1, stop() {}},
   screen: {on() {}, getPrimaryDisplay: () => display, getDisplayMatching: () => display},
-  session: {fromPartition: () => ({webRequest: {onBeforeRequest() {}}, setPermissionCheckHandler() {},
+  session: {fromPartition: () => ({availableSpellCheckerLanguages: [], setSpellCheckerLanguages() {}, webRequest: {onBeforeRequest() {}}, setPermissionCheckHandler() {},
     setPermissionRequestHandler() {}, on() {}, cookies: {set: async () => {}}})},
   shell: {openPath: async () => '', openExternal: async () => {}},
   Tray: class { on() {} setToolTip() {} setContextMenu() {} destroy() {} },

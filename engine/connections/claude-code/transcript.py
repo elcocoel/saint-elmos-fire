@@ -20,11 +20,13 @@ import json
 import re
 import time
 from datetime import datetime
+from functools import partial
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Sequence
 
 from file_changes import done_changes
 from saint_elmo_kit import approval_words
+from saint_elmo_kit.pictures import Pictures, of_message, of_result
 from saint_elmo_kit.tool_facts import PLAN, changes_meta, output
 
 INTERRUPTED = "[Request interrupted by user"
@@ -68,6 +70,16 @@ def text_of(content) -> str:
     return "\n".join(out)
 
 
+def picture_at(path: Path, offset: int, where: tuple[int, ...]) -> str:
+    """The bytes (base64) of one picture of a transcript: the line it is in, and which block of that line's content."""
+    with open(path, "rb") as fh:
+        fh.seek(offset)
+        content = json.loads(fh.readline())["message"]["content"]
+    for index in where[:-1]:
+        content = content[index]["content"]
+    return content[where[-1]]["source"]["data"]
+
+
 #: How the bridge names a message's files in the words it sends (bridge.py ``_prompt``), one line per file.
 ATTACHED = "Attached files:\n"
 ATTACHED_LINE = re.compile(r"- (?P<label>.+?): (?P<path>.+) \(\d+ bytes, (?P<kind>[^()]+)\)")
@@ -90,8 +102,11 @@ OWN_ENTRYPOINT = "sdk-py"
 
 class TranscriptReader:
     def __init__(self, path: Path, describe_tool: Callable[[str, dict], tuple[str, str, str]],
-                 context_window: Callable[[str | None], int | None] = lambda _model: None) -> None:
+                 context_window: Callable[[str | None], int | None] = lambda _model: None,
+                 pictures: Pictures | None = None) -> None:
         self.context_window = context_window
+        self.pictures = pictures  # where a picture of the transcript goes once it is looked at
+        self.at = 0  # where the line being read begins in the file
         self.path = path
         self.describe = describe_tool
         self.offset = 0
@@ -103,6 +118,9 @@ class TranscriptReader:
         self.last_entry_at = 0.0  # the last line's own timestamp
         self.last_said_at = 0.0  # the same of the last line that belongs to a turn (its queue's lines come before the next one)
         self.model: str | None = None
+        #: what the chat runs on, by its last line that says so: model, effort, permissions (Claude Code's own names)
+        self.runs: dict[str, str] = {}
+        self.runs_own = False  # that line is Fire's own Claude Code's
         self.turn_count = 0
         #: a chat Fire also writes (the same session, continued here): its own lines arrive through its live stream,
         #: so they are skipped here (Fire's Claude Code writes them with entrypoint OWN_ENTRYPOINT)
@@ -126,11 +144,13 @@ class TranscriptReader:
                 data = fh.read(st.st_size - self.offset)
         except OSError:
             return []
+        begins = self.offset - len(self.rest)
         self.offset += len(data)
         lines = (self.rest + data).split(b"\n")
         self.rest = lines.pop()
         actions: list[dict] = []
         for raw in lines:
+            self.at, begins = begins, begins + len(raw) + 1
             if not raw.strip():
                 continue
             try:
@@ -194,6 +214,7 @@ class TranscriptReader:
         if entry.get("isSidechain"):
             return []  # a subagent's own lines
         kind = entry.get("type")
+        self._runs(kind, entry)
         stamp = entry.get("timestamp")
         before = self.last_said_at
         if stamp:
@@ -209,15 +230,43 @@ class TranscriptReader:
                 return self._end("complete")
         return []
 
+    def _pictures(self, entry: dict, content, *inside: int) -> tuple[list[Path], list]:
+        """The pictures among one line's blocks, each at the file it gets when it is looked at, and the blocks left."""
+        if self.pictures is None or not isinstance(content, list):
+            return [], content
+        found, left = [], []
+        for index, block in enumerate(content):
+            source = block.get("source") if isinstance(block, dict) and block.get("type") == "image" else None
+            path = None
+            if isinstance(source, dict) and source.get("type") == "base64" and source.get("data"):
+                where = (*inside, index)
+                path = self.pictures.later(f"{self.path}:{entry.get('uuid') or self.at}:{where}", source.get("media_type"),
+                                           partial(picture_at, self.path, self.at, where))
+            found.append(path) if path else left.append(block)
+        return found, left
+
+    def _runs(self, kind: str | None, entry: dict) -> None:
+        message = entry.get("message") if kind == "assistant" else None
+        model = message.get("model") if isinstance(message, dict) else None
+        said = {"model": model, "effort": entry.get("effort")} if model and model != "<synthetic>" else {}
+        if kind in ("user", "permission-mode"):
+            said["permissions"] = entry.get("permissionMode")
+        if said := {key: value for key, value in said.items() if isinstance(value, str) and value}:
+            self.runs.update(said)
+            if model:
+                self.runs_own = entry.get("entrypoint") == OWN_ENTRYPOINT
+
     def _user(self, entry: dict, before: float) -> list[dict]:
         message = entry.get("message") or {}
         content = message.get("content")
         actions: list[dict] = []
         if isinstance(content, list) and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
-            for block in content:
+            for index, block in enumerate(content):
                 if isinstance(block, dict) and block.get("type") == "tool_result":
-                    actions += self._tool_result(block, entry.get("toolUseResult"))
+                    seen, left = self._pictures(entry, block.get("content"), index)
+                    actions += self._tool_result({**block, "content": left}, entry.get("toolUseResult"), seen)
             return actions
+        sent, content = self._pictures(entry, content)
         text = text_of(content)
         if text.lstrip().startswith(INTERRUPTED):
             return self._end("cancelled") if self.turn is not None else []
@@ -225,7 +274,7 @@ class TranscriptReader:
             opens = bool(entry.get("turnOrigin"))
             origin = entry.get("turnOrigin")
         else:  # older transcripts: a plain prompt opens a turn
-            opens = not entry.get("isMeta") and bool(text.strip()) and not text.lstrip().startswith(
+            opens = not entry.get("isMeta") and bool(text.strip() or sent) and not text.lstrip().startswith(
                 ("<command-", "<local-command", "<system-reminder>"))
             origin = "human"
         if not opens:
@@ -238,6 +287,7 @@ class TranscriptReader:
                      "usage": None, "error": None}
         self.turn_count += 1
         body, files = attached(text.strip()) if entry.get("entrypoint") == OWN_ENTRYPOINT else (text.strip(), [])
+        files = files or [of_message(path) for path in sent]  # a message sent from Fire names its own
         if len(body) > MAX_PROMPT_TEXT:
             body = body[:MAX_PROMPT_TEXT] + "…"
         msg: dict = {"text": body, **({"attachments": files} if files else {})}
@@ -299,7 +349,7 @@ class TranscriptReader:
             turn["pendingEnd"], turn["error"] = True, text_of(blocks)
         return actions
 
-    def _tool_result(self, block: dict, detail=None) -> list[dict]:
+    def _tool_result(self, block: dict, detail=None, seen: Sequence[Path] = ()) -> list[dict]:
         turn = self.turn
         call = block.get("tool_use_id")
         if turn is None or call not in turn["open"]:
@@ -317,7 +367,7 @@ class TranscriptReader:
                     {"type": "chat/toolCallConfirmed", "turnId": turn["id"], "toolCallId": call, "approved": False, "reason": "denied",
                      "selectedOptionId": "deny", "reasonMessage": said[1].strip()}]
         content, cut = output(text)
-        result: dict = {"success": ok, "pastTenseMessage": past if ok else f"Failed: {past}", "content": content}
+        result: dict = {"success": ok, "pastTenseMessage": past if ok else f"Failed: {past}", "content": [*content, *of_result(seen)]}
         meta = {**(changes_meta(done_changes(name, tool_input, detail)) if ok else {}), **cut}
         if not ok:
             result["error"] = {"message": text[:2000] or "The tool failed."}

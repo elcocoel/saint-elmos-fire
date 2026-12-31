@@ -9,10 +9,11 @@ import logging
 
 from fire_engine import acp_dialect
 from fire_engine.acp_client import AcpError
-from fire_engine.acp_home import AcpHome, read_models, read_settings
+from fire_engine.acp_home import AcpHome
 from fire_engine.fire_folder import fire_folder
 from saint_elmo_kit.host import RpcError
 from saint_elmo_kit.plain_error import app_reason
+from saint_elmo_kit.pictures import of_message
 from saint_elmo_kit.tool_facts import steered_id, steered_part
 
 import chat_forms as forms
@@ -134,12 +135,41 @@ class ServerChats(AcpHome):
         chat.said_at = acp_dialect.said_at({"_meta": {"saidAt": (message.get("time") or {}).get("created")}})
         self.emit(chat, "turnStarted", f"history-{len(chat.replayed)}", startedAt=self.replayed_at(chat), message=CONTINUED)
 
+    # ── the turn's own message goes first ──
+
+    def _start_prompt(self, chat, turn, message):
+        super()._start_prompt(chat, turn, message)
+        if message is not None and (thread := self.thread_of(chat)):
+            thread.coming = coming = asyncio.get_running_loop().create_future()
+            chat.task.add_done_callback(lambda _: self.first_is_there(thread, coming))
+            self.publish_queue(chat)  # a turn runs: what waits goes on after it
+
+    def first_is_there(self, thread, coming=None):
+        """The app has the message the turn began with (or the turn is over without): what the user sent since may go."""
+        coming = coming or thread.coming
+        if coming and not coming.done():
+            coming.set_result(None)
+            self.queue_shown(thread)
+
+    def stopped(self, thread):
+        """Whether the user stopped the turn before its message was ready to go."""
+        chat = self.chat_of(thread.id)
+        return chat is not None and chat.stopped
+
+    def asks_in(self, thread):
+        """Whether the turn a question was in is still there: then no answer is the user's own."""
+        chat = self.chat_of(thread.id)
+        return chat is not None and not chat.stopped and self.turn_of(chat) is not None
+
     # ── turns the app began, and the user's words written there ──
 
     def turn_began(self, thread, item):
         """A turn begins in the app: a message from its queue (Fire's or the app's own), one typed in the app, or none.
         False when Fire's own prompt is on its way to the app: the words go into that turn."""
         chat = self.chat_of(thread.id)
+        if chat.aside:  # one is there for a sub-agent's request: it goes on in that
+            chat.aside = False
+            thread.run.over.add_done_callback(lambda over: _pass_on(over, chat.own_turn))
         if chat.task is not None:
             if item is not None:
                 self.words_added(thread, item)
@@ -147,9 +177,15 @@ class ServerChats(AcpHome):
         page = thread.pages.get(item["id"], item["id"]) if item else None
         waiting = next((m for m in self.host.states[chat.channel].get("queuedMessages") or [] if m["id"] == page), None)
         message = (CONTINUED if item is None else waiting["message"] if waiting
-                   else {"text": forms.said(item["payload"]), "origin": {"kind": "user"}})
+                   else self.typed_there(item))
         self.begin_turn(chat, message, waiting)
         return True
+
+    def typed_there(self, item):
+        """A message written in the app itself, with its pictures."""
+        words, seen = forms.said_with(item["payload"])
+        kept = [path for block in seen if (path := self.pictures.keep(block["data"], block["uri"]))]
+        return {"text": words, "origin": {"kind": "user"}, **({"attachments": [of_message(path) for path in kept]} if kept else {})}
 
     def words_added(self, thread, item):
         """The app took words into the running turn: those the user added in Fire, or some written in the app itself."""
@@ -159,7 +195,7 @@ class ServerChats(AcpHome):
         if any(m["id"] == page for m in self.steering(chat)):
             self.taken_in(chat, turn, page)
         else:
-            self.emit(chat, "responsePart", turn, part=steered_part(steered_id(item["id"]), forms.said(item["payload"])))
+            self.emit(chat, "responsePart", turn, part=steered_part(steered_id(item["id"]), (said := self.typed_there(item))["text"], said.get("attachments")))
 
     async def hand_over(self, chat, lane, way, turn, message):
         """Words for the running turn. OpenCode says itself when it takes them in: ``words_added``."""
@@ -167,6 +203,8 @@ class ServerChats(AcpHome):
         if thread is None:
             return await super().hand_over(chat, lane, way, turn, message)
         ident, thread.promoting = thread.promoting, None
+        if thread.coming:
+            await asyncio.wait({thread.coming})
         try:
             if ident is not None:
                 await self.server.promote(thread, ident)
@@ -187,8 +225,12 @@ class ServerChats(AcpHome):
     async def turn_over(self, thread):
         """The bridge has closed the turn: the next one may begin."""
         chat = self.chat_of(thread.id)
-        if chat is not None and chat.task is not None:
-            await asyncio.wait({chat.task})
+        while chat is not None and chat.task is not None and not chat.aside:  # one that stays for a sub-agent's request holds nothing up
+            await asyncio.wait({chat.task}, timeout=0.05)
+
+    async def choose_again(self, chat, lane, chosen):
+        if (thread := self.thread_of(chat)) is None or not thread.model:  # its server keeps a chat's own model and agent
+            await super().choose_again(chat, lane, chosen)
 
     def settings_are(self, thread, catalog):
         """The model, effort and agent this chat has in the app, wherever they were chosen."""
@@ -198,17 +240,12 @@ class ServerChats(AcpHome):
         self.learn({"configOptions": catalog.options(None, None)}, new=self.primary.model_default is None)
         if chat is None:
             return
-        if thread.model:
-            model = read_models(options)[1]
-            chat.model = model if model != self.primary.model_default else None
-        for setting in read_settings(options):
-            key, value = setting["key"], setting["current"]
-            said = thread.agent if key == "mode" else (thread.model or {}).get("variant")
-            if said and value != (forms.DEFAULT if key == acp_dialect.EFFORT else self.setting_default(key)):
-                chat.settings[key] = value
-            elif said:
-                chat.settings.pop(key, None)
         self.read_effort(chat, options)
+        said = [option for option in options["configOptions"] if (thread.agent if option["id"] == "mode" else thread.model)]
+        self.hear(chat, {"configOptions": said})  # not what the catalogue fills in for one the app didn't name
+        if (thread.model or {}).get("variant"):
+            chat.settings[acp_dialect.EFFORT] = chat.said.get(acp_dialect.EFFORT)
+        self.keep(chat)
         if chat.channel in self.host.states:
             self.sync_config(chat)
 
@@ -240,7 +277,7 @@ class ServerChats(AcpHome):
             if page not in on_page and page not in sent:  # the user sent it, and the app hasn't said so yet
                 thread.pages[item["id"]] = page
                 self.host.emit(chat.channel, {"type": "chat/pendingMessageSet", "kind": "queued", "id": page,
-                                              "message": {"text": forms.said(item["payload"]), "origin": {"kind": "user"}}})
+                                              "message": self.typed_there(item)})
         self.publish_queue(chat, thread.paused if thread.run is None and chat.task is None else None)
         thread.gone.clear()
         if not thread.doubted and any(m["id"] not in waiting for m in self.queued(chat)):
@@ -255,10 +292,13 @@ class ServerChats(AcpHome):
             return super().advance_queue(chat)
         self.host.spawn(self.queue_words(chat, thread))
 
-    async def queue_words(self, chat, thread):
+    async def queue_words(self, chat, thread, resumed=False):
         """What the page queued goes to the app's own queue, in its order. A "/" command can't wait there: it waits here
-        with what follows it, and goes when the chat is free."""
+        with what follows it, and goes when the chat is free. ``resumed``: what waits there goes on, as the user says."""
         async with thread.lock:
+            if resumed and chat.task is None and thread.run is None and any(
+                    item["type"] == "user" and ident not in thread.removed for ident, item in thread.waiting.items()):
+                return await self.server.go_on(thread)
             for message in self.queued(chat):
                 ident = self.inbox_id(thread, message["id"])
                 if ident in thread.waiting or ident in thread.handled or message not in self.queued(chat):
@@ -271,6 +311,8 @@ class ServerChats(AcpHome):
                             super().advance_queue(chat)
                         return
                     blocks = await self.prompt_blocks(message["message"], images=True)
+                    if thread.coming and not thread.coming.done():
+                        return  # they go once the turn's own message is there
                     await self.server.send_words(thread, blocks, "queue", page=message["id"], ident=ident)
                 except NativeError as exc:
                     logger.warning("OpenCode didn't take a waiting message: %s", exc)
@@ -282,13 +324,11 @@ class ServerChats(AcpHome):
         if thread is None:
             return await super().resume_queue(conn, params)
         thread.paused = None
-        first = next((ident for ident, item in thread.waiting.items() if item["type"] == "user" and ident not in thread.removed), None)
         try:
-            if first and thread.run is None:
-                await self.server.go_on(thread, first)
-            else:
-                self.advance_queue(chat)
+            await self.queue_words(chat, thread, resumed=True)
         except NativeError as exc:
+            if getattr(exc, "status", None) in (404, 409):
+                return {}  # taken up already: it goes on
             raise RpcError(-32000, app_reason(getattr(exc, "said", None), "OpenCode didn't go on with the queue.")) from exc
         return {}
 
@@ -377,3 +417,13 @@ class ServerChats(AcpHome):
                                               "answers": forms.form_given(data, answer)})
                 self.publish_status(chat)
             future.set_result(None)
+
+
+def _pass_on(over, own_turn):
+    """How the app's turn ended is how the one on screen ends."""
+    if own_turn is None or own_turn.done():
+        return
+    if error := over.exception():
+        own_turn.set_exception(error)
+    else:
+        own_turn.set_result(over.result()["stopReason"])

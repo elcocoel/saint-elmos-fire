@@ -490,6 +490,22 @@ def install(recipe: rc.Recipe, layout: Layout, *, adopt: bool = False, abort: Ab
     return receipt
 
 
+def _placed(layout: Layout, name: str) -> Path:
+    """Where a file a receipt names is now. The Mac's receipts can name one through the version folder of that day
+    (``payload/<version>/engine/models``, a link to the models every version shares), which Fire deletes once it is old
+    (old_versions.py): the same file in today's models folder."""
+    path = Path(name)
+    if layout.own is not None:
+        from fire_engine.desktop_platform import programs_folder
+        from fire_engine.update_routes import VERSION
+
+        payloads = layout.own.parent / programs_folder("payload")
+        parts = path.relative_to(payloads).parts if path.is_relative_to(payloads) else ()
+        if len(parts) > 3 and VERSION.match(parts[0]) and parts[1:3] == ("engine", "models"):
+            return layout.models.joinpath(*parts[3:])
+    return path
+
+
 def remove(recipe: rc.Recipe, layout: Layout, log: Callable[[str], None] = logger.info) -> list[str]:
     """Orca's deletion for a box: the files the runner placed (never an adopted install's), its part files, its receipt,
     and its venv when the runner made it and no other installed box runs on it. What was removed."""
@@ -498,7 +514,7 @@ def remove(recipe: rc.Recipe, layout: Layout, log: Callable[[str], None] = logge
     # Only under the folders Fire downloads into: the user's own files (Voice ID, recordings) never are.
     roots = [layout.models.resolve(), layout.hub.resolve()]
     for name in receipt.get("placed", []):
-        path = Path(name)
+        path = _placed(layout, name)
         if not any(path.resolve().is_relative_to(root) for root in roots):
             log(f"kept {name}: outside the folders Fire downloads into")
             continue

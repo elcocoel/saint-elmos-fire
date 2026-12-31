@@ -11,6 +11,7 @@ const {Payloads} = require('./payload.cjs');
 const {AppUpdate, finish, Door, knock} = require('./app-update.cjs');
 const desktop = require('./desktop-integration.cjs');
 const windows = require('./windows.cjs');
+const menus = require('./menus.cjs');
 const said = require('./said.cjs');
 const {copyScreen} = require('./updating-screen.cjs');
 
@@ -66,6 +67,8 @@ let wentBack = false, setupFailures = 0;
 // Why the engine's setup stopped, in its own sentence (a full disk, a blocked network); empty when it gave none.
 let stopReason = '';
 const countedSetup = new Set();
+// This launch switched to a newer release on a machine where one has worked: until its page is up the splash says so.
+let updating = false;
 let quitting = false, muted = false, listening = false, trayVisible = true, lastLine = LINE.starting, lastShare = null;
 
 function show() {
@@ -98,6 +101,8 @@ function status(line, share = null) {
   lastLine = line;
   showLine();
 }
+/** What a launch does as it should: an update has one line for all of it (its setup, its start). */
+function working(line) { status(updating ? LINE.updating : line); }
 function showLine() {
   if (splash && !splashPage().isLoading())
     splashPage().executeJavaScript('window.FireSplash && FireSplash.progress(' + JSON.stringify(lastLine) + ','
@@ -172,12 +177,33 @@ function showSplash() {
   splash.loadFile(path.join(resources, 'fire-splash/index.html'), {hash: encodeURIComponent(JSON.stringify(own ? {...look, strip: SPLASH_BAR} : look))});
 }
 /** Windows: a window that comes over another of Fire's in the same place. The system opens a window with an animation, whose
- *  first picture can be in the corner of the screen (walk 5), so it opens unseen and is there at once, in its place. */
+ *  first picture can be in the corner of the screen (walk 5), so it opens unseen and is there at once, in its place and
+ *  filled: a page drawn while its window was hidden and small takes its time to be as large as a maximized one. */
 function takeOver(w, maximized, done) {
   w.setOpacity(0);
   if (maximized) w.maximize();
   checked(w).show();
-  setTimeout(() => { if (!w.isDestroyed()) w.setOpacity(1); done(); }, TAKEOVER);
+  Promise.all([new Promise(ended => setTimeout(ended, TAKEOVER)), filled(w)]).then(() => { if (!w.isDestroyed()) w.setOpacity(1); done(); });
+}
+/** What the window shows is on the screen at the window's size; four seconds at most. The page knows its new size before
+ *  that is painted, and a frame of its own comes before it too: only a picture taken of it waits for the painting. */
+function filled(w) {
+  let late = false;
+  const limit = new Promise(done => setTimeout(done, 4000)).then(() => { late = true; });
+  const full = async () => {
+    for (; !late; await new Promise(done => setTimeout(done, 30))) {
+      const {width, height} = w.getContentBounds();
+      const page = await w.webContents.executeJavaScript('[innerWidth, innerHeight]');
+      // The splash's hidden bar counts the window's unseen edge on both sides (splashEdge).
+      if (Math.abs(page[0] - width) <= 20 && Math.abs(page[1] - height) <= 20) break;
+    }
+    // The second is taken once the first one's picture has gone to the screen.
+    for (let taken = 0; taken < 2 && !late; taken++) {
+      await drawn(w.webContents);
+      await w.webContents.capturePage({x: 0, y: 0, width: 1, height: 1});
+    }
+  };
+  return Promise.race([limit, full().catch(() => {})]);
 }
 /** One rule for every window of Fire that takes over from another, on every system: the one before goes this long after the
  *  next one stands (the system fades a window in), so the desktop never shows in between. */
@@ -374,9 +400,13 @@ function secureSession() {
   web.setPermissionRequestHandler((wc,perm,done,d) => done(!!windowOf(wc)
     && trusted(wc.mainFrame) && d.isMainFrame && originOf(d.requestingUrl) === origin
     && (perm === CLIPBOARD_WRITE || (perm === 'media' && d.mediaTypes?.length === 1 && d.mediaTypes[0] === 'audio'))));
+  // Spelling follows the languages the system is set to; by itself Electron checks the first one alone.
+  const spelling = menus.spellingLanguages(app.getPreferredSystemLanguages(), web.availableSpellCheckerLanguages);
+  if (spelling.length) web.setSpellCheckerLanguages(spelling);
   web.on('will-download',(event,item,wc) => {
-    if (!windowOf(wc) || !trusted(wc.mainFrame) || new URL(item.getURL()).origin !== origin)
-      return event.preventDefault();
+    // A picture in the page's own text (data:) has no address; the page can't start such a download, only the menu's Save.
+    const own = new URL(item.getURL()).origin === origin || saving.delete(item.getURL());
+    if (!windowOf(wc) || !trusted(wc.mainFrame) || !own) return event.preventDefault();
     // Without a title of its own Electron shows the download's address: a raw blob:.
     const name = path.basename(item.getFilename());
     item.setSaveDialogOptions({title:name, defaultPath:name});
@@ -418,6 +448,7 @@ async function ready(generation) {
   await w.loadURL(origin);
   await painted(w);
   if (generation !== epoch || w.isDestroyed()) return;
+  updating = false;
   if (covered) {
     w.webContents.navigationHistory.clear();  // nothing to go back to: a restart leaves an empty page behind
     w.fireUncover();
@@ -431,9 +462,24 @@ async function ready(generation) {
   takeOver(w, maximized, () => {
     shown();
     setTimeout(() => {if (page === w && splash === under) under?.destroy();}, TAKEOVER);
+    if (generation === epoch && !quitting) reopenWindows();  // behind the main one, so not before it is seen
   });
   onProbation(generation);
-  reopenWindows();
+}
+// The data: pictures the user is saving from the menu (systemMenu).
+const saving = new Set();
+/** The system's own menu where the page has none of its own, and the keys for its text's size (menus.cjs). */
+function systemMenu(w) {
+  const contents = w.webContents;
+  w.setMenu(Menu.buildFromTemplate(menus.VIEW_KEYS));
+  w.setMenuBarVisibility(false);
+  contents.on('context-menu', (_event, params) => {
+    const rows = menus.contextRows(params, contents, {origin,
+      copyText: text => clipboard.writeText(text),
+      savePicture: source => { if (source.startsWith('data:')) saving.add(source); contents.downloadURL(source); }});
+    // At the click's own place: on Wayland nothing says where the pointer is.
+    if (rows.length) Menu.buildFromTemplate(rows).popup({window: w, x: params.x, y: params.y, sourceType: params.menuSourceType});
+  });
 }
 /** A Fire page window: the bridge with its key and number (preload.cjs), window state, outside links to the browser,
  *  New Window's keys, and its place remembered as it moves. */
@@ -454,6 +500,7 @@ function pageWindow(key, number, bounds) {
   w.webContents.on('will-frame-navigate', e => {
     if (!e.isMainFrame && e.url !== 'about:srcdoc' && e.url !== 'about:blank') e.preventDefault();
   });
+  systemMenu(w);
   w.webContents.on('before-input-event',(e,input) => {if (windows.newWindowKeys(input)) {e.preventDefault(); openWindow();}});
   // A second window keeps its number in the taskbar ("Fire 2"); the page's own title would name every window "Fire".
   if (key !== windows.MAIN) w.on('page-title-updated', e => e.preventDefault());
@@ -616,7 +663,7 @@ async function failed(message) {
   showSplash();
   failures++;
   if (failures >= 3) {
-    if (!wentBack && await store.rollback()) {wentBack = true; failures = 0; start(); return;}
+    if (!wentBack && await store.rollback()) {wentBack = true; updating = false; failures = 0; start(); return;}
     console.error('Engine: ' + message);
     await store.clearBlame().catch(() => {});
     return recover(LINE.failed, () => {failures = 0; start();});
@@ -633,8 +680,10 @@ async function launch() {
     // network, or nothing newer, it starts on what it has.
     status(LINE.starting);
     await store.prepareNewest(share => status(LINE.updating, share)).catch(() => false);
-    status(LINE.starting);
+    const before = store.state.current;
     await store.prepare();
+    updating = !!store.state.good && store.state.current !== before;
+    working(LINE.starting);
     const uv = path.join(resources,'helpers',win ? 'uv.exe' : 'uv');
     const uvHome = path.join(cache,'uv' + OWN);
     const env = {...process.env,FIRE_DIR:data,FIRE_LOG_DIR:logs,FIRE_UV:uv,
@@ -679,7 +728,7 @@ async function launch() {
             clearTimeout(timer);
             timer = setTimeout(() => failed('Setup timed out.'), 3600000);
           }
-          status(legacySetup ? LINE.setup : msg.progress);
+          working(legacySetup ? LINE.setup : msg.progress);
         }
       }
       if ('exit' in msg) msg.exit === 78 ? setupStopped() : failed('Engine exited (' + msg.exit + ').');
@@ -729,11 +778,12 @@ async function managedPython(run, uv, opts) {
   }
   for (let tries = 1; ; tries++) {
     if (net.isOnline()) {
-      status(LINE.setup);
+      updating ||= !!store.state.good;  // a newer app that brings another Python
+      working(LINE.setup);
       try {
         await run(uv,['python','install','--no-bin',PYTHON],opts);
         const installed = await find();
-        status(LINE.starting);
+        working(LINE.starting);
         return installed;
       } catch (error) {
         if (quitting) throw error;
@@ -854,7 +904,7 @@ async function setupStopped() {
   const {good} = store.state;
   const unreached = reason === said.UNREACHED && !!good && good !== version;
   if ((setupFailures >= 3 || broken || unreached) && !wentBack && await store.rollback({reject: broken})) {
-    wentBack = true; setupFailures = 0; failures = 0; start(); return;
+    wentBack = true; updating = false; setupFailures = 0; failures = 0; start(); return;
   }
   if (setupFailures >= 3 && online) {
     await store.clearBlame().catch(() => {});
@@ -955,7 +1005,8 @@ else {
     // Started while an update is being installed: its window comes forward, and this Fire closes again.
     // After a power cut in one, the copy that puts it right opens Fire once it is whole.
     if (win && (await knock(data) || await appUpdate.recovers())) return app.exit();
-    // Windows and Linux otherwise put Electron's stock File / Edit / View bar on every window; Fire's menu is the tray's.
+    // Windows and Linux otherwise put Electron's stock File / Edit / View bar on every window; Fire's menu is the tray's, and
+    // its windows' keys have one that never shows (systemMenu).
     Menu.setApplicationMenu(null);
     desktop.startFolder(app);
     followSavedMode();

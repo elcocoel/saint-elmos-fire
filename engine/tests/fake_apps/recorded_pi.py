@@ -17,6 +17,7 @@ import uuid
 from pathlib import Path
 
 import refused
+import runs_on
 
 DIALOGS = ("input", "editor", "select", "confirm")
 
@@ -62,8 +63,20 @@ class Pi:
                     last = row["id"]
                 out.write(self.names(json.dumps(row)) + "\n")
 
+    def runs(self, chosen):
+        """Another model or level, as Pi's own "/model" makes it: in its state and its journal. Pi tells nobody."""
+        if "model" in chosen:
+            model = next(m for m in self.script["replies"]["get_available_models"]["models"] if f"{m['provider']}/{m['id']}" == chosen["model"])
+            self.state["model"] = model
+            self.keep([{"type": "model_change", "provider": model["provider"], "modelId": model["id"]}])
+        if "effort" in chosen:
+            self.state["thinkingLevel"] = chosen["effort"]
+            self.keep([{"type": "thinking_level_change", "thinkingLevel": chosen["effort"]}])
+
     def turn(self, frame):
         word = frame["message"].split(" ")[0]
+        if chosen := runs_on.asked(frame["message"]):
+            self.runs(chosen)
         steps = self.script["prompts"].get(word) or self.script["prompts"]["Hello"]
         self.state["isStreaming"] = True
         if word == refused.ASKED:
@@ -71,7 +84,9 @@ class Pi:
             steps = [{"reply": {"disposition": "started"}}, *({"event": event} for event in (
                 {"type": "agent_start"}, {"type": "message_start", "message": said}, {"type": "message_end", "message": said},
                 {"type": "agent_settled", "aborted": False}))]
-        self.keep(self.script["journal"].get(word) or [])
+        model = {"provider": self.state["model"]["provider"], "model": self.state["model"]["id"]}
+        self.keep([{**row, "message": {**row["message"], **model}} if (row.get("message") or {}).get("role") == "assistant" else row
+                   for row in self.script["journal"].get(word) or ([] if not chosen else self.script["journal"][runs_on.AFTER])])
         for step in steps:
             if "wait" in step:
                 self.until(step["wait"])

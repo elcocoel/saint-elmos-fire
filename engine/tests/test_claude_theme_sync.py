@@ -1,7 +1,10 @@
 """Match Claude Code to the terminal theme: the engine's checks around Orca's file steps (the steps themselves are
 compared with Orca's own code in packages/orca-terminal/tests/claude-theme-sync.test.ts). Scratch folders only."""
 
+import json
 from pathlib import Path
+
+import pytest
 
 from fire_engine.claude_theme_sync import (
     ClaudeThemeSync, loads_custom_themes, parse_claude_version, released_theme, valid_target,
@@ -51,6 +54,64 @@ def test_the_reload_retry_changes_the_files_size_and_keeps_its_theme(tmp_path):
     assert path.read_text() == first.rstrip() + "\n\n"
     sync.republish(str(path), 1)
     assert path.read_text() == first
+
+
+def test_a_linked_file_stays_a_link_and_the_file_it_leads_to_is_written(tmp_path):
+    sync = keeper(tmp_path)
+    claude, dotfiles = tmp_path / "home/.claude", tmp_path / "dotfiles"
+    (claude / "themes").mkdir()
+    dotfiles.mkdir()
+    links = {claude / "settings.json": dotfiles / "claude settings.json", claude / "themes/fire.json": dotfiles / "fire.json"}
+    for link, real in links.items():
+        real.write_text('{\n  "model": "opus"\n}\n')
+        real.chmod(0o600)
+        link.symlink_to(real)
+    before = (dotfiles / "claude settings.json").read_text()
+
+    def linked():
+        return [link.is_symlink() and link.resolve() == real.resolve() for link, real in links.items()] == [True, True]
+
+    sync.sync(valid_target({"enabled": True, "theme": THEME}))
+    assert linked()
+    assert json.loads((dotfiles / "claude settings.json").read_text()) == {"model": "opus", "theme": "custom:fire"}
+    assert json.loads((dotfiles / "fire.json").read_text())["overrides"] == THEME["overrides"]
+    assert (dotfiles / "claude settings.json").stat().st_mode & 0o777 == 0o600
+    assert (dotfiles / "claude settings.json.bak").read_text() == before
+    sync.republish(str(claude / "themes/fire.json"), 0)
+    assert linked() and (dotfiles / "fire.json").read_text().endswith("\n\n")
+    sync.sync(valid_target({"enabled": False, "terminalBase": "dark"}))
+    assert linked() and (dotfiles / "claude settings.json").read_text() == before
+    assert sorted(p.name for p in claude.rglob("*")) == ["fire.json", "settings.json", "themes"]  # no .bak or temp by the link
+
+
+@pytest.mark.parametrize("broken", ["settings.json", "themes/fire.json"])
+def test_a_link_that_leads_nowhere_changes_nothing_and_is_logged(tmp_path, caplog, broken):
+    sync = keeper(tmp_path)
+    claude = tmp_path / "home/.claude"
+    (claude / "themes").mkdir()
+    (claude / broken).symlink_to(tmp_path / "gone.json")
+    sync.sync(valid_target({"enabled": True, "theme": THEME}))
+    assert (claude / broken).is_symlink() and not (tmp_path / "gone.json").exists()
+    assert [p for p in claude.rglob("*") if not p.is_dir()] == [claude / broken]
+    assert not sync.read_record()
+    assert "claude theme: could not sync" in caplog.text
+
+
+def test_a_link_broken_later_is_not_restored_until_it_leads_somewhere(tmp_path, caplog):
+    sync = keeper(tmp_path)
+    settings, real = tmp_path / "home/.claude/settings.json", tmp_path / "real.json"
+    real.write_text("{}\n")
+    settings.symlink_to(real)
+    sync.sync(valid_target({"enabled": True, "theme": THEME}))
+    held = real.read_text()
+    real.unlink()
+    off = valid_target({"enabled": False, "terminalBase": "dark"})
+    sync.sync(off)
+    assert sync.restore_pending and settings.is_symlink() and not real.exists()
+    assert "could not restore" in caplog.text
+    real.write_text(held)
+    sync.sync(off, force=True)
+    assert not sync.restore_pending and settings.is_symlink() and json.loads(real.read_text()) == {}
 
 
 def test_a_released_theme_shows_the_restored_look():

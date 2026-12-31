@@ -164,7 +164,7 @@ def test_the_open_work_only_gets_shorter():
     assert len(set(checker.OPEN_WORK)) == len(checker.OPEN_WORK)
 
 
-@pytest.mark.parametrize("code", ["orca-linux-x64-appimage", "gpu-needs-mactop"])
+@pytest.mark.parametrize("code", ["hermes-managed-windows-unverified", "gpu-needs-mactop"])
 def test_an_open_reason_on_a_new_entry_fails(code):
     """"Not tried" and "not built" are no reason, not even with words an older entry already uses."""
     found = faults(lambda d: d["updates"]["codex"].update({"linux-x64": {"reason": code}}))
@@ -182,9 +182,8 @@ def test_a_new_open_reason_fails():
 
 def test_closed_work_leaves_the_list():
     def close(data):
-        cell = data["installers"]["apps"]["orca"]["platforms"]["linux-x64"]
-        del cell["offered"], cell["reason"]
-    assert said(faults(close), "installers.apps.orca.linux-x64", "no longer open")
+        data["updates"]["hermes-codex"]["win-x64"] = dict(data["updates"]["hermes-codex"]["linux-x64"])
+    assert said(faults(close), "updates.hermes-codex.win-x64", "no longer open")
 
 
 @pytest.mark.parametrize("reason", ["Only words.", {"text": "No kind."}, {"kind": "later", "text": "x"}, None])
@@ -498,7 +497,7 @@ def test_an_app_without_an_installer_entry_for_a_platform_fails():
 def test_an_app_with_no_installer_on_a_platform_says_why():
     assert said(faults(lambda d: d["installers"]["apps"]["opencode"]["platforms"].update({"win-x64": {"reason": ""}})),
                 "opencode.win-x64", "unknown reason")
-    assert said(faults(lambda d: d["installers"]["apps"]["orca"]["platforms"]["linux-x64"].pop("reason")),
+    assert said(faults(lambda d: d["installers"]["apps"]["orca"]["platforms"]["linux-x64"].update(offered=False)),
                 "orca.linux-x64.reason", "unknown reason")
     assert said(faults(lambda d: d["installers"]["apps"]["codex"]["platforms"]["win-x64"].update({"reason": "x"})),
                 "a reason on an app setup offers")
@@ -620,6 +619,7 @@ LIVE_ORCA_ASSETS = {  # stablyai/orca v1.4.285
     "linux-arm64": {"deb": "orca-ide_1.4.285_arm64.deb", "rpm": "orca-ide-1.4.285.aarch64.rpm",
                     "appimage": "orca-linux-arm64.AppImage"},
     "win-x64": {"setup": "orca-windows-setup.exe"},
+    "win-arm64": {"setup": "orca-windows-setup-arm64.exe"},
     "mac-arm64": {"dmg": "orca-macos-arm64.dmg"},
 }
 
@@ -633,13 +633,10 @@ def test_every_orca_asset_pattern_matches_the_published_release():
     assert re.fullmatch(cells["source"]["mac-x64"]["assets"]["dmg"], "orca-macos-x64.dmg")
 
 
-def test_linux_holds_back_no_app_but_orcas_appimage_and_says_why():
+def test_linux_holds_back_no_app():
     apps = real()["installers"]["apps"]
-    reasons = real()["reasons"]
-    held = {(app, platform): cell["reason"] for app, entry in apps.items() for platform in ("linux-x64", "linux-arm64")
-            if (cell := entry["platforms"][platform]).get("offered") is False}
-    assert held == {("orca", "linux-x64"): "orca-linux-x64-appimage", ("orca", "linux-arm64"): "orca-linux-arm64-appimage"}
-    assert all(reasons[code] for code in held.values())
+    assert not [(app, platform) for app, entry in apps.items() for platform in ("linux-x64", "linux-arm64")
+                if entry["platforms"][platform].get("offered") is False]
 
 
 # ── the GPU reading (machine_readings.GpuReader; the readings contract is test_machine_readings_contract.py) ──────────

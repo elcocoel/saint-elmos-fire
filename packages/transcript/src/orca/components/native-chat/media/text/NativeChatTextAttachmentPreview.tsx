@@ -12,12 +12,16 @@
 //   3. Copy writes through the browser's clipboard; "Copied contents" goes to the host's one-line notice (the
 //      floor's lifecycle toast) instead of sonner. Save file is Orca's web branch (a download of the bytes).
 //   4. shadcn's corner close (its DialogContent's own X) is a Phosphor X button, "Close".
+//   6. A PDF shows its pages in Fire's PDF viewer in place of the text (Orca: only that it isn't text). Save file is
+//      the engine's own bytes of the file (saveChatFile), as from the file's card; a paste not stored yet is saved from
+//      memory, as Orca does.
 //   5. The reader is the engine's route for this chat (native-chat-text-attachment-read.ts); Tailwind becomes
 //      fm-text-* (native-chat-text-attachments.css, Fire's tokens); i18n is English.
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { chatFileUrl, saveChatFile } from '@elmo/orca-client/attachments-api';
 import { useDismiss } from '@elmo/ui/dismiss';
 import { SurfaceHead } from '@elmo/ui/SurfaceHead';
 import { FileText } from '@phosphor-icons/react';
@@ -27,6 +31,11 @@ import { chatTextAttachmentName } from '../../../../shared/native-chat-text-atta
 import { AttachmentTextScrollView } from './AttachmentTextScrollView';
 import { createChatAttachmentReader } from './native-chat-text-attachment-read';
 import './native-chat-text-attachments.css';
+
+const PdfPages = lazy(async () => {
+  await import('@elmo/files/files.css');
+  return import('@elmo/files/orca/components/editor/PdfViewer');
+});
 
 const useAttachmentTextPreview = createAttachmentTextPreviewHook({ useState, useEffect, useCallback });
 
@@ -47,6 +56,7 @@ export function NativeChatTextAttachmentPreview({
   const read = useMemo(() => createChatAttachmentReader(sessionId, text), [sessionId, text]);
   const { source, revision, busy, error, setError, setBusy, demand, retry } = useAttachmentTextPreview(path, read);
   const name = text === undefined ? chatTextAttachmentName(path) : 'Pasted text';
+  const pdf = text === undefined && sessionId !== null && /\.pdf$/i.test(path);
   const dialogRef = useRef<HTMLDivElement>(null);
   const close = useCallback(() => {
     source.dispose();
@@ -82,6 +92,9 @@ export function NativeChatTextAttachmentPreview({
         await navigator.clipboard.writeText(content);
         source.assertCurrent();
         onNotice?.('Copied contents');
+      } else if (text === undefined && sessionId) {
+        const refused = await saveChatFile(sessionId, path, path.split(/[\\/]/).at(-1) || 'attachment.txt');
+        if (refused) throw new Error(refused);
       } else {
         const chunks: Uint8Array[] = [];
         for await (const bytes of source.bytes()) {
@@ -127,10 +140,10 @@ export function NativeChatTextAttachmentPreview({
           <span className="fm-text-description">
             {source.size === null ? 'Text attachment' : `${source.size.toLocaleString()} bytes`}
           </span>
-          <button type="button" className="fm-text-button" disabled={busy || source.size === null || copyTooLarge} onClick={() => void run('copy')}>
+          <button type="button" className="fm-text-button" disabled={busy || source.size === null || copyTooLarge || pdf} onClick={() => void run('copy')}>
             Copy contents
           </button>
-          <button type="button" className="fm-text-button" disabled={busy || source.size === null} onClick={() => void run('save')}>
+          <button type="button" className="fm-text-button" disabled={busy || (source.size === null && (text !== undefined || !sessionId))} onClick={() => void run('save')}>
             Save file
           </button>
           {busy ? (
@@ -139,8 +152,9 @@ export function NativeChatTextAttachmentPreview({
             </button>
           ) : null}
         </div>
-        {copyTooLarge ? <p className="fm-text-note">Too large to copy</p> : null}
-        {error ? (
+        {copyTooLarge && !pdf ? <p className="fm-text-note">Too large to copy</p> : null}
+        {/* A PDF that was read isn't text, which its pages say better. */}
+        {error && !(pdf && source.size !== null) ? (
           <div role="alert" className="fm-text-error">
             <p>{error}</p>
             <button type="button" className="fm-text-button" disabled={busy} onClick={retry}>
@@ -148,7 +162,11 @@ export function NativeChatTextAttachmentPreview({
             </button>
           </div>
         ) : null}
-        <AttachmentTextScrollView source={source} revision={revision} demand={demand} />
+        {pdf && sessionId ? (
+          <div className="fm-text-viewport fm-text-viewport--pages">
+            <Suspense fallback={null}><PdfPages src={chatFileUrl(sessionId, path)} filePath={path} /></Suspense>
+          </div>
+        ) : <AttachmentTextScrollView source={source} revision={revision} demand={demand} />}
       </div>
     </div>,
     document.body,

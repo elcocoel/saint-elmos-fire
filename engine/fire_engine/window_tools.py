@@ -134,7 +134,12 @@ def _write(path: Path, text: str) -> None:
 
 
 def _write_bytes(path: Path, data: bytes) -> None:
-    """Exactly these bytes, atomically, keeping the file's own permissions (an app's settings are often 0600)."""
+    """Exactly these bytes, atomically, keeping the file's own permissions (an app's settings are often 0600). A link
+    stays: the file it leads to is written, and one that leads nowhere is left alone."""
+    if path.is_symlink():
+        if not path.exists():
+            raise WindowToolsError(f"{path} can't be read, so Fire leaves it alone.")
+        path = Path(os.path.realpath(path))
     temp = path.with_name(path.name + ".tmp")
     temp.write_bytes(data)
     try:

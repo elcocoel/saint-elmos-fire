@@ -83,6 +83,24 @@ def test_named_refs_reindex_with_the_history():
     assert not run(named.names_ref(THROWAWAY, "docs/other.png"))
 
 
+def test_a_picture_named_before_does_not_wait_for_the_history():
+    class History:
+        reads = 0
+
+        async def items(self, session_id):
+            self.reads += 1
+            return [dict(row) for row in MEDIA_PAGE["items"][:2]]
+
+    history = History()
+    named = NamedPaths(history)
+    assert run(named.names(THROWAWAY, "/tmp/Fire/out/read me.png"))
+    read = history.reads
+    for _ in range(3):
+        assert run(named.names(THROWAWAY, "/tmp/Fire/out/read me.png"))
+        assert run(named.names_ref(THROWAWAY, "docs/shots/square.png"))
+    assert history.reads == read
+
+
 def test_the_image_route_serves_a_named_markdown_image_resolved_as_orca_does(served):
     client, chat = served
     cases = {
@@ -99,6 +117,19 @@ def test_the_image_route_serves_a_named_markdown_image_resolved_as_orca_does(ser
         assert response.headers["cross-origin-resource-policy"] == "same-origin"
     assert [c[2] for c in chat.calls if c[0] == "chat-image"] == list(cases.values())
     assert {c[1] for c in chat.calls if c[0] == "chat-image"} == {"r1::/tmp/Fire"}
+
+
+def test_the_image_route_serves_a_picture_whose_path_has_a_space(store):  # noqa: F811
+    text = ("![a](/tmp/Fire/Application Support/x/chart (1).png) ![b](docs/my shots/C#/b.png) ![c](~/My Pictures/c.png) "
+            "![d](https://example.com/my shots/d.png)")
+    chat = AttachChat([{"working": False, "fence": 1, "items": [
+        {"itemId": "a1", "sequence": 1, "revision": 1,
+         "body": {"kind": "message", "role": "assistant", "blocks": [{"type": "text", "text": text}]}}]}])
+    guard, _app = create_app(port=PORT, lane=ChatLane(chat, allowed={THROWAWAY}), resources=FakeResources(), warm=False)
+    with TestClient(guard, base_url=BASE) as client:
+        get = lambda path: client.get(f"/api/chats/{THROWAWAY}/image", params={"path": path}).status_code  # noqa: E731
+        assert [get(p) for p in ("/tmp/Fire/Application Support/x/chart (1).png", "docs/my shots/C#/b.png", "~/My Pictures/c.png")] == [200] * 3
+        assert [get(p) for p in ("/tmp/Fire/Application Support/x/other.png", "https://example.com/my shots/d.png", "docs/my.png")] == [404] * 3
 
 
 def test_the_image_route_refuses_what_the_chat_does_not_name(served):

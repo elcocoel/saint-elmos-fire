@@ -206,6 +206,16 @@ def program_env(program):
     return {**desktop.sandbox_folders(program), **({"PATH": search} if search else {})}
 
 
+def _with_needs(home_id, path):
+    """The PATH an app's program runs with, what it needs in front where the one it would get is too old (needed.py)."""
+    from fire_engine import needed
+    from fire_engine.connection_setup import _app_cell
+
+    now = path or os.getenv("PATH", "")
+    better = needed.ahead(_app_cell(home_id) or {}, now)
+    return path if better == now else better
+
+
 def rescan():
     _login_batch.cache_clear()
     _login_program.cache_clear()
@@ -586,12 +596,15 @@ class Library:
                 del env[name]  # the program before was a Flatpak
         own = program_env(program)
         path = own.pop("PATH", None)
-        if "PATH" in env and env["PATH"] != previous.get("discoveredPath"):
+        theirs = "PATH" in env and env["PATH"] != previous.get("discoveredPath")
+        if theirs:
             path = None  # A profile's explicit PATH wins over discovery.
         elif path is None and env.get(app.program_env) == program:
             path = previous.get("discoveredPath")
         elif path is None and "discoveredPath" in previous:
             env.pop("PATH", None)
+        if not theirs:
+            path = _with_needs(home_id, path)
         env = {**own, **env, "PYTHONDONTWRITEBYTECODE": "1"}
         env[app.program_env] = program
         if path is not None:
@@ -696,7 +709,7 @@ class Library:
                 program = app.find()
             legacy = self.root / "bridges" / home_id
             if entry.get("library") == home_id:
-                self.refresh_recipe(home_id, entry)
+                await asyncio.to_thread(self.refresh_recipe, home_id, entry)
                 await self._onto_present(home_id, program)
                 continue
             if home_id in ACP_AGENTS or not _runs_bridge(recipe, legacy / "bridge.py"):

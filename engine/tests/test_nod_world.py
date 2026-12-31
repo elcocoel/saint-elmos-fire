@@ -35,6 +35,8 @@ def test_nod_mirrors_native_ids_streams_and_card_and_binds_answer_to_the_card():
             return self.state
 
         async def request(self, method, path, body=None):
+            if method == "GET":
+                return {}
             self.calls.append((method, path, body))
             if path == "/api/messages":
                 self.state["messages"][-1]["approval"]["state"] = "declined"
@@ -43,7 +45,7 @@ def test_nod_mirrors_native_ids_streams_and_card_and_binds_answer_to_the_card():
 
     async def scenario():
         native = Native()
-        host = Host(token="x", server_info={"name": "Nod test", "version": "0.9.8"}, profile=profile())
+        host = Host(token="x", server_info={"name": "Nod test", "version": "0.11.4"}, profile=profile())
         bridge = NodBridge(host, native, "scratch")
         await bridge.refresh()
         url = await host.serve_tcp()
@@ -286,13 +288,15 @@ def test_nod_scheduled_actions_open_the_existing_chat_with_native_openings():
         async def state_read(self):
             return {"threadId": THREAD, "configuration": {"llmReady": True}, "messages": [], "turns": []}
 
-        async def request(self, method, path, body):
+        async def request(self, method, path, body=None):
+            if method == "GET":
+                return {}
             self.calls.append((method, path, body))
             return {"threadId": THREAD, "turnId": TURN, "messageId": MESSAGE}
 
     async def scenario():
         native = Native()
-        host = Host(token="x", server_info={"name": "Nod test", "version": "0.9.8"})
+        host = Host(token="x", server_info={"name": "Nod test", "version": "0.11.4"})
         NodBridge(host, native, "scratch")
         handler = host.requests["x-saint-elmo/ask"]
         for opening, text in (
@@ -342,3 +346,210 @@ def test_nod_schedule_timing_translates_calendar_values_and_rejects_clock_change
         timing_input({**once, "date": "2026-03-29"})
     with pytest.raises(RpcError, match="occurs twice"):
         timing_input({**once, "date": "2026-10-25"})
+
+
+# ── the plain chat, against Nod 0.11.4's own shapes ──
+
+SECOND, THIRD = "2bb43cde-d087-4186-8b6b-3ee817391dca", "6a15eac0-02d6-487e-b19a-26ccf2b8ff72"
+RED, BLUE = "ee653e41-42d8-4535-92a6-a13a209cd7b0", "6df08267-0f49-4da6-b1f8-512c7f2580b6"
+LATER = "2026-11-26T14:37:09.000Z"
+
+
+def _message(ident, turn, role, text, at=STAMP, **more):
+    return {"id": ident, "turnId": turn, "role": role, "text": text, "createdAt": at, "attachments": [], **more}
+
+
+def _turn(ident, status, at=STAMP, **more):
+    return {"id": ident, "source": "user", "status": status, "createdAt": at, "finishedAt": None, "error": None, **more}
+
+
+def _state(messages, turns, **more):
+    return {"threadId": THREAD, "configuration": {"model": "m", "llmReady": True}, "messages": messages, "turns": turns, **more}
+
+
+class Server:
+    """Nod's answers by path; what Fire sends is kept."""
+
+    def __init__(self, state, answers=None):
+        self.state, self.answers, self.calls = state, answers or {}, []
+
+    async def state_read(self):
+        return self.state
+
+    async def request(self, method, path, body=None):
+        if method != "GET":
+            self.calls.append((method, path, body))
+        found = self.answers.get(path, {})
+        return found(self, body) if callable(found) else found
+
+
+def _chat(server, scenario, store):
+    """A page's client on the bridge of ``server``."""
+    from connections.nod.bridge import NodBridge, profile
+
+    async def run():
+        host = Host(token="x", server_info={"name": "Nod test", "version": "0.11.4"}, profile=profile())
+        bridge = NodBridge(host, server, "scratch", store)
+        await bridge.refresh()
+        client = HomeClient(await host.serve_tcp(), "x")
+        try:
+            await client.connect()
+            await client.subscribe(bridge.channel)
+
+            async def do(action):
+                seq = await client.dispatch(bridge.channel, action)
+                echo = await client.wait_for(lambda c: next(iter(c.echo_of(seq)), None), 2)
+                assert "rejectionReason" not in echo, echo
+                return echo
+            await scenario(bridge, lambda: host.states[bridge.channel], do)
+        finally:
+            await client.close()
+            await host.close()
+
+    asyncio.run(run())
+
+
+def _asks(**more):
+    return _message(CARD, TURN, "assistant", "Which colour?", answerChoices={"options": [
+        {"id": RED, "label": "Red"}, {"id": BLUE, "label": "Blue"}]}, **more)
+
+
+def test_a_question_is_answered_with_its_choice_and_the_turn_that_asked_was_not_stopped(tmp_path):
+    def answered(server, body):
+        server.state["messages"][-1] = _asks(choiceAnswer={"choiceIds": [BLUE]})
+        server.state["messages"].append(_message(MESSAGE, THIRD, "user", "Blue", LATER, cardAnswer=True))
+        server.state["messages"].append(_message(APPROVAL, THIRD, "assistant", "Blue it is.", LATER))
+        server.state["turns"] = [_turn(TURN, "cancelled", finishedAt=LATER), _turn(THIRD, "succeeded", LATER, finishedAt=LATER)]
+        return {"threadId": THREAD, "turnId": THIRD, "messageId": MESSAGE}
+
+    server = Server(_state([_message(SECOND, TURN, "user", "Paint"), _asks(answerChoicesPending=True)], [_turn(TURN, "waiting")]),
+                    {"/api/messages": answered})
+
+    async def scenario(_bridge, chat, do):
+        assert len(page_of(chat())["actionablePromptIds"]) == 1
+        await do({"type": "chat/inputCompleted", "requestId": CARD, "response": "accept",
+                  "answers": {CARD: {"state": "submitted", "value": {"kind": "selected", "value": BLUE}}}})
+        assert server.calls[0][2]["questionAnswer"] == {"choiceIds": [BLUE]} and server.calls[0][2]["text"] == "Blue"
+        assert page_of(chat())["actionablePromptIds"] == []
+        assert [turn["state"] for turn in chat()["turns"]] == ["complete", "complete"]
+
+    _chat(server, scenario, tmp_path)
+
+
+def test_a_skipped_question_leaves_the_page(tmp_path):
+    def dismissed(server, _body):
+        server.state["messages"][-1] = _asks()
+        server.state["turns"] = [_turn(TURN, "cancelled", finishedAt=LATER)]
+        return {"messageId": CARD, "status": "cancelled"}
+
+    server = Server(_state([_message(SECOND, TURN, "user", "Paint"), _asks(answerChoicesPending=True)], [_turn(TURN, "waiting")]),
+                    {f"/api/messages/{CARD}/dismiss": dismissed})
+
+    async def scenario(_bridge, chat, do):
+        [asked] = page_of(chat())["actionablePromptIds"]
+        await do({"type": "chat/inputCompleted", "requestId": CARD, "response": "cancel"})
+        page = page_of(chat())
+        assert page["actionablePromptIds"] == []
+        assert any(item["itemId"] == asked for item in page["items"]), "the page is told that the card it draws is closed"
+        assert "Which colour?" in str(page["items"])
+
+    _chat(server, scenario, tmp_path)
+
+
+def test_words_sent_while_nod_works_stand_in_the_turn_and_wait_nowhere(tmp_path):
+    def taken(server, body):
+        server.state["messages"].append(_message(MESSAGE, SECOND, "user", body["text"], LATER))
+        server.state["turns"].append(_turn(SECOND, "queued", LATER))
+        return {"threadId": THREAD, "turnId": SECOND, "messageId": MESSAGE}
+
+    server = Server(_state([_message(CARD, TURN, "user", "Work")], [_turn(TURN, "running")]), {"/api/messages": taken})
+
+    async def scenario(_bridge, chat, do):
+        echo = await do({"type": "chat/pendingMessageSet", "kind": "queued", "id": "q1", "message": {"text": "Also this"}})
+        row = echo["action"]["_meta"]["saint-elmo/userItemId"]
+        page = page_of(chat())
+        assert page["queuedMessages"] == [] and not chat().get("queuedMessages")
+        assert next(item for item in page["items"] if item["itemId"] == row)["body"]["role"] == "user"
+
+    _chat(server, scenario, tmp_path)
+
+
+def test_what_nod_did_stands_in_its_turn_and_a_commands_output_is_asked_for(tmp_path):
+    steps = {"total": 3, "steps": [
+        {"at": STAMP, "kind": "note", "title": "I will count."},
+        {"at": STAMP, "kind": "tool", "title": "Workspace command",
+         "command": {"id": APPROVAL, "state": "finished", "command": "echo 7", "exitCode": 0}},
+        {"at": LATER, "kind": "reply", "title": "Replied", "detail": "Counted."}]}
+    server = Server(_state([_message(CARD, TURN, "user", "Count"), _message(MESSAGE, TURN, "assistant", "Counted.", LATER)],
+                           [_turn(TURN, "succeeded", finishedAt=LATER)]), {f"/api/trust/entries/{TURN}/steps?offset=0": steps})
+
+    async def scenario(_bridge, chat, _do):
+        parts = chat()["turns"][0]["responseParts"]
+        assert [part["kind"] for part in parts] == ["reasoning", "toolCall", "markdown"]
+        assert parts[1]["toolCall"]["toolCallId"] == APPROVAL and parts[1]["toolCall"]["toolName"] == "execute"
+
+    _chat(server, scenario, tmp_path)
+
+
+def test_a_failure_nod_says_itself_stands_once_and_leads_to_no_page_of_nods():
+    from connections.nod.projection import mirror
+
+    said = "I couldn't finish this. No model.\n\n[Check it in Settings > Models](/settings/models)."
+    past, _, _, word = mirror(_state([_message(CARD, TURN, "user", "Hi"), _message(MESSAGE, TURN, "assistant", said, LATER)],
+                                     [_turn(TURN, "failed", error="No model.", finishedAt=LATER)]), {}, None)
+    assert [part["kind"] for part in past[0]["responseParts"]] == ["markdown"] and past[0]["state"] == "error" and word == "failed"
+    assert past[0]["responseParts"][0]["content"].endswith("Check it in Settings > Models.")
+
+
+def test_a_picture_of_nods_shows_and_another_file_is_named(tmp_path):
+    from connections.nod.files import Files
+    from connections.nod.projection import assistant_parts
+
+    [part] = assistant_parts(_message(MESSAGE, TURN, "assistant", "Here.", attachments=[
+        {"id": RED, "name": "red.png", "mimeType": "image/png"}, {"id": BLUE, "name": "note.txt", "mimeType": "text/plain"}]),
+        Files(None, tmp_path))
+    assert part["content"] == "Here.\n\n`note.txt`"
+    assert [one["label"] for one in part["_meta"]["saint-elmo/attachments"]] == ["red.png"]
+
+
+def test_the_model_is_nods_own_choice(tmp_path):
+    source = {"id": RED, "label": "Local", "models": [{"id": "a", "name": "A", "efforts": ["off"]},
+                                                      {"id": "b", "name": "B", "efforts": ["low", "medium", "high"]}]}
+    view = {"connections": [source], "selection": {"connectionId": RED, "modelId": "a", "effort": "off"}}
+
+    def select(_server, body):
+        view["selection"] = body
+        return view
+
+    server = Server(_state([], []), {"/api/models": view, "/api/models/selection": select})
+
+    async def scenario(_bridge, chat, do):
+        assert chat()["config"]["values"] == {"model": f"{RED}/a"}
+        await do({"type": "chat/configChanged", "config": {"model": f"{RED}/b"}})
+        assert server.calls == [("PUT", "/api/models/selection", {"connectionId": RED, "modelId": "b", "effort": "medium"})]
+        assert chat()["config"]["values"] == {"model": f"{RED}/b", "effort": "medium"}
+
+    _chat(server, scenario, tmp_path)
+    assert "chats.setOption" in APPS["nod"].commands
+
+
+def test_the_chat_goes_back_past_nods_newest_page(tmp_path):
+    from urllib.parse import quote
+
+    older = {"messages": [_message(CARD, SECOND, "user", "The first words", "2026-11-25T10:00:00.000Z")], "hasMore": False}
+    server = Server(_state([_message(MESSAGE, TURN, "user", "Now")], [_turn(TURN, "succeeded", finishedAt=LATER)], hasEarlierMessages=True),
+                    {f"/api/messages?before={quote(STAMP)}&beforeId={MESSAGE}": older})
+
+    async def scenario(bridge, chat, _do):
+        await bridge.read_older()
+        assert [turn["message"]["text"] for turn in chat()["turns"]] == ["The first words", "Now"]
+
+    _chat(server, scenario, tmp_path)
+
+
+def test_a_card_of_nods_reads_as_words_and_a_table():
+    from connections.nod.cards import card_text
+
+    said = card_text({"version": 1, "type": "compare", "title": "Two vans", "columns": [{"label": "Small"}, {"label": "Large"}],
+                      "rows": [{"label": "Price", "values": ["€40", "€65"], "best": 0}], "winner": 1, "verdict": "Large fits all five."})
+    assert "**Two vans**" in said and "Large fits all five." in said and "| Price | €40 | €65 |" in said

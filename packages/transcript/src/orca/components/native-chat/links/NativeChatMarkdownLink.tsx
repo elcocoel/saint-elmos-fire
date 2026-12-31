@@ -33,6 +33,8 @@
 //   5. (this overrides 4 where the door has a viewer) A plain click on a
 //      file Fire's viewer can read opens it there; ⌘-click takes the job the plain click had (the default app, or Finder
 //      by the engine's rule). A folder, and a door without a viewer, keep 4.
+//   7. A press on a link or path to a picture opens it in the one large view every picture of a chat has
+//      (../media/NativeChatFilePreview.tsx), with or without a viewer beside the chat; its other ways stay.
 //   6. (bot item links: a click on an item link in the user's bot's Home Chat reloaded the whole Fire window)
 //      An agent's `[words](item:<n>)` opens item n in the bot's item view, in the bot's own group, as Orca's
 //      native-chat-markdown-item-links.tsx opens it, where the door provides an opener for the chat's bot
@@ -45,12 +47,15 @@
 import { FINGER_HOLD } from '@elmo/ui/finger-hold';
 import { SurfaceHead } from '@elmo/ui/SurfaceHead';
 import { useDismiss } from '@elmo/ui/dismiss';
+import { systemWord } from '@elmo/ui/client-platform';
+import { clickKey } from '@elmo/ui/shortcuts';
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowSquareOut, Check, Copy, FileText } from '@phosphor-icons/react';
 import { FileOpenContext, type FileOpener } from '../../../../file-open-context';
 import { BotItemLinkContext, botItemReferenceNumber, type BotItemLinkOpener } from '../../../../item-link-context';
-import { NativeChatScopeContext } from '../media/text/NativeChatTextAttachments';
+import { NativeChatScopeContext, NativeChatTextAttachmentOpener } from '../media/text/NativeChatTextAttachments';
+import { isPicturePath } from '../../../shared/native-chat-text-attachment-references';
 import { createNativeChatFileHref, nativeChatFileLinkTarget, routeNativeChatHref, type FileLinkLocation } from '../../../shared/native-chat-href-routing';
 import './native-chat-links.css';
 
@@ -68,20 +73,21 @@ type Row = { label: string; how: How; shortcut?: 'click' | 'primary'; external?:
  *  Orca's editor. */
 export function nativeChatFileLinkRows(target: Pick<Resolved, 'directory' | 'inWorkspace'> & { readable?: boolean }, viewer = false): Row[] {
   if (target.directory) {
-    return [{ label: 'Open in Finder', how: 'default', shortcut: 'click' }, { label: 'Reveal in Finder', how: 'reveal', external: true }];
+    const rows: Row[] = [{ label: systemWord('openFolder'), how: 'default', shortcut: 'click' }, { label: systemWord('reveal'), how: 'reveal', external: true }];
+    return rows.filter((row) => row.how === 'default' || row.label !== rows[0].label); // on Linux both say "Open folder": one row
   }
   if (viewer && target.readable) {
     return [
       { label: 'Open file', how: 'viewer', shortcut: 'click' },
       { label: 'Open with default app', how: 'default', shortcut: 'primary' },
       ...(target.inWorkspace ? [{ label: 'Open in Orca', how: 'orca' } as Row] : []),
-      { label: 'Reveal in Finder', how: 'reveal', external: true },
+      { label: systemWord('reveal'), how: 'reveal', external: true },
     ];
   }
   return [
     { label: 'Open with default app', how: 'default', shortcut: 'click' },
     ...(target.inWorkspace ? [{ label: 'Open in Orca', how: 'orca', shortcut: 'primary' } as Row] : []),
-    { label: 'Reveal in Finder', how: 'reveal', external: true },
+    { label: systemWord('reveal'), how: 'reveal', external: true },
   ];
 }
 
@@ -128,7 +134,7 @@ export async function openNativeChatFileLink(
   return body.error || `Couldn't open ${target.pathText}`;
 }
 
-type Request = { target: FileLinkLocation; resolved: Resolved; x: number; y: number; anchor: HTMLElement };
+type Request = { target: FileLinkLocation; resolved: Resolved; viewer: FileOpener | null; x: number; y: number; anchor: HTMLElement };
 
 /** Run one of a link's ways: the engine's (default app, Finder, Orca), or Fire's viewer beside the chat. */
 async function runFileLinkAction(
@@ -154,7 +160,10 @@ async function runFileLinkAction(
  *  (the default app), ⌘-click (Fire's viewer, else Orca), and the right-click's menu, which `menu` draws. */
 export function useNativeChatFileLink(target: FileLinkLocation | null) {
   const scope = useContext(NativeChatScopeContext);
-  const viewer = useContext(FileOpenContext);
+  const beside = useContext(FileOpenContext);
+  const preview = useContext(NativeChatTextAttachmentOpener);
+  const viewerFor = (resolved: Resolved): FileOpener | null =>
+    preview && isPicturePath(resolved.path) ? ({ path }) => preview(path) : beside;
   const [request, setRequest] = useState<Request | null>(null);
   const chatId = scope?.sessionId ?? null;
   const notify = (text: string) => scope?.onNotice?.(text);
@@ -172,6 +181,7 @@ export function useNativeChatFileLink(target: FileLinkLocation | null) {
     const keys = { metaKey: event.metaKey, ctrlKey: event.ctrlKey, shiftKey: event.shiftKey };
     void resolveOrSay().then((resolved) => {
       if (!resolved || !chatId || !target) return;
+      const viewer = viewerFor(resolved);
       const how = nativeChatFileLinkClickHow(nativeChatFileLinkRows(resolved, !!viewer), keys);
       void runFileLinkAction(chatId, target, resolved, how, viewer, notify);
     });
@@ -187,15 +197,15 @@ export function useNativeChatFileLink(target: FileLinkLocation | null) {
     const x = keyboard ? bounds.left : event.clientX;
     const y = keyboard ? bounds.top : event.clientY;
     void resolveOrSay().then((resolved) => {
-      if (resolved && target) setRequest({ target, resolved, x, y, anchor });
+      if (resolved && target) setRequest({ target, resolved, viewer: viewerFor(resolved), x, y, anchor });
     });
   };
   const menu = request ? (
     <NativeChatLinkActionPopover
       request={request}
-      viewer={!!viewer}
+      viewer={!!request.viewer}
       onRun={(how) => {
-        if (chatId) void runFileLinkAction(chatId, request.target, request.resolved, how, viewer, notify);
+        if (chatId) void runFileLinkAction(chatId, request.target, request.resolved, how, request.viewer, notify);
       }}
       onNotice={notify}
       onClose={() => setRequest(null)}
@@ -326,7 +336,7 @@ function NativeChatLinkActionPopover({
         >
           {row.external ? <ArrowSquareOut aria-hidden /> : null}
           <span className="fm-overlay-item-name">{row.label}</span>
-          {row.shortcut ? <kbd className="fm-link-actions-keys" data-key-hint="">{row.shortcut === 'click' ? 'Click' : '⌘ Click'}</kbd> : null}
+          {row.shortcut ? <kbd className="fm-link-actions-keys" data-key-hint="">{row.shortcut === 'click' ? 'Click' : `${clickKey()} Click`}</kbd> : null}
         </button>
       ))}
     </div>,

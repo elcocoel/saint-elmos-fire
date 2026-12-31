@@ -118,6 +118,5 @@
   border-radius: var(--radius-row);
   object-fit: contain;
   outline: var(--stroke) solid var(--edge);
-  pointer-events: none;
 }
 .fm-md-image-label { color: var(--type-item-secondary-tone); font: var(--type-item); }

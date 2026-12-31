@@ -67,6 +67,12 @@ body{margin:0}code,pre,kbd,samp{font-family:var(--font-mono)}
     e.preventDefault();
     if (e.isTrusted) send({href});
   }, true);
+  // A press on a picture of the page (not one that is a link or a button) shows it large in the chat.
+  document.addEventListener('click', e => {
+    const img = e.target.closest?.('img');
+    if (!e.isTrusted || e.defaultPrevented || !img || img.closest('a[href],button')) return;
+    send({image: img.currentSrc || img.src, title: img.alt});
+  });
   let frame = 0, last = 0;
   function measure() {
     const height = Math.ceil(Math.max(root.getBoundingClientRect().height,
@@ -91,6 +97,11 @@ body{margin:0}code,pre,kbd,samp{font-family:var(--font-mono)}
   document.addEventListener('load', schedule, true);
 })();
 </script></head>${html}`;
+}
+
+/** A picture the page holds itself; its frame can reach no other. */
+export function pagePicture(value: unknown): string | null {
+  return typeof value === 'string' && /^data:image\//i.test(value) ? value : null;
 }
 
 export function browserLink(value: unknown): string | null {

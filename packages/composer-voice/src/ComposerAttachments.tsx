@@ -30,12 +30,13 @@
 // Each chat has its own chips: the host draws the focused chat's draft and pending uploads only.
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { SemanticIcon } from '@/shared/control-dock-widgets/SemanticIcon';
 import { chatImageUrl } from '@elmo/orca-client/attachments-api';
 import { agentSessionPastedImageName, agentSessionPastedTextName } from '@elmo/orca-client/orca/web-agent-session-attachment-upload';
-import { NativeChatTextAttachmentPreview } from '@elmo/transcript/orca/components/native-chat/media/text/NativeChatTextAttachmentPreview';
+import { FileOpenContext } from '@elmo/transcript/file-open-context';
+import { NativeChatFilePreview } from '@elmo/transcript/orca/components/native-chat/media/NativeChatFilePreview';
 import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { hiddenCharactersNotice, stripComposerPaste } from './composer-text-pieces';
 import { NativeChatImageAttachmentPreview } from './orca/components/native-chat/attachments/chips/NativeChatImageAttachmentPreview';
@@ -56,7 +57,7 @@ import {
   useNativeChatUnavailableAttachments,
   withUnavailableAttachments,
 } from './orca/components/native-chat/attachments/chips/native-chat-image-reattach';
-import { isImageDropPath } from './orca/components/native-chat/attachments/chips/native-chat-image-attachment';
+import { isImageDropPath, isNativeChatPastedTextPath } from './orca/components/native-chat/attachments/chips/native-chat-image-attachment';
 import {
   NATIVE_FILE_DROP_MAX_PATHS,
   nativeChatAttachFailedNotice,
@@ -215,9 +216,13 @@ export function ComposerAttachments({
   const fileInput = useRef<HTMLInputElement>(null);
   const [hosts, setHosts] = useState<Hosts | null>(null);
   const [textPreview, setTextPreview] = useState<{ chat: string; path: string } | null>(null);
+  // A stored file opens as a sent one does (NativeChatTextAttachments): beside the chat, or over it with no viewer there.
+  const viewer = useContext(FileOpenContext);
   const openText = useCallback((path: string) => {
-    if (sessionId) setTextPreview({ chat: sessionId, path });
-  }, [sessionId]);
+    if (!sessionId) return;
+    if (viewer && !isNativeChatPastedTextPath(path)) viewer({ sessionId, path });
+    else setTextPreview({ chat: sessionId, path });
+  }, [sessionId, viewer]);
   const lifecycle = useChatLifecycle();
   const copyImages = lifecycle !== null; // the window's; the HUD's chips only show
   const notify = useCallback((text: string) => lifecycle?.notify?.(text), [lifecycle]);
@@ -373,7 +378,7 @@ export function ComposerAttachments({
     <>
       <span ref={anchor} className="fm-attach-anchor" aria-hidden="true" />
       {copyImages && textPreview?.chat === sessionId ? (
-        <NativeChatTextAttachmentPreview path={textPreview.path} sessionId={textPreview.chat} onNotice={notify}
+        <NativeChatFilePreview path={textPreview.path} sessionId={textPreview.chat} onNotice={notify}
           onClose={() => setTextPreview(null)} />
       ) : null}
       {hosts && sessionId && canAttach

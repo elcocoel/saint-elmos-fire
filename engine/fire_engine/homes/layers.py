@@ -19,12 +19,13 @@ open in the app (``reveal``). Hiding needs no capability: the engine alone keeps
 from __future__ import annotations
 
 import os
-from fire_engine import desktop_paths, desktop_platform
+from fire_engine import desktop_paths, desktop_platform, key_folders
 from fire_engine.fire_folder import fire_folder
 
 import asyncio
 import base64
 import contextlib
+import hashlib
 import logging
 import re
 import time
@@ -39,6 +40,7 @@ from fire_engine.orca_chat import OrcaCallError
 from saint_elmo_kit.ahp_reducers import IS_ARCHIVED
 from saint_elmo_kit.find_text import inside as contains
 from saint_elmo_kit.helper_chats import is_helper
+from saint_elmo_kit.pictures import LARGEST, kind_of
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +80,19 @@ class NotOffered(OrcaCallError):
 
 def file_uri(path: str) -> str:
     return desktop_platform.file_uri(path)
+
+
+def picture_on_disk(path: str) -> tuple[str, bytes] | None:
+    """A picture file of this machine as ``(its kind, its bytes)``; None: no file, no picture, larger than a chat shows,
+    or where apps keep their keys (key_folders.py)."""
+    try:
+        if key_folders.closed(path) or not os.path.isfile(path) or os.path.getsize(path) > LARGEST:
+            return None
+        data = Path(path).read_bytes()
+    except (OSError, ValueError):
+        return None
+    kind = kind_of(data) or ("image/svg+xml" if path.lower().endswith(".svg") and b"<svg" in data[:4096] else None)
+    return (kind, data) if kind else None
 
 
 def sent_attachments(state: dict) -> list:
@@ -147,7 +162,7 @@ class Layers:
         home_id = any_id.partition("~")[0]
         home = self.homes.connected(home_id)
         if home is None:
-            raise OrcaCallError(self.homes.away(home_id))
+            raise self.homes.refusal(home_id)
         return home_id, home
 
     @staticmethod
@@ -451,7 +466,7 @@ class Layers:
         looks there itself, in their messages."""
         home = self.homes.connected(home_id)
         if home is None:
-            raise OrcaCallError(self.homes.away(home_id))
+            raise self.homes.refusal(home_id)
         try:
             answer = {"more": True, "found": [chat_id(home_id, found) for found in await home.link.find(words)]} if words \
                 else {"more": await home.link.look_further()}
@@ -616,7 +631,9 @@ class Layers:
             raise OrcaCallError("This chat is gone in its app")
         if not self.homes.allows(home_id, "models"):
             model = effort = None
-        new_id = await self._create(home_id, home, _folder(summary), agent, model=model, effort=effort)
+        key = self._workspace_key(summary)
+        new_id = await self._create(home_id, home, _folder(summary), agent, model=model, effort=effort,
+                                    workspace=key if not os.path.isabs(key) else None)  # as start: in the same Hermes profile
         logger.info("hand-off: %s launched %s (%s)", session_id, new_id, agent)
         return {"ok": True, "sessionId": new_id, "agent": agent,
                 "worktreeId": f"{home_id}~{self._workspace_key(summary)}", "prompt": None, "warning": None}
@@ -801,7 +818,7 @@ class Layers:
         """One home's usage meter, in the engine's GET /api/usage shape (minus ``ok``); raises when it doesn't answer."""
         home = self.homes.connected(home_id)
         if home is None:
-            raise OrcaCallError(self.homes.away(home_id))
+            raise self.homes.refusal(home_id)
         answer = await self._ask(home_id, home, "x-saint-elmo/accountUsage", {"channel": ROOT, "refresh": refresh}, timeout_s=20.0)
         if not isinstance(answer, dict) or not isinstance(answer.get("rateLimits"), dict):
             raise OrcaCallError("Its usage has no shape Fire knows.")
@@ -833,7 +850,7 @@ class Layers:
         home_id = home_of_key(key) or ""
         home = self.homes.connected(home_id)
         if home is None:
-            raise OrcaCallError(self.homes.away(home_id))
+            raise self.homes.refusal(home_id)
         self._need(home_id, home, "files")
         answer = await self._ask(home_id, home, "resourceResolve", {"channel": ROOT, "uri": file_uri(path)}) or {}
         return {"size": int(answer.get("size") or 0), "isDirectory": answer.get("type") == "directory",
@@ -844,7 +861,7 @@ class Layers:
         home_id = home_of_key(key) or ""
         home = self.homes.connected(home_id)
         if home is None:
-            raise OrcaCallError(self.homes.away(home_id))
+            raise self.homes.refusal(home_id)
         self._need(home_id, home, "files")
         answer = await self._ask(home_id, home, "resourceRead", {"channel": ROOT, "uri": file_uri(path), "encoding": "base64",
                                                                   "position": int(offset), "length": int(length)}) or {}
@@ -892,6 +909,16 @@ class Layers:
         answer = await self._ask(home_id, home, "resourceRead", {"channel": ROOT, "uri": file_uri(path), "encoding": "base64"}) or {}
         return {"mimeType": str(answer.get("contentType") or ""), "content": base64.b64encode(_bytes(answer)).decode()}
 
+    async def read_named(self, session_id: str, path: str) -> dict:
+        """A picture the chat itself names (the image route has made sure of it), wherever the agent saved it. An app's
+        bridge reads only its own store and its chats' folders, so one outside them is read here."""
+        found = self._home(session_id)
+        if found is not None and (self.homes.allows(found[0], "attachments") or self.homes.allows(found[0], "files")):
+            if (picture := await asyncio.to_thread(picture_on_disk, path)) is not None:
+                kind, data = picture
+                return {"mimeType": kind, "content": base64.b64encode(data).decode()}
+        return await self.read_attachment(session_id, path)
+
     async def read_text(self, session_id: str, path: str, offset: int, length: int) -> dict:
         """A piece of a stored text attachment, as Orca's readTextChunk answers it."""
         found = self._home(session_id)
@@ -902,7 +929,9 @@ class Layers:
                                                                   "position": int(offset), "length": int(length)}) or {}
         data = _bytes(answer)
         size = answer.get("size") if isinstance(answer.get("size"), int) else offset + len(data)
-        return {"size": size, "snapshot": None, "contentBase64": base64.b64encode(data).decode(), "bytesRead": len(data),
+        # The page takes no piece without its file's version, and Orca's are 64 hex: a stored file never changes.
+        version = hashlib.sha256(f"{path}\0{size}".encode()).hexdigest()
+        return {"size": size, "snapshot": version, "contentBase64": base64.b64encode(data).decode(), "bytesRead": len(data),
                 "eof": offset + len(data) >= size}
 
     async def read_stored(self, session_id: str, path: str) -> bytes | None:

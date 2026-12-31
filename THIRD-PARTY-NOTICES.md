@@ -11,6 +11,8 @@ Composer typing, read at tag `v1.4.309` (commit `6c21a7f1b26`), in `packages/com
 
 Bots, read at tag `v1.4.301` (commit `0d5826289f0`): `engine/fire_engine/orca_bots.py` (a bot row's second line, `shared/bots/bot-row-line.ts`; its status dot, `shared/bots/bot-row-status.ts`; the mascot ids and the dark tile's rim, `shared/bot-avatar.ts` and `shared/bots/bot-avatar-color.ts`), and the mascot pictures in `packages/side-pane/src/bot-mascots/` (`src/shared/bot-mascots/*.webp`, copied unchanged).
 
+File addresses in links and pictures, read at tag `v1.4.324` (commit `d785a30f152`), in `packages/transcript/src/orca/shared/`: a path with a space (`src/shared/markdown/markdown-spaced-file-destination.ts`, `remark-spaced-file-destinations.ts`), a Windows path (`remark-windows-paths.ts`, `windows-path-text.ts` there), and a `#` in a folder's name (`src/shared/file-links/file-link-location.ts`, `extensionless-filenames.ts`, in `native-chat-href-routing.ts`); the engine reads the same rules in `engine/fire_engine/named_paths.py`.
+
 Copied byte for byte, each folder with Orca's licence in `lift/LICENSE`, the pinned version in `lift/ORCA-PIN.json` and every file listed in `lift/LIFT-MANIFEST.tsv`: `packages/orca-sidebar/lift/` (Orca 1.4.310; the organizer: sidebar planner, sort, row filter, host scope), `packages/orca-terminal/lift/` (1.4.309; terminal copy, links, contrast, pane close, the context menu's items), `packages/orca-bots/lift/` (1.4.315; bot settings: choices, defaults, labels, the bots.update contract; Orca's pages kept as references in `lift/ref/`) and `packages/orca-chat/lift/` (1.4.309; the chat pane's logic, the worker chip first).
 
 The same way: `packages/orca-windows/lift/` (1.4.310; window ownership: which window holds a workspace or a bot).
@@ -176,6 +178,12 @@ SOFTWARE.
 Source: https://github.com/google-gemini/gemini-cli. Copyright Google LLC.
 Used in: the names and descriptions of its built-in agents in `engine/connections/gemini-cli/gemini_inventory.py`, and labels of its own pages in `engine/connections/gemini-cli/` and `packages/saint-elmo-contract/world/homes/gemini/`. No program code.
 Licence: Apache License 2.0, printed in full under pdf.js below.
+
+## Codex
+
+Source: https://github.com/openai/codex at `rust-v0.180.0`, `codex-rs/tui/assets/prompt_for_init_command.md`; the names and descriptions of its "/" commands from `codex-rs/tui/src/slash_command.rs`. Copyright 2025 OpenAI.
+Used in: `engine/connections/codex/prompt_for_init_command.md`, unchanged, and `engine/connections/codex/commands.py`, `notices.py`, which say what Codex's terminal says.
+Licence: Apache License 2.0, printed in full under pdf.js below. Its NOTICE file: "OpenAI Codex. Copyright 2025 OpenAI." The rest of that file is about parts Fire doesn't have.
 
 ## goose
 

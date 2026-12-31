@@ -19,19 +19,21 @@ client of whichever host runs.
   (the same bounded stop) and starts nothing while it waits, as in ``hand_over``. If the app took the profile, Fire
   waits for it to serve (``settle``). If it refused, Fire ends that instance, and only it, then opens the app itself
   through ``hand_over``. The proof that it refused: Electron's single-instance lock in the profile folder
-  (``SingletonLock``) names it, the app tries the profile lock in the same step right after (``TRIED_S`` allows for
+  (``desktop_platform.orca_instance``) names it, the app tries the profile lock in the same step right after (``TRIED_S`` allows for
   it), and the profile lock is not its. Without that proof Fire ends nothing: it waits for the user to close the box,
   then opens the app.
 - **The clean way.** Fire starts the installed bundle's own Node selection and serve functions from a clean login
   shell. If selection fails it stops; it never starts Orca's Electron serve command.
 - **Outside Fire.** A short ``/bin/sh`` puts the server in the background and exits, so the server's parent is the
-  system, in its own session: Fire quitting, crashing or updating never stops it, and the user's agents keep working.
+  system, in its own session (on Windows a short program under the user's shell does): Fire quitting, crashing or
+  updating never stops it, and the user's agents keep working.
 - **Pairing on.** The server binds to loopback and prints a JSON pairing offer for Fire's live connection. The output
   goes to ``<offer>.starting`` (only the user can read it) and becomes the offer file once the server says it is ready;
   the server's log is ``serve.log`` beside it. The offer's runtime is how Fire knows the server is its own.
 - **Whose profile.** The one whose runtime file Fire reads (``orca_rpc.runtime_json_path``). The default profile gets
   no ``ORCA_USER_DATA_PATH`` (as when started by hand); a scratch runtime file names its own profile folder.
-- **Where.** Per platform, from ``orcaHost`` in ``platform_data.json``: the Mac only for now (``host_switch``).
+- **Where.** Per platform, from ``orcaHost`` in ``platform_data.json`` (``orca_host_switch``). What a system does in its
+  own way (where Orca keeps its parts, how a program is started, found and asked to stop) is ``desktop_platform``'s.
 - **Behind the live switch.** Only while the live connection is on (``orca_live.offer_path``); a dev or scratch engine
   that points ``FIRE_ORCA_LIVE`` at an offer also sets ``FIRE_ORCA_KEEP=1`` to have its server kept.
 """
@@ -41,10 +43,9 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import getpass
 import os
+import shutil
 import signal
-import struct
 import subprocess
 import time
 from dataclasses import dataclass
@@ -53,15 +54,17 @@ from pathlib import Path
 
 from fire_engine.platform_data import orca_host_switch
 from fire_engine.connected_updates import delegated_environment
-from fire_engine.desktop_platform import open_orca_pipe, orca_endpoint
+from fire_engine.desktop_platform import (ORCA_SERVER_ENTRIES, for_system, login_environment, open_orca_pipe, orca_app_of,
+                                          orca_endpoint, orca_instance, orca_parts, orca_program, pipe_server_pid,
+                                          start_in_background, stop_orca_server)
 from fire_engine.machine_readings import process_command, processes_named
 from fire_engine.orca_rpc import DEFAULT_RUNTIME_JSON, RUNTIME_ENV, OrcaRpc, OrcaUnavailable, runtime_json_path
+from saint_elmo_kit.kit_platform import pid_alive
 
 logger = logging.getLogger(__name__)
 
 KEEP_ENV = "FIRE_ORCA_KEEP"
 NODE_SERVE = Path(__file__).with_name("orca_node_serve.cjs")
-BUNDLE_ROOT = Path("Contents/Resources/app.asar.unpacked")
 CLI = "Contents/Resources/bin/orca"
 READY = '"type":"orca_server_ready"'
 WATCH_S = 0.25  # how often a starting server's output (or a starting app's socket) is read; not a deadline
@@ -74,48 +77,17 @@ TRIED_S = 1.0  # after its single-instance lock, the app tries the profile lock 
 # How long a refused app has to end after SIGTERM, then after SIGKILL. Electron ignores SIGTERM while its error box is
 # up (Orca 1.4.282 on GitHub's macOS runner), so the first wait is short.
 END_S = (0.5, 2.0)
-APP_PROCESS = "Orca"  # the name of Orca's app process (its executable, <bundle>.app/Contents/MacOS/Orca)
 PROFILE_LOCK = "orcad.lock"  # Orca's profile lock: {"pid", "role": "orcad" (or none) | "desktop", "acquiredAt", ...}
-SINGLETON = "SingletonLock"  # Electron's single-instance lock in the app's profile folder: a link to "<host>-<pid>"
 HEADLESS_ELSEWHERE = "Orca is running without its window, started outside Fire."
-# Puts the server in the background, in its own session and with only the user's files, and prints its pid.
-LAUNCH = 'umask 077; out=$1; log=$2; shift 2; "$@" </dev/null >"$out" 2>"$log" & echo $!'
-
-
-def _login_shell() -> str:
-    try:
-        import pwd  # POSIX only, like orca serve's start here (the live connection is Mac only)
-
-        shell = pwd.getpwuid(os.getuid()).pw_shell
-    except (ImportError, KeyError):
-        shell = ""
-    return shell if shell and Path(shell).is_absolute() and os.access(shell, os.X_OK) else "/bin/zsh"
-
 
 @dataclass(frozen=True)
 class AppLaunch:
-    """Orca's app, started outside Fire: its process (the pid and its start, seconds since the epoch) and its bundle."""
+    """Orca's app, started outside Fire: its process (the pid and its start, seconds since the epoch) and the app
+    (``orca_app_of``)."""
 
     pid: int
     started: float
-    bundle: Path
-
-
-def _desktop_bundle(command: tuple[str, list[str], dict[str, str]] | None) -> Path | None:
-    """The bundle when ``command`` (``process_command``'s answer) is Orca's app itself, as the Dock, Finder, Spotlight
-    and ``open`` start it: the bundle's executable with no argument of its own. Not Orca run as Node (Fire's sidecar,
-    Orca's CLI, the keeper's launcher: a script and ``ELECTRON_RUN_AS_NODE``), nor ``--serve`` or a ``--user-data-dir``
-    of another profile."""
-    if command is None:
-        return None
-    executable, args, env = command
-    path = Path(executable)
-    if (path.name != APP_PROCESS or path.parent.name != "MacOS" or path.parent.parent.name != "Contents"
-            or path.parent.parent.parent.suffix != ".app"):
-        return None
-    if any(not arg.startswith("-psn_") for arg in args[1:]) or env.get("ELECTRON_RUN_AS_NODE", "") not in ("", "0"):
-        return None
-    return path.parent.parent.parent
+    app: Path
 
 
 class OrcaKeeper:
@@ -182,9 +154,7 @@ class OrcaKeeper:
             async with asyncio.timeout(2):
                 _, stream = await open_orca_pipe(orca_endpoint(meta), 4096)
                 try:
-                    # Darwin's LOCAL_PEERPID at SOL_LOCAL identifies the actual Unix socket server.
-                    peer = stream.get_extra_info("socket").getsockopt(0, 2, 4)
-                    if struct.unpack("i", peer)[0] != pid:
+                    if pipe_server_pid(stream) != pid:
                         raise OrcaUnavailable(refusal)
                     if not await _is_headless(pid):
                         raise OrcaUnavailable(refusal)
@@ -199,20 +169,19 @@ class OrcaKeeper:
 
     async def _stop_server(self, pid: int, *, refusal: str = "Orca didn’t stop. Nothing changed") -> None:
         try:
-            os.kill(pid, signal.SIGTERM)  # the server only, never its process group or the terminal daemon
+            stop_orca_server(pid, _server_args(pid))
             async with asyncio.timeout(STOP_S):
-                while True:
-                    os.kill(pid, 0)
+                while pid_alive(pid):
                     await asyncio.sleep(WATCH_S)
         except ProcessLookupError:
             return
         except (OSError, TimeoutError) as exc:
             raise OrcaUnavailable(refusal) from exc
 
-    async def release(self) -> bool:
-        """Orca isn't connected any more: stop the headless server, only when it is proven Fire's own. Left running
-        with nobody to hand the profile over, it would keep Orca's own app from opening. Its agents carry on in Orca's
-        terminal daemon."""
+    async def release(self, why: str = "Orca isn't connected") -> bool:
+        """Orca isn't connected any more, or is being installed: stop the headless server, only when it is proven
+        Fire's own. Left running with nobody to hand the profile over, it would keep Orca's own app from opening. Its
+        agents carry on in Orca's terminal daemon."""
         async with self.lock:
             try:
                 pid = await self._restart_pid()
@@ -220,7 +189,7 @@ class OrcaKeeper:
                 return False
             await self._stop_server(pid, refusal="Orca’s server didn’t stop")
             self.state, self.held_until = "idle", 0.0
-            logger.info("orca keeper: stopped Fire's headless server; Orca isn't connected")
+            logger.info("orca keeper: stopped Fire's headless server; %s", why)
             return True
 
     async def restart_for_settings(self, write, *, prepare=None, reconnected=None) -> None:
@@ -352,7 +321,7 @@ class OrcaKeeper:
 
     def own_since(self) -> float | None:
         """When Fire's own headless server took the profile (its lock's ``acquiredAt``, seconds since the epoch), while
-        it keeps it and Fire is not switching hosts; else None. Three small files and a signal 0, no call to Orca."""
+        it keeps it and Fire is not switching hosts; else None. Three small files and whether it lives, no call to Orca."""
         if self.state != "idle" or (self.held_until and self.holding()):
             return None
         try:
@@ -364,7 +333,8 @@ class OrcaKeeper:
                     or not any(row.get("type") == "orca_server_ready" and row.get("runtimeId") == runtime
                                for row in offers)):
                 return None
-            os.kill(pid, 0)
+            if not pid_alive(pid):
+                return None
             return datetime.fromisoformat(lock["acquiredAt"].replace("Z", "+00:00")).timestamp()
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             return None
@@ -375,35 +345,29 @@ class OrcaKeeper:
         since = self.own_since()
         if since is None:
             return None
-        found = processes_named(APP_PROCESS)
+        found = processes_named(orca_program())
         self.looked &= set(found.items())
         for pid, started in found.items():
             if started < since or (pid, started) in self.looked:
                 continue
             self.looked.add((pid, started))
-            bundle = _desktop_bundle(process_command(pid))
-            if bundle is not None:
-                return AppLaunch(pid, started, bundle)
+            opened = orca_app_of(process_command(pid))
+            if opened is not None:
+                return AppLaunch(pid, started, opened)
         return None
 
     def _same(self, app: AppLaunch) -> bool:
         """The app's process still runs: the same pid with the same start."""
-        return processes_named(APP_PROCESS).get(app.pid) == app.started
+        return processes_named(orca_program()).get(app.pid) == app.started
 
     def _holds(self, app: AppLaunch) -> bool:
         return self._lock_record().get("pid") == app.pid
 
     def _tried(self, app: AppLaunch) -> float | None:
-        """When ``app`` took Electron's single-instance lock in this profile's folder: the app makes that link
-        ("<host>-<pid>") and then, in the same synchronous step, tries the profile lock."""
-        link = self.runtime_json.parent / SINGLETON
-        try:
-            target, made = os.readlink(link), os.lstat(link).st_mtime
-        except OSError:
-            return None
-        if target.rpartition("-")[2] != str(app.pid) or made + 1.0 < app.started:  # another or an older process's link
-            return None
-        return made
+        """When ``app`` took Electron's single-instance lock in this profile's folder: the app takes it and then, in the
+        same synchronous step, tries the profile lock."""
+        pid, made = orca_instance(self.runtime_json.parent) or (None, 0.0)
+        return made if pid == app.pid and made + 1.0 >= app.started else None  # not another's, nor an older process's
 
     async def yield_to_app(self, app: AppLaunch) -> str | None:
         """The user opened Orca's app outside Fire while Fire's own headless server keeps the profile: Fire stops its
@@ -456,9 +420,9 @@ class OrcaKeeper:
 
     async def _end(self, app: AppLaunch) -> str:
         """End the refused instance, and only it: the same process, still without the profile. It holds no lock, no
-        window but its error box, and nothing of the user's. SIGTERM, then SIGKILL."""
+        window but its error box, and nothing of the user's. SIGTERM, then SIGKILL (Windows has only the one)."""
         loop = asyncio.get_running_loop()
-        for sent, wait in zip((signal.SIGTERM, signal.SIGKILL), END_S):
+        for sent, wait in zip((signal.SIGTERM, getattr(signal, "SIGKILL", signal.SIGTERM)), END_S):
             if self._holds(app):
                 return "won"
             if not self._same(app):
@@ -483,68 +447,74 @@ class OrcaKeeper:
         return type(pid) is int and pid > 1 and await _is_headless(pid)
 
     def _env(self) -> dict[str, str]:
-        home = str(Path.home())
-        env = {"HOME": home, "USER": os.environ.get("USER") or getpass.getuser(),
-               "PATH": os.environ.get("PATH") or "/usr/bin:/bin:/usr/sbin:/sbin", "ORCA_SERVE_RUNTIME": "orcad"}
+        env = {**login_environment(), "ORCA_SERVE_RUNTIME": "orcad"}
         if not self.default_profile():
             env["ORCA_USER_DATA_PATH"] = str(self.runtime_json.expanduser().parent)
         return env
 
     async def _start(self) -> str | None:
-        app = self.app_for() if self.app_for is not None else None
+        app = await asyncio.to_thread(self.app_for) if self.app_for is not None else None
         if not isinstance(app, Path):
             return app or "no Orca app to start"
-        executable = app / "Contents/MacOS/Orca"
+        parts = orca_parts(app)
         # Set Node mode after login scripts run, stripping the same options as Orca’s bundled CLI.
         try:
             policy_env = {key: value for agent in ("claude-code", "copilot", "gemini", "opencode", "pi")
                           for key, value in delegated_environment(agent, os.environ).items()}
         except (OSError, ValueError):
             return "Fire could not prepare the app update controls."
-        command = ["-u", "NODE_OPTIONS", "-u", "NODE_REPL_EXTERNAL_MODULE", "ELECTRON_RUN_AS_NODE=1",
-                   *(f"{key}={value}" for key, value in policy_env.items()),
-                   str(executable), str(NODE_SERVE), str(app / BUNDLE_ROOT)]
-        if not os.access(executable, os.X_OK):
-            return f"Orca is missing {executable}"
+        if not os.access(parts.binary, os.X_OK):
+            return f"Orca is missing {parts.binary}"
         self.offer.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         out = self.offer.with_name(self.offer.name + ".starting")
         log = self.offer.with_name("serve.log")
-        out.unlink(missing_ok=True)
-        argv = ["/bin/sh", "-c", LAUNCH, "sh", str(out), str(log),
-                _login_shell(), "-lc", 'exec /usr/bin/env "$@"', "sh", *command]
         try:
-            launched = await asyncio.to_thread(
-                subprocess.run, argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                env=self._env(), cwd=Path.home(), start_new_session=True, text=True)
-            pid = int(launched.stdout.strip())
+            out.unlink(missing_ok=True)
+            pid = await asyncio.to_thread(
+                start_in_background, [parts.binary, NODE_SERVE, parts.unpacked],
+                variables={"ELECTRON_RUN_AS_NODE": "1", **policy_env},
+                without=("NODE_OPTIONS", "NODE_REPL_EXTERNAL_MODULE"), out=out, log=log, env=self._env())
         except (OSError, ValueError) as exc:
             return f"could not launch ({type(exc).__name__})"
         while True:
             try:
                 if READY in out.read_text(errors="replace"):
-                    os.replace(out, self.offer)
+                    try:
+                        os.replace(out, self.offer)
+                    except PermissionError:  # Windows moves no file that a program writes to
+                        shutil.copyfile(out, self.offer)
                     return None
             except OSError:
                 pass
-            try:
-                os.kill(pid, 0)
-            except ProcessLookupError:
+            if not pid_alive(pid):
                 return f"orca serve stopped at start (its log: {log})"
-            except PermissionError:
-                pass
             await asyncio.sleep(WATCH_S)
 
 
+def _server_args(pid: int) -> list[str]:
+    command = process_command(pid)
+    return command[1] if command else []
+
+
 async def _is_headless(pid: int) -> bool:
-    """Is ``pid`` Orca's headless server (its Node runtime running ``orcad-server.js``), not the app? Asked of pgrep,
-    which reads the same process table as ps without being setuid, so it also answers inside a sandboxed test world."""
-    async def pids(*query: str) -> set[str]:
-        found = await asyncio.to_thread(subprocess.run, ["/usr/bin/pgrep", *query], capture_output=True, text=True,
-                                        timeout=2)
-        return set(found.stdout.split())
+    """Is ``pid`` Orca's headless server (its Node runtime running ``ORCA_SERVER_ENTRIES``), not the app?"""
+    return await asyncio.to_thread(for_system(mac=_pgrep_headless, windows=_reads_headless, linux=_reads_headless), pid)
+
+
+def _reads_headless(pid: int) -> bool:
+    command = process_command(pid)
+    return (command is not None and Path(command[0]).stem.lower() == "node"
+            and any(Path(arg).name in ORCA_SERVER_ENTRIES for arg in command[1]))
+
+
+def _pgrep_headless(pid: int) -> bool:
+    """Asked of pgrep, which reads the same process table as ps without being setuid, so it also answers inside a
+    sandboxed test world."""
+    def pids(*query: str) -> set[str]:
+        return set(subprocess.run(["/usr/bin/pgrep", *query], capture_output=True, text=True, timeout=2).stdout.split())
 
     try:
-        return str(pid) in (await pids("-x", "node")) & (await pids("-f", r"orcad-server\.js "))
+        return str(pid) in pids("-x", "node") & pids("-f", r"orcad(-server)?\.js ")
     except (OSError, subprocess.TimeoutExpired):
         return False
 

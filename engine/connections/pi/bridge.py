@@ -144,7 +144,7 @@ class PiHome(AcpHome):
         return [entry]
 
     def model_of(self, chat):
-        return chat.model or (None if chat.listed else self.primary.model_default)
+        return chat.model if chat.listed else self.runs_on(chat, "model", self.primary)
 
     async def new_vendor_session(self, lane, folder, key):
         # Allocate a Pi ID even for an empty chat, where Pi intentionally has no journal yet.
@@ -159,6 +159,7 @@ class PiHome(AcpHome):
     # Pi takes the chat's own model and thinking level when its next turn starts, before any input (``prompt``).
 
     async def set_model(self, chat, model):
+        chat.said.pop(EFFORT, None)  # Pi says at the next turn what it made of it
         self.read_effort(chat, self.effort_options(model))  # another model can have other levels
 
     async def set_setting(self, chat, key, value):
@@ -306,10 +307,13 @@ class PiHome(AcpHome):
                     sessions = await asyncio.to_thread(session_catalog, self.native_store / chat.vendor_id)
                     if sessions:
                         with suppress(OSError):
-                            replay = await asyncio.to_thread(session_replay, sessions[0].path, self.windows)
+                            replay = await asyncio.to_thread(session_replay, sessions[0].path, self.windows, self.pictures)
                             saved = self.host.states[chat.channel]["turns"]
                             if missing := turns_missing(saved, replay.turns):
                                 self.show_turns(chat, [*saved, *missing])
+                            if missing or not chat.said:
+                                self.pi_says(chat, replay.model, replay.level)
+                        self.read_effort(chat, self.effort_options(self.model_of(chat)))
                         await self.restore_children(chat, sessions[0].path)
                     chat.loaded = True
             return
@@ -321,7 +325,7 @@ class PiHome(AcpHome):
                 stamp = record.path.stat().st_mtime_ns
                 if self.external_versions.get(record.id) == (record.path, stamp):
                     return
-                replay = await asyncio.to_thread(session_replay, record.path, self.windows)
+                replay = await asyncio.to_thread(session_replay, record.path, self.windows, self.pictures)
             except OSError:
                 return
             state = self.host.states.get(chat.channel)
@@ -798,7 +802,7 @@ class PiHome(AcpHome):
                               confirmed="not-needed")
                 elif kind == "tool_execution_end":
                     result, meta = tool_result(event["toolName"], tools.pop(event["toolCallId"], None), event.get("result"),
-                                               event["isError"])
+                                               event["isError"], lambda _, block: self.pictures.keep(block.get("data")))
                     self.emit(chat, "toolCallComplete", turn, toolCallId=f"pi-tool:{event['toolCallId']}",
                               **({"_meta": meta} if meta else {}), result=result)
                 if kind in ("tool_execution_update", "tool_execution_end") and event.get("toolName") == "subagent":
@@ -818,15 +822,27 @@ class PiHome(AcpHome):
                     task.cancel()
             await asyncio.gather(*dialogs, return_exceptions=True)
 
+    def pi_says(self, chat, model, level):
+        """What this chat runs on, by Pi's own state or its journal: the chat shows it."""
+        if model:
+            chat.said["model"] = model
+        chat.said.pop(EFFORT, None)
+        if level in (self.levels.get(model) or []):
+            chat.said[EFFORT] = level
+        self.keep(chat)
+        self.read_effort(chat, self.effort_options(model))
+        self.sync_config(chat)
+
     async def apply_effort(self, chat, rpc, state, model):
         """Run at the chat's thinking level. One never chosen is Pi's own, and stays the chat's as it does in Pi."""
         level, levels = state.get("thinkingLevel"), self.levels.get(model) or []
         wanted = nearest_level(chat.settings.get(EFFORT), levels)
         if wanted and wanted != level:
             await rpc.call("set_thinking_level", level=wanted)
+            level = wanted
         elif not wanted and level in levels:
             chat.settings[EFFORT] = level
-            self.sync_config(chat)
+        self.pi_says(chat, model, level)
 
     def show_context(self, chat, turn, context):
         """What fills the window now, by Pi's own count; it has none between a compaction and the next reply."""
@@ -846,7 +862,7 @@ class PiHome(AcpHome):
                 if state["sessionId"] != chat.vendor_id:
                     raise AcpError("Pi opened a different session.")
                 model = state.get("model") or {}
-                wanted = chat.model or self.primary.model_default
+                wanted = self.model_of(chat)
                 if wanted and wanted != model_id(model):
                     provider, _, name = wanted.partition("/")
                     model = await rpc.call("set_model", provider=provider, modelId=name)
@@ -881,6 +897,9 @@ class PiHome(AcpHome):
                             with suppress(AcpError, OSError, TimeoutError):
                                 self.usage[chat.vendor_id] = stats = await rpc.call("get_session_stats")
                                 self.show_context(chat, turn, stats.get("contextUsage"))
+                        with suppress(AcpError, OSError, TimeoutError):  # a command or an extension can have changed it
+                            state = await rpc.call("get_state")
+                            self.pi_says(chat, model_id(state.get("model")), state.get("thinkingLevel"))
                     finally:
                         events.cancel()
                         await asyncio.gather(events, return_exceptions=True)

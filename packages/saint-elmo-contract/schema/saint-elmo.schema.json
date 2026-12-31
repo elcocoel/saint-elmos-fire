@@ -164,6 +164,12 @@
         "cause": {"type": "string", "description": "What failed, where the app says that apart from its words."}
       }
     },
+    "NoticeMeta": {
+      "description": "_meta[\"saint-elmo/notice\"] on a systemNotification part: what the app itself says about the chat, beside its agent's words. The part's content is the app's own words, and the notice stays in the chat. kind: the chat was shortened (compaction), a warning, another thing worth knowing (notice), words laid out in columns (columns).",
+      "type": "object",
+      "required": ["kind"],
+      "properties": {"kind": {"enum": ["compaction", "warning", "notice", "columns"]}}
+    },
     "CheckMeta": {"const": true, "description": "_meta[\"saint-elmo/check\"] on a test chat's SessionSummary (the bridge's own, for its self-test): Fire leaves it out of the panel."},
     "QueueFollowUpsConfig": {"type": "boolean", "description": "Root config property saint-elmo/queueFollowUps (RootState.config.values): the home's own setting, do words sent while a turn runs wait as a queued card (Orca: nativeChatQueueFollowUps, on unless explicitly off)."},
 

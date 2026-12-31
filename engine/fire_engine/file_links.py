@@ -28,8 +28,9 @@ The viewer reads files up to 50 MB. A live Orca workspace uses the server's file
   ``kind`` (``image``, ``pdf``, ``audio``, ``video``, ``markdown``, ``text``, ``binary``) is Orca's, from the extension
   and a NUL in the first 8 KiB (``file_kinds``).
 * ``GET /api/chats/{chat}/files/raw?path=`` → the bytes, typed by Orca's tables; ``ETag`` from size and mtime
-  (``If-None-Match`` → 304); ``Range`` (206) for PDF and media; never cached without asking; sandboxed like the image
-  route (nosniff, same-origin only, a CSP that runs nothing).
+  (``If-None-Match`` → 304); ``save=1``: as a file to keep, under its own name; ``Range`` (206) for PDF and media; never cached without asking; sandboxed like the image
+  route (nosniff, same-origin only, a CSP that runs nothing). Video and sound go out in pieces as the player takes them,
+  whatever their size; every other kind whole, up to the cap.
 
 The read rule: there is none. The engine reads the file itself, off the event loop, from any absolute path on this machine (``~/`` from
 home; a relative path from the chat's workspace folder when there is a chat; ``file://`` too), through symlinks, as long
@@ -89,6 +90,8 @@ HOWS = ("orca", "default", "reveal")
 #: Orca's largest paged read (runtime-paged-file-read.ts:33-35) and its chunk (files.readChunk's 512 KiB cap).
 MAX_READ_BYTES = 50 * 1024 * 1024
 STORE_CHUNK_BYTES = att.TEXT_CHUNK_MAX_BYTES
+#: The kinds a player reads piece by piece (file_kinds).
+MEDIA = ("audio", "video")
 #: A chat's workspace changes almost never; a viewer polls every 2 s, so its key is kept for a moment.
 WORKTREE_TTL_S = 5.0
 RAW_HEADERS = {
@@ -310,6 +313,16 @@ def mount(app: FastAPI, lane: ChatLane, named: NamedPaths, refused: Callable[[st
                 break
         return bytes(out)
 
+    async def pieces(found: Readable, start: int, end: int, snapshot: str | None):
+        """Bytes ``start`` to ``end``, each piece read once the one before it is taken: a player that stops, or seeks
+        elsewhere, leaves the rest unread."""
+        while start <= end:
+            data = await file_read(found, start, min(end - start + 1, STORE_CHUNK_BYTES), snapshot)
+            if not data:
+                raise OSError(f"{found.path} got shorter while it was read")
+            yield data
+            start += len(data)
+
     async def described(chat: str | None, path: str, workspace: str = "") -> tuple[Readable, dict, tuple[str, str]] | JSONResponse:
         if workspace:
             if not file_discovery.safe_relative(path) or not await world_files._permitted(lane, workspace):
@@ -439,7 +452,7 @@ def mount(app: FastAPI, lane: ChatLane, named: NamedPaths, refused: Callable[[st
             **({"localWatch": True} if can_watch(found) and not found.worktree else {}),
             "size": int(info.get("size") or 0), "mtimeMs": mtime if isinstance(mtime, (int, float)) else None,
             "version": _version(info), "directory": False, "kind": kind, "mimeType": mime,
-            "tooLarge": int(info.get("size") or 0) > MAX_READ_BYTES,
+            "tooLarge": kind not in MEDIA and int(info.get("size") or 0) > MAX_READ_BYTES,
         }
 
     async def raw_reply(chat: str | None, request: Request, path: str, workspace: str = ""):
@@ -448,7 +461,7 @@ def mount(app: FastAPI, lane: ChatLane, named: NamedPaths, refused: Callable[[st
             return result
         found, info, (_kind, mime) = result
         size = int(info.get("size") or 0)
-        if size > MAX_READ_BYTES:
+        if size > MAX_READ_BYTES and _kind not in MEDIA:
             return _error(TOO_LARGE, 413)
         etag = f'"{_version(info)}"'
         headers = {**RAW_HEADERS, "ETag": etag}
@@ -468,6 +481,12 @@ def mount(app: FastAPI, lane: ChatLane, named: NamedPaths, refused: Callable[[st
             if start > end or start >= size:
                 return Response(status_code=416, headers={**headers, "Content-Range": f"bytes */{size}"})
             partial = True
+        if _kind in MEDIA and size:
+            headers["Content-Length"] = str(end - start + 1)
+            if partial:
+                headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+            return StreamingResponse(pieces(found, start, end, info.get("snapshot")), status_code=206 if partial else 200,
+                                     media_type=mime, headers=headers)
         try:
             data = None
             if found.worktree and not partial and _kind in ("text", "markdown") and 0 < size <= BINARY_PROBE_BYTES:
@@ -683,10 +702,14 @@ def mount(app: FastAPI, lane: ChatLane, named: NamedPaths, refused: Callable[[st
         return await stat_reply(chat, path)
 
     @app.get("/api/chats/{chat}/files/raw")
-    async def files_raw(chat: str, request: Request, path: str = "", via: str = ""):
+    async def files_raw(chat: str, request: Request, path: str = "", via: str = "", save: bool = False):
         if (denied := refused(chat)) is not None:
             return denied
-        return await raw_reply(chat, request, path)
+        reply = await raw_reply(chat, request, path)
+        if save and reply.status_code == 200:  # its own name, on a phone's save sheet too
+            name = re.split(r"[\\/]", path)[-1]
+            reply.headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(name, safe='')}"
+        return reply
 
 
 def _is_regular(path: str) -> bool:

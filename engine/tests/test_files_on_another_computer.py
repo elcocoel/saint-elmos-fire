@@ -17,7 +17,8 @@ from fire_engine.lane import ChatLane
 from test_file_links import BASE, ORIGIN, PORT, LinkChat, reply
 
 WORDS = ("[a](//evil.example/share/a.txt) ![b](\\\\\\\\evil.example\\\\share\\\\b.png) and file://evil.example/share/c.png "
-         "[own](//nas/work/app/own.txt) ![pic](//nas/work/app/pic.png) [local](C:/work/app/local.txt)")
+         "[own](//nas/work/app/own.txt) ![pic](//nas/work/app/pic.png) [local](C:/work/app/local.txt) "
+         "[spaced](//evil.example/my share/s.txt) ![spaced](<\\\\evil.example\\my share\\s.png>)")
 
 
 @pytest.fixture
@@ -58,7 +59,8 @@ def every_way(client, path):
         client.post(f"{files}/open", json={"path": path, "how": how}, headers=ORIGIN) for how in ("default", "reveal")]
 
 
-@pytest.mark.parametrize("path", ["//evil.example/share/a.txt", "\\\\evil.example\\share\\b.png", "//EVIL.example/share/c.png"])
+@pytest.mark.parametrize("path", ["//evil.example/share/a.txt", "\\\\evil.example\\share\\b.png", "//EVIL.example/share/c.png",
+                                  "//evil.example/my share/s.txt", "\\\\evil.example\\my share\\s.png"])
 def test_another_computer_a_chat_names_is_never_asked_for(windows, path):
     client, chat, asked = windows
     answers = every_way(client, path)

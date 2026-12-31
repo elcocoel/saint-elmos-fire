@@ -21,8 +21,9 @@ const PYTHON = execFileSync('python3', ['-c', 'import sys; print(sys.executable)
 const ONE = '1'.repeat(40), TWO = '2'.repeat(40);
 const WAITING = 'Waiting for the internet…';
 
-/** What stops a release's setup: `down` and `slow` are what it says on such a network; `always` stops it on any. */
-type Stop = { down?: string; slow?: string; always?: string; exit?: number };
+/** What stops a release's setup: `down` and `slow` are what it says on such a network; `always` stops it on any.
+ *  `setsUp`: it stops at nothing, and says what a release does on its way. */
+type Stop = { down?: string; slow?: string; always?: string; exit?: number; setsUp?: boolean };
 const ENGINE = `
 import json, os, socket, sys, time
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -36,7 +37,10 @@ if said is not None:
     if said: print("stopped: " + said, flush=True)
     sys.exit(stop.get("exit", 78))
 port = os.environ["FIRE_PORT"]
+if stop.get("setsUp"): print("progress: First-time setup…", flush=True); time.sleep(0.2)
 print(f"progress: Starting Fire on port {port}...\\nprogress: Starting…", flush=True)
+time.sleep(0.2)  # the splash has shown that line before the page is there, also on a busy machine
+if stop.get("setsUp"): print("progress: Connecting to Mango", flush=True); time.sleep(0.2)
 class Fire(BaseHTTPRequestHandler):
     def log_message(self, *args): pass
     def do_GET(self):
@@ -103,7 +107,7 @@ async function machine(as: 'win32' | 'linux', state: object | null, stops: { one
           ...(back && { LAUNCH_BACK: '1' }) } });
       const seen = JSON.parse(stdout.trim().split('\n').at(-1)!);
       const starts = fs.readFileSync(path.join(root, 'starts'), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as [string, number]);
-      return { seconds: seen.page / 1000, dialog: seen.dialog, said: seen.lines.map((l: { line: string }) => l.line) as string[],
+      return { seconds: seen.page / 1000, update: seen.update, dialog: seen.dialog, said: seen.lines.map((l: { line: string }) => l.line) as string[],
         ran: starts.map(([version]) => ({ [ONE]: 'one', [TWO]: 'two' })[version]), gaps: starts.slice(1).map(([, at], i) => (at - starts[i][1]) / 1000) };
     },
     gone: () => fs.rmSync(root, { recursive: true, force: true }),
@@ -153,6 +157,32 @@ describe('an update without the internet it needs', { concurrency: 7 }, () => {
           assert(seen.said.includes(WAITING) && seen.gaps[0] >= 4.8, `${seen.said.join(' / ')}, ${seen.gaps[0]} s`);
         } finally { it.gone(); }
       }
+    });
+
+    test(`${as}: an update says one thing until its page is there; a first setup says it is one`, async () => {
+      for (const [state, said] of [[UPDATED, ['Starting…', 'Updating…']],
+        [null, ['Starting…', 'Updating…', 'Starting…', 'First-time setup…',  // the newest release comes first
+          'Starting…', 'Connecting to Mango']],
+        [{ ...UPDATED, staged: null, current: TWO, good: TWO }, ['Starting…', 'First-time setup…', 'Starting…', 'Connecting to Mango']]] as const) {
+        const it = await machine(as, state, { one: { setsUp: true }, two: { setsUp: true } });
+        try { assert.deepEqual((await it.open('up')).said, said); } finally { it.gone(); }
+      }
+    });
+
+    test(`${as}: after an update that failed, the last release starts under its own words`, async () => {
+      const it = await machine(as, UPDATED, { two: NEEDS });
+      try { assert.deepEqual((await it.open('down')).said, ['Starting…', 'Updating…', 'Starting…']); } finally { it.gone(); }
+    });
+
+    test(`${as}: after going back for want of a package, the page hears that the update is there`, async () => {
+      // The releases answer, the packages don't: the app looked while the newer release still ran.
+      const it = await machine(as, UPDATED, { two: { slow: UNREACHED } });
+      try {
+        const seen = await it.open('slow');
+        assert.deepEqual([seen.ran, seen.update.available, seen.update.restart], [['two', 'one'], true, false]);
+      } finally { it.gone(); }
+      const newest = await machine(as, { ...UPDATED, staged: null, current: TWO, good: TWO }, {});
+      try { assert.equal((await newest.open('up')).update.available, false); } finally { newest.gone(); }
     });
 
     test(`${as}: a release that fails for another reason keeps its tries, then the last one opens`, async () => {

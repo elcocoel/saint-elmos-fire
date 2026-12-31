@@ -18,7 +18,7 @@ Read back:
 * ``GET /api/chats/{chat}/image?path=`` an image's bytes. A store path goes through Orca's store read
   (``agentSessionAttachment.read``: committed store images only). Any other local path only when this chat's
   history names it (``named_paths``), through Orca's chat-image read for the chat's workspace
-  (``files.readChatImage``). Store files never change, so their replies may be cached. Since A8 the path may
+  (``files.readChatImage``); in another app's chat, wherever on this machine the agent saved it. Store files never change, so their replies may be cached. Since A8 the path may
   also be a relative or ``~/`` markdown image destination the chat's words name: it is resolved against the
   chat's workspace folder (or home), as Orca resolves it, and read the same way.
 * ``GET /api/chats/{chat}/attachment-text?path=&offset=&length=[&snapshot=]`` a store file's bytes
@@ -293,7 +293,8 @@ if (parent !== window) {
         if (denied := refused(chat)) is not None:
             return denied
         app = app_of(chat)
-        in_store = app.is_stored(chat, path) if app else att.is_store_path(path)
+        # One sent before Fire last started is the user's still, wherever its app keeps it (as attachment_text below).
+        in_store = await app.is_attached(chat, path) if app else att.is_store_path(path)
         if in_store:
             result = await orca(app.read_attachment(chat, path) if app else lane._chat.read_attachment(path))
         else:
@@ -317,7 +318,7 @@ if (parent !== window) {
                 local = resolve_ref(ref, base)
             if not worktree or not local or file_links.elsewhere(local, workspace_folder(base or "")):
                 return _error(NOT_SERVED, 404)
-            result = await orca(app.read_attachment(chat, local) if app else lane._chat.read_chat_image(worktree, local))
+            result = await orca(app.read_named(chat, local) if app else lane._chat.read_chat_image(worktree, local))
         if isinstance(result, Response):
             if result.status_code == 422:
                 return _error(NOT_AN_IMAGE, 404)

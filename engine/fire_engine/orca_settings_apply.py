@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 
 from fire_engine import orca_live, orca_world, orca_world_admin
 from fire_engine import orca_settings_ssh as ssh, orca_settings_values as form
+from fire_engine.desktop_platform import node_environment, orca_parts
 from fire_engine.orca_rpc import OrcaUnavailable
 
 COMMAND = "settings.orca.apply"
@@ -146,13 +147,13 @@ def revision(snapshot: dict) -> str:
 
 
 async def native(app: Path, root: Path, action: str, payload: dict) -> dict:
-    proc = None
+    proc, parts = None, orca_parts(app)
     try:
         async with asyncio.timeout(20):
             proc = await asyncio.create_subprocess_exec(
-                app / "Contents/MacOS/Orca", WRITER, app / "Contents/Resources", root, action,
+                parts.binary, WRITER, parts.resources, root, action,
                 stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-                env={"HOME": str(Path.home()), "PATH": os.defpath, "ELECTRON_RUN_AS_NODE": "1"},
+                env={**node_environment(os.defpath), "ELECTRON_RUN_AS_NODE": "1"},
             )
             stdout, _ = await proc.communicate(json.dumps(payload).encode())
             if proc.returncode == 3:  # the writer names what this Orca doesn't provide
@@ -199,21 +200,21 @@ async def read(keeper) -> dict:
 
 @lru_cache(maxsize=4)
 def _recipe_catalog(app: Path, modified: int) -> dict:
-    binary = app / "Contents/MacOS/Orca"
-    result = subprocess.run([binary, WRITER, app / "Contents/Resources", "-", "--recipe-models"],
+    parts = orca_parts(app)
+    result = subprocess.run([parts.binary, WRITER, parts.resources, "-", "--recipe-models"],
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=8, check=True,
-                            env={"HOME": str(Path.home()), "PATH": os.defpath, "ELECTRON_RUN_AS_NODE": "1"})
+                            env={**node_environment(os.defpath), "ELECTRON_RUN_AS_NODE": "1"})
     return json.loads(result.stdout)["agents"]
 
 
 async def recipe_catalog() -> dict:
     from fire_engine import preview_mode
 
-    app = orca_live._orca_app()
+    app = await asyncio.to_thread(orca_live._orca_app)
     if not isinstance(app, Path) or preview_mode.on():  # a read-only preview never runs Orca's binary
         return {}
     try:
-        return await asyncio.to_thread(_recipe_catalog, app, (app / "Contents/Info.plist").stat().st_mtime_ns)
+        return await asyncio.to_thread(_recipe_catalog, app, orca_parts(app).about.stat().st_mtime_ns)
     except (OSError, subprocess.SubprocessError, ValueError, KeyError):
         return {}
 

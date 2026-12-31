@@ -30,7 +30,7 @@ from fire_engine.homes.supervisor import Homes
 from saint_elmo_kit import registry
 
 ENGINE = Path(__file__).resolve().parents[1]
-posix = pytest.mark.skipif(os.name == "nt", reason="Windows keeps today's behaviour: a restart stops the bridges")
+posix = pytest.mark.skipif(os.name == "nt", reason="process groups and signals; Windows: test_windows_launch.py")
 
 
 @pytest.fixture

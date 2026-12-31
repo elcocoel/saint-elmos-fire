@@ -11,7 +11,8 @@ import subprocess
 import pytest
 
 from fire_engine import orca_live, orca_settings_apply
-from fire_engine.orca_keeper import BUNDLE_ROOT, NODE_SERVE
+from fire_engine.desktop_platform import orca_parts
+from fire_engine.orca_keeper import NODE_SERVE
 from fire_engine.orca_rpc import OrcaUnavailable
 from tests.orca_copy import orca_copy
 
@@ -182,7 +183,7 @@ def test_a_settings_writer_this_orca_lacks_is_said_plainly(tmp_path, caplog):
     app = tmp_path / "Orca.app"
     (app / "Contents/MacOS").mkdir(parents=True)
     (app / "Contents/MacOS/Orca").symlink_to(NODE)
-    (app / BUNDLE_ROOT / "out/main/chunks").mkdir(parents=True)
+    (orca_parts(app).unpacked / "out/main/chunks").mkdir(parents=True)
     with pytest.raises(OrcaUnavailable) as error:
         asyncio.run(orca_settings_apply.native(app, tmp_path, "read", {"keys": ["branchPrefix"]}))
     assert str(error.value) == orca_settings_apply.MISSING
@@ -197,12 +198,12 @@ def orca_app():
 @pytest.mark.parametrize("helper", ["sidecar", "writer", "keeper"])
 def test_this_orca_provides_everything_fire_runs(tmp_path, helper, orca_app):
     app = orca_app
-    install = orca_live.find_orca((app,), platform="darwin")
+    install = orca_live.find_orca((app,))
     assert isinstance(install, orca_live.OrcaInstall), install
     argv = {
         "sidecar": [orca_live.SIDECAR, install.shared, tmp_path / "no-offer"],
         "writer": [orca_settings_apply.WRITER, app / "Contents/Resources", tmp_path, "--check-bundle"],
-        "keeper": [NODE_SERVE, app / BUNDLE_ROOT, "--check-bundle"],
+        "keeper": [NODE_SERVE, orca_parts(app).unpacked, "--check-bundle"],
     }[helper]
     run = subprocess.run([install.binary, *argv], cwd=tmp_path, capture_output=True, text=True, timeout=30,
                          env={"HOME": str(tmp_path), "PATH": os.defpath, "ELECTRON_RUN_AS_NODE": "1"})
@@ -305,7 +306,7 @@ def test_the_project_mcp_inspector_is_found_where_1_4_282_moved_it(tmp_path):
 def test_this_orca_inspects_a_project_mcp_file(tmp_path, orca_app):
     from connections.orca import mcp
 
-    install = orca_live.find_orca((orca_app,), platform="darwin")
+    install = orca_live.find_orca((orca_app,))
     text = json.dumps({"mcpServers": {"demo": {"command": "node", "args": ["server.js"]}}})
     got = asyncio.run(mcp.inspect(install, text, "demo"))
     assert got["status"] == "valid" and got["server"] == "enabled" and got["signature"]

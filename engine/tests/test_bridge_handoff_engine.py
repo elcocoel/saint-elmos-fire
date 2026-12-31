@@ -37,7 +37,7 @@ PORT = int(os.environ.get("FIRE_HANDOFF_E2E_PORT", "18934"))
 BASE = f"http://127.0.0.1:{PORT}"
 WORDS = ("carry this reply through the restart please " * 5).split()
 pytestmark = [
-    pytest.mark.skipif(os.name == "nt", reason="Windows keeps today's behaviour: a restart stops the bridges"),
+    pytest.mark.skipif(os.name == "nt", reason="process groups and signals; Windows: test_windows_launch.py"),
     pytest.mark.skipif(not os.environ.get("FIRE_ENGINE_E2E"), reason="real engines: set FIRE_ENGINE_E2E=1"),
 ]
 

@@ -101,7 +101,7 @@ export default function KeyboardShortcuts({ onPendingChange }: {
       }
       // Bare typing keys are reserved in the application and tab scopes, where a text field may have focus.
       if (['global', 'tabs', 'agent'].includes(row.action.scope) && /^(?:Key[A-Z]|Digit[0-9]|Space|Tab|Enter|Escape|Backspace)$/.test(chord)) {
-        setError({ id, text: 'Add ⌘, Ctrl, Alt or use an F key' });
+        setError({ id, text: platform === 'darwin' ? 'Add ⌘, Ctrl, Alt or use an F key' : 'Add Ctrl, Alt or use an F key' });
         return;
       }
       const next = [...row.bindings];

@@ -121,9 +121,9 @@ def bootstrap(engine, env):
         return python
     stamp.unlink(missing_ok=True)
     uv = env["FIRE_UV"]
-    print("progress: First-time setup…", flush=True)
-    step([uv, "venv", "--clear", "--python", sys.executable, str(folder)], env)
     before = earlier(runtime)
+    print(f"progress: {'Updating…' if before else 'First-time setup…'}", flush=True)
+    step([uv, "venv", "--clear", "--python", sys.executable, str(folder)], env)
     from .boxes import libraries
 
     layers = [libraries.lock_path(name) for name in libraries.held(before / ".venv")] if before else []

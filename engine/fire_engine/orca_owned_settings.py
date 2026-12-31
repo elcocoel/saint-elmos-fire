@@ -13,9 +13,12 @@ from urllib.parse import urlencode, urlsplit
 
 from fire_engine import orca_settings_apply, orca_world, orca_world_admin, orca_screen_settings, preview_mode
 from fire_engine.home_sections import ProfileUnreadable, orca_profile_documents
+from fire_engine.desktop_platform import for_system
 from fire_engine import orca_settings_ssh as ssh_form, orca_settings_values as form
 from fire_engine.orca_rpc import OrcaUnavailable
 
+#: Where Orca keeps a key it doesn't tell of, as Orca names the place on each system.
+ORCA_KEYCHAIN = for_system(mac="Orca keychain", windows="Orca keychain", linux="Orca keyring")
 UPDATE_GLOBAL = "settings.orca.update"
 UPDATE_PROJECT = "settings.orca.projectUpdate"
 COMMANDS = {UPDATE_GLOBAL, UPDATE_PROJECT}
@@ -126,7 +129,7 @@ async def global_scope(rpc) -> tuple[dict, str | None, dict]:
     display["httpProxyUrl"] = (proxy_address(proxy) if "httpProxyUrl" in result["settings"] or
                                isinstance(proxy, str) and "://" in proxy else "Configured" if proxy else "")
     configured = get(accounts or {}, "rateLimits.opencodeGoApiKeyConfigured")
-    display["opencodeGoApiKey"] = {True: "Configured", False: "Not configured"}.get(configured, "Orca keychain")
+    display["opencodeGoApiKey"] = {True: "Configured", False: "Not configured"}.get(configured, ORCA_KEYCHAIN)
     display["agentDefaultEnv"] = form.display("agentDefaultEnv", values.get("agentDefaultEnv"))
     display["agentDefaultArgs"] = display_list(values.get("agentDefaultArgs"))
     display["agentCmdOverrides"] = display_list(values.get("agentCmdOverrides"))

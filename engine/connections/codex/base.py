@@ -40,6 +40,7 @@ _find_kit()
 
 from saint_elmo_kit import registry  # noqa: E402
 from saint_elmo_kit.host import ROOT, Conn, Host  # noqa: E402
+from saint_elmo_kit.pictures import of_result  # noqa: E402
 from saint_elmo_kit.tool_facts import ASKED_BECAUSE, GIVEN, changes_meta, output  # noqa: E402
 
 logger = logging.getLogger("bridge")
@@ -70,6 +71,7 @@ class AppChat:
     folder: Path  # where the chat runs: Fire joins chats by folder
     check: bool = False  # in the scratch folder earlier versions ran their test chats in: kept out of Fire's lists
     read_only: bool = False  # the app's own chat, followed from its record until Fire first writes it (then shared)
+    runs: dict = field(default_factory=dict)  # what the app says it runs with, in the names of its settings
 
 
 # ═══ the bridge ═════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -82,6 +84,7 @@ class Live:
     chat: AppChat
     task: asyncio.Task | None = None
     waiting: dict = field(default_factory=dict)  # toolCallId -> Future (an approval waiting for the user)
+    read_whole: bool = False  # its file was read to the end once: what comes now happens now
 
     @property
     def session(self) -> str:
@@ -147,7 +150,7 @@ class Bridge:
         summary = {"resource": live.channel, "title": chat.title, "status": IDLE, "modifiedAt": stamp,
                    "interactivity": "full",  # an app's own chat too: the same chat, continued here
                    "workingDirectories": [file_uri(chat.folder)]}
-        defaults = {k: p["default"] for k, p in self.app.settings["properties"].items()}
+        defaults = {k: p["default"] for k, p in self.app.settings["properties"].items()} | chat.runs
         self.host.add_channel(live.channel, {**summary, "turns": [],  # your app: its past turns, if it keeps them
                                              "config": {"schema": self.app.settings, "values": defaults}})
         self.host.add_channel(live.session, {"provider": self.app.agent, "title": chat.title, "status": IDLE,
@@ -263,7 +266,7 @@ class Bridge:
                 if 'question' in event:
                     p=event['question'];req={'id':p['itemId'],'questions':[]}
                     for q in p['questions']:
-                        question={'id':q['id'],'title':q['header'],'message':q['question'],'kind':'text'}
+                        question={'id':q['id'],'title':q['header'],'message':q['question'],'kind':'text','required':False}
                         if q.get('options'):
                             question.update(kind='single-select',options=[{'id':o['label'],'label':o['label'],'description':o['description']}for o in q['options']],allowFreeformInput=q.get('isOther') is True)
                         req['questions'].append(question)
@@ -294,6 +297,8 @@ class Bridge:
                                                                 "content": event["reasoning"], "startedAt": now_iso()}})
                 elif "retry" in event:
                     emit({"type": "chat/responsePart", "part": event["retry"]})
+                elif "notice" in event:
+                    emit({"type": "chat/responsePart", "part": event["notice"]})
                 elif "text" in event:
                     if part is None or (event.get("partId") and part != event["partId"]):
                         part = event.get("partId") or f"{turn_id}-text-{uuid.uuid4().hex[:6]}"
@@ -316,7 +321,7 @@ class Bridge:
                     meta = {**changes_meta(event.get("changes") or [] if done else []), **cut}
                     emit({"type": "chat/toolCallComplete", "toolCallId": event["tool"], **({"_meta": meta} if meta else {}),
                           "result": {"success": done, "pastTenseMessage": (event.get("result") or "")[:300],
-                                     "content": content}})
+                                     "content": [*content, *of_result(event.get("pictures") or [])]}})
             emit({"type": ended, "duration": int((time.monotonic() - started) * 1000)})
         except asyncio.CancelledError:
             return  # stopped: the bridge already said so (chat/turnCancelled)

@@ -266,7 +266,7 @@ RPC_ARGUMENT = re.compile(
 #: catalog has them: then they go from here into a family.
 NEWER = {"workspaceCleanup.deleteOldOrcaChats", "workspaceCleanup.oldOrcaChats", "workspaceCleanup.orcaChatHistoryDiskUsage"}
 #: A quoted name that ends like this is a file's.
-FILES = (".json", ".jsonl", ".lock", ".txt")
+FILES = (".js", ".json", ".jsonl", ".lock", ".txt")
 
 
 def check_engine_calls(engine: Path, catalog: dict, owner: dict, families: dict) -> list[str]:

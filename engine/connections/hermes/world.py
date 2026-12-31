@@ -186,7 +186,7 @@ def chat_page(root, profile, before=None, limit=50, *, archived=False, words="",
         return [], None
     with database(path) as conn:
         cols = columns(conn, "sessions")
-        fields = select(cols, "title cwd model message_count created_source archived hidden end_reason")
+        fields = select(cols, "title cwd model billing_provider message_count created_source archived hidden end_reason")
         activity = "COALESCE(last_activity_at, started_at)" if "last_activity_at" in cols else "started_at"
         marks = ",".join("?" for _ in NOT_CHATS)
         shown = [f"source NOT IN ({marks})", *(["message_count > 0"] if "message_count" in cols else ["0"]),
@@ -255,6 +255,7 @@ def chat_page(root, profile, before=None, limit=50, *, archived=False, words="",
             origin, begun = record["created_source"] or record["source"], first(record["id"])
             words, spoken = begun_with(conn, record["id"])
             found.append({"id": begun, "marks": helper_marks(conn, cols, begun, record["source"]), "first": words, "spoken": spoken, "title": record["title"], "cwd": record["cwd"], "source": origin,
+                          "model": record["model"], "provider": record["billing_provider"],
                           "local": record["source"] in LOCAL_SOURCES and origin in LOCAL_SOURCES,
                           "archived": bool(record["archived"]), "updated": datetime.fromtimestamp(record["activity"], UTC).isoformat()})
     end = records[-1] if natives is None and len(records) == limit else None

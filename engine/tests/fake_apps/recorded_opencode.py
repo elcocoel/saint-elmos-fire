@@ -13,6 +13,8 @@ import json
 import os
 import re
 import secrets
+import select
+import socket
 import signal
 import socketserver
 import sys
@@ -25,6 +27,7 @@ from urllib.parse import parse_qsl, unquote, urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # it may be run from another file
 import many_chats  # noqa: E402
 import refused  # noqa: E402
+import runs_on  # noqa: E402
 
 IDS = re.compile(r"\b(?:msg|per|frm|ses)_[0-9A-Za-z]{26}\b|\bcall_[0-9a-f]{8}\b")
 ENDS = {"succeeded", "failed", "interrupted"}
@@ -217,12 +220,25 @@ class Server:
             if refused.ASKED in (item.get("payload") or {}).get("text", ""):
                 outcome = "failed"
                 continue
+            self.runs_on(sid, runs_on.asked((item.get("payload") or {}).get("text") or "") or {})
             for step in filled(self.steps(item), names):
                 if not self.play(step, stop):
                     self.cut_short(sid)
                     break
         self.emit(f"session.execution.{outcome}", sessionID=sid, **{
             "interrupted": {"reason": "user"}, "failed": {"error": {"type": "provider", "message": f"Error: {refused.ENVELOPE}"}}}.get(outcome, {}))
+
+    def runs_on(self, sid, chosen):
+        """Another model, effort or agent, chosen in the app itself."""
+        if "model" in chosen or "effort" in chosen:
+            answered = [m["model"] for m in self.state["messages"][sid] if m.get("type") == "assistant"]
+            model = dict(self.state["sessions"][sid].get("model") or answered[-1])
+            if "model" in chosen:
+                provider, _, name = chosen["model"].partition("/")
+                model = {"id": name, "providerID": provider}
+            self.emit("session.model.selected", sessionID=sid, model={**model, **({"variant": chosen["effort"]} if "effort" in chosen else {})})
+        if "mode" in chosen:
+            self.emit("session.agent.selected", sessionID=sid, agent=chosen["mode"])
 
     def play(self, step, stop):
         if stop.wait(step.get("after", 0) / 1000 / SPEED):
@@ -277,6 +293,11 @@ class Server:
     def note(self, what):
         with self.lock, Path(self.home, ".recorded-opencode-log").open("a", encoding="utf-8") as log:
             log.write(what + "\n")
+
+    def cut(self, what):
+        """Whether the connection of this request breaks before it is taken in."""
+        file = Path(self.home, ".recorded-opencode-cut")
+        return file.exists() and file.read_text() in what
 
     def held(self, what):
         """Whether a test holds this back by now: a request before it is taken in, an event before it is told, a run
@@ -371,7 +392,7 @@ class Server:
                 self.emit("session.renamed", sessionID=sid, title=body["title"])
                 return 204, None
             return (200, {"data": state["sessions"][sid]}) if method == "GET" else (405, {})
-        if rest[0] in ("prompt", "compact"):
+        if rest[0] in ("prompt", "compact", "command"):  # a "/" command has no id of the client's
             ident = body.get("id") or fresh("msg")
             with self.lock:
                 # as it is by now: the real server takes a message once, also when it comes twice at the same moment
@@ -382,7 +403,7 @@ class Server:
                         "payload": {} if rest[0] == "compact" else {"text": body["text"], **({"files": body["files"]} if body.get("files") else {})}})
             if body.get("resume") is not False:
                 self.wake(sid)
-            return 200, {"data": {"id": ident, "sessionID": sid}}
+            return (204, None) if rest[0] == "command" else (200, {"data": {"id": ident, "sessionID": sid}})
         if rest == ["interrupt"]:
             if stop := self.runs.get(sid):
                 stop.set()
@@ -454,11 +475,20 @@ class Handler(BaseHTTPRequestHandler):
             return self.events([value for key, value in parse_qsl(url.query) if key == "types"])
         app, what = self.server.app, f"{self.command} {url.path} {json.dumps(body)}"
         app.note(f"hears {what}")
-        while app.held(what):
+        while app.held(what) and not self.hung_up(url.path):
             time.sleep(0.02)
+        if self.hung_up(url.path):
+            return app.note(f"drops {what}")
+        if app.cut(what):
+            self.close_connection = True
+            return app.note(f"cuts {what}")
         answer = app.answer(self.command, url.path, dict(parse_qsl(url.query)), body)
         app.note(f"answers {what}")
         self.reply(*answer)
+
+    def hung_up(self, path):
+        """Whether the client gave up a "/" command whose shell line still ran: the real one ends that line, and no turn comes."""
+        return path.endswith("/command") and bool(select.select([self.connection], [], [], 0)[0]) and not self.connection.recv(1, socket.MSG_PEEK)
 
     do_POST = do_PATCH = do_PUT = do_DELETE = do_GET
 

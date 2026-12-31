@@ -17,7 +17,7 @@ import pytest
 from fire_engine import orca_live
 from fire_engine.orca_keeper import NODE_SERVE, OrcaKeeper
 
-pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="the keeper starts orca serve on macOS (and POSIX)")
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="its made-up processes are POSIX ones; Windows is in test_orca_every_system.py")
 
 READY = {"type": "orca_server_ready", "pairing": {"available": True, "url": "orca://pair?code=standin"}}
 
@@ -627,7 +627,8 @@ def test_an_app_that_never_serves_gives_the_profile_back_to_the_headless_server(
     assert calls == ["stop 4242", "launch", "revive again=True"] and keeper.state == "idle"
 
 
-def test_the_keeper_knows_a_headless_server_by_its_node_and_entry(tmp_path):
+@pytest.mark.parametrize("entry", ["orcad.js", "orcad-server.js"])  # Orca 1.4.327's, and 1.4.315's
+def test_the_keeper_knows_a_headless_server_by_its_node_and_entry(tmp_path, entry):
     """orcad on Node (its profile path has a space, as Application Support does) is headless; anything else isn't.
     Asked of pgrep, so the answer also holds inside a sandboxed scratch world, where setuid ps can't run."""
     from fire_engine.orca_keeper import _is_headless
@@ -636,8 +637,8 @@ def test_the_keeper_knows_a_headless_server_by_its_node_and_entry(tmp_path):
     folder.mkdir(parents=True)
     (folder / "node").symlink_to("/bin/sh")
     server = subprocess.Popen([str(folder / "node"), "-c", "sleep 30; :", str(tmp_path / "Application Support" /
-                               "orcad-server.js"), "--json"])
-    other = subprocess.Popen(["/bin/sh", "-c", "sleep 30; :", "orcad-server.js", "--json"])  # not Node
+                               entry), "--json"])
+    other = subprocess.Popen(["/bin/sh", "-c", "sleep 30; :", entry, "--json"])  # not Node
     try:
         deadline = time.monotonic() + 5
         while not asyncio.run(_is_headless(server.pid)) and time.monotonic() < deadline:
@@ -889,7 +890,7 @@ def test_an_app_that_refused_is_ended_and_fire_opens_the_app_itself(outside, mon
         await asyncio.sleep(0)
         held.append(await outside.keeper.ensure())  # no start while the app opens
         assert await outcome == "refused"
-        held_after = await outside.keeper.hand_over(lambda: open_bundle(app.bundle))
+        held_after = await outside.keeper.hand_over(lambda: open_bundle(app.app))
         await live._settle(held_after)
 
     monkeypatch.setattr(orca_keeper, "WATCH_S", 0)
@@ -1024,6 +1025,38 @@ def test_the_watch_finds_the_app_and_hands_the_profile_over(outside, monkeypatch
     pid = asyncio.run(run())
     assert events == ["stop 4242", "open", "list chats", "pair"]
     assert outside.children[pid].returncode == -signal.SIGTERM
+
+
+def test_fire_stops_its_server_the_clean_way_when_orcas_installer_begins(outside, monkeypatch):
+    """Orca's installer on Windows ends every program that runs from Orca's folder; a server ended that way can't go on
+    with its chats."""
+    from fire_engine import orca_keeper
+
+    monkeypatch.setattr(orca_live, "APP_WATCH_S", 0.01)
+    monkeypatch.setattr(orca_keeper, "WATCH_S", 0)
+    monkeypatch.delenv("FIRE_NO_OPEN", raising=False)
+    installing = []
+    monkeypatch.setattr(orca_live, "orca_installing", lambda: bool(installing))
+
+    async def idle():
+        await asyncio.sleep(3600)
+
+    async def run():
+        live = orca_live.OrcaLive(outside.offer, keeper=outside.keeper)
+        live._supervise = idle
+        live.start()
+        await asyncio.sleep(0.05)
+        assert outside.calls == []
+        installing.append(True)
+        for _ in range(100):
+            if outside.calls:
+                break
+            await asyncio.sleep(0.01)
+        await asyncio.sleep(0.05)
+        await live.close()
+
+    asyncio.run(run())
+    assert outside.calls == ["stop 4242"]  # once
 
 
 def test_a_refused_app_that_ignores_sigterm_is_killed_after_a_short_wait(outside):

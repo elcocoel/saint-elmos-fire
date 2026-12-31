@@ -48,14 +48,6 @@ TERMINAL_PASTE = {"settleMs": int, "bytesPerMs": int, "keyReaderMsPerCharacter":
 #: then take its line out. Never add one (engine/tests/test_platform_data.py holds the list as it was on 26 December 2026;
 #: Fire for Windows on ARM, a platform since 30 December, came with the ones its x64 build had, and the ARM ones Linux had).
 OPEN_WORK = (
-    # Setup's Get for Orca, to be pressed once for real: its deb, its rpm and its AppImage each open their own way.
-    "installers.apps.orca.linux-x64",
-    "installers.apps.orca.linux-arm64",
-    # Fire's live connection and host switch know only Orca's Mac bundle.
-    "orcaHost.win-x64",
-    "orcaHost.win-arm64",
-    "orcaHost.linux-x64",
-    "orcaHost.linux-arm64",
     # Where agents installed with Hermes's own Node land on Windows, to be seen on a real install.
     "updates.hermes-codex.win-x64",
     "updates.hermes-claude.win-x64",

@@ -46,6 +46,15 @@ class OrcaCallError(RuntimeError):
     """Orca answered the call with ``ok: false``."""
 
 
+class AppAway(OrcaCallError):
+    """The chat's app isn't connected, so nothing was asked of it. ``coming``: Fire is connecting it by itself, and nobody
+    has to press anything (``Homes.coming``)."""
+
+    def __init__(self, words: str, *, coming: bool) -> None:
+        super().__init__(words)
+        self.coming = coming
+
+
 STALE_REQUEST = "That request has changed. Review the current request."
 
 
@@ -786,10 +795,17 @@ def one_row_per_model(models: list[dict], current: str | None, agent: str) -> li
     return rows
 
 
+def running(current: dict, agent: str = "") -> dict:
+    """A chat's options as it really runs: the model its app fell back to stands for the one chosen, and Pi's own effort
+    for the one asked of it, as Orca's own pickers show them."""
+    shown = {"model": current.get("fallbackModel"), "effort": current.get("reportedEffort") if agent == "pi" else None}
+    return {**current, **{key: value for key, value in shown.items() if value}}
+
+
 def options_view(session_id: str, result: dict, agent: str = "") -> dict:
     """agentSession.options, trimmed to what the composer's model and settings pickers show. ``agent`` is the
     chat's agent as Orca records it (``OrcaChat.chat_agent``); '' when Orca names none."""
-    current = result.get("current") or {}
+    current = running(result.get("current") or {}, agent)
     live = orca_live.hub() is not None
     settings = []
     models = []

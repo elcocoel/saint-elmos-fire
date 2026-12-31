@@ -65,7 +65,7 @@ which runs the same agent). Written by the Claude Code agent that built it, from
 | Model | `model` | Claude Code's own list from its `initialize` answer (`default`, `opus`, `sonnet`, `haiku`, `fable`, full ids…) | `set_model` on the running process |
 | Effort | `effort` | `default`, `low`, `medium`, `high`, `xhigh`, `max` | a fresh process resuming the session, before the next turn |
 | Permissions | permission mode | `ask` (Ask before every command), `default` (Ask permissions), `acceptEdits`, `plan` (Plan mode), `auto` | `set_permission_mode`; `ask` is `default` plus the bridge's hook |
-| Plan mode | permission mode `plan` | (in Permissions) | as above |
+| Plan mode | permission mode `plan` | (in Permissions) | as above; a yes to the plan ends it, and the button follows the mode Claude Code then reports |
 
 Left out on purpose: `bypassPermissions` and `dontAsk` (Fire should not be able to switch off every approval).
 
@@ -81,6 +81,7 @@ while every chat was forced to `default` take the user's default once.
 |---|---|---|---|---|
 | `allow` | Allow | approve | 0 | `allow` |
 | `allowSession` | Allow for session | approve | 1 | `allow` with Claude Code's suggested rules, kept for the session only |
+| `allowAlways` | Always allow | approve | 1 | only where Claude Code suggests a lasting rule: `allow` with that suggestion as it came; Claude Code keeps it in its own settings, and the card says for what |
 | `deny` | Deny | deny | 0 | `deny` |
 | `denyStop` | Deny and stop | deny | 1 | `deny` with `interrupt` |
 

@@ -94,12 +94,29 @@ class World:
         A completed spawn item still describes a running child. A separate
         child-completed activity settles it.
         """
+        if self.observed(parent, item):
+            self.publish_children(parent)
+
+    def read_children(self, parent: str, items: list[dict], *, earlier: bool) -> None:
+        """The same from a chat's file. ``earlier``: the file is read from its start, so a helper that began and never
+        ended there may be long gone: only Codex knows, and doesn't say."""
+        before = {child: detail.get("state") for child, detail in self.children.get(parent, {}).items()}
+        if not [item for item in items if self.observed(parent, item)]:
+            return
+        for child, detail in self.children[parent].items():
+            if earlier and detail.get("state") == "working" and before.get(child) != "working":
+                detail["state"] = "unverifiable"
+                detail.pop("membership", None)
+        self.publish_children(parent)
+
+    def observed(self, parent: str, item: dict) -> bool:
+        """What one item changes of what is known of a helper; False: nothing."""
         child = item["agentThreadId"]
         observed = self.children.setdefault(parent, {})
         detail = observed.get(child, {"kind": "agent"})
         if item["kind"] == "started":
             if detail.get("membership") == "settled":
-                return
+                return False
             detail = {**detail, "state": "working", "membership": "live"}
             if item.get("startedAtMs") is not None:
                 detail["startedAt"] = item["startedAtMs"]
@@ -108,14 +125,15 @@ class World:
             if item.get("startedAtMs") is not None:
                 detail["settledAt"] = item["startedAtMs"]
         else:
-            return
+            return False
         if item.get("model"):
             detail["model"] = item["model"]
         if item.get("agentPath"):
             detail["title"] = item["agentPath"].rsplit("/", 1)[-1]
-        if detail != observed.get(child):
-            observed[child] = detail
-            self.publish_children(parent)
+        if detail == observed.get(child):
+            return False
+        observed[child] = detail
+        return True
 
     def note_helper(self, thread: str, item: dict, *, over: bool) -> None:
         """Which thread a helper came from, by either item Codex tells it with, and what a helper is doing that it can ask

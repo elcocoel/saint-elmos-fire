@@ -1,5 +1,7 @@
 """What Pi's installer needs first comes by itself, as that installer brings it: Node.js, and Git Bash on Windows."""
+import asyncio
 import contextlib
+import dataclasses
 import hashlib
 import io
 import json
@@ -16,6 +18,7 @@ from fire_engine import connection_setup, needed, release_app
 from fire_engine import connections as lib
 from fire_engine import desktop_platform as desktop
 from fire_engine import platform_data
+from fire_engine.homes.supervisor import Homes
 
 SAYS = "#!/bin/sh\necho {}\n"
 
@@ -208,3 +211,94 @@ def test_pis_own_update_finds_the_npm_that_came_along(home, monkeypatch):
     assert needed.beside(cell, "/usr/bin") == {}
     program(home / ".local/share/pi-node/current/bin", "npm")
     assert needed.beside(cell, "/usr/bin") == {"PATH": os.pathsep.join(["/usr/bin", str(home / ".local/share/pi-node/current/bin")])}
+
+
+# ── a Pi that is here, with a Node that is too old for it ──
+
+FAKE_PI = Path(__file__).resolve().parent / "fake_apps/fake_pi.py"
+
+
+def runs(folder, version, works=True):
+    """Node as Pi meets it: a new one runs Pi, an old one stops at Pi's first import."""
+    program(folder, "npm")
+    body = f'shift\nexec {sys.executable} {FAKE_PI} "$@"' if works else "echo 'SyntaxError: no export named styleText' >&2\nexit 1"
+    (folder / "node").write_text(f'#!/bin/sh\n[ "$1" = --version ] && {{ echo {version}; exit 0; }}\n{body}\n')
+    (folder / "node").chmod(0o755)
+
+
+@pytest.fixture
+def pi(home, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setenv("FAKE_LOG", str(home / "pi.jsonl"))
+    (home / "bin/pi").write_text("#!/usr/bin/env node\n")
+    (home / "bin/pi").chmod(0o755)
+    shipped = {"pi": dataclasses.replace(lib.SHIPPED["pi"], find=lambda: str(home / "bin/pi"))}
+    setup = connection_setup.ConnectionSetup(Homes(home / "fire", home / "state", library=lib.Library(home / "fire", shipped=shipped)))
+    monkeypatch.setattr(setup, "_schedule", lambda: None)
+    return setup
+
+
+def row(setup):
+    (found,) = [row for row in setup.rows([]) if row["id"] == "pi"]
+    return found
+
+
+def test_pi_with_a_node_that_is_too_old_says_so_and_get_brings_one_it_runs_with(home, pi, monkeypatch):
+    runs(home / "bin", "v18.19.1", works=False)
+    asyncio.run(pi._check("pi"))
+    cell = needs("linux-arm64")
+    assert (row(pi)["action"], row(pi)["reason"], row(pi)["bytes"]) == ("install", "Update Node.js", cell["needs"][0]["mb"] * 1_000_000)
+    assert "with" not in row(pi)  # the line says it
+    assert not pi._owned("pi")
+
+    got = []
+    monkeypatch.setattr(connection_setup, "vendor_install", lambda key, *a: got.append(key))
+    monkeypatch.setattr(needed, "_bring", lambda need: runs(needed.programs(need), "v22.24.0"))
+
+    async def press():
+        assert (await pi.act("pi", "install"))[0] == 200
+        await pi.jobs["pi"]
+        await pi._check("pi")
+    asyncio.run(press())
+    brought = str(home / ".local/share/pi-node/current/bin")
+    assert pi._owned("pi") and "pi" not in pi.pending and got == []  # Pi itself stays as it is, and so does their Node
+    assert pi.homes.library._entry("pi")["recipe"]["env"]["PATH"].split(os.pathsep)[0] == brought
+    assert "styleText" in (home / "bin/node").read_text()
+
+
+def test_a_newer_node_elsewhere_on_the_machine_is_used_without_a_word(home, pi):
+    runs(home / "bin", "v18.19.1", works=False)
+    runs(home / ".local/share/pi-node/current/bin", "v22.24.0")
+    asyncio.run(pi._check("pi"))
+    assert pi._owned("pi") and "pi" not in pi.pending
+
+
+def test_a_pi_that_starts_is_never_told_it_needs_node(home, pi):
+    """Pi's standalone program brings its own: an old Node on the machine, or none, is nothing to it."""
+    runs(home / "bin", "v18.19.1")
+    asyncio.run(pi._check("pi"))
+    assert pi._owned("pi") and "pi" not in pi.pending
+
+
+def test_a_pi_that_fails_with_a_node_that_will_do_does_not_blame_it(home, pi):
+    runs(home / "bin", "v22.24.0", works=False)
+    asyncio.run(pi._check("pi"))
+    assert row(pi)["action"].startswith("retry") and "Node" not in row(pi)["reason"]
+
+
+def test_a_path_the_person_set_for_pi_stays_theirs(home, pi):
+    runs(home / "bin", "v18.19.1", works=False)
+    runs(home / ".local/share/pi-node/current/bin", "v22.24.0")
+    previous = {"env": {"PATH": str(home / "bin")}}
+    assert pi.homes.library.recipe("pi", str(home / "bin/pi"), previous=previous)["env"]["PATH"] == str(home / "bin")
+
+
+def test_a_connected_pi_that_no_longer_starts_says_what_it_needs(home, pi):
+    runs(home / "bin", "v22.24.0")
+    asyncio.run(pi._check("pi"))
+    listed = [{"id": "pi", "name": "Pi", "state": "connected"}]
+    assert pi._doubted(listed) == []
+    runs(home / "bin", "v18.19.10", works=False)
+    assert pi._doubted(listed) == ["pi"]
+    asyncio.run(pi._look("pi"))
+    assert (row(pi)["action"], row(pi)["reason"]) == ("install", "Update Node.js") and pi._doubted(listed) == []

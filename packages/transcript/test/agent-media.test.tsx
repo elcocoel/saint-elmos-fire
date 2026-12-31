@@ -93,6 +93,19 @@ test('a finished read of a raster image is an image the agent saw; shell reads, 
     [true, true, true, true, true, true, false, false, false]);
 });
 
+test('the pictures an app’s call gave back are images the agent saw, in place of the path it read', () => {
+  const blocks = [{ type: 'image-ref', path: '/store/1/shot.png' }, { type: 'image-ref', path: '/store/2/shot.jpg' }, { type: 'text', text: 'x' }];
+  assert.deepEqual(nativeChatToolRunViewedImages(calls(
+    tool('Read', { file_path: '/tmp/a8/square.png' }, 'completed', { blocks: blocks.slice(0, 1) }),
+    tool('take_picture', {}, 'completed', { blocks }),
+    tool('Read', { file_path: '/tmp/a8/other.png' }),
+  )), [
+    { type: 'image-ref', path: '/store/1/shot.png' },
+    { type: 'image-ref', path: '/store/2/shot.jpg' },
+    { type: 'image-ref', path: '/tmp/a8/other.png' },
+  ]);
+});
+
 test('OrcaToolRun draws the images under its header while collapsed, through the host; without the host, none', () => {
   const items = [tool('Read', { file_path: '/tmp/a8/square.png' }), tool('Read', { file_path: '/tmp/a8/notes.txt' })];
   let seenImages: unknown = null;

@@ -1,6 +1,6 @@
 // Fire's live connection to Orca's streams (fire_engine/orca_live.py starts and supervises it).
 //
-// Run by the engine as: ELECTRON_RUN_AS_NODE=1 <Orca.app>/Contents/MacOS/Orca orca_live_sidecar.cjs <shared-dir> <offer-file>
+// Run by the engine as: ELECTRON_RUN_AS_NODE=1 <Orca's program> orca_live_sidecar.cjs <shared-dir> <offer-file>
 // <shared-dir> is the installed Orca's out/shared/ folder: the pairing and the sealed channel are Orca's own client code.
 // Where an Orca no longer ships a piece as a file of its own (1.4.291 bundled its stream client, its current-requests
 // reader and its chat capability list into the app), orca_live_streams.cjs stands in, built on that same sealed channel.

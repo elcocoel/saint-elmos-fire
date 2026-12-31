@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, replace
 from datetime import datetime
-from functools import cached_property
+from functools import cached_property, partial
 import hashlib
 import json
 from pathlib import Path
@@ -12,6 +12,7 @@ from uuid import UUID
 
 from saint_elmo_kit.attached import own_words, told_apart
 from saint_elmo_kit.chat_files import listing
+from saint_elmo_kit.pictures import of_message, of_result
 from saint_elmo_kit.tool_facts import changes_meta, output, text_change
 
 
@@ -38,6 +39,27 @@ def message_text(row):
     if not content.lstrip().startswith(("<session_context>", "<hook_context>")):
         return content
     return ""
+
+
+def inline(parts):
+    """The pictures among the parts of a message or an answer: each one's kind and bytes (base64)."""
+    held = [part.get("inlineData") for part in parts if isinstance(part, dict)] if isinstance(parts, list) else []
+    return [(str(one.get("mimeType")), one.get("data")) for one in held if isinstance(one, dict) and str(one.get("mimeType")).startswith("image/")]
+
+
+def of_call(tool):
+    """The pictures a tool gave the model."""
+    answers = [part.get("functionResponse") for part in tool.get("result") or [] if isinstance(part, dict)] if isinstance(tool.get("result"), list) else []
+    return [found for answer in answers if isinstance(answer, dict) for found in inline(answer.get("parts"))]
+
+
+def picture_at(path, ident, index, call=None):
+    """The bytes (base64) of one picture of a chat's file, which can be written after the app has told of it."""
+    row = next((row for row in _read_session(path, None).messages if row["id"] == ident
+                or call and any(isinstance(tool, dict) and tool.get("id") == call for tool in row.get("toolCalls") or [])), {})
+    if call is None:
+        return inline(row.get("content"))[index][1]
+    return next(of_call(tool) for tool in row["toolCalls"] if tool.get("id") == call)[index][1]
 
 
 def thoughts(row):
@@ -129,12 +151,24 @@ class Session:
         said = [row.get("type") for row in self.messages if row.get("type") in ("user", "gemini") and message_text(row).strip()]
         return said.count("user"), len(said)
 
-    def turns(self):
+    @property
+    def pictured(self):
+        """Whether the user said anything with a picture: a message can be only that."""
+        return any(row.get("type") == "user" and inline(row.get("content")) for row in self.messages)
+
+    def seen(self, pictures, found, ident, call=None):
+        """The files the pictures ``found`` get when they are looked at."""
+        return [pictures.later(f"{self.path}:{call or ident}:{index}", kind, partial(picture_at, self.path, ident, index, call))
+                for index, (kind, _) in enumerate(found)] if pictures else []
+
+    def turns(self, pictures=None):
         turns = []
         for row in self.messages:
             content = message_text(row)
-            if row.get("type") == "user" and content.strip():
+            sent = self.seen(pictures, inline(row.get("content")), row["id"]) if row.get("type") == "user" else []
+            if row.get("type") == "user" and (content.strip() or sent):
                 content, files = told_apart(content)
+                files = [*map(of_message, filter(None, sent)), *files]
                 turns.append({
                     "id": row["id"], "startedAt": stamp(row.get("timestamp")) or self.updated,
                     "message": {"text": content, "origin": {"kind": "user"}, **({"attachments": files} if files else {})}, "responseParts": [],
@@ -157,6 +191,7 @@ class Session:
                     done = text(tool.get("description")).strip() if success else ""  # what was done: the command, the file
                     title = done.splitlines()[0] if done else name
                     printed, cut = output(shown(display))
+                    printed = [*printed, *of_result(self.seen(pictures, of_call(tool), row["id"], tool["id"]))]
                     meta = {**cut, **(changes_meta(written(display)) if success else {})}
                     parts.append({"kind": "toolCall", "toolCall": {
                         "toolCallId": tool["id"], "toolName": str(tool.get("name") or name),
@@ -283,7 +318,7 @@ class Store:
         for path in paths:
             folder = folders.get(path.parent)
             record = self.record(path, folder) if folder else None
-            if record is None or record.metadata.get("kind", "main") != "main" or not record.first_prompt:
+            if record is None or record.metadata.get("kind", "main") != "main" or not (record.first_prompt or record.pictured):
                 with self.lock:
                     self.cache.pop(path, None)
                 continue

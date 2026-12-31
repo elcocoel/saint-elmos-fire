@@ -332,6 +332,39 @@ def test_disconnect_puts_every_file_back_byte_for_byte(world):
     assert oct(codex.stat().st_mode & 0o777) == "0o600"
 
 
+def test_a_linked_settings_file_stays_a_link(world, tmp_path):
+    """Settings kept elsewhere (dotfiles): the file the link leads to is written, and put back, and the link stays."""
+    tools, env, home = world
+    dotfiles = tmp_path / "dotfiles"
+    dotfiles.mkdir()
+    (home / ".codex").mkdir(parents=True, exist_ok=True)
+    links = {home / ".codex" / "config.toml": (dotfiles / "codex.toml", CODEX_TOML),
+             home / ".claude" / "settings.json": (dotfiles / "claude.json", json.dumps(CLAUDE_SETTINGS, indent=2, ensure_ascii=False) + "\n")}
+    for link, (real, text) in links.items():
+        real.write_text(text)
+        link.symlink_to(real)
+    connect(tools, "claude-code", "codex")
+    tools.reconcile()
+    assert all(link.is_symlink() for link in links)
+    assert "fire_window" in (dotfiles / "codex.toml").read_text() and window_tools.RULES[0] in (dotfiles / "claude.json").read_text()
+    disconnect(tools, "claude-code", "codex")
+    tools.reconcile()
+    for link, (real, text) in links.items():
+        assert link.is_symlink() and real.read_text() == text
+    assert sorted(p.name for p in dotfiles.iterdir()) == ["claude.json", "codex.toml"]
+
+
+def test_a_settings_link_that_leads_nowhere_is_left_alone(world, tmp_path):
+    tools, env, home = world
+    (home / ".codex").mkdir(parents=True, exist_ok=True)
+    links = [home / ".codex" / "config.toml", home / ".claude" / "settings.json"]
+    for link in links:
+        link.symlink_to(tmp_path / "gone")
+    connect(tools, "claude-code", "codex")
+    tools.reconcile()
+    assert all(link.is_symlink() for link in links) and not (tmp_path / "gone").exists()
+
+
 def test_a_file_changed_since_loses_only_fires_lines(world):
     """A file the app changed after Fire's write can't go back byte for byte: Fire's lines come out, the app's way, and
     the change stays."""

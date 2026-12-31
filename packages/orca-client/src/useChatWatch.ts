@@ -22,7 +22,7 @@ export type WatchedChat = Readonly<{
   queue: ChatQueue;
   /** The prompts Orca waits on in this chat (its approvals' item ids), A11. */
   actionable: readonly string[];
-  /** This chat's snapshot has come: until then `items` is empty because nothing is known yet, not because the chat is. */
+  /** The chat was read, or can't be: until then `items` is empty because nothing is known yet, not because the chat is. */
   ready: boolean;
 }>;
 
@@ -37,6 +37,8 @@ type Frame = Readonly<{
   itemIds?: string[];
   working?: boolean;
   error?: string | null;
+  /** On the snapshot: false while the chat's app hasn't given the chat yet. */
+  read?: boolean;
   actionablePromptIds?: string[];
   queue?: Partial<ChatQueue>;
 }> & Partial<ChatQueue>;
@@ -65,13 +67,13 @@ export function useChatWatch(sessionId: string | null): WatchedChat {
     let error: string | null = null;
     let queue: ChatQueue = EMPTY_CHAT_QUEUE;
     let actionable: readonly string[] = NONE;
-    let ready = false;
+    let read = false;
     const seen = seenAt.current;
     const note = (item: ItemView) => {
       if (!seen.has(item.itemId)) seen.set(item.itemId, new Date().toISOString());
       items.set(item.itemId, item);
     };
-    const commit = () => setView({ sessionId, view: { items: [...items.values()], working, error, seenAt: seen, queue, actionable, ready } });
+    const commit = () => setView({ sessionId, view: { items: [...items.values()], working, error, seenAt: seen, queue, actionable, ready: read || error !== null } });
 
     const source = openEventStream(`/api/chats/${encodeURIComponent(sessionId)}/watch`);
     source.onerror = () => {
@@ -96,7 +98,7 @@ export function useChatWatch(sessionId: string | null): WatchedChat {
           error = frame.error ?? null;
           queue = queueOf(frame.queue);
           actionable = frame.actionablePromptIds ?? NONE;
-          ready = true;
+          read = frame.read !== false;
           break;
         case 'watch_item':
           if (frame.item) note(frame.item);
@@ -105,7 +107,8 @@ export function useChatWatch(sessionId: string | null): WatchedChat {
         case 'watch_removed':
           for (const id of frame.itemIds ?? []) items.delete(id);
           break;
-        case 'watch_state':
+        case 'watch_state': // the last of a chat's first reading
+          read = true;
           working = !!frame.working;
           actionable = frame.actionablePromptIds ?? NONE;
           break;

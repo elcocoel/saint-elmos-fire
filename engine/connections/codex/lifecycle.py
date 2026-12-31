@@ -23,10 +23,11 @@ class Lifecycle:
    if not l.chat.read_only and l.chat.id not in self.app.shared:info[l.chat.id]={'title':l.chat.title,'folder':str(l.chat.folder),'config':self.app.configs[l.chat.id],'archived':bool(self.host.states[l.channel]['status']&64),
                                            **({'writable':self.app.writable[l.chat.id]} if self.app.writable.get(l.chat.id) else {})}
   (p/'chat-info.json').write_text(json.dumps(info))
- def owned(self,params):
+ def owned(self,params,idle=False):
+  """``idle``: one Codex began will do too, while no turn runs in it: what is asked needs nobody to take the chat."""
   l=self.b.live.get(params.get('channel','').replace('ahp-session:/','ahp-chat:/'))
   if l is None:raise RpcError(NOT_FOUND,'No such chat.')
-  if l.chat.read_only:raise RpcError(PERMISSION_DENIED,'Another program owns this chat; read-only here.')
+  if l.chat.read_only and not (idle and not self.host.states[l.channel].get('activeTurn')):raise RpcError(PERMISSION_DENIED,'Another program owns this chat; read-only here.')
   return l
  async def create(self,conn,params):
   channel=params.get('channel','')
@@ -67,11 +68,11 @@ class Lifecycle:
   l=self.owned(params)
   if l.chat.id not in self.created:raise RpcError(PERMISSION_DENIED,'Only a chat created by this Fire connection may be disposed.')
   if self.host.states[l.channel].get('activeTurn'):raise RpcError(CONFLICT,'Stop the chat before disposing it.')
-  await self.app.rpc.call('thread/archive',{'threadId':self.app.native[l.chat.id]})
+  await self.app.on_thread(l.chat.id,'thread/archive')
   self.host.remove_session(l.session);self.host.remove_channel(l.session);self.host.remove_channel(l.channel)
   self.b.live.pop(l.channel);self.app.chats.remove(l.chat);self.app.native.pop(l.chat.id);self.app.configs.pop(l.chat.id);self.save_registry();return {}
  async def close(self,conn,params):
-  l=self.owned(params)
+  l=self.owned(params,idle=True)
   s=self.host.states[l.channel];stopped=bool(s.get('activeTurn'))
   if stopped:
    if not params.get('stop'):raise RpcError(CONFLICT,'Closing the working chat requires stop=true.')
@@ -81,7 +82,7 @@ class Lifecycle:
   self.host.emit(l.channel,{'type':'chat/isArchivedChanged','isArchived':True});self.b._status(l);self.b.persist(l);self.save_registry()
   return {'ok':True,'sessionId':l.chat.id,'stopped':stopped}
  async def reopen(self,conn,params):
-  l=self.owned(params)
+  l=self.owned(params,idle=True)
   await self.app.archive(l.chat.id,False);self.b.say_lost(l)
   self.host.emit(l.channel,{'type':'chat/isArchivedChanged','isArchived':False});self.b._status(l);self.b.persist(l);self.save_registry()
   return {'ok':True,'sessionId':l.chat.id}

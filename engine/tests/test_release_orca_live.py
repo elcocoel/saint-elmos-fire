@@ -90,10 +90,10 @@ def test_supported_orca_requires_snapshot(tmp_path, monkeypatch, snapshot):
 @pytest.mark.skipif(sys.platform != "darwin", reason="the Mac payload's release gate")
 @pytest.mark.parametrize("missing", ["module", "function", "selector"])
 def test_gate_names_missing_keeper_dependency(tmp_path, missing):
-    from fire_engine.orca_keeper import BUNDLE_ROOT
+    from fire_engine.desktop_platform import orca_parts
 
     app = tmp_path / "Orca.app"
-    root = app / BUNDLE_ROOT
+    root = orca_parts(app).unpacked
     binary = app / "Contents/MacOS/Orca"
     binary.parent.mkdir(parents=True)
     binary.symlink_to(shutil.which("node"))

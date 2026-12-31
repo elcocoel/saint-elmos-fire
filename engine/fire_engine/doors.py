@@ -844,6 +844,7 @@ class Engine:
             await stack.enter_async_context(mounted.app.router.lifespan_context(mounted.app))
         from fire_engine import orca_live
         from fire_engine.models_on_machine import policy_loop
+        from fire_engine.old_versions import OldVersions
 
         orca_live.add_hook(self._orca_view_frame)
         stack.callback(orca_live.remove_hook, self._orca_view_frame)
@@ -856,7 +857,8 @@ class Engine:
 
         probe = asyncio.create_task(self.orca_home.follow_unpaired(), name="fire-orca-health")
         stack.push_async_callback(stop_task, probe)
-        samples = asyncio.create_task(policy_loop(self.models, changes=self.view_changes, unload=self.warm),
+        samples = asyncio.create_task(policy_loop(self.models, changes=self.view_changes, unload=self.warm,
+                                                  tidy=OldVersions().look),
                                       name="fire-models")
         stack.push_async_callback(stop_task, samples)
         if self.projection is not None:

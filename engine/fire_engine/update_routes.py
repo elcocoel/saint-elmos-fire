@@ -7,7 +7,7 @@ current while this engine runs, and the page reloads: ``page_root`` serves the c
 a restart.
 
 For a restart the page first calls ``POST /api/update/handoff``: when this update leaves the engine's bridges running
-(fire_engine/homes/handoff.py: not on Windows, not for an app update, and on a Mac only when the next release keeps the
+(fire_engine/homes/handoff.py: not for an app update, and on a Mac only when the next release keeps the
 same Python and packages), the engine's next shutdown leaves them for the next engine. A plain Quit still stops them.
 
 Restart goes to the app when it has the ``update.apply`` command (apps from 0.1.2 on). The installed 0.1.1 Mac app
@@ -408,7 +408,9 @@ def page_root(root: Path, env=os.environ) -> Path:
 def earlier_asset(root: Path, rel: str, env=os.environ) -> Path | None:
     """A part of an earlier release's page, for a window or an iPad still on that page: it loads its parts when they are
     first opened, and one that can't be loaded takes the whole window down. Assets are named by their content, so a name
-    is the same file in every release that has it. Only from the releases beside ``root``'s; elsewhere: None."""
+    is the same file in every release that has it. Only from the releases beside ``root``'s; elsewhere: None.
+    A release Fire deleted since (old_versions.py) has none either: that page loads again, as the newest
+    (packages/ui/src/page-follow.ts, ``recoverLostPart``)."""
     data = env.get("FIRE_DIR")
     if not data or root.name != "web" or not rel.startswith("assets/"):
         return None

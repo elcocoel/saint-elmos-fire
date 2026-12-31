@@ -69,6 +69,16 @@ test('Orca’s rows: without a viewer the default app is the click and Orca the 
   assert.deepEqual(labels({ directory: true, inWorkspace: true, readable: false }, true), ['Open in Finder (click)', 'Reveal in Finder']);
 });
 
+test("a folder's menu off the Mac: Linux says both rows alike, so it has one", () => {
+  const real = Object.getOwnPropertyDescriptor(globalThis, 'navigator')!;
+  try {
+    for (const [platform, want] of [['Win32', ['Open folder', 'Reveal in Explorer']], ['Linux x86_64', ['Open folder']]] as const) {
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { platform, userAgent: '' } });
+      assert.deepEqual(nativeChatFileLinkRows({ directory: true, inWorkspace: true }).map((row) => row.label), want);
+    }
+  } finally { Object.defineProperty(globalThis, 'navigator', real); }
+});
+
 function render(notices: string[] = [], viewer: ((request: unknown) => void) | null = null) {
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {

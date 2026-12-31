@@ -81,8 +81,8 @@ export class ChatOptionStore {
     const keys = Object.keys(fields) as (keyof LiveOptionFields)[];
     if (keys.some(key => view[key] !== fields[key])) {
       entry.view = { ...view, ...fields };
-      entry.version++;
       this.notify(entry);
+      this.invalidate(chat); // what goes with it (another model's efforts, its speed), as Orca reads them again too
     }
   }
 

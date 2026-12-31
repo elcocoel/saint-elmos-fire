@@ -307,7 +307,8 @@ test('Windows: an engine restart gives every window to one splash, which stays u
   try {
     const seen = run('restart', root, {WINDOWS_SYSTEM: 'win32'});
     assert.equal(seen.under, 1);
-    assert.deepEqual(seen.steps, ['opacity 0', 'maximized', 'shown', 'opacity 1'], 'the page opens unseen, and is there at once in its place');
+    assert.deepEqual(seen.steps, ['opacity 0', 'maximized', 'shown', ...Array(19).fill('page small'), 'page full', 'captured 1x1', 'captured 1x1', 'opacity 1'],
+      'the page opens unseen, and is there at once in its place, as large as its window');
     assert.deepEqual([seen.during.splash, seen.during.same, seen.during.maximized, seen.during.shown], [true, false, true, false]);
     assert.deepEqual(seen.during.bounds, seen.during.saved.main.bounds, 'the splash stands where the main window was, as large');
     assert.deepEqual([seen.voice, seen.during.voice, seen.during.tray], [true, false, 'Microphone idle'], 'its voice ends with the page');

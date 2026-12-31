@@ -78,6 +78,27 @@ def test_remove_rechecks_exact_user_and_independent_target(adapter, monkeypatch,
         adapter.change("claude", tmp_path, tmp_path, [], "notes", NATIVE, True)
 
 
+def test_without_a_sandbox_the_files_alone_say_what_changed(adapter, monkeypatch, tmp_path):
+    """Windows and Linux: Claude Code's own reading would start the server, so it is never asked for one."""
+    monkeypatch.setattr(adapter, "LIVE_READBACK", False)
+    path, asked, writes = tmp_path / ".claude.json", [], True
+
+    def run(argv, **kwargs):
+        asked.append(argv[2:])
+        if writes:
+            path.write_text(json.dumps({"mcpServers": {"notes": NATIVE} if "add-json" in argv else {}}))
+        return CompletedProcess(argv, 0, b"", b"")
+
+    monkeypatch.setattr(adapter.subprocess, "run", run)
+    change = lambda remove: adapter.change("claude", tmp_path, tmp_path, [], "notes",
+                                            NATIVE if remove else {"command": "notes"}, remove)
+    assert change(False) == {"registered": True} and change(True) == {"registered": False}
+    assert asked == [["add-json", "--scope", "user", "notes", json.dumps(NATIVE)], ["remove", "--scope", "user", "notes"]]
+    writes = False
+    with pytest.raises(ValueError):  # it said yes and saved nothing
+        change(False)
+
+
 def test_live_readback_rejects_policy_block_even_when_target_matches(adapter):
     out = ("notes:\n  Scope: User config (available in all your projects)\n"
            "  Status: ✘ Blocked by managed policy\n  Type: stdio\n  Command: notes\n  Args: \n")

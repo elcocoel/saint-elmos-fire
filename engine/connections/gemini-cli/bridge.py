@@ -2,6 +2,7 @@
 import asyncio
 import base64
 from contextlib import aclosing
+from functools import partial
 import hashlib
 import json
 import logging
@@ -18,7 +19,7 @@ from fire_engine.acp_client import AcpError
 from fire_engine.acp_home import AcpHome, Chat, _uri_path, main, read_models
 from fire_engine.acp_agents import program_env
 from fire_engine.cli_launch import launch
-from fire_engine import mcp_registration
+from fire_engine import acp_dialect, mcp_registration
 from fire_engine.connection_setup import open_vendor_terminal
 from fire_engine.desktop_platform import opening_allowed
 from fire_engine.fire_folder import fire_folder
@@ -32,7 +33,7 @@ from saint_elmo_kit.plain_error import app_reason
 from saint_elmo_kit.retry import retry_part
 from saint_elmo_kit.start_reason import start_reason
 from saint_elmo_kit.usage_days import UsageDays
-from store import Store, stamp, uuid
+from store import Store, picture_at, stamp, uuid
 from fire_engine.store_watch import store_changes
 from gemini_settings import app_form, config_value, native_workspace_settings, permissions, picked_model, remembered_model, save_model, settings_files, system_paths, workspace_directories
 from fire_engine.settings_schema import form_fields
@@ -78,7 +79,13 @@ def row(kind, identity, /, **fields):
 RETRY_SAID = re.compile(r"\[Retry (?P<attempt>\d+)/(?P<limit>\d+)\] (?P<error>.+)\. Retrying in \d+s\.\.\.", re.DOTALL)
 
 
+#: What Gemini CLI writes in a call's words for each picture a server's tool gave it.
+PICTURED = re.compile(r"^\[Image: (image/[\w.+-]+)\]$", re.M)
+
+
 class GeminiHome(AcpHome):
+    forgets_on_load = True  # seen with 0.74.1: a chat of another model answers session/load with "auto", and runs on it
+
     def __init__(self, *args, **kwargs):
         self.catalogue = Store(Path(os.environ.get("GEMINI_CLI_HOME") or Path.home()) / ".gemini")
         self.offer_remember = os.environ.get("FIRE_GEMINI_REMEMBER_MODEL") != "off"
@@ -132,6 +139,9 @@ class GeminiHome(AcpHome):
                 config["values"]["remember:model"] = self.saved_model
         return config
 
+    def will_say(self, chat):
+        return not chat.listed and super().will_say(chat)  # a chat of its files is opened with a message, not for a look
+
     async def new_vendor_session(self, lane, folder, key):
         result = await super().new_vendor_session(lane, folder, key)
         # 0.71.1 caches loadSettings(cwd) for ten seconds in the ACP process.
@@ -184,7 +194,19 @@ class GeminiHome(AcpHome):
     def played_back(self, chat, turns):
         """Gemini plays a chat back with its own notes among the words (``[Function Call: …]``): its file is the chat."""
         record = self.records.get(chat.vendor_id)
-        return record.turns() if record else turns
+        return record.turns(self.pictures) if record else turns
+
+    def call_pictures(self, chat, tool, facts):
+        """Gemini says of a tool's pictures only that there are some; its own file of the chat has them, a moment later."""
+        told = PICTURED.findall(acp_dialect.tool_text(facts, {}))
+        found = [self.pictures.later(f"{chat.vendor_id}:{tool}:{index}", kind, partial(self.picture_of, chat.vendor_id, tool, index))
+                 for index, kind in enumerate(told)]
+        return found or super().call_pictures(chat, tool, facts)
+
+    def picture_of(self, session, tool, index):
+        record = self.records.get(session)
+        path = record.path if record else next(path for _, path in self.catalogue.walk() if path.rpartition(".")[0].endswith(session[:8]))
+        return picture_at(Path(path), None, index, tool)
 
     async def dispatch(self, conn, channel, action, seq):
         chat = self.chats.get(channel)
@@ -200,7 +222,7 @@ class GeminiHome(AcpHome):
             async with self.config_lock:
                 try:
                     await self.load(chat)
-                    await self.set_model(chat, model)
+                    await self.choose(chat, "model", model)
                 except (AcpError, TimeoutError, OSError):
                     return self.host.reject(conn, channel, action, seq, "Gemini CLI could not change the chat’s model.")
                 chat.model = model
@@ -337,16 +359,16 @@ class GeminiHome(AcpHome):
             if chat is None:
                 chat = Chat(f"native-{record.id}", record.id, record.folder, record.title, listed=True,
                             model=record.model if self.offer_remember else None)
-                self.add(chat, turns=record.turns(), modified=record.updated)
+                self.add(chat, turns=record.turns(self.pictures), modified=record.updated)
             elif not chat.listed or chat.loaded and not self.written_elsewhere(chat, record):
                 self.app_title(chat, record.title)
             elif record != old:
                 if self.offer_remember:
-                    chat.model = record.model
+                    chat.model, chat.said = record.model, {}
                     self.sync_config(chat)
                 chat.loaded = False  # Gemini reads its file again before the next message
                 self.host.emit(chat.channel, {"type": "chat/truncated"})
-                self.host.emit(chat.channel, {"type": "chat/turnsLoaded", "turns": record.turns()})
+                self.host.emit(chat.channel, {"type": "chat/turnsLoaded", "turns": record.turns(self.pictures)})
                 self.host.update_session(chat.session, {"title": record.title,
                                                        "modifiedAt": record.updated or self.host.sessions[chat.session]["modifiedAt"]})
             fields = {child.id: {"kind": "agent", "state": "unverifiable", "membership": "settled",
@@ -356,7 +378,7 @@ class GeminiHome(AcpHome):
 
     def written_elsewhere(self, chat, record):
         """Has Gemini's own window written on in a chat that is open here? Then its file has more turns than the chat."""
-        return chat.task is None and len(record.turns()) > len(self.host.states[chat.channel]["turns"])
+        return chat.task is None and len(record.turns(self.pictures)) > len(self.host.states[chat.channel]["turns"])
 
     async def drop_gone(self, written):
         """A chat whose file is deleted leaves the panel. ``written``: the files that changed, None for any."""

@@ -1,5 +1,6 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import { SearchField } from '@elmo/ui/SearchField';
+import { systemWord } from '@elmo/ui/client-platform';
 import { shortcutsEnabled } from '@elmo/ui/shortcuts';
 import { useScopedCommands } from '@elmo/surface/keys';
 import { fail, ok } from '@elmo/surface/command-kit';
@@ -18,7 +19,7 @@ const categoryKeywords: Record<string, string> = {
     'appearance themes light dark system font effects sidebar tint status bar explorer git ignored files show hide',
     'use terminal colours colors contrast font text code size turn diffs show changed files below replies width',
     'Editor default diff view whitespace unchanged regions word wrap file tree terminal font weight ligatures themes colours colors cursor images padding',
-    'menu bar icon status indicators agent dashboard',
+    systemWord('statusIcon'), 'status indicators agent dashboard',
   ].join(' '),
   connections: 'phone mobile pairing connection lan relay machine qr devices',
   privacy: 'session history indexing search computer',

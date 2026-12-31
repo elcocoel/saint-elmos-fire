@@ -21,9 +21,10 @@ from saint_elmo_kit import helper_chats
 from saint_elmo_kit import usage as usage_shape
 from saint_elmo_kit.chat_list import BATCH
 from saint_elmo_kit.host import CONFLICT, INVALID_PARAMS, NOT_FOUND, PERMISSION_DENIED, RpcError, extension_error
+from saint_elmo_kit.pictures import of_message
 from saint_elmo_kit.retry import retry_part
 from saint_elmo_kit.tool_facts import steered_id, steered_part
-from gateway_client import OWN, STATUS_LINE, HermesClient
+from gateway_client import OWN, STATUS_LINE, HermesClient, model_id
 import hermes_usage
 from world import chat_page, helpers, title_taken
 
@@ -147,6 +148,8 @@ class GatewayChats(AcpHome):
                 later.append(row)
                 continue
             chat = self.by_vendor.get((lane.key, row["id"]))
+            if chat is not None and not row["local"]:
+                self.read_says(chat, row["provider"], row["model"])
             if chat is not None and (facts is None or facts["archived"] != row["archived"]):
                 self.show_archived(chat, row["archived"])
         return later
@@ -215,6 +218,10 @@ class GatewayChats(AcpHome):
             message = {**active["message"], "origin": {"kind": "systemNotification"}}
             chat.history = {**chat.history, "activeTurn": {**active, "message": message}}
 
+    async def choose_again(self, chat, lane, chosen):
+        if self.live(chat) is None:  # its gateway keeps what a chat runs on
+            await super().choose_again(chat, lane, chosen)
+
     @staticmethod
     def retry_in(update, text):
         line = (update.get("_meta") or {}).get(STATUS_LINE)
@@ -266,6 +273,14 @@ class GatewayChats(AcpHome):
             chat.loaded = False
             self.host.spawn(self.load(chat))
 
+    def keeps_closed(self, path):
+        """Hermes keeps the pictures of its chats beside its keys: of its folder only where those are is open, to its own chats."""
+        with suppress(ValueError, OSError):
+            inside = path.resolve().relative_to(self.data_root.resolve()).parts
+            if (inside[2:] if inside[0] == "profiles" else inside)[:1] in (("cache",), ("image_cache",)):
+                return False
+        return super().keeps_closed(path)
+
     def turn_began(self, chat, row):
         """A turn starts in Hermes: the next of the queue, or one from another program. True: its end is waited for."""
         if chat.task is not None:
@@ -276,6 +291,10 @@ class GatewayChats(AcpHome):
         note = "note" in row or hermes_own(row)
         message = ours["message"] if ours else {"text": row.get("note") or row.get("text") or "",
                                                 "origin": {"kind": "systemNotification" if note else "user"}}
+        if not message.get("attachments"):  # sent from another program: Hermes says where it has them
+            kept = [self.picture_of(chat, ident, block.get("data"), block.get("uri")) for block in row.get("pictures") or []]
+            if attached := [of_message(path) for path in kept if path]:
+                message = {**message, "attachments": attached}
         self.rows.get(chat.key, {}).pop(ident, None)
         self.joined[chat.key] = {ident}
         self.begin_turn(chat, message, ours, prompt={"admission": row["admission_id"]})
@@ -540,6 +559,12 @@ class GatewayChats(AcpHome):
                     {"sessionId": chat.key, "title": chat.title, "agent": "hermes", "lastActiveAt": self.host.states[chat.channel].get("modifiedAt")})
         return {"closed": found}
 
+    def read_says(self, chat, provider, model):
+        """The model of a chat that is only read here, from Hermes' own record of it: its gateway opens no such chat."""
+        if model:
+            chat.said["model"] = model_id(provider, model)
+            self.sync_config(chat)
+
     # ── the helpers of a chat's agent, each with its own chat ──
 
     async def join_helpers(self, chat, children):
@@ -564,6 +589,7 @@ class GatewayChats(AcpHome):
                 self.host.lists.helper(helper.key, chat.session)  # its row is under that chat, and never by itself
                 self.add(helper)
             self.app_title(helper, row["title"])  # Hermes can write its name after the first look
+            self.read_says(helper, None, row.get("model"))
             row["chat"] = helper.session
 
     def helper_changed(self, chat, kind, facts):

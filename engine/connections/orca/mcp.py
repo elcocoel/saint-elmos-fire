@@ -12,7 +12,7 @@ import stat
 import subprocess
 
 from fire_engine import orca_live, orca_world
-from fire_engine.desktop_platform import git_program
+from fire_engine.desktop_platform import git_program, node_environment
 from fire_engine.mcp_inventory import ORCA_FILES, claude_managed_folder
 from fire_engine.settings_files import Document, MISSING
 
@@ -238,7 +238,7 @@ async def inspect(install, text, name):
     proc = await asyncio.create_subprocess_exec(
         install.binary, INSPECT, install.shared, FINDER, stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
-        env={"HOME": str(Path.home()), "PATH": os.defpath, "ELECTRON_RUN_AS_NODE": "1"})
+        env={**node_environment(os.defpath), "ELECTRON_RUN_AS_NODE": "1"})
     try:
         output, _ = await asyncio.wait_for(proc.communicate(json.dumps([text, name]).encode()), timeout=5)
         if proc.returncode == 3:  # the inspector names what this Orca doesn't provide

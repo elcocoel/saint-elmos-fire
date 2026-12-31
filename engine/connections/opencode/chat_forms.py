@@ -54,8 +54,21 @@ def tool_call(ident, name, given=None, title=None):
 
 
 def tool_blocks(content):
-    return [{"type": "content", "content": {"type": "text", "text": item["text"]}} for item in content or []
-            if isinstance(item, dict) and item.get("type") == "text" and isinstance(item.get("text"), str)]
+    out = []
+    for item in content or []:
+        if isinstance(item, dict) and item.get("type") == "text" and isinstance(item.get("text"), str):
+            out.append({"type": "text", "text": item["text"]})
+        elif isinstance(item, dict) and item.get("type") == "file" and (found := picture(item)):
+            out.append(found)
+    return [{"type": "content", "content": block} for block in out]
+
+
+def picture(file):
+    """A picture as the app holds it (its bytes, or a ``data:`` address with them), as ACP's image; None for another file."""
+    held = file.get("data") or file.get("uri")
+    inline = isinstance(held, str) and (bool(file.get("data")) or held.startswith("data:"))
+    return {"type": "image", "mimeType": file["mime"], "data": held, "uri": file.get("name")} \
+        if inline and str(file.get("mime")).startswith("image/") else None
 
 
 def tool_over(ident, name, given, state):
@@ -132,15 +145,28 @@ def _asks_secret(field):
     return field.get("type") in ("string", "multiselect") and any(SECRET.search(str(word)) for word in words if word)
 
 
+def server_question(form):
+    """What a connected server (MCP) asks, as ACP's request: its form, or a page to open. None for the app's own."""
+    about, fields = form.get("metadata") or {}, form.get("fields") or []
+    if about.get("kind") != "mcp-elicitation":
+        return None
+    asked = {"message": str(about.get("message") or form["title"])}
+    if len(fields) == 1 and fields[0].get("type") == "external":
+        return {**asked, "mode": "url", "url": fields[0]["url"], "elicitationId": fields[0]["key"]}
+    return {**asked, "requestedSchema": form_schema(form)}
+
+
 def form_schema(form):
     """A form as ACP's requested schema, by the rules of OpenCode's ACP; None for one that isn't for a question card
     (another kind, a link to open, a field that depends on another, words that ask for a secret)."""
-    if (form.get("metadata") or {}).get("kind") not in ("question", "websearch.provider"):
+    kind = (form.get("metadata") or {}).get("kind")
+    if kind not in ("question", "websearch.provider", "mcp-elicitation"):
         return None
+    servers = kind == "mcp-elicitation"  # its words are the server's own, as in every app
     properties, required = {}, []
     for field in form.get("fields") or []:
         kind, key = field.get("type"), field.get("key")
-        if kind == "external" or field.get("when") or field.get("hidden") or not isinstance(key, str) or _asks_secret(field) and not _listed(field):
+        if kind == "external" or field.get("when") or field.get("hidden") or not isinstance(key, str) or not servers and _asks_secret(field) and not _listed(field):
             return None
         shown = {name: field[name] for name in ("title", "description", "default") if field.get(name) is not None}
         choices = [{name: value for name, value in (("const", o["value"]), ("title", o.get("label")), ("description", o.get("description")))
@@ -276,6 +302,13 @@ def words_and_files(blocks):
 def said(item):
     """The words of a message as the app holds it: its text, else the names of its files."""
     return str(item.get("text") or "") or ", ".join(str(f.get("name") or "file") for f in item.get("files") or [])
+
+
+def said_with(item):
+    """A message somebody sent in the app, whole: its words, and its pictures as ACP's images."""
+    files = [f for f in item.get("files") or [] if isinstance(f, dict)]
+    seen = [found for f in files if (found := picture(f))]
+    return (said({**item, "files": [f for f in files if not picture(f)]}) if seen else said(item)), seen
 
 
 def slash(text):

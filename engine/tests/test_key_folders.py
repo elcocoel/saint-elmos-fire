@@ -36,6 +36,7 @@ def bridge(tmp_path, folder: Path):
     """The shared ACP bridge with one chat in ``folder``."""
     one = acp_home.AcpHome.__new__(acp_home.AcpHome)
     one.store, one.chats = tmp_path / "store", {"chat": SimpleNamespace(folder=str(folder))}
+    one.pictures = acp_home.Pictures(one.store)
     return one
 
 

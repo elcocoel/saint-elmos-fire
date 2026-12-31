@@ -10,7 +10,6 @@ from fastapi import FastAPI, HTTPException, Request
 
 from fire_engine import orca_world, update_routes
 from fire_engine.homes import handoff
-from fire_engine.worker_process import process_groups
 from fire_engine.homes.client import agent_request
 from fire_engine.orca_chat import OrcaCallError
 from fire_engine.orca_rpc import OrcaUnavailable
@@ -84,10 +83,8 @@ def mount(app: FastAPI) -> None:
         if action != "restart":  # a quit stops Fire's bridges with it; only the next engine's return keeps them
             homes.disarm_handoff()
             return {"ready": True}
-        # Without process groups (Windows: the shell's job ends Fire's whole tree) bridges can't outlive a restart.
-        if not process_groups() or any(
-                home.bridge_running() and not handoff.proven(handoff.read_owner(homes.homes_dir, home.id))
-                for home in homes.homes.values()):
+        if any(home.bridge_running() and not handoff.proven(handoff.read_owner(homes.homes_dir, home.id))
+               for home in homes.homes.values()):
             raise HTTPException(409, "Could not keep Fire-owned bridges running.")
         homes.arm_handoff()
         return {"ready": True}

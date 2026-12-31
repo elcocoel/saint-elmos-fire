@@ -21,7 +21,8 @@ class Navigation:
  def reader(self,channel):
   """What has to be read before the chat is shown."""
   l=self.b.live.get(channel)
-  return (lambda:self.b.read_events(l)) if l and l.chat.read_only else None
+  idle=lambda:not self.host.states[channel].get('activeTurn')  # Fire's own turn shows itself
+  return (lambda:self.b.read_events(l)) if l and (l.chat.read_only or l.chat.id in self.b.app.shared and idle()) else None
  def view(self,conn,channel,state,params):
   count=(params.get('view') or {}).get('turns')
   if isinstance(count,int) and count>=0 and len(state.get('turns') or [])>count:

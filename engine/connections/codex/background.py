@@ -46,9 +46,15 @@ class Background:
         cid = live.chat.id
         current, cursor = {}, None
         while True:
-            response = await bridge.app.rpc.call("thread/backgroundTerminals/list", {
-                "threadId": bridge.app.native[cid], "limit": 100, "cursor": cursor,
-            })
+            try:
+                response = await bridge.app.rpc.call("thread/backgroundTerminals/list", {
+                    "threadId": bridge.app.native[cid], "limit": 100, "cursor": cursor,
+                })
+            except RuntimeError as exc:
+                if "thread not found" not in str(exc):
+                    raise
+                current = {}  # let go (bridge.py, borrowed) and closed by Codex, which ends its terminals with it
+                break
             current.update((term["processId"], term) for term in response["data"])
             cursor = response.get("nextCursor")
             if not cursor:

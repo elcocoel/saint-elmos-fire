@@ -139,6 +139,11 @@ def lacks(key, program):
     return needed.lacking(cell)
 
 
+def _took(needs):
+    """What a row says of these, for its button: their size and their names."""
+    return {"bytes": sum(need["mb"] for need in needs) * 1_000_000, "with": [need["name"] for need in needs]}
+
+
 def _and(names):
     *most, last = names
     return f"{', '.join(most)} and {last}" if most else last
@@ -591,6 +596,7 @@ class ConnectionSetup:
         self.parts = {}  # key -> the same for an app that is here and only lacks a part of the system (lacks)
         self.adds = {}  # key -> what its installer adds here (takes), as the last listing found it
         self.raw = {}  # key -> what its last check failed on, for Copy beside the sentence
+        self.looked = set()  # the connected apps asked once whether they start with the old program they get (_doubted)
         self.answered = set()  # the programs that answered once: from then on they are known to start fast
         self.no_window = set()  # the apps that can't be reached and are a program alone here (_windowless)
         self.signing = {}  # key -> until when a sign-in, or a maker's page, the person is finishing is watched closely
@@ -643,6 +649,30 @@ class ConnectionSetup:
                 env.pop("PATH", None)
         return env
 
+    def _outdated(self, key, program):
+        """What the app gets too old, or not at all, from the PATH its bridge runs it with and this machine has nowhere else."""
+        cell = _app_cell(key) or {}
+        path = self._bridge_env(key, program).get("PATH") if needed.versioned(cell) else None
+        return [need for need in needed.outdated(cell, path) if needed.here(need) is None] if path else []
+
+    def _bridge_env(self, key, program):
+        """What the app's bridge runs its program with."""
+        lib = self.homes.library
+        if not lib or key not in lib.shipped:
+            return {"PATH": os.environ.get("PATH", ""), **self._profile_env(key)}
+        previous = (lib._entry(key) or {}).get("recipe") if self._owned(key) else None
+        return {"PATH": os.environ.get("PATH", ""), **lib.recipe(key, program, previous=previous)["env"]}
+
+    def _run_env(self, key, program):
+        env = self._profile_env(key)
+        return {**env, "PATH": self._bridge_env(key, program)["PATH"]} if needed.versioned(_app_cell(key) or {}) else env
+
+    def _doubted(self, listed):
+        """The connected apps whose program gets something too old: a bridge runs without its app, so only a look tells."""
+        return [row["id"] for row in listed
+                if row["state"] == "connected" and row["id"] in NAMES and row["id"] not in self.looked | self.pending.keys() | self.jobs.keys()
+                and self._owned(row["id"]) and (program := self._program(row["id"])) and self._outdated(row["id"], program)]
+
     def _owned(self, key):
         library = self.homes.library
         return library and key in library.shipped and (library._entry(key) or {}).get("library") == key
@@ -675,6 +705,10 @@ class ConnectionSetup:
         self.adds = await asyncio.to_thread(lambda: {key: takes(cell) for key in DOWNLOADS if (cell := _app_cell(key))})
         for key in [row["id"] for row in listed if row["state"] == "unreachable" and row["id"] in NAMES]:
             (self.no_window.add if await asyncio.to_thread(self._windowless, key) else self.no_window.discard)(key)
+        for key in await asyncio.to_thread(self._doubted, listed) if self.running else ():
+            if key not in self.looked and key not in self.jobs:
+                self.looked.add(key)
+                self._job(key, self._look(key))
         return self.rows(listed)
 
     def _downloadable(self, listed):
@@ -728,7 +762,7 @@ class ConnectionSetup:
         """The person pressed Get: the maker's installer runs, with what it needs first. An app that is here and only
         lacks a part of the system gets that part."""
         program = await asyncio.to_thread(self._program, key)
-        parts = await asyncio.to_thread(lacks, key, program) if program else []
+        parts = await asyncio.to_thread(lambda: lacks(key, program) or self._outdated(key, program)) if program else []
         first = parts or await asyncio.to_thread(needed.missing, _app_cell(key) or {})
 
         async def install():
@@ -789,7 +823,8 @@ class ConnectionSetup:
         for key, (action, reason) in self.pending.items():
             if by_id.get(key, {}).get("action") == "start-orca":
                 continue  # the keeper owns this failure and its explicit recovery action
-            by_id[key] = {**by_id.get(key, {}), **self._row(key, action, reason)}
+            told = {name: value for name, value in by_id.get(key, {}).items() if name not in ("note", "noteShort", "details")}
+            by_id[key] = {**told, **self._row(key, action, reason)}
             if action in ("retry", "retry-install") or (action in ("update", "repair-hermes", "enable-hermes-acp") and key in self.raw):
                 by_id[key]["details"] = with_program(f"{clean(self.raw.get(key) or f'{key}: {reason}')}\n{about()}", self.programs.get(key))
         for key, row in by_id.items():
@@ -798,9 +833,9 @@ class ConnectionSetup:
             reason = row.get("reason") or ""
             if row.get("action") in ("install", "retry-install") and _offered(key):
                 adds = self.parts.get(key) or self.adds.get(key, {})
-                if key in self.parts and reason.startswith(NEEDS.format(what="")):
+                if key in self.parts and (reason == said.UPDATE_NODE or reason.startswith(NEEDS.format(what=""))):
                     row["bytes"] = adds["bytes"]  # the reason says what it is
-                elif reason == NEEDS_TOOL or any(name not in reason for name in adds.get("with", ())):
+                elif reason in (NEEDS_TOOL, said.UPDATE_NODE) or any(name not in reason for name in adds.get("with", ())):
                     # Never something along that its button doesn't say first.
                     row.update(adds)
             if row.get("action") == "retry-install" and reason == said.TOOL.format(name=NAMES.get(key)):
@@ -902,6 +937,26 @@ class ConnectionSetup:
         async with self.locks[key]:
             return await self._check(key)
 
+    async def _look(self, key):
+        """A connected app that may not start any more: only what it needs is said here, the rest at the person's press."""
+        async with self.locks[key]:
+            program = await asyncio.to_thread(self._program, key)
+            if key in self.pending or not program:
+                return
+            try:
+                await account(key, program, await asyncio.to_thread(self._run_env, key, program), FIRST_ANSWER_S)
+            except TimeoutError:
+                return
+            except (OSError, RuntimeError, ValueError) as exc:
+                if parts := await asyncio.to_thread(self._outdated, key, program):
+                    self._trouble(key, exc)
+                    self._needs(key, parts)
+
+    def _needs(self, key, parts):
+        self.parts[key] = _took(parts)
+        what = _and(self.parts[key]["with"])
+        self._set(key, "install", said.UPDATE_NODE if what == "Node.js" else NEEDS.format(what=what))
+
     async def _check(self, key):
         if key == "orca":
             home = self.homes.orca_home
@@ -927,12 +982,10 @@ class ConnectionSetup:
         self.programs[key] = program
         self.raw.pop(key, None)
         if parts := await asyncio.to_thread(lacks, key, program):  # its sign-in and its answers would all fail the same way
-            names = [need["name"] for need in parts]
-            self.parts[key] = {"bytes": sum(need["mb"] for need in parts) * 1_000_000, "with": names}
-            self._set(key, "install", NEEDS.format(what=_and(names)))
+            self._needs(key, parts)
             return
         self.parts.pop(key, None)
-        env = self._profile_env(key)
+        env = await asyncio.to_thread(self._run_env, key, program)
         try:
             action, label = await account(key, program, env, **({} if program in self.answered else {"wait": FIRST_ANSWER_S}))
             self.answered.add(program)
@@ -942,6 +995,9 @@ class ConnectionSetup:
                 return  # a look by itself on a busy machine: what the app said before still stands
             if action == "retry":
                 reason = self._trouble(key, exc)
+                if not isinstance(exc, TimeoutError) and (parts := await asyncio.to_thread(self._outdated, key, program)):
+                    self._needs(key, parts)
+                    return
                 if isinstance(exc, (OSError, DidNotStart)) and await asyncio.to_thread(self._windowless, key):  # a TimeoutError too
                     action, reason = self._not_started(key, str(exc).replace(said.SILENT_END, "") if isinstance(exc, DidNotStart) else "")
                 self._set(key, action, reason)

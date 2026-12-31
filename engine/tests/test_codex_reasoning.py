@@ -59,7 +59,7 @@ def test_a_turn_shows_what_codex_thinks_once_and_before_its_answer(root, words, 
 @pytest.mark.parametrize(("words", "whole"), [
     ("say-whole", ["Which one: blue or green?"]), ("plan-whole", ["1. Look\n2. Change"]), ("say-deltas", [])])
 def test_words_codex_sends_whole_show_once(root, words, whole):  # noqa: F811
-    """Codex 0.179.0 sends a question it asks without stopping, and a plan, as one finished item with no deltas."""
+    """Codex 0.179.0 sends what it tells the user while it works, and a plan, as one finished item with no deltas."""
     async def turn(homes, lane):
         chat = await _new_chat(homes, "codex", root)
         assert (await lane.send(chat, words)).ok

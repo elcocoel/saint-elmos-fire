@@ -3,11 +3,14 @@ no tokens. JSON-RPC over stdio, one message per line: the requests the bridge ma
 config/read, thread/start, thread/resume, project/list, thread/list) and one turn (turn/start, streamed as deltas). Every request is
 written to ``$FAKE_LOG`` (one JSON line each) so a test can read what the bridge asked for. A message that starts with
 ``wait`` keeps its turn going until words are steered into it or it is stopped, with the items codex-cli 0.179.0 sends:
-``wait-older`` as a Codex that doesn't name the steered message, ``wait-refused`` as one that refuses the words.
+``wait-older`` as a Codex that doesn't name the steered message, ``wait-refused`` as one that refuses the words, ``wait-asks`` after a question it doesn't wait for.
 ``$FAKE_CODEX_SILENT`` names a file of methods, one per line, that are not answered while they stand in it
 (they are at the first message after that). ``$FAKE_CODEX_ONE_BATCH``: only the first batch of a list is answered.
 ``$FAKE_CODEX_LONG_WALK``: a list read from Codex's files is never answered, only one from its table.
-``$FAKE_CODEX_NO_TABLE``: its table can't be read."""
+``$FAKE_CODEX_NO_TABLE``: its table can't be read.
+A thread is open from thread/start or thread/resume until thread/unsubscribe. While it isn't, whatever isn't in CLOSED_WILL_DO
+is answered "thread not found", as by the real one (0.180.0, which waits a minute before it closes it). Closing
+forgets the sandbox and nothing else (the real one some sandboxes). ``wait-approval`` asks to run a command."""
 
 import json
 import os
@@ -23,6 +26,10 @@ FOREIGN = {"id": "thread-from-the-app", "name": "A chat in the ChatGPT app", "pr
            "createdAt": 1700000000, "updatedAt": 1700000100}
 
 PROJECTS: list[dict] = []
+#: What the real one does to a thread nobody has open.
+CLOSED_WILL_DO = ("thread/read", "thread/start", "thread/resume", "thread/unsubscribe", "thread/name/set", "thread/archive", "thread/unarchive")
+OPEN: dict[str, dict] = {}  # the open threads: the permissions each has now
+KEPT: dict[str, dict] = {}  # and what stays of them when they close
 
 
 def send(message: dict) -> None:
@@ -62,8 +69,22 @@ def answer(method: str, params: dict):
             sandbox["writableRoots"] = roots
         previews = json.loads(os.environ.get("FAKE_CODEX_PREVIEWS") or "{}")  # a thread's first message, "" for none
         thread = params.get("threadId") or str(uuid.uuid4())
+        said = {key: params[key] for key in ("approvalPolicy", "approvalsReviewer") if key in params}
+        row = {}
+        if os.environ.get("FAKE_CODEX_THREADS"):  # what its own list says it runs with
+            with open(os.environ["FAKE_CODEX_THREADS"], encoding="utf-8") as handle:
+                row = next(({key: one[key] for key in ("model", "reasoningEffort") if key in one} for one in json.load(handle) if one["id"] == thread), {})
+        now = OPEN.setdefault(thread, {"sandbox": sandbox, "approvalPolicy": "on-request", **row, **KEPT.get(thread, {}), **said})
         return {"thread": {"id": thread, "preview": previews.get(thread, ""), "turns": []},
-                "approvalPolicy": params.get("approvalPolicy") or "on-request", "sandbox": sandbox}
+                **now}
+    if method == "thread/settings/update":
+        now = OPEN[params["threadId"]]
+        now.update({key: params[key] for key in ("approvalPolicy", "approvalsReviewer") if key in params})
+        now["sandbox"] = params.get("sandboxPolicy") or now["sandbox"]
+        now.update({name: params[key] for key, name in (("model", "model"), ("effort", "reasoningEffort"), ("serviceTier", "serviceTier"),
+                                                        ("collaborationMode", "collaborationMode")) if key in params})
+    if method in ("thread/unsubscribe", "thread/archive") and params["threadId"] in OPEN:
+        KEPT[params["threadId"]] = {key: value for key, value in OPEN.pop(params["threadId"]).items() if key != "sandbox"}
     if method == "project/list":
         return {"data": [*PROJECTS], "nextCursor": None}
     if method == "project/create":
@@ -88,9 +109,29 @@ def answer(method: str, params: dict):
         recording = os.environ.get("FAKE_CODEX_RECORDING")  # the app's own chat's recording, where the test wrote one
         foreign = {**FOREIGN, **({"path": recording} if recording else {})}
         return {"data": [] if params.get("archived") else [foreign, *mine], "nextCursor": None}
-    if method == "turn/start":
+    if method in ("turn/start", "review/start"):
         return {"turn": {"id": "turn-" + uuid.uuid4().hex[:8]}}
+    if method in ("thread/backgroundTerminals/list", "mcpServerStatus/list"):
+        return {"data": [], "nextCursor": None}
+    if method == "skills/list":
+        skill = {"description": "Count the notes.", "scope": "user", "pluginId": None}
+        return {"data": [{"cwd": params["cwds"][0], "errors": [], "skills": [
+            {**skill, "name": "count-notes", "path": "/skills/count-notes/SKILL.md", "enabled": True},
+            {**skill, "name": "switched-off", "path": "/skills/switched-off/SKILL.md", "enabled": False}]}]}
     return {}
+
+
+def by_itself(method: str, thread: str, turn: str) -> list[tuple[str, dict]]:
+    """What codex-cli 0.180.0 sends for a turn no message began: a chat it shortens, and a review of the changes."""
+    about = {"threadId": thread, "turnId": turn}
+    item = lambda kind, **more: ("item/completed", {**about, "item": {"type": kind, "id": f"{turn}-{kind}", **more}})  # noqa: E731
+    found = "One small thing."
+    begun = ("turn/started", {"threadId": thread, "turn": {"id": turn if method == "thread/compact/start" else turn + "-helper"}})
+    return [*([begun, item("contextCompaction")] if method == "thread/compact/start" else
+              [item("enteredReviewMode", review="current changes"), begun,
+               ("item/started", {**about, "item": {"type": "userMessage", "id": "asked", "clientId": None, "content": []}}),
+               item("exitedReviewMode", review=found), item("agentMessage", text=found)]),
+            ("turn/completed", {"threadId": thread, "turn": {"id": turn, "status": "completed"}})]
 
 
 def reasoning(text: str) -> list[tuple[str, dict]]:
@@ -111,8 +152,11 @@ def reasoning(text: str) -> list[tuple[str, dict]]:
             "think-both": [item("started"), *summary, delta("text", "raw words"), whole],
             "think-whole": [item("started"), whole],
             # words that come whole, never as deltas: a question it asks without stopping, and a plan
-            "say-whole": [("item/completed", {"item": {"type": "agentMessage", "id": "msg-q", "text": "Which one: blue or green?",
-                                                            "delivery": "async", "questions": [{"title": "Which one", "options": ["blue", "green"]}]}})],
+            "say-whole": [("item/completed", {"item": {"type": "agentMessage", "id": "msg-q", "text": "Which one: blue or green?", "delivery": "async"}})],
+            # a question it goes on after, with its choices (0.180.0): in a turn that goes on, and in one that is over at once
+            **dict.fromkeys(("wait-asks", "asks and ends"), [("item/completed", {"item": {
+                "type": "agentMessage", "id": "msg-q", "text": "Which one?\n\n- blue\n- green\n\nHow many?", "delivery": "async",
+                "questions": [{"title": "Which one?", "options": ["blue", "green"]}, {"title": "How many?"}]}})]),
             "plan-whole": [("item/completed", {"item": {"type": "plan", "id": "plan-1", "text": "1. Look\n2. Change"}})],
             }.get(text, [])
 
@@ -129,6 +173,10 @@ def main() -> None:
         except ValueError:
             continue
         log(message)
+        if message.get("id") == "approval" and "method" not in message and waiting:
+            tell = {"threadId": waiting["thread"], "turn": {"id": waiting["turn"], "status": "completed"}}
+            waiting = {}
+            send({"method": "turn/completed", "params": tell})
         if "id" not in message or "method" not in message:
             continue  # a notification (initialized) or an answer to a request of ours
         method, params = message["method"], message.get("params") or {}
@@ -152,11 +200,19 @@ def main() -> None:
                       "turn/start") and params.get("threadId") in os.environ.get("FAKE_CODEX_EMPTY", "").split(","):
             send({"id": message["id"], "error": {"code": -32600, "message": f"no rollout found for thread id {params['threadId']}"}})
             continue
+        if params.get("threadId") and params["threadId"] not in OPEN and method not in CLOSED_WILL_DO:
+            send({"id": message["id"], "error": {"code": -32600, "message": f"thread not found: {params['threadId']}"}})
+            continue
         if method == "turn/steer" and waiting.get("word") == "wait-refused":
             send({"id": message["id"], "error": {"code": -32600, "message": "no active turn to steer"}})
             continue
         result = answer(method, params)
         send({"id": message["id"], "result": result})
+        if method == "thread/unsubscribe":
+            send({"method": "thread/closed", "params": {"threadId": params["threadId"]}})
+        if method in ("thread/compact/start", "review/start"):
+            for kind, more in by_itself(method, params["threadId"], (result.get("turn") or {}).get("id") or "turn-compact"):
+                send({"method": kind, "params": more})
         if method == "project/create":
             send({"method": "project/changed", "params": {"projectId": result["project"]["id"], "changeType": "created"}})
 
@@ -170,6 +226,11 @@ def main() -> None:
             waiting = {"thread": params["threadId"], "turn": result["turn"]["id"], "word": params["input"][0]["text"]}
             said(params["input"])
             tell("item/agentMessage/delta", itemId="msg-1", delta="Working.")
+            if waiting["word"] == "wait-approval":
+                send({"id": "approval", "method": "item/commandExecution/requestApproval", "params": {
+                    "threadId": waiting["thread"], "turnId": waiting["turn"], "itemId": "command-1", "command": "ls", "cwd": "/tmp"}})
+            for kind, more in reasoning(waiting["word"]):
+                tell(kind, **more)
             if waiting["word"] == "wait-crash":  # its whole process goes, in the middle of the answer
                 time.sleep(1)
                 os._exit(1)
@@ -182,6 +243,11 @@ def main() -> None:
         elif method == "turn/start":
             thread, turn = params["threadId"], result["turn"]["id"]
             text = " ".join(part.get("text", "") for part in params.get("input") or [] if part.get("type") == "text")
+            if text == "warn me":  # what codex-cli 0.180.0 sends when its service answers with another model
+                send({"method": "model/rerouted", "params": {"threadId": thread, "turnId": turn, "fromModel": "one", "toModel": "two",
+                                                             "reason": "highRiskCyberActivity"}})
+                send({"method": "warning", "params": {"threadId": thread, "message": "This was routed to two."}})
+                send({"method": "guardianWarning", "params": {"threadId": thread, "message": "Automatic approval review approved (risk: low)"}})
             for method, more in reasoning(text):
                 send({"method": method, "params": {"threadId": thread, "turnId": turn, **more}})
             if os.environ.get("FAKE_CODEX_NETWORK"):  # no network until this file is there: what Codex 0.179.0 says then

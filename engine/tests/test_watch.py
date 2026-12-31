@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from conftest import THROWAWAY, run
-from fire_engine.orca_chat import OrcaCallError
+from fire_engine.orca_chat import AppAway, OrcaCallError
 from fire_engine.orca_home import NOT_OPEN, OrcaOff
 from fire_engine.orca_rpc import OrcaUnavailable
 from fire_engine.watch import ChatWatch, TooManyWatches, WatchHub
@@ -66,6 +66,16 @@ def test_removed_items_and_errors_are_reported_once():
     assert run(watch.poll_once()) == []
     assert run(watch.poll_once()) == [{"event": "watch_error", "sessionId": "c", "error": None}]
     assert watch.error is None
+
+
+def test_an_app_fire_is_connecting_is_no_error_and_no_empty_chat():
+    coming, away = AppAway("Connecting Mango.", coming=True), AppAway("Mango isn’t connected. Press its icon", coming=False)
+    watch = ChatWatch("mango~c", Pages(coming, away, away, coming, coming, {"items": []}))
+    assert run(watch.poll_once()) == [] and (watch.snapshot()["error"], watch.snapshot()["read"]) == (None, False)
+    assert [f["error"] for f in run(watch.poll_once())] == [str(away)] and run(watch.poll_once()) == []
+    assert [f["error"] for f in run(watch.poll_once())] == [None], "Fire tries again: the line leaves at once"
+    assert run(watch.poll_once()) == [] and watch.snapshot()["read"] is False
+    assert [f["event"] for f in run(watch.poll_once())] == ["watch_state"] and watch.snapshot()["read"] is True
 
 
 def test_an_apps_chat_told_again_under_other_ids_stands_there_once():

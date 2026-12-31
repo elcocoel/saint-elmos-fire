@@ -124,19 +124,17 @@ def _app(tmp_path: Path, version: str, *, client: bool = True) -> Path:
 @pytest.mark.parametrize("version", ["1.4.255", "1.4.282", "9.9.9"])
 def test_orca_is_found_whatever_its_version(tmp_path, version):
     app = _app(tmp_path, version)
-    got = find_orca((app,), platform="darwin")
+    got = find_orca((app,))
     assert isinstance(got, orca_live.OrcaInstall) and got.binary.name == "Orca" and got.version == version
 
 
 @pytest.mark.parametrize("case, says", [
     ("no-client", "has no client files"),
     ("absent", "isn't installed"),
-    ("linux", "Mac only"),
 ])
 def test_anything_else_is_one_line(tmp_path, case, says):
     app = _app(tmp_path, "9.9.9", client=case != "no-client")
-    got = find_orca((tmp_path / "none.app",) if case == "absent" else (app,),
-                    platform="linux" if case == "linux" else "darwin")
+    got = find_orca((tmp_path / "none.app",) if case == "absent" else (app,))
     assert isinstance(got, str) and says in got and "polling only" in got
 
 
@@ -265,7 +263,7 @@ def test_a_missing_offer_is_one_line_and_nothing_else(tmp_path, caplog, monkeypa
     monkeypatch.setattr(orca_live, "CHANGE_CHECK_S", 0.01)
 
     async def run():
-        live = OrcaLive(tmp_path / "missing.out", install=find_orca((app,), platform="darwin"))
+        live = OrcaLive(tmp_path / "missing.out", install=find_orca((app,)))
         live.start()
         for _ in range(100):  # several looks at Orca, nothing changed
             await asyncio.sleep(0.01)

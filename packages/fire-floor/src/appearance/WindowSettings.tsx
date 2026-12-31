@@ -1,5 +1,6 @@
 import { SettingsButton, SettingsControls, SettingsField, SettingsNote, SettingsPicker } from '@elmo/ui/settings/parts';
 import { SettingsGroups, SettingsRows, type SettingRow } from '@elmo/ui/settings/described';
+import { systemWord } from '@elmo/ui/client-platform';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import AgentDashboard, { popOutAgentDashboard } from './AgentDashboard';
 import { FolderOpen } from '@phosphor-icons/react';
@@ -155,7 +156,7 @@ export default function WindowSettings({ area }: { navigation?: ReactNode; area:
     dashboardOpen && inWindow && { kind: 'own', id: 'dashboard', piece: <AgentDashboard /> },
   ] }]} />;
   // Appearance: the window's own look in one card, the status bar's indicators in another.
-  const menuBar = (on: boolean, off: boolean, save: (visible: boolean) => Promise<boolean>): SettingRow => ({ kind: 'switch', name: 'Show menu bar icon', on, off, set: (visible, event) => {
+  const menuBar = (on: boolean, off: boolean, save: (visible: boolean) => Promise<boolean>): SettingRow => ({ kind: 'switch', name: `Show ${systemWord('statusIcon')}`, on, off, set: (visible, event) => {
       if (event.nativeEvent.isTrusted) void runWindowAction(async () => { if (!await save(visible)) throw new Error('Not saved'); });
     } });
   if (area === 'appearance') return <SettingsGroups groups={[

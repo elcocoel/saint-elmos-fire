@@ -8,7 +8,7 @@ import WebKit
 extension MacShell {
     static let capabilities = ["notify", "notify.permission", "notify.sound", "badge", "shortcut.set", "shortcut.remove", "menuBar", "loginItem",
                                "openExternal", "keepAwake", "voice.state", "update.status", "update.install", "update.apply",
-                               "window.state", "sleep", "wake", "deepLink", "versions"]
+                               "window.state", "sleep", "wake", "deepLink", "versions", "files.droppedPaths"]
     /// Fire's own windows (FireWindows.swift): open one, focus or close one by key, list them; `windows` is the event
     /// every Fire window gets when one opens or closes.
     static let windowCapabilities = ["window.open", "window.focus", "window.close", "window.list", "windows"]
@@ -272,6 +272,7 @@ extension MacShell {
         switch command.type {
         case "versions": reply(["shell": ShellContract.version, "payload": engine.version], nil); return
         case "window.state": reply(state(of: page), nil); return
+        case "files.droppedPaths": reply(["paths": (page as? FireWebView)?.takeDroppedPaths() ?? []], nil); return
         case "update.status":
             var state = updateState
             if let page, page === mainPage {

@@ -27,6 +27,8 @@ from fire_engine.stacks import newest_asr
 from test_one_copy import until
 from test_own_chip import Hears, fire  # noqa: F401  a made-up machine with boxes to install
 
+LOAD = rc.load  # the real one: the made-up machines put their own over it
+
 LINUX, WINDOWS = "amd", "intel, mixed, windows"
 SOUND = np.zeros(1600, dtype=np.float32)
 LIBRARIES = {"libggml.so": b"the first", "libmtmd.so": b"the second"}
@@ -75,6 +77,7 @@ def world(fire, tmp_path, monkeypatch):  # noqa: F811
         it = fire(kind, "unified", "chatterbox")
         key = speech_rules.platform_of(this_machine.this())
         monkeypatch.setattr(platform_data, "here", lambda: key)
+        LOAD.cache_clear()
         it.key, it.tools, it.asked, it.again = key, tools, [], again
         monkeypatch.setattr(native_launch, "_launch", lambda *a, **_k: it.asked.append(a) or card)
         it.again()
@@ -87,6 +90,7 @@ def world(fire, tmp_path, monkeypatch):  # noqa: F811
 
     yield make
     graphics.card.cache_clear()
+    LOAD.cache_clear()  # it was read for the made-up machine
 
 
 @pytest.fixture(params=["unified", "chatterbox"])

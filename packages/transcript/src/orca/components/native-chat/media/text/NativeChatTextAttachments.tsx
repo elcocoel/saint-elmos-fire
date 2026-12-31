@@ -16,25 +16,27 @@
 //      card's language and tokens (native-chat-notices.css .fm-agent-card): an icon, the file's name, and its type
 //      in a quiet second line, no wider than they need: the structure of Orca's own card since v1.4.315
 //      (native-chat/files/NativeChatFileCard.tsx, whose type line nativeChatFileType is). The same card for every
-//      app's file. Its place is in its right-click menu (Fire's PopupMenu): Open, and Copy location with the location
-//      under it. native-chat-text-attachments.css draws the card.
+//      app's file. Its place is in its right-click menu (Fire's PopupMenu): Open, Copy location with the location
+//      under it, and Save file, on the device the page is on. native-chat-text-attachments.css draws the card.
 //   5. The scope also says which chat the pane is and how to tell the reader something
 //      (NativeChatScopeContext), for a link to a local file in the pane's markdown (../../links/NativeChatMarkdownLink.tsx).
 //   6. ⌘-click on a card opens the file as a tab beside the chat in Fire's viewer (the door's
 //      FileOpenContext), as ⌘-click on a file link does; a plain click keeps Orca's preview.
 //      Swapped: a plain click opens Fire's viewer where the door has one, and ⌘-click is
 //      Orca's preview, the job the plain click had.
+//   8. A picture's card opens the one large view (../NativeChatFilePreview.tsx), not a tab.
 //   7. `files`: another app's message carries its files beside its words (`file-ref` blocks), not as `@path` in them.
 'use client';
 
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { FINGER_HOLD } from '@elmo/ui/finger-hold';
 import { PopupMenu } from '@elmo/ui/PopupMenu';
-import { keyHint } from '@elmo/ui/shortcuts';
+import { clickKey, keyHint } from '@elmo/ui/shortcuts';
 import { FileOpenContext } from '../../../../../file-open-context';
-import { ArrowSquareOut, Copy, File as FileIcon, FileImage, FileText } from '@phosphor-icons/react';
-import { chatTextAttachmentName, hasBinaryFileExtension, isCommittedChatAttachmentPath, nativeChatTextAttachmentPaths } from '../../../../shared/native-chat-text-attachment-references';
-import { NativeChatTextAttachmentPreview } from './NativeChatTextAttachmentPreview';
+import { saveChatFile } from '@elmo/orca-client/attachments-api';
+import { ArrowSquareOut, Copy, DownloadSimple, File as FileIcon, FileImage, FileText } from '@phosphor-icons/react';
+import { chatTextAttachmentName, isPicturePath, hasBinaryFileExtension, isCommittedChatAttachmentPath, nativeChatTextAttachmentPaths } from '../../../../shared/native-chat-text-attachment-references';
+import { NativeChatFilePreview } from '../NativeChatFilePreview';
 import './native-chat-text-attachments.css';
 
 export const NativeChatTextAttachmentOpener = createContext<((path: string, text?: string) => void) | null>(null);
@@ -67,7 +69,7 @@ export function NativeChatTextAttachmentScope({
     <NativeChatTextAttachmentOpener.Provider value={open}>
       {children}
       {selected ? (
-        <NativeChatTextAttachmentPreview
+        <NativeChatFilePreview
           key={JSON.stringify([selected.path, sessionId])}
           path={selected.path}
           text={selected.text}
@@ -110,7 +112,8 @@ function AttachmentButton({ path, sessionId, onNotice }: { path: string; session
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const openFile = (preview = false) => {
     // A plain click opens Fire's viewer beside the chat; ⌘-click takes the job the plain click had.
-    if (!preview && viewer && sessionId) return viewer({ sessionId, path });
+    // A picture opens large, as every picture of the chat does.
+    if (!preview && viewer && sessionId && !isPicturePath(path)) return viewer({ sessionId, path });
     return opener ? opener(path) : setOpen(true);
   };
   const copyLocation = () => {
@@ -118,6 +121,11 @@ function AttachmentButton({ path, sessionId, onNotice }: { path: string; session
       () => onNotice?.('Copied location'),
       () => onNotice?.('Could not copy location'),
     );
+  };
+  const save = async () => {
+    if (!sessionId) return;
+    const refused = await saveChatFile(sessionId, path, path.split(/[\\/]/).at(-1) || name);
+    if (refused) onNotice?.(refused);
   };
   const openMenu = (event: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>) => {
     event.preventDefault();
@@ -144,7 +152,7 @@ function AttachmentButton({ path, sessionId, onNotice }: { path: string; session
           type="button"
           className="fm-file-card-open"
           aria-label={`Open ${name}`}
-          title={viewer ? 'Open beside the chat' + keyHint(' (⌘-click: preview)') : undefined}
+          title={viewer && !isPicturePath(path) ? 'Open beside the chat' + keyHint(` (${clickKey()}-click: preview)`) : undefined}
           onClick={(event) => openFile(event.metaKey || event.ctrlKey)}
         />
         <span className="fm-file-card-icon" aria-hidden="true">
@@ -159,9 +167,10 @@ function AttachmentButton({ path, sessionId, onNotice }: { path: string; session
         <PopupMenu anchor={card.current} point={menu} label={name} close={() => setMenu(null)} items={[
           { label: 'Open', icon: <ArrowSquareOut aria-hidden />, action: () => openFile() },
           { label: 'Copy location', icon: <Copy aria-hidden />, detail: shownAttachmentPath(path), action: copyLocation },
+          ...(sessionId ? [{ label: 'Save file', icon: <DownloadSimple aria-hidden />, action: () => void save() }] : []),
         ]} />
       ) : null}
-      {open ? <NativeChatTextAttachmentPreview path={path} sessionId={sessionId} onNotice={onNotice} onClose={() => setOpen(false)} /> : null}
+      {open ? <NativeChatFilePreview path={path} sessionId={sessionId} onNotice={onNotice} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }

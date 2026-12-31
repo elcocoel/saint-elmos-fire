@@ -57,6 +57,8 @@ STOPPED = "{name}’s installer stopped"
 STOPPED_SLOW = "{name}’s installer took too long"
 STOPPED_WRITE = "{name}’s installer can’t save its files"
 STOPPED_TOOL = "{name} needs {tool}. Install it first"
+#: The same for Node.js, whether it is too old or not here at all, for every app (connection_setup.py, _needs).
+UPDATE_NODE = "Update Node.js"
 STOPPED_RULES = "This computer blocks {name}’s installer"
 STOPPED_SHORT = {
     STOPPED: "Installer stopped",
@@ -84,8 +86,11 @@ SHORT = {
     "odd": "Can’t read its reply. Check it opens",
 }
 AGAIN = ". Trying again…"
-#: What a refused read or write says of an app that isn't connected.
+#: What a refused read or write says of an app that isn't connected; and while Fire connects it by itself.
 AWAY = "{name} isn’t connected. Press its icon"
+COMING = "Connecting {name}."
+#: The troubles Fire tries again after by itself, with nothing for the person to do first.
+TRIES = ("start", "silent", "error")
 
 
 def because(sentence: str, own: str) -> str:
@@ -114,6 +119,8 @@ def short(sentence: str, name: str) -> str | None:
         return f"D{sentence.removeprefix(name).strip()[1:]}"  # the tile has the name above it
     if sentence.startswith(f"{name} needs ") and sentence.endswith(REFUSED.partition("}. ")[2]):
         return "Choose Yes when Windows asks"  # what it needs, the tile said before the press
+    if sentence == UPDATE_NODE:
+        return sentence
     for whole, brief in STOPPED_SHORT.items():
         if found := re.fullmatch(re.escape(whole).replace(r"\{name\}", re.escape(name)).replace(r"\{tool\}", "(.+?)", 1)
                                  .replace(r"\{tool\}", r"\1"), sentence):
@@ -135,7 +142,7 @@ def stopped(err: BaseException, name: str) -> str:
     if "running scripts is disabled" in words:
         return STOPPED_RULES.format(name=name)
     if getattr(err, "code", None) == 127 and (tool := re.search(r"\b([\w.-]+): (?:command )?not found", words)):
-        return STOPPED_TOOL.format(name=name, tool=tool[1])
+        return UPDATE_NODE if tool[1] == "node" else STOPPED_TOOL.format(name=name, tool=tool[1])
     why = download.sort(err, STOPPED)
     if why == download.CANT_WRITE:
         return STOPPED_WRITE.format(name=name)
@@ -146,7 +153,7 @@ def trying(why: str) -> str:
     """The sentence while Fire tries again by itself after ``why``: what is wrong stays in view. Where the person has
     something to do first, that stays too."""
     sentence = ICON[why]
-    return sentence.partition(". ")[0] + AGAIN if why in ("start", "silent", "error") else sentence
+    return sentence.partition(". ")[0] + AGAIN if why in TRIES else sentence
 
 
 #: The steps that stand between the person and an answer: one of them is over the moment the app answers.

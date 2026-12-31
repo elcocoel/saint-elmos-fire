@@ -23,6 +23,7 @@ import uuid
 from pathlib import Path
 
 import refused
+import runs_on  # noqa: E402
 
 HOME = Path(os.environ["HERMES_HOME"])
 STATE = HOME / "gateway_state.json"
@@ -196,6 +197,7 @@ class Chat:
         name = uuid.uuid4().hex[:12]
         names = {"turn": name, "cwd": self.kept["cwd"], "home": os.environ.get("HOME", "")}
         first = not self.kept["rows"]
+        self.runs(runs_on.asked(words) or {})
         self.kept["title"] = self.kept["title"] or self.gateway.free_title(words)
         self.gateway.working(1)
         note = self.notes.pop(turn["number"], None)
@@ -228,6 +230,17 @@ class Chat:
         if self.helped:
             goal, self.helped = self.helped, None
             self.submit(f"[ASYNC DELEGATION BATCH COMPLETE]\n{goal}", json.dumps(["async_delegation", name, ""]), f"Subagent Task Completed: {goal}")
+
+    def runs(self, chosen):
+        """Another model or setting, chosen in Hermes itself: it tells everyone who follows the chat."""
+        if not chosen:
+            return
+        info = self.kept["info"]
+        if "model" in chosen:
+            info["provider"], _, info["model"] = chosen["model"].rpartition(":")
+        info.update({name: chosen[key] for key, name in (("effort", "reasoning_effort"), ("mode", "edit_approval_policy")) if key in chosen})
+        self.save()
+        self.say("session.info", {**self.info(), **self.fences()})
 
     async def steps(self, steps, names):
         """Play them; the last says how the turn ended. A stop goes to what was recorded after one, or ends it here."""

@@ -206,6 +206,51 @@ def chosen(response: dict) -> str:
     return 'auto' if response.get('approvalsReviewer') in GUARDIAN else 'workspace'
 
 
+def answered(response: dict) -> dict:
+    """What a thread Codex just resumed runs with, in the names of Fire's settings: only what Codex says."""
+    out = {'model': response.get('model'), 'effort': response.get('reasoningEffort'), 'permissions': chosen(response)}
+    return _said(out, response, 'serviceTier', response.get('collaborationMode'))
+
+
+def recorded(said: dict) -> dict:
+    """The same from the thread's own record, where Codex writes it with every turn (``turn_context``) and every change
+    (``thread_settings_applied``)."""
+    out = {'model': said.get('model'), 'effort': said.get('effort') or said.get('reasoning_effort')}
+    if kind := _recorded_sandbox(said):
+        out['permissions'] = chosen({'sandbox': {'type': kind}, 'approvalPolicy': said.get('approval_policy'),
+                                     'approvalsReviewer': said.get('approvals_reviewer')})
+    return _said(out, said, 'service_tier', said.get('collaboration_mode'))
+
+
+def _said(out: dict, said: dict, tier: str, collaboration) -> dict:
+    if tier in said:
+        out['speed'] = 'fast' if said[tier] in ('priority', 'fast') else 'standard'
+    if isinstance(collaboration, dict) and collaboration.get('mode') in ('default', 'plan'):
+        out['mode'] = collaboration['mode']
+    return {key: value for key, value in out.items() if isinstance(value, str) and value}
+
+
+def _recorded_sandbox(said: dict) -> str | None:
+    """Its kind as thread/resume names it: from the policy, else from what the profile lets the chat write."""
+    policy, profile = said.get('sandbox_policy'), said.get('permission_profile')
+    if isinstance(policy, dict):
+        return {'read-only': 'readOnly', 'workspace-write': 'workspaceWrite', 'danger-full-access': 'dangerFullAccess',
+                'external-sandbox': 'externalSandbox'}.get(policy.get('type'))
+    if not isinstance(profile, dict):
+        return None
+    files = profile.get('file_system') if isinstance(profile.get('file_system'), dict) else {}
+    if profile.get('type') == 'disabled' or files.get('type') == 'unrestricted':
+        return 'dangerFullAccess'
+    if profile.get('type') != 'managed':
+        return 'externalSandbox' if profile.get('type') == 'external' else None
+    writes = any(isinstance(entry, dict) and entry.get('access') == 'write' for entry in files.get('entries') or [])
+    return 'workspaceWrite' if writes else 'readOnly'
+
+
+def narrower(mode: str | None, than: str) -> bool:
+    return mode in MODES and MODES.index(mode) < MODES.index(than)
+
+
 def migrate(state: Path) -> bool:
     """Once: chats saved while the bridge forced 'untrusted' on every chat take the user's own setting instead.
     True when it ran (the caller then replaces those values)."""

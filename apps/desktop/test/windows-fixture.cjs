@@ -2,7 +2,7 @@
 // bounds, focus, what it was sent, its key handler), the engine reports its port and answers at once, and a scenario
 // drives the windows through the shell's own handlers (the page's bridge, New Window's keys, the tray, closing,
 // quitting) and prints what it saw. windows.test.mts runs it in a scratch folder:
-//   WINDOWS_SCENARIO=first|relaunch|restart|permissions|forward|folders WINDOWS_ROOT=<scratch folder> node apps/desktop/test/windows-fixture.cjs
+//   WINDOWS_SCENARIO=first|relaunch|restart|permissions|forward|folders|menu WINDOWS_ROOT=<scratch folder> node apps/desktop/test/windows-fixture.cjs
 const {EventEmitter} = require('node:events');
 const fs = require('node:fs');
 const Module = require('node:module');
@@ -26,6 +26,7 @@ const display = {x: 0, y: 0, width: 1536, height: 834};
 const screens = JSON.parse(process.env.WINDOWS_SCREENS || 'null') ?? [{bounds: {...display, height: 864}, workArea: display}];
 const all = [];
 let awake = false, mayCheck = null, mayRequest = null; // the shell's two permission handlers
+let spelling = null, download = null, popped = null; // the dictionaries it asked for, its download handler, the menu it opened
 let focused = null, ids = 0, command = null, identify = null, tray = null, broker = null;
 const appEvents = {}, paths = {};
 
@@ -33,9 +34,17 @@ class WebContents extends EventEmitter {
   constructor() { super(); this.id = ++ids; this.mainFrame = {url: ''}; this.sent = []; this.reloads = 0; this.asked = []; }
   isLoading() { return false; } setWindowOpenHandler() {} // A page is blank the first two times it is asked.
   async loadURL(url) { this.mainFrame.url = url; }
-  async executeJavaScript() { this.asked.push(!!this.window?.visible && !this.window.cover); return this.asked.length > 2; }
+  // Maximized, it takes the page a while to be as large as its window.
+  async executeJavaScript(code) {
+    if (code === '[innerWidth, innerHeight]') {
+      const {width, height} = this.window.getContentBounds(), small = this.window.maximized && (this.small = (this.small ?? 0) + 1) < 20;
+      this.window.steps.push(small ? 'page small' : 'page full');
+      return small ? [width - 400, height - 200] : [width, height];
+    }
+    this.asked.push(!!this.window?.visible && !this.window.cover); return this.asked.length > 2; }
   async capturePage(part) { this.window?.steps.push('captured ' + part.width + 'x' + part.height); }
   send(name, event, detail) { this.sent.push([event, detail]); }
+  downloadURL(url) { this.saved = url; }
   reload() { this.reloads++; } reloadIgnoringCache() { this.reloads++; }
   navigationHistory = {clear: () => { this.cleared = true; }}; loadFile() {} close() { this.closed = true; } focus() {}
 }
@@ -74,13 +83,14 @@ class BrowserWindow extends EventEmitter {
   setOpacity(value) { this.steps.push('opacity ' + value); }
   showInactive() { this.visible = true; }
   focus() { if (focused && focused !== this) focused.emit('blur'); focused = this; this.emit('focus'); }
+  setMenu(menu) { this.menu = menu; } setMenuBarVisibility(shown) { this.bar = shown; }
   setTitleBarOverlay() {} setBackgroundColor() {} maximize() { this.maximized = this.visible = true; this.steps.push('maximized'); } setFullScreen(on) { this.fullScreen = on; }
   isFocused() { return focused === this; } isVisible() { return this.visible; } isMinimized() { return !!this.minimized; }
   // As Electron on Windows: a minimised window comes back, one that is not loses maximized (on X11 it keeps it).
   restore() { if (this.minimized) this.minimized = false; else this.maximized = false; }
   isMaximized() { return this.maximized; } isFullScreen() { return this.fullScreen; }
   isDestroyed() { return this.destroyed; }
-  getBounds() { return {...this.bounds}; }
+  getBounds() { return {...this.bounds}; } getContentBounds() { return this.getBounds(); }
   setMinimumSize(width, height) { this.least = {width, height}; }
   atLeast(b) { return {...b, width: Math.max(b.width, this.least.width), height: Math.max(b.height, this.least.height)}; }
   setBounds(bounds) { this.bounds = this.atLeast(bounds); this.emit('move'); }
@@ -98,7 +108,7 @@ class BrowserWindow extends EventEmitter {
   }
 }
 const app = {
-  commandLine: {appendSwitch() {}, getSwitchValue: name => name === 'ozone-platform' ? process.env.WINDOWS_DESKTOP || '' : ''}, getVersion: () => '0.2.3', requestSingleInstanceLock: () => true,
+  commandLine: {appendSwitch() {}, getSwitchValue: name => name === 'ozone-platform' ? process.env.WINDOWS_DESKTOP || '' : ''}, getVersion: () => '0.2.3', getPreferredSystemLanguages: () => ['nl-NL', 'en-US'], requestSingleInstanceLock: () => true,
   setPath: (name, value) => { paths[name] = value; }, getPath: name => paths[name],
   setAppUserModelId() {}, whenReady: () => Promise.resolve(),
   on: (name, handler) => (appEvents[name] ??= []).push(handler),
@@ -112,15 +122,15 @@ const app = {
 const electron = {
   app, BrowserWindow, WebContentsView, dialog: {showMessageBox: async () => ({response: 2})},
   ipcMain: {handle: (name, handler) => { if (name === 'fire:command') command = handler; }, on: (name, handler) => { if (name === 'fire:window') identify = handler; }},
-  Menu: {buildFromTemplate: items => items, setApplicationMenu() {}},
+  Menu: {buildFromTemplate: items => Object.assign(items, {popup: at => { popped = {items, at}; }}), setApplicationMenu() {}},
   nativeImage: {createFromPath: () => ({resize: () => ({})})},
   nativeTheme: {shouldUseDarkColors: false, on() {}, off() {}},
   net: {isOnline: () => true},
   Notification: class { static isSupported() { return true; } show() {} },
   powerMonitor: {on() {}}, powerSaveBlocker: {start: () => { awake = true; return 1; }, stop() { awake = false; }},
   screen: Object.assign(new EventEmitter(), {getPrimaryDisplay: () => screens[0], getDisplayMatching: () => screens[0], getAllDisplays: () => screens}),
-  session: {fromPartition: () => ({webRequest: {onBeforeRequest() {}}, setPermissionCheckHandler(handler) { mayCheck = handler; },
-    setPermissionRequestHandler(handler) { mayRequest = handler; }, on() {}, cookies: {set: async () => {}}})},
+  session: {fromPartition: () => ({availableSpellCheckerLanguages: ['en-US', 'nl'], setSpellCheckerLanguages: codes => { spelling = codes; }, webRequest: {onBeforeRequest() {}}, setPermissionCheckHandler(handler) { mayCheck = handler; },
+    setPermissionRequestHandler(handler) { mayRequest = handler; }, on: (name, handler) => { if (name === 'will-download') download = handler; }, cookies: {set: async () => {}}})},
   shell: {openPath: async () => '', openExternal: async () => {}},
   Tray: class { on() {} setToolTip() {} setContextMenu(menu) { tray = menu; } destroy() {} },
 };
@@ -219,6 +229,32 @@ async function opening() {
   return {...seen, added: look(open()[2])};
 }
 
+// A right-click in Fire's window, and the pictures saved from it.
+async function menu() {
+  await until(() => mainPage()?.visible);
+  const w = mainPage(), contents = w.webContents;
+  const click = more => {
+    popped = null;
+    contents.emit('context-menu', {}, {x: 40, y: 50, linkURL: '', srcURL: '', mediaType: 'none', selectionText: '', misspelledWord: '',
+      dictionarySuggestions: [], isEditable: false, editFlags: {}, menuSourceType: 'mouse', ...more});
+    return popped;
+  };
+  const refused = url => {
+    let stopped = false;
+    download({preventDefault() { stopped = true; }}, {getURL: () => url, getFilename: () => 'a.png', setSaveDialogOptions() {}}, contents);
+    return stopped;
+  };
+  const picture = 'data:image/png;base64,AAAA', seen = {spelling, bar: w.bar, keys: w.menu[0].submenu.map(row => row.role)};
+  seen.nothing = click({});
+  const text = click({isEditable: true, misspelledWord: 'luanch', dictionarySuggestions: ['launch']});
+  seen.text = {rows: text.items.length, x: text.at.x, y: text.at.y, own: text.at.window === w};
+  seen.before = refused(picture);
+  click({mediaType: 'image', hasImageContents: true, srcURL: picture}).items.at(-1).click();
+  seen.asked = contents.saved === picture;
+  seen.saves = [refused(picture), refused(picture), refused('blob:' + ORIGIN + '/1'), refused('https://example.com/a.png')];
+  return seen;
+}
+
 // The large display goes away while three windows are open: one plain, one maximized, one that fits what is left.
 async function unplugged() {
   await until(() => mainPage()?.visible && open().length >= 3);
@@ -248,7 +284,7 @@ async function relaunch() {
 const later = async w => { await new Promise(done => setTimeout(done, 2300)); return w.steps; };
 async function restart() {
   const seen = {};
-  await until(() => mainPage()?.visible);
+  await until(() => mainPage()?.visible && tray.find(i => i.label === 'New Window').enabled);
   await ask(mainPage(), {type: 'window.open'});
   await until(() => open().length === 2);
   seen.under = splashes().length;
@@ -315,7 +351,7 @@ if (process.env.WINDOWS_SAVED) {
   fs.mkdirSync(folder, {recursive: true}); fs.writeFileSync(path.join(folder, 'windows.json'), process.env.WINDOWS_SAVED);
 }
 require(main);
-({first, opening, unplugged, relaunch, restart, permissions, forward, folders})[scenario]().then(seen => {
+({first, opening, unplugged, relaunch, restart, permissions, forward, folders, menu})[scenario]().then(seen => {
   process.stdout.write(JSON.stringify(seen) + '\n');
   process.exit(0);
 }, error => {

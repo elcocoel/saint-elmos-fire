@@ -45,7 +45,7 @@ const policy = `${path.join(packaging,'com.elementarycomplexity.fire.update.poli
 module.exports = {
   appId:'com.elementarycomplexity.fire',productName:'Fire',asar:true,npmRebuild:false,afterPack,
   ...(linux && {extraMetadata:{desktopName:'com.elementarycomplexity.fire.desktop'}}),
-  files:['main.cjs','preload.cjs','payload.cjs','said.cjs','app-update.cjs','updating-screen.cjs','desktop-integration.cjs','windows.cjs','package.json'],
+  files:['main.cjs','preload.cjs','payload.cjs','said.cjs','app-update.cjs','updating-screen.cjs','desktop-integration.cjs','windows.cjs','menus.cjs','package.json'],
   extraResources:[
     // Each chip's own: one Windows build holds two.
     {from:path.join(input,'${arch}/FirstPayload'),to:'FirstPayload'},

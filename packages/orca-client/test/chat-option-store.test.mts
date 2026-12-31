@@ -34,3 +34,18 @@ test('a stale read cannot replace an options receipt', async () => {
   await pending;
   assert.equal(store.get('codex_test')?.model, 'new');
 });
+
+test('a change the app tells of shows at once, and what goes with it is read again, once', async () => {
+  let reads = 0;
+  const store = new ChatOptionStore(async () => ({ ...options(reads++ ? 'other' : 'current'), effort: reads > 1 ? 'low' : 'high' }));
+  const seen: (string | null | undefined)[] = [];
+  store.subscribe('codex_test', () => seen.push(store.get('codex_test')?.model));
+  await store.read('codex_test');
+  store.patchExisting('codex_test', { model: 'other' });
+  assert.deepEqual(seen, ['current', 'other']);
+  await store.read('codex_test');
+  assert.equal(store.get('codex_test')?.effort, 'low');
+  store.patchExisting('codex_test', { model: 'other' });
+  await store.read('codex_test');
+  assert.equal(reads, 2);
+});

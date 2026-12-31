@@ -9,6 +9,9 @@ did (nothing is written); "plan" shows a plan and asks for the yes; "clean" asks
 "finished" the server then says the user is through with its page, with "withdraw" it takes the question back.
 "ASKS_TOOL {"name", "input", "suggestions"}" asks before it uses that tool, with the rules Claude Code suggests for it.
 
+What it runs on it says as Claude Code does: each turn's ``init``, ``get_settings``, and a ``status`` when its permission mode
+changes. "/model <name>", "/effort <level>" and ``runs_on.py``'s message change it from inside the chat, and a yes to "plan" ends plan mode.
+
 With ``$FAKE_CLAUDE_TRANSCRIPTS`` it keeps each chat as Claude Code does, in ``$CLAUDE_CONFIG_DIR/projects``.
 
 Its command line, its environment's SDK markers and every message it reads go to ``$FAKE_LOG``, one JSON line each."""
@@ -24,8 +27,31 @@ from pathlib import Path
 
 LOG = os.environ.get("FAKE_LOG")
 SESSION = next((a.split("=", 1)[1] for a in sys.argv if a.startswith(("--session-id=", "--resume="))), "fake-session")
-MODELS = [{"value": "default", "displayName": "Default"}, {"value": "haiku", "displayName": "Haiku"},
-          {"value": "fake-opus", "displayName": "Fake Opus"}]
+MODELS = [{"value": "default", "displayName": "Default", "resolvedModel": "fake-opus"},
+          {"value": "haiku", "displayName": "Haiku", "resolvedModel": "claude-haiku-9-9"},
+          {"value": "fake-opus", "displayName": "Fake Opus", "resolvedModel": "fake-opus"}]
+
+
+def given(flag: str) -> str | None:
+    """An option of its command line, as ``--name value`` or ``--name=value``."""
+    return next((a.split("=", 1)[1] if "=" in a else b for a, b in zip(sys.argv, [*sys.argv[1:], ""])
+                 if a.split("=", 1)[0] == flag), None)
+
+
+def full(model: str | None) -> str:
+    """A model's whole name, which is how Claude Code says what runs."""
+    return next((m["resolvedModel"] for m in MODELS if m["value"] == (model or "default")), model)
+
+
+RUNS = {"model": full(given("--model")), "effort": given("--effort") or "medium", "mode": given("--permission-mode") or "default"}
+
+
+def mode_is(mode: str) -> None:
+    if mode != RUNS["mode"]:
+        RUNS["mode"] = mode
+        send({"type": "system", "subtype": "status", "status": None, "permissionMode": mode, "session_id": SESSION,
+              "uuid": str(uuid.uuid4())})
+        keep("permission-mode", {}, permissionMode=mode)
 
 COMMANDS = [{"name": "review", "description": "Review the changes", "argumentHint": "<path>"},
             {"name": "init", "description": "Write a CLAUDE.md", "argumentHint": ""}]
@@ -75,6 +101,7 @@ def keep(kind: str, message: dict, **more) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a") as handle:
         handle.write(json.dumps({"type": kind, "uuid": str(uuid.uuid4()), "timestamp": datetime.now(timezone.utc).isoformat(),
+                                 **({"effort": RUNS["effort"]} if kind == "assistant" else {"permissionMode": RUNS["mode"]}),
                                  "entrypoint": "sdk-py", "cwd": os.getcwd(), "sessionId": SESSION, "message": message, **more}) + "\n")
 
 
@@ -100,13 +127,13 @@ def reply(text: str, uuids: list[str]) -> None:
         send({"type": "stream_event", "uuid": str(uuid.uuid4()), **base, "event": {
             "type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": word + " "}}})
     usage = {"input_tokens": 3, "output_tokens": 5, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}
-    message = {"id": message_id, "model": "fake-opus", "role": "assistant", "stop_reason": "end_turn", "usage": usage,
+    message = {"id": message_id, "model": RUNS["model"], "role": "assistant", "stop_reason": "end_turn", "usage": usage,
                "content": [{"type": "text", "text": text}]}
     send({"type": "assistant", "uuid": str(uuid.uuid4()), **base, "message": message})
     keep("assistant", message)
     send({"type": "result", "subtype": "success", "duration_ms": 10, "duration_api_ms": 5, "is_error": False,
           "num_turns": 1, "session_id": SESSION, "result": text, "usage": usage, "total_cost_usd": 0.0,
-          "modelUsage": {"fake-opus": {"contextWindow": 200000}}, "uuid": str(uuid.uuid4()),
+          "modelUsage": {RUNS["model"]: {"contextWindow": 200000}}, "uuid": str(uuid.uuid4()),
           "user_message_uuids": uuids})
 
 
@@ -114,7 +141,7 @@ def call(name: str, given: dict, *, ask: bool, suggestions: list | None = None) 
     """The model's call of a tool; with ``ask``, the user's answer to it."""
     tool = "tu-" + uuid.uuid4().hex[:8]
     send({"type": "assistant", "uuid": str(uuid.uuid4()), "session_id": SESSION, "parent_tool_use_id": None, "message": {
-        "id": "msg_" + uuid.uuid4().hex[:8], "model": "fake-opus", "role": "assistant", "stop_reason": "tool_use",
+        "id": "msg_" + uuid.uuid4().hex[:8], "model": RUNS["model"], "role": "assistant", "stop_reason": "tool_use",
         "content": [{"type": "tool_use", "id": tool, "name": name, "input": given}]}})
     if not ask:
         return tool, {}
@@ -168,6 +195,12 @@ def main() -> None:
                     for matcher in matchers:
                         hooks += matcher.get("hookCallbackIds") or []
                 response = {"models": MODELS, "claude_code_version": "2.1.999", "commands": COMMANDS}
+            elif request.get("subtype") == "get_settings":
+                response = {"applied": {"model": RUNS["model"], "effort": RUNS["effort"]}}
+            elif request.get("subtype") == "set_model":
+                RUNS["model"] = full(request.get("model"))
+            elif request.get("subtype") == "set_permission_mode":
+                mode_is(request.get("mode"))
             send({"type": "control_response", "response": {
                 "subtype": "success", "request_id": message["request_id"], "response": response}})
             if counting and request.get("subtype") == "interrupt":
@@ -182,6 +215,17 @@ def main() -> None:
             if "--replay-user-messages" in sys.argv:  # before anything of the turn: Orca knows by it which turn a request is of
                 send({**message, "session_id": SESSION, "isReplay": True})
             keep("user", {"role": "user", "content": text})
+            command, _, picked = text.strip().partition(" ")
+            if command in ("/model", "/effort") and picked:
+                RUNS[command[1:]] = full(picked) if command == "/model" else picked
+            if text.startswith("RUNS_ON "):
+                import runs_on  # beside this file; a copy of it alone is never asked for this
+
+                chosen = runs_on.asked(text)
+                RUNS.update(model=full(chosen.get("model", RUNS["model"])), effort=chosen.get("effort", RUNS["effort"]))
+                mode_is(chosen.get("permissions", RUNS["mode"]))
+            send({"type": "system", "subtype": "init", "session_id": SESSION, "uuid": str(uuid.uuid4()), "model": RUNS["model"],
+                  "permissionMode": RUNS["mode"]})
             if "MODEL_REFUSES" in text:
                 refuse(uuids)
             elif text.strip() == "ask":
@@ -208,6 +252,8 @@ def main() -> None:
                 reply("wrote" if out.get("behavior") == "allow" else "not written", uuids)
             elif text.strip() == "plan":
                 tool, out = call("ExitPlanMode", {"plan": PLAN}, ask=True)
+                if out.get("behavior") == "allow" and RUNS["mode"] == "plan":
+                    mode_is("default")
                 called(tool, "User has approved your plan" if out.get("behavior") == "allow" else out.get("message") or "refused")
                 reply("started" if out.get("behavior") == "allow" else f"still planning: {out.get('message')}", uuids)
             elif text.startswith("SERVER_ASKS "):

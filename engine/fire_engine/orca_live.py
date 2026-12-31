@@ -9,11 +9,10 @@ This module starts that sidecar, restarts it when it dies, keeps the latest stat
   kept), and with no word ``LIVE_DEFAULT`` decides. On, it uses the offer at ``<app data>/Fire/orca-pairing/serve.out``.
   ``FIRE_ORCA_LIVE`` overrides the setting: empty or 0 turns it off, 1 uses the default offer, and a path selects
   another offer. Only the sidecar reads the token. With no Orca on this machine it says so once and polls.
-- **Mac only, by design for now.** The client folder is ``Orca.app/Contents/Resources/app.asar.unpacked/out/shared/``
-  and the binary ``Orca.app/Contents/MacOS/Orca``. No version is checked: the sidecar finds each capability it needs by
-  its export name in the installed bundle, wherever that Orca keeps it. The bundle's ``CFBundleShortVersionString`` is
-  for the log only. A missing Orca, other platform, missing client files or capabilities (named in the line), no offer
-  or an Orca server that stops answering each give one log line, and nothing else changes: today's polling carries on.
+- **The same on every system.** The client folder is ``app.asar.unpacked/out/shared/`` in Orca's resources and the
+  binary Orca's own; where a system keeps them is ``desktop_platform.orca_parts``. No version is checked: the sidecar
+  finds each capability it needs by its export name in the installed Orca, wherever that Orca keeps it. The version is
+  for the log only. A missing Orca, missing client files or capabilities (named in the line), no offer or an Orca server that stops answering each give one log line, and nothing else changes: today's polling carries on.
 - **Scopes.** ``status`` (every chat's status record, from ``agentSession.subscribeStatus``), ``tabs`` (the tab
   snapshot per workspace, from ``session.tabs.subscribeAll``) and ``chats`` (the journal of each chat a page has on
   screen, from ``agentSession.subscribe``), plus accounts and usage from ``accounts.subscribe``. These streams open with a replacement snapshot. Unread attention comes
@@ -27,7 +26,7 @@ This module starts that sidecar, restarts it when it dies, keeps the latest stat
   displayed journal cursor back to Orca to acknowledge attention when the chat is viewed.
 - **Only while Orca is connected.** Until the person connects Orca in Fire, and after they disconnect it, the hub is
   here but runs nothing (``follow``): no server, no sidecar, no reading of Orca.
-- **Keeping the server.** With the switch on, where ``orcaHost`` keeps the headless host (the Mac),
+- **Keeping the server.** With the switch on, where ``orcaHost`` keeps the headless host,
   ``orca_keeper.OrcaKeeper`` makes sure something serves Orca's profile before the sidecar starts and each time the sidecar can't reach Orca's server, and starts Orca’s Node server when
   nothing does, retrying with backoff. After the retries run out, Orca’s row offers Try again and Open Orca.
 - **Either host.** The sidecar dials the websocket the profile's current host names in its runtime file, so the same
@@ -51,13 +50,14 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from fire_engine.desktop_platform import for_system
-from fire_engine.desktop_platform import app_data, opening_allowed
+from fire_engine.desktop_platform import (OrcaParts, app_data, for_system, node_environment, opening_allowed,
+                                          orca_installing, orca_parts, registered_app)
 from fire_engine.orca_keeper import APP_WATCH_S, KEEP_ENV, AppLaunch, OrcaKeeper
 from fire_engine.platform_data import orca_host_switch
 from fire_engine.orca_rpc import OrcaRpc, OrcaUnavailable, runtime_json_path
@@ -66,12 +66,13 @@ from saint_elmo_kit import approval_words
 logger = logging.getLogger(__name__)
 
 ENV = "FIRE_ORCA_LIVE"
-APP_ENV = "FIRE_ORCA_LIVE_APP"  # tests and dev: another Orca.app
+APP_ENV = "FIRE_ORCA_LIVE_APP"  # tests and dev: another Orca (its Orca.app, program or AppImage)
 #: The live connection, and Fire keeping Orca's headless server with it, when ``state/orca_live.json`` has no word
 #: (``"live"``): a fresh install, or a move from the old app. On; the user's ``"live": false`` still turns it off. The one
 #: place the default is set.
 LIVE_DEFAULT = True
 DEFAULT_OFFER = app_data("Fire") / "orca-pairing" / "serve.out"
+#: Where the Mac's Orca is; elsewhere the system knows where it was installed (``registered_app``).
 APP_PATHS = (Path("/Applications/Orca.app"), Path.home() / "Applications/Orca.app")
 SIDECAR = Path(__file__).with_name("orca_live_sidecar.cjs")
 RESTART_S = (1.0, 2.0, 5.0, 10.0, 30.0)
@@ -114,38 +115,61 @@ class OrcaInstall:
         return None
 
 
-def supported_orca(apps: tuple[Path, ...] | None = None, *, platform: str | None = None) -> OrcaInstall | str:
-    """Identify the installed bundle. What it provides is checked where it is used, never by its version."""
-    mac_only = "the live Orca connection is Mac only for now"
-    refusal = ({"darwin": None}.get(platform, mac_only) if platform
-               else for_system(mac=None, windows=mac_only, linux=mac_only))
-    if refusal:
-        return refusal
+def installed_apps() -> tuple[Path, ...]:
+    """Where Orca is, or would be, on this machine."""
+    if raw := os.environ.get(APP_ENV):
+        return (Path(raw),)
+
+    def registered() -> tuple[Path, ...]:
+        app = registered_app("orca")
+        return (app,) if app else ()
+    return for_system(mac=lambda: APP_PATHS, windows=registered, linux=registered)()
+
+
+def _version(parts: OrcaParts) -> str:
+    about = parts.about.read_bytes()
+    if parts.about.suffix == ".plist":
+        return str(plistlib.loads(about).get("CFBundleShortVersionString") or "")
+    return str(json.loads(about).get("version") or "")
+
+
+def supported_orca(apps: tuple[Path, ...] | None = None) -> OrcaInstall | str:
+    """Identify the installed Orca. What it provides is checked where it is used, never by its version."""
+    if orca_installing():
+        return "Orca is being installed"
     if apps is None:
-        raw = os.environ.get(APP_ENV)
-        apps = (Path(raw),) if raw else APP_PATHS
+        apps = installed_apps()
     for app in apps:
-        plist = app / "Contents/Info.plist"
-        if not plist.is_file():
+        parts = orca_parts(app)
+        if not parts.about.is_file():
             continue
         try:
-            version = str(plistlib.loads(plist.read_bytes()).get("CFBundleShortVersionString") or "")
+            version = _version(parts)
         except Exception:
-            return f"Orca at {app} has an unreadable Info.plist"
-        return OrcaInstall(app, app / "Contents/MacOS/Orca",
-                           app / "Contents/Resources/app.asar.unpacked/out/shared", version)
-    if any(os.path.lexists(app) for app in apps):
-        return "installed Orca is missing Info.plist"
+            return f"Orca at {app} has an unreadable {parts.about.name}"
+        return OrcaInstall(app, parts.binary, parts.unpacked / "out/shared", version)
+    if missing := next((app for app in apps if os.path.lexists(app)), None):
+        return f"installed Orca is missing {orca_parts(missing).about.name}"
     return "Orca isn't installed"
 
 
 def fuse_problem(app: Path) -> str | None:
+    """Read once for each installed Orca: on Windows and Linux the fuses are in the program itself, 200 MB."""
+    fuses = orca_parts(app).fuses
+    try:
+        info = fuses.stat()
+    except OSError:
+        return "Electron RunAsNode fuse is unreadable"
+    return _fuse_problem(fuses, info.st_mtime_ns, info.st_size)
+
+
+@lru_cache(maxsize=4)
+def _fuse_problem(fuses: Path, _modified: int, _size: int) -> str | None:
     # @electron/fuses 1.8.0 wire format: sentinel, version byte, count byte, RunAsNode (ASCII 1).
     # Check every architecture in a universal framework before executing the binary.
     sentinel = b"dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX"
-    framework = app / "Contents/Frameworks/Electron Framework.framework/Electron Framework"
     try:
-        with framework.open("rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
+        with fuses.open("rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
             pos = data.find(sentinel)
             if pos < 0:
                 return "Electron RunAsNode fuse wire missing"
@@ -160,8 +184,8 @@ def fuse_problem(app: Path) -> str | None:
     return None
 
 
-def find_orca(apps: tuple[Path, ...] | None = None, *, platform: str | None = None) -> OrcaInstall | str:
-    install = supported_orca(apps, platform=platform)
+def find_orca(apps: tuple[Path, ...] | None = None) -> OrcaInstall | str:
+    install = supported_orca(apps)
     if isinstance(install, str):
         return f"{install}; polling only"
     problem = fuse_problem(install.app) or install.client_problem()
@@ -225,7 +249,7 @@ def _orca_app() -> Path | str:
     install = supported_orca()
     if isinstance(install, str):
         return install
-    # Both the selector and the bundle CLI must execute as Node before any app launch.
+    # Both the selector and Orca's own command must execute as Node before any app launch.
     return fuse_problem(install.app) or install.app
 
 
@@ -815,7 +839,7 @@ class OrcaLive:
                  keeper: OrcaKeeper | None = None, open_bundle=None) -> None:
         self.offer = offer
         self.keeper = keeper
-        self.open_bundle = open_bundle or _open_bundle  # (Orca.app) -> opens that app; tests stand in for it
+        self.open_bundle = open_bundle or _open_bundle  # (the app) -> opens it; tests stand in for it
         self.reviving: asyncio.Task | None = None
         self.opening: asyncio.Task | None = None  # Fire handing the profile to Orca's app (open_app)
         self.watching: asyncio.Task | None = None  # looking for Orca's app opened outside Fire (_watch_app)
@@ -1219,9 +1243,9 @@ class OrcaLive:
         whether its socket takes a connection (Orca's app opened or quit; a host that stops can leave its runtime file
         behind). Nothing is asked of Orca."""
         runtime = self.keeper.runtime_json if self.keeper is not None else runtime_json_path()
-        apps = (Path(raw),) if (raw := os.environ.get(APP_ENV)) else APP_PATHS
-        stamps: list = []
-        for file in (runtime, self.offer, *(app / "Contents/Info.plist" for app in apps)):
+        apps = await asyncio.to_thread(installed_apps)
+        stamps: list = [orca_installing()]
+        for file in (runtime, self.offer, *(orca_parts(app).about for app in apps)):
             try:
                 info = file.stat() if file is not None else None
             except OSError:
@@ -1246,7 +1270,8 @@ class OrcaLive:
         failures = 0
         while not self.closing:
             before = await self._orca_now()  # taken first, so a change while Fire looks still counts
-            install = self.install if self.install is not None else find_orca() if self.command is None else None
+            install = self.install if self.install is not None else (
+                await asyncio.to_thread(find_orca) if self.command is None else None)
             if isinstance(install, str):  # no Orca here, or not on this platform: said once, nothing started
                 self.say(install, level=logging.WARNING)
                 await self._until_orca_changes(before)  # Orca installed, or its app opened
@@ -1279,7 +1304,7 @@ class OrcaLive:
             await asyncio.sleep(wait)
 
     async def _run(self, argv: list[str]) -> int | None:
-        env = {"ELECTRON_RUN_AS_NODE": "1", "HOME": str(Path.home()), "PATH": os.environ.get("PATH", "/usr/bin:/bin")}
+        env = {**node_environment(os.environ.get("PATH", "/usr/bin:/bin")), "ELECTRON_RUN_AS_NODE": "1"}
         if self.keeper is not None and (endpoint := _loopback_endpoint(self.keeper.runtime_json)):
             env["FIRE_ORCA_ENDPOINT"] = endpoint  # whichever host serves the profile now: the app's or the headless one
         if (left := self._first_dial_left()) > 0:
@@ -1542,6 +1567,11 @@ class OrcaLive:
             if any(task is not None and not task.done() for task in (self.opening, self.yielding)):
                 continue  # Fire is handing the profile over already
             try:
+                if orca_installing() and self.keeper.own_since() is not None:
+                    # The installer ends what runs from Orca's folder, and a server ended that way loses its chats:
+                    # stopped first, it leaves them whole. The supervisor starts it again after the installer.
+                    await self.keeper.release(why="Orca is being installed")
+                    continue
                 app = self.keeper.app_started()
             except Exception as exc:  # a reading the system refused: look again next time
                 logger.debug("orca live: could not look for Orca's app (%s)", exc)
@@ -1572,7 +1602,7 @@ class OrcaLive:
             await self._settle(True)
             return
         try:  # it refused, or closed without the profile: Fire opens the app itself, the way it always does
-            held = await self.keeper.hand_over(lambda: self.open_bundle(app.bundle))
+            held = await self.keeper.hand_over(lambda: self.open_bundle(app.app))
         except Exception as exc:
             self.say(f"Orca's app could not be opened again ({exc}); starting its headless server again",
                      level=logging.WARNING)
@@ -1830,10 +1860,10 @@ class Module:
             await live.close()
 
 
-async def _open_bundle(bundle: Path) -> None:
-    """Open the Orca.app the user opened, by its path, the way Fire opens apps (never in a scratch world or a test)."""
+async def _open_bundle(app: Path) -> None:
+    """Open the Orca the user opened, by its path, the way Fire opens apps (never in a scratch world or a test)."""
     from fire_engine.desktop_platform import open_app
-    await open_app("orca", bundle, by_path=True)
+    await open_app("orca", app, by_path=True)
 
 
 def _sse(payload: dict) -> bytes:

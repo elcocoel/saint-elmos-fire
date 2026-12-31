@@ -35,8 +35,6 @@ COMMAND = "settings.mcp.register"
 NATIVE_APPS = {"codex": "Codex", "pi": "Pi", "hermes": hermes_mcp.LABEL, "orca": orca_mcp.LABEL,
                **{app: adapter.LABEL for app, adapter in ADAPTERS.items()}}
 APPS = {"fire", *NATIVE_APPS}
-if not claude_mcp.LIVE_READBACK:
-    APPS.discard("claude-code")
 STATE_FILE = "mcp_servers.json"
 NATIVE_METHOD = "x-saint-elmo/mcpRegistration"
 NAME = re.compile(r"[A-Za-z0-9_-]{1,160}\Z")

@@ -4,6 +4,7 @@
 // Pictures on this machine (attachments, file paths, data and blob addresses, this machine's own web addresses) draw as
 // before. A file on another computer (`//host/…`, `\\host\…`) is on the network, so it is a link too.
 import type { MarkdownViewHost } from '@/shared/transcript-widgets/MarkdownView';
+import { FILE_ADDRESSES } from './file-addresses.ts';
 import { routeNativeChatHref } from './orca/shared/native-chat-href-routing.ts';
 
 const LOOPBACK = /^(?:localhost|127\.\d+\.\d+\.\d+|\[::1\])$/;
@@ -51,4 +52,4 @@ export function webPictureLinks({ shares = true }: { shares?: boolean } = {}) {
 
 /** For a message drawn outside the transcript (a closed chat's preview): Fire's plain markdown, its web pictures links.
  *  Its links and pictures drop a `file:` address, so a file on another computer is never asked for there. */
-export const WEB_PICTURE_HOST: MarkdownViewHost = Object.freeze({ rehypePlugins: [[webPictureLinks, { shares: false }]] });
+export const WEB_PICTURE_HOST: MarkdownViewHost = Object.freeze({ remarkPlugins: FILE_ADDRESSES, rehypePlugins: [[webPictureLinks, { shares: false }]] });

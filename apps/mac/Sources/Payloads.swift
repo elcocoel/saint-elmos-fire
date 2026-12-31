@@ -384,7 +384,7 @@ private final class ArchiveDownload: NSObject, URLSessionDownloadDelegate {
     @discardableResult
     func check() async -> Bool {
         guard let (data, release) = await latest(using: session) else { return false }
-        offer = store.wants(release) ? (data, release) : nil
+        offer = (data, release)  // whether it is one to take is asked where it is read: going back can make it one again
         changed()
         return true
     }

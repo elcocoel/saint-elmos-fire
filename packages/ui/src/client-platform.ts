@@ -19,13 +19,47 @@ export function keyboardPlatform(platform = browserPlatform()): KeyboardPlatform
   return /Win/i.test(platform) ? 'win32' : 'linux';
 }
 
+const SYSTEMS: readonly string[] = ['darwin', 'linux', 'win32'];
+
+/** The system of the computer Fire runs on, which a phone or tablet paired with it doesn't share: what the engine says in
+ *  the page it serves (`<meta name="fire-system">`, app.py), else the browser's own. Words follow it (`systemWord`);
+ *  keys follow the keyboard in the hand (`keyboardPlatform`). */
+export function hostPlatform(): KeyboardPlatform {
+  return saidPlatform() ?? keyboardPlatform();
+}
+function saidPlatform(): KeyboardPlatform | null {
+  const said = typeof document === 'undefined' ? null
+    : document.querySelector?.('meta[name="fire-system"]')?.getAttribute('content');
+  return said && SYSTEMS.includes(said) ? said as KeyboardPlatform : null;
+}
+
+/** What a system calls a thing, for every such word the page shows. `reveal` is the owner's
+ *  choice off the Mac; the rest are Orca 1.4.328's: `openFolder` (terminal-file-link-actions.ts), `statusIcon` (its
+ *  "Show menu bar icon" on a Mac, its "tray" elsewhere), `host` (localHostLabel). `itself`: the computer, as whose light or dark Fire follows. */
+const SYSTEM_WORDS = {
+  reveal: { darwin: 'Reveal in Finder', win32: 'Reveal in Explorer', linux: 'Open folder' },
+  openFolder: { darwin: 'Open in Finder', win32: 'Open folder', linux: 'Open folder' },
+  statusIcon: { darwin: 'menu bar icon', win32: 'tray icon', linux: 'tray icon' },
+  host: { darwin: 'Local Mac', win32: 'Local Windows', linux: 'Local Linux' },
+  itself: { darwin: 'the Mac', win32: 'the system', linux: 'the system' },
+} as const satisfies Record<string, Record<KeyboardPlatform, string>>;
+export function systemWord(word: keyof typeof SYSTEM_WORDS, platform = hostPlatform()): string {
+  return SYSTEM_WORDS[word][platform];
+}
+
+/** The shell a terminal on this machine runs, as far as quoting a path for it goes (Orca's TerminalTargetShell): a
+ *  Windows shell, or a POSIX one everywhere else. */
+export function terminalShellKind(platform = browserPlatform()): 'posix' | 'windows' {
+  return keyboardPlatform(platform) === 'win32' ? 'windows' : 'posix';
+}
+
 /** Orca's name for the computer it runs on (shared/execution-host/execution-host.ts getLocalExecutionHostLabel, Orca
  *  1.4.309): "Local Mac", "Local Windows", "Local Linux", else "This computer". The page sits on that computer or on a
- *  phone paired with it; a phone's own name is never the host's. */
-export function localHostLabel(platform = browserPlatform()): string {
-  if (/Mac/i.test(platform)) return 'Local Mac';
-  if (/Win/i.test(platform)) return 'Local Windows';
-  if (/Linux/i.test(platform) && !/Android/i.test(platform)) return 'Local Linux';
+ *  phone paired with it; a phone's own name is never the host's, so there the engine's word counts (`hostPlatform`). */
+export function localHostLabel(platform?: string): string {
+  const said = platform === undefined ? saidPlatform() : null;
+  const browser = platform ?? browserPlatform();
+  if (said || /Mac|Win/i.test(browser) || /Linux/i.test(browser) && !/Android/i.test(browser)) return systemWord('host', said ?? keyboardPlatform(browser));
   return 'This computer';
 }
 

@@ -98,11 +98,12 @@ def valid_target(target: Any) -> dict | None:
 
 
 def _read_json_object(path: Path) -> dict | None:
-    """Orca's readHooksJson: {} when the file is surely absent, None when unreadable or not a JSON object."""
+    """Orca's readHooksJson: {} when the file is surely absent, None when unreadable (a link that leads nowhere too) or
+    not a JSON object."""
     try:
         raw = path.read_text(encoding="utf-8")
     except (FileNotFoundError, NotADirectoryError):
-        return {}
+        return None if path.is_symlink() else {}
     except OSError:
         return None
     if raw.startswith("﻿"):
@@ -119,8 +120,14 @@ def _serialize(value: Any) -> str:
     return json.dumps(value, indent=2, ensure_ascii=False) + "\n"
 
 
+def _real_file(path: Path) -> Path:
+    """The file a write replaces: where a link leads, so the link stays. A link that leads nowhere raises OSError."""
+    return Path(os.path.realpath(path, strict=True)) if path.is_symlink() else path
+
+
 def replace_file(path: Path, content: str) -> None:
     """Atomic, so Claude Code's theme watcher never reads a half-written file (the temp name is not .json)."""
+    path = _real_file(path)
     tmp = path.parent / f".fire-{uuid.uuid4()}.tmp"
     try:
         tmp.write_text(content, encoding="utf-8")
@@ -130,8 +137,10 @@ def replace_file(path: Path, content: str) -> None:
 
 
 def _write_settings(path: Path, value: dict) -> None:
-    """Orca's writeHooksJson: no write when unchanged, the file's mode kept, one .bak of the last version, atomic."""
+    """Orca's writeHooksJson: no write when unchanged, the file's mode kept, one .bak of the last version, atomic. A
+    link stays, and its .bak is beside the file it leads to."""
     path.parent.mkdir(parents=True, exist_ok=True)
+    path = _real_file(path)
     serialized = _serialize(value)
     existing: str | None = None
     mode: int | None = None
@@ -243,8 +252,10 @@ class ClaudeThemeSync:
 
     # ── one folder (Orca's applyToConfigDir and restoreConfigDir) ──
     def _apply(self, config_dir: Path, theme: dict, recorded: dict | None) -> list[str]:
-        replaced = _write_theme_file(config_dir, theme)
         settings_path = config_dir / "settings.json"
+        for path in (settings_path, config_dir / "themes" / THEME_FILE):
+            _real_file(path)  # a link that leads nowhere: nothing is written, and the pass says so
+        replaced = _write_theme_file(config_dir, theme)
         settings = _read_json_object(settings_path)
         if settings is None:
             logger.warning("claude theme: skipping %s: it is not valid JSON", settings_path)

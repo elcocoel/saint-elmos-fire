@@ -289,7 +289,7 @@ final class MacShell: NSObject, NSApplicationDelegate, WKUIDelegate, WKDownloadD
               });
             }
             """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        let view = WKWebView(frame: .zero, configuration: config)
+        let view = FireWebView(frame: .zero, configuration: config)
         if hud { view.setValue(false, forKey: "drawsBackground") }
         view.isInspectable = UserDefaults.standard.bool(forKey: "WebInspector")
         view.uiDelegate = self
@@ -654,3 +654,23 @@ final class MacShell: NSObject, NSApplicationDelegate, WKUIDelegate, WKDownloadD
     }
 }
 
+/// The page's web view. A page gets no path for a file dropped on it; the app does: a drop of files from the system
+/// keeps their paths for the page to ask for once its drop lands (files.droppedPaths: a terminal types them, quoted,
+/// as Orca's desktop does), then goes on to the page as ever.
+final class FireWebView: WKWebView {
+    private var dropped: (paths: [String], at: Date)?
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self],
+                                                         options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        dropped = urls.isEmpty ? nil : (urls.map(\.path), Date())
+        return super.performDragOperation(sender)
+    }
+
+    /// The paths of the drop just made, once, while it is fresh.
+    func takeDroppedPaths(within seconds: TimeInterval = 5) -> [String] {
+        defer { dropped = nil }
+        guard let dropped, Date().timeIntervalSince(dropped.at) <= seconds else { return [] }
+        return dropped.paths
+    }
+}

@@ -250,7 +250,7 @@ def choose_lan(default: str | None, interfaces: list[tuple[str, str]] | None,
 
 
 def advertised_interfaces(hosts: list[str], interfaces: list[tuple[str, str]] | None = None,
-                          index: Callable[[str], int] = socket.if_nametoindex,
+                          index: Callable[[str], int] = desktop_platform.interface_index,
                           system: str | None = None) -> list[tuple[str, int]]:
     """``(address, interface index)`` for each listener address on this machine's own Wi-Fi or Ethernet: where the
     door is advertised. Loopback, tunnels and VM networks never are; without an interface list, nothing is."""

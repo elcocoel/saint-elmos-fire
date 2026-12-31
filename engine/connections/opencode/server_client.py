@@ -43,6 +43,10 @@ WATCH_S = 5.0
 CATALOG_WAIT_S = 6.0
 TRIES = 6
 PAGE = 200
+#: How long all of one stop may take when the app doesn't answer: what the user does next waits for it.
+STOP_S = 30
+#: Whose a server's (MCP) question is: OpenCode names the folder it is asked in, and no chat.
+ANY_CHAT = "global"
 CATALOG_EVENTS = {"model.updated", "agent.updated", "command.updated", "skill.updated", "provider.updated"}
 ENDS = {"execution.succeeded": "succeeded", "execution.failed": "failed", "execution.interrupted": "interrupted"}
 STOPPED = "OpenCode stopped before it finished this turn."
@@ -75,6 +79,8 @@ class Run:
     own: bool = False
     begun: bool = True
     stopping: bool = False
+    #: The stop being sent, or the last one.
+    stop: object = None
     #: Sends it again, for a server that went away before it took it (None: a "/" command, which has no id of ours).
     send: object = None
     sent: bool = False
@@ -114,10 +120,12 @@ class Thread:
         self.doubted = False
         #: A waiting message the user is turning into a steer: the bridge's next ``hand_over`` is that one.
         self.promoting = None
-        #: Words on their way to the app that would wake the chat: a stop goes after them.
-        self.handing = set()
-        #: The stop being sent, or the last one: a new message goes after it.
-        self.stopping = None
+        #: What the user does goes to the app one at a time, in the order they did it: nothing overtakes a stop, or is overtaken.
+        self.order = asyncio.Lock()
+        #: A "/" command the app hasn't answered: it runs the command's shell lines first, however long. A stop hangs up.
+        self.command = None
+        #: Done once the app has the message a turn began with, or won't get it: what is sent meanwhile goes after it.
+        self.coming = None
         self.window = []
         self.queue = asyncio.Queue()
         #: Events wait here while the chat is being read: what was read goes first.
@@ -172,13 +180,16 @@ class Thread:
         answered = self.run if self.run and self.run.answered else None
         try:
             read = {**await self.client.read(self), "answered": answered}
-        except NativeError:
-            read = None  # the connection went: the chat is read when it is back
+        except NativeError as exc:
+            read, silent = None, not isinstance(exc, NativeHttpError)  # the connection went: the chat is read when it is back
         if read is not None:
             return self.let_go(read)
         held, self.held = self.held, None
         for event in held:
             self.queue.put_nowait(event)
+        if silent and self.client.connected.is_set():  # it didn't go: the app only didn't answer in time
+            self.reading = None
+            self.read_again(after=2)
 
     def read_message(self, message):
         """A message joined midway: its words so far can't be told from the ones that come, so it is read until they end."""
@@ -245,6 +256,8 @@ class Thread:
             self.waiting.pop(data["inboxID"], None)
             self.gone.add(data["inboxID"])
             if self.run and self.run.id == data["inboxID"] and not self.run.begun:
+                if self.run.stopping:
+                    self.paused = "cancelled"
                 await self._end({"stopReason": "cancelled"})
             self.client.home.queue_shown(self)
         elif name == "inbox.delivery.changed":
@@ -301,6 +314,7 @@ class Thread:
                 self.doubted = True
                 self.read_again(after=0.5)
         elif run.stopping and not run.begun and run is answered:  # else it is still on its way, and may begin
+            self.paused = "cancelled"
             await self._end({"stopReason": "cancelled"})
         elif run.send and not run.begun:
             if run is not answered:
@@ -495,6 +509,7 @@ class ServerClient:
         self.refused = None
         self.threads = {}
         self.parents, self.titles = {}, {}
+        self.busy = set()  # the chats that run now, the sub-agents' own included
         self.catalogs, self.windows = {}, {}
         #: Approvals and questions on screen: (chat, their id) -> (kind, the app's request); and the ids answered.
         self.asks, self.settled = {}, set()
@@ -611,6 +626,10 @@ class ServerClient:
         kind, data = event["type"], event.get("data") or {}
         sid = data.get("sessionID") or (data.get("form") or {}).get("sessionID")
         thread = self.threads.get(sid)
+        if kind == "session.execution.started":
+            self.busy.add(sid)
+        elif kind.removeprefix("session.") in ENDS:
+            self.busy.discard(sid)
         if kind == "session.created" and data.get("parentID"):
             self.knows_child(sid, data["parentID"], data.get("title"))
         elif kind in ("permission.replied", "form.replied", "form.cancelled"):
@@ -621,6 +640,10 @@ class ServerClient:
             thread.heard(event)
         elif kind == "session.execution.started" and self.home:
             self.home.runs(sid)
+        if kind == "form.created" and sid == ANY_CHAT:
+            for thread in self.threads.values():
+                if thread.folder == (event.get("location") or {}).get("directory"):
+                    thread.heard(event)
         if kind in ("permission.asked", "form.created"):  # a sub-agent asks: the chat that waits for it shows it too
             while (sid := self.parents.get(sid)) is not None:
                 if sid in self.threads:
@@ -642,14 +665,22 @@ class ServerClient:
         """The chat as the server has it now: what came after the last finished turn shown, or all of it."""
         def ask(*rest):
             return self.server.ask("GET", path_of(thread.id, *rest))
-        running = thread.id in (await self.server.ask("GET", "/api/session/active"))["data"]
+        running = thread.id in await self.running()
         # what it asks comes before the messages: they have the call it is about by then, with its command
-        permission, form = await asyncio.gather(ask("permission"), ask("form"))
+        permission, form, asked = await asyncio.gather(ask("permission"), ask("form"), self._servers_forms(thread))
         session, inbox, (messages, known) = await asyncio.gather(ask(), ask("inbox"), self._messages(thread.id, thread.seen))
         if not running and messages and messages[-1]["type"] != "idle":  # a turn may have begun between the two answers
-            running = thread.id in (await self.server.ask("GET", "/api/session/active"))["data"]
+            running = thread.id in await self.running()
         return {"running": running, "session": session["data"], "inbox": inbox["data"], "permission": permission["data"],
-                "form": form["data"], "messages": messages, "known": known}
+                "form": [*form["data"], *asked], "messages": messages, "known": known}
+
+    async def _servers_forms(self, thread):
+        """What the connected servers (MCP) ask in the chat's folder."""
+        try:
+            forms_there = (await self.server.ask("GET", "/api/form", **{"location[directory]": thread.folder}))["data"]
+        except NativeError:
+            return []
+        return [form for form in forms_there if form["sessionID"] == ANY_CHAT]
 
     async def _messages(self, sid, since):
         """Its messages, oldest first: those after ``since``, and whether that one is still there; else all."""
@@ -680,7 +711,11 @@ class ServerClient:
         thread = self.threads.get(params["sessionId"])
         if method == "session/cancel" and thread and (run := thread.run):
             run.stopping = True
-            self.later(self._stop(thread, run))
+            if thread.command:
+                thread.command.cancel()
+            if run.stop is None or run.stop.done():  # else it is on its way already
+                run.stop = self.later(self._interrupt(thread, run))
+                self.later(self._stop(thread, run))
 
     async def _new(self, params):
         made = (await self.server.ask("POST", "/api/session", {"location": {"directory": params["cwd"]}}))["data"]
@@ -733,7 +768,9 @@ class ServerClient:
             said = {"_meta": {"saidAt": times.get("completed") or times.get("created")}}
             if kind == "user":
                 opened = True
-                self.update(thread.id, "user_message_chunk", messageId=ident, content={"type": "text", "text": forms.said(message)}, **said)
+                words, seen = forms.said_with(message)
+                for content in ({"type": "text", "text": words}, *seen):
+                    self.update(thread.id, "user_message_chunk", messageId=ident, content=content, **said)
             elif kind == "idle":
                 opened = False
             elif kind == "assistant" and message["content"]:
@@ -758,20 +795,17 @@ class ServerClient:
         if run := thread.joining:
             thread.joining = None
             return await run.over
-        ident = new_id()
+        ident, paused = new_id(), thread.paused
         thread.mine.add(ident)
         if (run := thread.run) is None:  # else the app's own words came first, and these go into that turn
-            run = thread.run = Run(ident, own=True, begun=False)
+            run = thread.run = Run(ident, own=True, begun=False, stopping=self.home.stopped(thread))
             thread.paused = None
         words, files = await asyncio.to_thread(forms.words_and_files, params["prompt"])
         catalog = await self.catalog(thread.folder)
         name, rest = forms.slash(words) or (None, "")
         await self._give_window(thread)
-        if thread.stopping:  # sent before this message, and overtaken by it, the stop would end its turn
-            await asyncio.wait({thread.stopping})
         if run.stopping:
-            thread.run = None
-            return {"stopReason": "cancelled"}
+            return self._never_began(thread)
         if name == forms.COMPACT:
             sending = ("compact", {"id": ident})
         elif name in {command["name"] for command in catalog.commands}:
@@ -785,51 +819,80 @@ class ServerClient:
             run.send = lambda: self.later(self._post(thread, run, *sending))
         if (refused := await self._post(thread, run, *sending)) is not None:
             if thread.run is run:
-                thread.run = None
+                thread.run, thread.paused = None, paused
             raise refused
+        if run.stopping and not run.sent and not run.id:  # a "/" command it hung up on
+            return self._never_began(thread)
+        self.home.first_is_there(thread)
         return await run.over
+
+    @staticmethod
+    def _never_began(thread):
+        thread.run, thread.paused = None, "cancelled"
+        return {"stopReason": "cancelled"}
 
     async def _post(self, thread, run, way, body):
         """Hand a prompt over. With the server gone meanwhile it goes again once the chat is read (``Run.send``)."""
         run.answered = False
         try:
-            await self._hand(thread, "POST", path_of(thread.id, way), body)
-            run.sent = True
+            if way == "command":
+                run.sent = await self._command(thread, run, body)
+            else:
+                await self._change(thread, "POST", path_of(thread.id, way), body)
+                run.sent = True
         except NativeHttpError as exc:
             return AcpError(exc.said or str(exc))
         except NativeError:
             if run.send is None:
                 return AcpError("OpenCode's server didn't answer.")
+            thread.read_again()  # that says whether the app has it
         finally:
             run.answered = True
         return None
 
+    async def _command(self, thread, run, body):
+        """The app answers a "/" command after its shell lines, and nothing else can stop those: False, the user did."""
+        async with thread.order:
+            pass
+        if run.stopping:
+            return False
+        thread.command = asked = asyncio.ensure_future(self.server.ask("POST", path_of(thread.id, "command"), body, timeout=None))
+        try:
+            await asyncio.wait({asked})
+            if not asked.cancelled():
+                asked.result()
+                return True
+            await asyncio.wait({run.stop})  # its turn may have begun just before
+            return False
+        finally:
+            asked.cancel()
+            thread.command = None
+
     async def _stop(self, thread, run):
-        thread.stopping = asyncio.ensure_future(self._interrupt(thread, run))
-        with suppress(NativeError):
-            await thread.stopping
+        await asyncio.wait({run.stop})
         await asyncio.sleep(2)
         if thread.run is run:
             thread.read_again()
 
-    async def _hand(self, thread, method, path, body):
-        asked = asyncio.ensure_future(self.server.ask(method, path, body))
-        thread.handing.add(asked)
-        asked.add_done_callback(thread.handing.discard)
-        await asked
+    async def _change(self, thread, method, path, body=None):
+        async with thread.order:
+            await self.server.ask(method, path, body)
 
     async def _interrupt(self, thread, run):
-        if thread.handing:  # overtaken by the stop, they would wake the chat after it
-            await asyncio.wait(thread.handing)
-        if not run.begun and run.id:
-            with suppress(NativeHttpError):  # begun already, and Fire hasn't heard so: the interrupt stops it
-                await self.server.ask("DELETE", path_of(thread.id, "inbox", run.id))
-        await self.server.ask("POST", path_of(thread.id, "interrupt"))
+        async with thread.order:
+            with suppress(TimeoutError, NativeError):
+                async with asyncio.timeout(STOP_S):
+                    if not run.begun and run.id:
+                        with suppress(NativeError):  # or what waits would begin in its place
+                            await self.server.ask("POST", path_of(thread.id, "interrupt"))
+                        with suppress(NativeError):  # begun already, or the answer was lost: the last one stops it
+                            await self.server.ask("DELETE", path_of(thread.id, "inbox", run.id))
+                    await self.server.ask("POST", path_of(thread.id, "interrupt"))
 
     async def promote(self, thread, ident):
         """A waiting message goes into the running turn."""
         try:
-            await self._hand(thread, "PATCH", path_of(thread.id, "inbox", ident), {"delivery": "steer"})
+            await self._change(thread, "PATCH", path_of(thread.id, "inbox", ident), {"delivery": "steer"})
         except NativeHttpError as exc:
             if exc.status not in (404, 409):  # taken up already: it is where it was meant to go
                 raise
@@ -841,30 +904,36 @@ class ServerClient:
         ident = ident or new_id()
         thread.pages[ident] = page
         try:
-            await self._hand(thread, "POST", path_of(thread.id, "prompt"), {
-                "id": ident, "text": words, "files": files, "delivery": delivery,
-                # words that reach a chat the user has just stopped wait there, and don't wake it
-                **({"resume": False} if thread.paused or thread.run and thread.run.stopping else {})})
+            async with thread.order:
+                await self.server.ask("POST", path_of(thread.id, "prompt"), {
+                    "id": ident, "text": words, "files": files, "delivery": delivery,
+                    # words that reach a chat the user has just stopped wait there, and don't wake it
+                    **({"resume": False} if thread.paused or thread.run and thread.run.stopping else {})})
         except NativeHttpError:
             thread.pages.pop(ident, None)
             raise
 
     async def drop_waiting(self, thread, ident):
-        await self.server.ask("DELETE", path_of(thread.id, "inbox", ident))
+        await self._change(thread, "DELETE", path_of(thread.id, "inbox", ident))
 
-    async def go_on(self, thread, ident):
-        """A chat whose queue waits for the user: its first message wakes it, and the app goes through the rest. Becoming
-        a steer is what wakes it, so one that was a steer already is queued first."""
-        if (thread.waiting.get(ident) or {}).get("delivery") == "steer":
-            await self.server.ask("PATCH", path_of(thread.id, "inbox", ident), {"delivery": "queue"})
-        await self.server.ask("PATCH", path_of(thread.id, "inbox", ident), {"delivery": "steer"})
+    async def go_on(self, thread, ident=None):
+        """A chat whose queue waits for the user: its first message (or ``ident``) wakes it, and the app goes through the
+        rest. Becoming a steer is what wakes it, so one that was a steer already is queued first."""
+        async with thread.order:
+            ident = ident or next((i for i, item in thread.waiting.items() if item["type"] == "user" and i not in thread.removed), None)
+            if ident is None:
+                return
+            if (thread.waiting.get(ident) or {}).get("delivery") == "steer":
+                await self.server.ask("PATCH", path_of(thread.id, "inbox", ident), {"delivery": "queue"})
+            await self.server.ask("PATCH", path_of(thread.id, "inbox", ident), {"delivery": "steer"})
 
     async def wake(self, thread, ident):
         with suppress(NativeError):  # begun meanwhile, or the server is gone again: the chat is read again then
             await self.go_on(thread, ident)
 
     async def running(self):
-        return set((await self.server.ask("GET", "/api/session/active"))["data"])
+        self.busy = set((await self.server.ask("GET", "/api/session/active"))["data"])
+        return set(self.busy)
 
     # ── what a folder offers: models, agents, "/" commands ──
 
@@ -937,43 +1006,68 @@ class ServerClient:
     def ask(self, thread, kind, data):
         data = data["form"] if kind == "form" else data
         key = (thread.id, data["id"])
-        if key in self.asks or data["id"] in self.settled or thread.run is None:
+        helper = self._by_helper(thread, data)
+        if key in self.asks or data["id"] in self.settled or thread.run is None and not helper:
             return
-        child = data["sessionID"] if data["sessionID"] != thread.id else None
-        if child and not thread.tools:
-            return  # it works in the background: this chat doesn't wait for it, and its own chat asks
-        named = f"{self.titles.get(child) or 'Sub-agent'}: " if child else ""
+        named = f"{self.titles.get(data['sessionID']) or 'Sub-agent'}: " if helper and data["sessionID"] != ANY_CHAT else ""
         self.asks[key] = (kind, data)
-        task = self.later((self._permission if kind == "permission" else self._question)(thread, data, named))
+        task = self.later((self._permission if kind == "permission" else self._question)(thread, data, named, helper))
         task.add_done_callback(lambda _: self.asks.pop(key, None))
 
-    async def _permission(self, thread, data, named):
+    def _by_helper(self, thread, data):
+        """Whether a sub-agent of this chat asks. A server's question names no chat: it can be one's that works for this one."""
+        def works_here(sid):
+            while (sid := self.parents.get(sid)) is not None:
+                if sid == thread.id:
+                    return True
+            return False
+        return any(map(works_here, self.busy)) if data["sessionID"] == ANY_CHAT else data["sessionID"] != thread.id
+
+    async def _shown(self, thread, data, helper, ask, given):
+        """The user's answer in this chat. A sub-agent goes on asking when the chat's turn is over: it is asked again there.
+        None: the user stopped it."""
+        while not given(answer := await ask()) and helper and data["id"] not in self.settled and \
+                self.threads.get(thread.id) is thread and not self.home.stopped(thread):
+            await self.home.turn_over(thread)
+            await asyncio.sleep(0.2)  # a chat that can't show it now isn't asked in a circle
+        return answer
+
+    async def _permission(self, thread, data, named, helper):
         call = (data.get("source") or {}).get("id")
         tool = next((tool for (_, ident), tool in thread.tools.items() if ident == call), None) if not named else None
         request = forms.approval(data, tool, thread.folder)
         if named:
             request["toolCall"].update(title=named + request["toolCall"]["title"], toolCallId=forms.child_call(data))
-        outcome = (await self.on_permission({"sessionId": thread.id, **request}))["outcome"]
+        outcome = await self._shown(thread, data, helper, lambda: self.on_permission({"sessionId": thread.id, "fireHelper": helper, **request}),
+                                    lambda answer: answer["outcome"].get("optionId"))
+        outcome = outcome["outcome"]
         answer, words = outcome.get("optionId"), (outcome.get("_meta") or {}).get(WORDS)
+        if answer is None and named and self.home.stopped(thread):
+            answer = "reject"  # the user stopped the chat with a sub-agent's request on it
         if answer is not None and data["id"] not in self.settled:  # no answer: it goes on waiting for the user
             await self._reply(data, "POST", path_of(data["sessionID"], "permission", data["id"], "reply"),
                               {"decision": answer, **({"message": forms.SAID_NO + words} if words else {})})
 
-    async def _question(self, thread, data, named):
-        run, schema = thread.run, forms.form_schema(data)
-        answer = schema and await self.on_question("elicitation/create", {
-            "mode": "form", "sessionId": thread.id, "message": named + data["title"], "requestedSchema": schema, "fireId": data["id"]})
+    async def _question(self, thread, data, named, helper):
+        asked = forms.server_question(data) or {"requestedSchema": forms.form_schema(data), "message": data["title"]}
+        answer = (asked.get("url") or asked["requestedSchema"]) and await self._shown(
+            thread, data, helper, lambda: self.on_question("elicitation/create", {
+                "mode": "form", "sessionId": thread.id, **asked, "message": named + asked["message"], "fireId": data["id"], "fireHelper": helper}),
+            lambda answer: not answer or answer["action"] != "cancel" or self.home.asks_in(thread))
         path = path_of(data["sessionID"], "form", data["id"])
+        place = {"location[directory]": thread.folder} if data["sessionID"] == ANY_CHAT else {}
         if data["id"] in self.settled:
             return
         if not answer:
+            logger.warning("a question of OpenCode's can't be shown: %s", (data.get("metadata") or {}).get("kind"))
             if self.server is self.own:  # nobody else can show it either: the agent is told, as over ACP
                 question = (data.get("metadata") or {}).get("kind") == "question"
-                await self._reply(data, "DELETE", path, **({"message": forms.UNSHOWN} if question else {}))
+                await self._reply(data, "DELETE", path, **place, **({"message": forms.UNSHOWN} if question else {}))
         elif answer["action"] == "accept":
-            await self._reply(data, "POST", f"{path}/reply", {"answer": forms.form_answer(data, answer["content"])})
-        elif thread.run is run and not run.stopping:  # the user put it away; a turn that ends leaves it as it is
-            await self._reply(data, "DELETE", path)
+            given = {asked["elicitationId"]: True} if asked.get("url") else forms.form_answer(data, answer["content"])
+            await self._reply(data, "POST", f"{path}/reply", {"answer": given}, **place)
+        elif answer["action"] == "decline" or self.home.asks_in(thread) or helper and self.home.stopped(thread):
+            await self._reply(data, "DELETE", path, **place)  # the user put it away; a turn that ends leaves it as it is
 
     async def _reply(self, data, method, path, body=None, **query):
         self.settled.add(data["id"])

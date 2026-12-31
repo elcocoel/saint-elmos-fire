@@ -29,11 +29,12 @@ from fire_engine.homes.client import HomeRpcError
 from fire_engine.homes.supervisor import Homes, chat_id, short_title, split_chat_id, tree_state, _folder, _ms
 from fire_engine.orca_chat import ChatInfo, OptionRefused, OrcaCallError, SendReceipt, _context_view, payload_fingerprint
 from fire_engine.orca_rpc import OrcaUnavailable
-from saint_elmo_kit import approval_words
+from saint_elmo_kit import approval_words, pictures
 from saint_elmo_kit.extension import PAGE_FINISHED
 from saint_elmo_kit.helper_chats import is_helper
 from saint_elmo_kit.host import FOR_ROW, NO_ANSWER, OWN_MODELS
 from saint_elmo_kit.plain_error import NO_REASON, plain_error
+from saint_elmo_kit.notice import NOTICE
 from saint_elmo_kit.retry import RETRY
 from saint_elmo_kit.tool_facts import ACP_KIND, ASKED_BECAUSE, ASKS, CHANGES, FILES_MAX, GIVEN, OUTPUT_CUT, PLAN, WORDS
 
@@ -166,6 +167,12 @@ def _call_output(call: dict) -> str:
                      if isinstance(block, dict) and block.get("type") == "text").strip("\n")
 
 
+def _call_pictures(call: dict) -> list[dict]:
+    """The pictures a finished call gave back, as the page's image blocks (saint_elmo_kit/pictures.py)."""
+    paths = [desktop_platform.path_from_uri(uri) for uri in pictures.in_result(call.get("content"))]
+    return [{"type": "image-ref", "path": path} for path in paths if path]
+
+
 def _asks(call: dict) -> list[str]:
     """The questions of a call that only asks the user something, as its bridge said them (saint_elmo_kit/tool_facts.py)."""
     words = (call.get("_meta") or {}).get(ASKS)
@@ -208,6 +215,8 @@ def _call_items(call: dict, item_id: str, *, tool_details: bool) -> list[dict]:
     output = _call_output(call) if status == "completed" else ""
     if rows[0]["kind"] == "tool-call" and status == "completed" and (output or tool_details):
         rows[0].update({"detailAvailable": True}, **({"outputChars": len(output)} if output else {}))
+    if status == "completed" and (seen := _call_pictures(call)):
+        rows[0]["blocks"] = seen
     return [{"itemId": item_id if n == 0 else f"{item_id}:{n}", "body": row} for n, row in enumerate(rows)]
 
 
@@ -380,7 +389,7 @@ class HomesChat:
         home_id, session = split
         home = self._homes.connected(home_id)
         if home is None:
-            raise OrcaCallError(self._homes.away(home_id))
+            raise self._homes.refusal(home_id)
         return home_id, home, session
 
     async def _chat_state(self, home, session: str, *, for_row: bool = False) -> tuple[str, dict]:
@@ -401,7 +410,7 @@ class HomesChat:
             # The app couldn't open the chat (an ACP agent refusing session/load, say): its words, never a crash.
             raise OrcaCallError(f"The app couldn't open this chat: {exc.message or exc}") from exc
         except ConnectionError as exc:
-            raise OrcaCallError(self._homes.away(home.id)) from exc
+            raise self._homes.refusal(home.id) from exc
         return channel, client.states.get(channel) or {}
 
     def _refuse(self, home_id: str, what: str) -> str | None:
@@ -1025,6 +1034,15 @@ def _retry_body(part: dict, app: str | None) -> dict:
         **({"retry": facts} if facts else {})}}
 
 
+#: The looks the page has for what an app says itself: a line across the chat, words in columns, a warning, a plain line.
+NOTICE_LOOKS = {"compaction": {"presentation": "compaction"}, "columns": {"presentation": "command-output"}, "warning": {"tone": "warning"}}
+
+
+def _notice_body(part: dict) -> dict:
+    look = NOTICE_LOOKS.get(part["_meta"][NOTICE].get("kind"), {"tone": "notice"})
+    return {"kind": "status", "type": "text", "text": str(part.get("content") or ""), **look}
+
+
 def page_of(state: dict, limit: int = 30, *, tool_details: bool = False, app: str | None = None) -> dict:
     """A contract chat's state as the history page the lane diffs (Orca's item shapes), newest ``limit`` items."""
     items: list[dict] = []
@@ -1068,7 +1086,10 @@ def page_of(state: dict, limit: int = 30, *, tool_details: bool = False, app: st
                 retry["body"] = _retry_body(part, app)
                 continue
             retry = None
-            if kind == "markdown":
+            if kind == "systemNotification" and isinstance((part.get("_meta") or {}).get(NOTICE), dict):
+                items.append({"itemId": f"{turn_id}:notice-{number}", "turnScope": scope, "observedAt": started,
+                              "body": _notice_body(part)})
+            elif kind == "markdown":
                 meta = part.get("_meta") or {}
                 items.append({"itemId": f"{turn_id}:{part.get('id')}", "turnScope": scope, "observedAt": started,
                               **({"nativeItemId": meta["saint-elmo/nativeItemId"]} if "saint-elmo/nativeItemId" in meta else {}),

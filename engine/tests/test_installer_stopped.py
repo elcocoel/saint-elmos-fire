@@ -45,6 +45,7 @@ def asked(reason):
     (ended("mkdir: /usr/local/pi: Permission denied"), "Pi’s installer can’t save its files", "Can’t save its files"),
     (ended("install.sh: line 64: unzip: command not found", 127), "Pi needs unzip. Install it first", "Needs unzip"),
     (ended("sh: 12: git: not found", 127), "Pi needs git. Install it first", "Needs git"),
+    (ended("sh: 1: node: not found", 127), "Update Node.js", "Update Node.js"),
     (ended("install.ps1 cannot be loaded because running scripts is disabled on this system."), "This computer blocks Pi’s installer", "Blocked on this computer"),
     (InstallerStopped("pi", "its installer was stopped after 1800 seconds", slow=True), "Pi’s installer took too long", "Took too long"),
     # nothing known explains it: never a guess

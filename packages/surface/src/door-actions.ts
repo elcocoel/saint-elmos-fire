@@ -21,6 +21,7 @@ import { showChat } from '@elmo/orca-client/hidden-chats-api';
 import { managerOf, workersOf, type CrewSnapshot } from '@elmo/orca-client/crew';
 import { startChat, workspaceAgentChoices } from '@elmo/orca-client/chat-lifecycle-api';
 import { appearanceNow, madeThemes, removeMadeTheme, saveMadeTheme } from '@elmo/ui/made-themes-page';
+import { systemWord } from '@elmo/ui/client-platform';
 import settingsManifest from '@/settings/manifest/constellation-settings.manifest.json';
 import type { SettingsManifest } from '@/settings/manifest';
 import { applyAppearance } from '@/lib/appearance/useAppearanceMode';
@@ -688,7 +689,7 @@ export function makeDoorActions<Snap>(hooks: DoorHooks<Snap>, undos: { current: 
       { themes: all });
   }
 
-  const modeWords = (mode: string) => (mode === 'system' ? 'following the Mac' : mode);
+  const modeWords = (mode: string) => (mode === 'system' ? `following ${systemWord('itself')}` : mode);
 
   function appearanceActions(): SurfaceAction[] {
     return [
@@ -707,7 +708,7 @@ export function makeDoorActions<Snap>(hooks: DoorHooks<Snap>, undos: { current: 
         return ok({ said: `${hooks.label} is in ${theme.name} now.`, undo: 'undo', appearance: appearanceView() });
       }),
 
-      action('appearance.setMode', 'Light, dark, or following the Mac (system), in the theme shown.', {
+      action('appearance.setMode', `Light, dark, or following ${systemWord('itself')} (system), in the theme shown.`, {
         mode: { type: 'string', enum: manifest.appearanceProjection.modes.map((m) => m.id), description: 'light, dark or system.' },
       }, ['mode'], (args) => {
         const mode = typeof args.mode === 'string' ? args.mode.trim().toLowerCase() : '';

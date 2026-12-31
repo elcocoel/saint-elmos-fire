@@ -132,6 +132,7 @@
   flex: 1;
   overflow: hidden;
 }
+.fm-text-viewport--pages { display: flex; }
 .fm-text-probe {
   position: absolute;
   padding: 0 var(--space-4);

@@ -21,6 +21,7 @@ import type { TerminalPaneTarget } from '@elmo/side-pane/TerminalPane';
 import type { ChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { surfaceActions } from '@elmo/surface/actions';
+import { clickKey } from '@elmo/ui/shortcuts';
 import { holdKeyboard } from '@elmo/ui/finger-focus';
 import { action, fail, ok } from '@elmo/surface/command-kit';
 
@@ -215,7 +216,7 @@ export function useNewTerminalCommand(place: () => TerminalPlace | null, notify:
   const latest = useRef({ place, notify });
   latest.current = { place, notify };
   useEffect(() => surfaceActions.register(action('terminal.new',
-    'Open a new terminal as a tab in the focused pane, in its workspace (New Terminal Tab, ⌘T, as Orca’s tab.newTerminal). The user’s own: a terminal runs what is typed in it.', {}, [],
+    `Open a new terminal as a tab in the focused pane, in its workspace (New Terminal Tab, ${clickKey() === '⌘' ? '⌘T' : 'Ctrl+T'}, as Orca’s tab.newTerminal). The user’s own: a terminal runs what is typed in it.`, {}, [],
     (_args, context) => {
       if (context.key && !context.key.event.isTrusted) return fail('unavailable', 'Only the user’s own key opens a terminal.');
       const where = latest.current.place();

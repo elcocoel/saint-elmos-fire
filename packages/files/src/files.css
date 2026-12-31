@@ -165,6 +165,11 @@
 .fm-file-image-stage { position: relative; min-height: 0; flex: 1; }
 .fm-file-image-canvas { position: absolute; inset: 0; background: var(--surface-muted); }
 
+/* video and sound: the browser's own player, centred (Orca: p-4, the audio bar at a reading width) */
+.fm-file-media { display: flex; min-height: 0; flex: 1; align-items: center; justify-content: center; padding: var(--space-4); }
+.fm-file-media video { max-width: 100%; max-height: 100%; }
+.fm-file-media audio { width: 100%; max-width: var(--composition-reading); }
+
 /* PDF: pdf.js's pages over our recessed surface */
 .fm-file-pdf { display: flex; min-height: 0; flex: 1; flex-direction: column; outline: 0; }
 .fm-file-pdf-stage { position: relative; display: flex; min-height: 0; flex: 1; flex-direction: column; overflow: hidden; }

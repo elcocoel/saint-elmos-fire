@@ -7,7 +7,9 @@ import type { CallContext } from '@elmo/surface/actions';
 import { Tooltip } from '@elmo/ui/Tooltip';
 import { holdKeyboard } from '@elmo/ui/finger-focus';
 import { TerminalQuickCommands } from './TerminalQuickCommands';
-import { TerminalEmulator, type TerminalPaneMenu } from './TerminalEmulator';
+import { TerminalEmulator, type TerminalPaneMenu, type TypeRequest } from './TerminalEmulator';
+import { dropText, shellDroppedPaths } from './terminal-drop';
+import { terminalShellKind } from '@elmo/ui/client-platform';
 import { WorldCommandConfirm } from './WorldCommandConfirm';
 import { readField, type TerminalResultBinding } from './list-with-details';
 import { invokeViewCommand, refusal } from './view-command';
@@ -85,6 +87,7 @@ export default function TerminalPane({ target, dismiss, stepTab, chrome = 'windo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [findRequest, setFindRequest] = useState(0);
+  const [typeRequest, setTypeRequest] = useState<TypeRequest | null>(null);
   const [quick, setQuick] = useState(false);
   const [confirm, setConfirm] = useState<HTMLButtonElement>();
   const commandTarget = { home, kind: 'terminal', id: active };
@@ -250,14 +253,20 @@ export default function TerminalPane({ target, dismiss, stepTab, chrome = 'windo
 
   return <section ref={frame} className="fm-terminal-pane" data-fire-terminal="" data-attention={attention || undefined} aria-label={shownTitle}
     onPointerDownCapture={acknowledge} onKeyDownCapture={acknowledge}
-    // Files dropped from the system: the page gets no path for them (neither shell hands one over yet), so the
-    // terminal does as Orca's web client does: nothing is typed, and Orca's words say why (use-os-file-drop-owner.ts,
-    // native-file-drop-rejection-message.ts). Orca's desktop pastes the paths; that waits on the shells.
+    // Files dropped from the system: their paths are typed into the terminal, quoted, as Orca's desktop does
+    // (terminal-drop.ts). The page gets no path for a dropped file; the app around it hands them over. Where it can't
+    // (a browser, an older app), nothing is typed and Orca's words say why, as Orca's web client does
+    // (use-os-file-drop-owner.ts, native-file-drop-rejection-message.ts).
     onDragOver={event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); }}
     onDrop={event => {
       if (!event.dataTransfer.types.includes('Files')) return;
       event.preventDefault();
-      setError(DROP_UNRESOLVED);
+      const into = active;
+      void shellDroppedPaths([...event.dataTransfer.files]).then(paths => {
+        if (!paths) { setError(DROP_UNRESOLVED); return; }
+        setError('');
+        setTypeRequest(last => ({ n: (last?.n ?? 0) + 1, handle: into, text: dropText(paths, terminalShellKind()) }));
+      });
     }}>
     <header className="fm-terminal-bar" data-chrome={chrome}>
       {chrome === 'window' ? <div className="fm-terminal-title"><TerminalWindow size={15} aria-hidden /><span>{shownTitle}</span></div>
@@ -302,6 +311,7 @@ export default function TerminalPane({ target, dismiss, stepTab, chrome = 'windo
         workspace={workspace}
         hidden={expanded !== undefined && expanded !== handle}
         home={home} handle={handle} focused={active === handle} findRequest={findRequest}
+        typeRequest={typeRequest?.handle === handle ? typeRequest : null}
         onFocus={() => focus(handle)} onStopped={(untouched) => stopNotice(handle, untouched)} pane={paneMenu(handle)}
         onLive={target.onLive && (live => target.onLive?.(handle, live))} />)}
     </div>

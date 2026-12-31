@@ -9,8 +9,9 @@ the phone checks the pinned key before it sends anything.
 
 macOS registers through the system's own DNS-SD (``DNSServiceRegister`` in libSystem), in this process: if the
 process dies, mDNSResponder drops the registration with its connection. No callback is passed (dns_sd.h allows NULL),
-so a name conflict is renamed by the system. Other systems don't advertise; the relay and the session's ``lan`` hint
-still find the machine there.
+so a name conflict is renamed by the system. Windows registers through its own (``DnsServiceRegister`` in dnsapi), and
+Linux through Avahi, the mDNS service its desktops come with, which drops the registration with our connection to it.
+Where none answers, the relay and the session's ``lan`` hint still find the machine.
 """
 
 from __future__ import annotations
@@ -18,8 +19,10 @@ from __future__ import annotations
 import asyncio
 import ctypes
 import hashlib
+import inspect
 import logging
 import socket
+import threading
 
 from fire_engine.desktop_platform import for_system
 from collections.abc import Iterable
@@ -85,9 +88,124 @@ class SystemDNSSD:
         self._deallocate(handle)
 
 
-def system_dnssd() -> SystemDNSSD | None:
-    """This system's DNS-SD, or None where the door doesn't advertise (Windows, Linux)."""
-    return for_system(mac=SystemDNSSD, windows=lambda: None, linux=lambda: None)()
+class _ServiceRequest(ctypes.Structure):
+    """DNS_SERVICE_REGISTER_REQUEST (windns.h)."""
+    _fields_ = [("Version", ctypes.c_ulong), ("InterfaceIndex", ctypes.c_ulong), ("pServiceInstance", ctypes.c_void_p),
+                ("pRegisterCompletionCallback", ctypes.c_void_p), ("pQueryContext", ctypes.c_void_p),
+                ("hCredentials", ctypes.c_void_p), ("unicastEnabled", ctypes.c_int)]
+
+
+class WindowsDNSSD:
+    """Windows' own DNS-SD through ctypes. Each call waits for the system's answer: run them off the event loop."""
+
+    VERSION, PENDING, ANSWER_S = 1, 9506, 10.0  # DNS_QUERY_REQUEST_VERSION1, DNS_REQUEST_PENDING
+
+    def __init__(self) -> None:
+        self._lib = lib = ctypes.WinDLL("dnsapi")
+        lib.DnsServiceConstructInstance.restype = ctypes.c_void_p
+        lib.DnsServiceConstructInstance.argtypes = [
+            ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_void_p, ctypes.c_void_p,  # service, host, IPv4, IPv6
+            ctypes.c_ushort, ctypes.c_ushort, ctypes.c_ushort, ctypes.c_ulong,  # port, priority, weight, how many keys
+            ctypes.POINTER(ctypes.c_wchar_p), ctypes.POINTER(ctypes.c_wchar_p)]
+        lib.DnsServiceFreeInstance.restype = None
+        lib.DnsServiceFreeInstance.argtypes = [ctypes.c_void_p]
+        for call in (lib.DnsServiceRegister, lib.DnsServiceDeRegister):
+            call.restype = ctypes.c_ulong
+            call.argtypes = [ctypes.POINTER(_ServiceRequest), ctypes.c_void_p]
+
+    def register(self, name: str, service: str, port: int, txt: bytes, interface: int):
+        pairs = []
+        while txt:
+            pairs.append(txt[1:1 + txt[0]].decode("ascii").split("=", 1))
+            txt = txt[1 + txt[0]:]
+        words = ctypes.c_wchar_p * len(pairs)
+        instance = self._lib.DnsServiceConstructInstance(
+            f"{name}.{service}.local", f"{socket.gethostname()}.local", None, None, port, 0, 0, len(pairs),
+            words(*(key for key, _ in pairs)), words(*(value for _, value in pairs)))
+        if not instance:
+            raise DNSSDError("DnsServiceConstructInstance failed")
+        answered, said = threading.Event(), []
+
+        @ctypes.WINFUNCTYPE(None, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p)
+        def answer(status, _context, copy):
+            said.append(status)
+            if copy:
+                self._lib.DnsServiceFreeInstance(copy)
+            answered.set()
+
+        request = _ServiceRequest(self.VERSION, interface, instance, ctypes.cast(answer, ctypes.c_void_p), None, None, 0)
+        # The system calls back into these for as long as the registration lives
+        handle = (request, answer, answered, said)
+        self._ask(self._lib.DnsServiceRegister, handle)
+        return handle
+
+    def deallocate(self, handle) -> None:
+        self._ask(self._lib.DnsServiceDeRegister, handle)
+        self._lib.DnsServiceFreeInstance(handle[0].pServiceInstance)
+
+    def _ask(self, call, handle) -> None:
+        request, _, answered, said = handle
+        answered.clear()
+        said.clear()
+        status = call(ctypes.byref(request), None)
+        if status == self.PENDING:
+            status = said[0] if answered.wait(self.ANSWER_S) else "no answer"
+        if status:
+            raise DNSSDError(f"{call.__name__} failed ({status})")
+
+
+class AvahiDNSSD:
+    """Linux: Avahi on the system bus. A registration is one connection to the bus, and goes with it."""
+
+    ANSWER_S = 10.0
+
+    async def register(self, name: str, service: str, port: int, txt: bytes, interface: int):
+        from dbus_next import BusType
+        from dbus_next.aio import MessageBus
+        from dbus_next.errors import DBusError
+
+        entries = []
+        while txt:
+            entries.append(txt[1:1 + txt[0]])
+            txt = txt[1 + txt[0]:]
+        try:
+            async with asyncio.timeout(self.ANSWER_S):
+                bus = await MessageBus(bus_type=BusType.SYSTEM).connect()
+                try:
+                    [group] = await self._call(bus, "/", "Server", "EntryGroupNew")
+                    # any protocol, no flags, this machine's own domain and host name
+                    await self._call(bus, group, "EntryGroup", "AddService", "iiussssqaay",
+                                     [interface, -1, 0, name, service, "", "", port, entries])
+                    await self._call(bus, group, "EntryGroup", "Commit")
+                except BaseException:
+                    bus.disconnect()
+                    raise
+        except (DBusError, TimeoutError) as exc:
+            raise DNSSDError(f"Avahi: {exc or 'no answer'}") from exc
+        return bus
+
+    @staticmethod
+    async def _call(bus, path: str, interface: str, member: str, signature: str = "", body=()) -> list:
+        from dbus_next import Message, MessageType
+
+        answer = await bus.call(Message(destination="org.freedesktop.Avahi", path=path, member=member,
+                                        interface=f"org.freedesktop.Avahi.{interface}", signature=signature,
+                                        body=list(body)))
+        if answer.message_type == MessageType.ERROR:
+            raise DNSSDError(f"Avahi: {answer.error_name}")
+        return answer.body
+
+    async def deallocate(self, bus) -> None:
+        bus.disconnect()
+
+
+def system_dnssd() -> SystemDNSSD | WindowsDNSSD | AvahiDNSSD:
+    """This system's DNS-SD."""
+    return for_system(mac=SystemDNSSD, windows=WindowsDNSSD, linux=AvahiDNSSD)()
+
+
+async def _asked(call, *args):
+    return await (call(*args) if inspect.iscoroutinefunction(call) else asyncio.to_thread(call, *args))
 
 
 _SYSTEM = object()
@@ -98,10 +216,9 @@ class Advertiser:
 
     def __init__(self, dnssd=_SYSTEM) -> None:
         self._dnssd = dnssd
-        self._handles: list[int] = []
+        self._handles: list = []  # as this system's DNS-SD gives them
         self._key: tuple | None = None  # what is registered now
         self._failed: tuple | None = None  # the last key that failed (logged once)
-        self._skipped = False
         self._lock = asyncio.Lock()
 
     @property
@@ -115,11 +232,6 @@ class Advertiser:
             except (OSError, AttributeError) as exc:
                 logger.warning("phone: no Bonjour on this system (%s)", exc)
                 self._dnssd = None
-                self._skipped = True
-            if self._dnssd is None and not self._skipped:
-                self._skipped = True
-                logger.info("phone: no Bonjour advertisement on this system; phones find it by the relay or its "
-                            "last address")
         return self._dnssd
 
     async def follow(self, fp: str | None, port: int, listeners: Iterable[tuple[str, int]]) -> None:
@@ -141,7 +253,7 @@ class Advertiser:
             try:
                 for index in interfaces:
                     self._handles.append(
-                        await asyncio.to_thread(dnssd.register, name, SERVICE, port, txt, index))
+                        await _asked(dnssd.register, name, SERVICE, port, txt, index))
             except (OSError, DNSSDError) as exc:
                 await self._withdraw()
                 if key != self._failed:
@@ -162,12 +274,12 @@ class Advertiser:
         self._key = None
         for handle in handles:
             try:
-                await asyncio.to_thread(self._dnssd.deallocate, handle)
-            except OSError as exc:
+                await _asked(self._dnssd.deallocate, handle)
+            except (OSError, DNSSDError) as exc:
                 logger.warning("phone: could not withdraw the Bonjour advertisement (%s)", exc)
         if was is not None:
             logger.info("phone: Bonjour advertisement withdrawn")
 
 
-__all__ = ["LOCAL_ONLY", "SERVICE", "Advertiser", "DNSSDError", "SystemDNSSD", "instance_name", "system_dnssd",
+__all__ = ["LOCAL_ONLY", "SERVICE", "Advertiser", "AvahiDNSSD", "DNSSDError", "SystemDNSSD", "WindowsDNSSD", "instance_name", "system_dnssd",
            "txt_record"]

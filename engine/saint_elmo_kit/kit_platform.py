@@ -3,9 +3,11 @@
 lists live in windows_registry.py."""
 from __future__ import annotations
 
+import contextlib
 import os
 import stat
 import sys
+import time
 from pathlib import Path
 
 
@@ -14,10 +16,61 @@ def unix_sockets() -> bool:
     return os.name != "nt"
 
 
-def process_groups() -> bool:
-    """Whether a bridge here can lead its own session and outlive the engine that started it (POSIX). On Windows the
-    engine's job ends its whole tree."""
-    return os.name != "nt"
+def own_leaders() -> tuple[int, ...]:
+    """The pids the engine that started this bridge may know it by: its group's leader (POSIX); on Windows itself, or the
+    virtual environment's python.exe, which only starts the real Python and waits for it."""
+    return (os.getpid(), os.getppid()) if os.name == "nt" else (os.getpgrp(),)
+
+
+def stop_own_group(leader: int | None) -> None:
+    """Stop as Fire stops this bridge, with what it started: SIGTERM to the whole group, SIGKILL after 3 s; on Windows
+    its tree at once. ``leader`` None: this process alone, which leads no group."""
+    if os.name == "nt":
+        import psutil
+        for child in psutil.Process().children(recursive=True):
+            with contextlib.suppress(psutil.Error):
+                child.kill()
+        os._exit(0)
+    import signal
+    import threading
+    stop = (lambda sent: os.killpg(leader, sent)) if leader else (lambda sent: os.kill(os.getpid(), sent))
+    kill = threading.Timer(3, stop, (signal.SIGKILL,))
+    kill.daemon = True  # gone with a bridge that stops in time
+    kill.start()
+    stop(signal.SIGTERM)
+
+
+def ask_to_stop() -> None:
+    """End this bridge as a SIGTERM does: it stops what it started itself. Windows has no such signal: its tree ends."""
+    if os.name == "nt":
+        stop_own_group(None)
+    import signal
+    os.kill(os.getpid(), signal.SIGTERM)
+
+
+def replace(source: str, target: Path) -> None:
+    """``os.replace``, waiting a moment for a reader to let go of ``target``: Windows refuses until then."""
+    for _ in range(50 if os.name == "nt" else 0):
+        try:
+            return os.replace(source, target)
+        except PermissionError:
+            time.sleep(0.02)
+    os.replace(source, target)
+
+
+@contextlib.contextmanager
+def folder_to_lock(folder: Path):
+    """What ``lock_exclusive`` holds for a whole folder: the folder itself; on Windows, which locks no folder, a file in
+    it."""
+    if os.name == "nt":
+        with open(folder / ".lock", "ab") as handle:
+            yield handle
+        return
+    fd = os.open(folder, os.O_RDONLY)
+    try:
+        yield fd
+    finally:
+        os.close(fd)
 
 
 def restrict_dir(path: Path) -> None:
@@ -105,12 +158,15 @@ def _ended(pid) -> bool:
 
 
 def lock_exclusive(handle) -> None:
-    """Hold an open file (or, on POSIX, a folder's descriptor) as this process's alone, without waiting: OSError when another process holds it (msvcrt's
+    """Hold an open file (or, on POSIX, a folder's descriptor) as this process's alone, without waiting: BlockingIOError when another process holds it (msvcrt's
     byte lock on Windows, flock elsewhere). The lock goes with the file's close."""
     if os.name == "nt":
         import msvcrt
         handle.seek(0)
-        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        try:
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        except PermissionError as exc:  # its answer when another holds the byte
+            raise BlockingIOError(exc.errno, exc.strerror) from exc
     else:
         import fcntl
         fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)

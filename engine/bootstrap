@@ -93,7 +93,7 @@ python="$rt/.venv/bin/python"
 changing="$rt/.venv-changing"
 ready=
 if [[ -x "$python" && "$("$python" -I -V 2>/dev/null)" == "Python $version" ]]; then ready=1; fi
-[[ -z "$ready" || ! -r "$stamp" ]] || whole=1
+[[ -z "$ready" || ! -r "$stamp" ]] || { whole=1; setup='Updating…'; }
 shown=
 if [[ -z "$ready" ]]; then
     rm -f "$stamp"

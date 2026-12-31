@@ -6,11 +6,12 @@
 //     Orca workspace), as icon buttons on the right;
 //   - the surface by kind (EditorEditFileSurface): text and code in Monaco (read-only), markdown rendered
 //     (Fire's MarkdownView, the same remark/rehype family as Orca's preview) or as Source, images in Orca's viewer, PDF in
-//     Orca's pdf.js viewer; anything else Orca's error view ("Can’t be shown"; audio, video, notebooks and
-//     CSV tables included).
+//     Orca's pdf.js viewer, video and sound in Orca's player (the browser's own, with its controls); anything else, and
+//     what the window can't play, Orca's error view ("Can’t be shown"; notebooks and CSV tables included).
 // An open file follows Orca’s workspace watch or the engine’s local file watch.
 // Voice never follows a file: nothing here touches the mic, Voice ID or mute, and a click here never moves the voice.
 import { ActionConfirm } from '@elmo/ui/ActionConfirm';
+import { systemWord } from '@elmo/ui/client-platform';
 import { openEventStream } from '@elmo/ui/event-streams';
 import { useReadingPreferences, type ReadingPreferences } from '@elmo/ui/reading-preferences';
 import { chordFromEvent, defaultBindings, effectiveBindings, shortcutPlatform, shortcutsEnabled } from '@elmo/ui/shortcuts';
@@ -26,6 +27,7 @@ import { saveEditorSettings, useEditorSettings } from './editor-settings';
 import { fileAction, fileRawUrl, fileWatchUrl, isFileProblem, readFileText, statFile, workspaceOfFileOwner, type FileFacts, type FileProblem } from './files-api';
 import EditorFileLoadErrorView from './orca/components/editor/EditorFileLoadErrorView';
 import ImageViewer from './orca/components/editor/ImageViewer';
+import MediaViewer from './orca/components/editor/MediaViewer';
 import './files.css';
 
 const FileTextEditor = lazy(() => import('./FileTextEditor'));
@@ -285,6 +287,9 @@ export function FileViewer({ sessionId, path, line, column, onNotice, onOpenFile
   const slash = shown.lastIndexOf('/');
   const markdownHost = useMemo(() => markdownFileHost(sessionId, ready?.path ?? path, onOpenFile), [sessionId, ready?.path, path, onOpenFile]);
 
+  const notShown = (name: string, title = 'Can’t be shown yet') => (
+    <EditorFileLoadErrorView title={title} reason={name} action={<DefaultAppButton onClick={() => void act('default')} />} />
+  );
   let body: ReactNode;
   if (!facts) {
     body = <div className="fm-file-empty fm-file-empty--quiet">Loading…</div>;
@@ -302,6 +307,11 @@ export function FileViewer({ sessionId, path, line, column, onNotice, onOpenFile
     body = <ImageViewer src={fileRawUrl(sessionId, facts.path, facts.version)} byteSize={facts.size} filePath={facts.path} mimeType={facts.mimeType} />;
   } else if (facts.kind === 'pdf') {
     body = <PdfViewer src={fileRawUrl(sessionId, facts.path, facts.version)} filePath={facts.path} />;
+  } else if (facts.kind === 'video' || facts.kind === 'audio') {
+    // Named by its size and time alone: the watch's own count (useFileFacts) would start a playing file again each time
+    // the watch connects.
+    body = <MediaViewer key={facts.path} src={fileRawUrl(sessionId, facts.path, `${facts.size}-${facts.mtimeMs ?? ''}`)} audio={facts.kind === 'audio'}
+      name={facts.name} playbackKey={`${sessionId}\n${facts.path}`} unplayable={notShown(facts.name)} />;
   } else if (facts.kind === 'text' || facts.kind === 'markdown') {
     if (!text || text.version !== facts.version && !('text' in text)) {
       body = <div className="fm-file-empty fm-file-empty--quiet">Loading…</div>;
@@ -336,13 +346,7 @@ export function FileViewer({ sessionId, path, line, column, onNotice, onOpenFile
       );
     }
   } else {
-    body = (
-      <EditorFileLoadErrorView
-        title={facts.kind === 'binary' ? 'Can’t be shown' : 'Can’t be shown yet'}
-        reason={facts.name}
-        action={<DefaultAppButton onClick={() => void act('default')} />}
-      />
-    );
+    body = notShown(facts.name, facts.kind === 'binary' ? 'Can’t be shown' : undefined);
   }
 
   return (
@@ -395,7 +399,7 @@ export function FileViewer({ sessionId, path, line, column, onNotice, onOpenFile
           ) : null}
           {sessionId ? (
             <>
-              <HeaderButton label="Reveal in Finder" onClick={() => void act('reveal')}>
+              <HeaderButton label={systemWord('reveal')} onClick={() => void act('reveal')}>
                 <FolderOpen aria-hidden />
               </HeaderButton>
               <HeaderButton label="Open with default app" onClick={() => void act('default')}>

@@ -1,64 +1,172 @@
 {
   "capabilities": {
-    "yes": ["statusWords", "agentRef", "accountUsage"],
+    "yes": [
+      "statusWords",
+      "agentRef",
+      "accountUsage",
+      "steer",
+      "questions",
+      "models",
+      "attachments",
+      "attachmentUpload"
+    ],
     "app-cant": {
-      "usage": {"reason": "It has no context window.", "interface": "Nod's web API", "version": "0.9.8", "checked": "2026-12-23"},
-      "start": {"reason": "Nod has one conversation per server.", "interface": "Nod's web API", "version": "0.9.8", "checked": "2026-12-23"},
-      "steer": {"reason": "A second Nod message can start separate work.", "interface": "Nod's web API", "version": "0.9.8", "checked": "2026-12-23"},
-      "queueEdit": {"reason": "Nod does not expose a reorderable message queue.", "interface": "Nod's web API", "version": "0.9.8", "checked": "2026-12-23"},
-      "rename": {"reason": "The Nod conversation has no title command.", "interface": "Nod's web API", "version": "0.9.8", "checked": "2026-12-23"},
-      "queuePause": {"reason": "Nod has no queue to pause.", "interface": "Nod's web API", "version": "0.9.8", "checked": "2026-12-23"},
-      "closeReopen": {"reason": "Nod has one conversation per server, always open.", "interface": "Nod's web API", "version": "0.9.8", "checked": "2026-12-23"}
+      "usage": {
+        "reason": "Nod gives the size of a model call only rounded, in words, and no count of the chat's context.",
+        "interface": "Nod's web API",
+        "version": "0.11.4",
+        "checked": "2026-12-30"
+      },
+      "start": {
+        "reason": "Nod has one conversation per server.",
+        "interface": "Nod's web API",
+        "version": "0.11.4",
+        "checked": "2026-12-30"
+      },
+      "handoff": {
+        "reason": "Nod has one conversation per server, so no new one to hand it to.",
+        "interface": "Nod's web API",
+        "version": "0.11.4",
+        "checked": "2026-12-30"
+      },
+      "queueEdit": {
+        "reason": "A message to a working Nod goes into the work after its current step; there is no queue to reorder.",
+        "interface": "Nod's web API",
+        "version": "0.11.4",
+        "checked": "2026-12-30"
+      },
+      "queuePause": {
+        "reason": "Nod has no queue to pause.",
+        "interface": "Nod's web API",
+        "version": "0.11.4",
+        "checked": "2026-12-30"
+      },
+      "rename": {
+        "reason": "The Nod conversation has no title.",
+        "interface": "Nod's web API",
+        "version": "0.11.4",
+        "checked": "2026-12-30"
+      },
+      "closeReopen": {
+        "reason": "Nod has one conversation per server, always open.",
+        "interface": "Nod's web API",
+        "version": "0.11.4",
+        "checked": "2026-12-30"
+      },
+      "reveal": {
+        "reason": "Nod's desktop app takes no link that opens its chat.",
+        "interface": "Nod's desktop app",
+        "version": "0.11.4",
+        "checked": "2026-12-30"
+      },
+      "files": {
+        "reason": "Nod works in a sandbox of its own and lists only the files it made or was given, not a folder.",
+        "interface": "Nod's web API",
+        "version": "0.11.4",
+        "checked": "2026-12-30"
+      },
+      "search": {
+        "reason": "Nod works in a sandbox of its own; its API searches messages and made files, not a folder.",
+        "interface": "Nod's web API",
+        "version": "0.11.4",
+        "checked": "2026-12-30"
+      },
+      "git": {
+        "reason": "Nod works in a sandbox of its own and says nothing of a repository in it.",
+        "interface": "Nod's web API",
+        "version": "0.11.4",
+        "checked": "2026-12-30"
+      }
     },
     "not-built": {
-      "olderHistory": "Fire shows Nod’s recent conversation window.",
-      "attachments": "The bridge refuses them; whether Nod takes them wasn't checked.",
-      "attachmentUpload": "As attachments.",
-      "questions": "Not known.",
-      "models": "Not known.",
-      "handoff": "Not known.",
-      "reveal": "Not known.",
-      "outline": "Not known.",
-      "files": "Not known.",
-      "search": "Not known.",
-      "git": "Not known.",
-      "backgroundWork": "Not known.",
-      "workspaces": "Not known.",
-      "items": "Not known.",
-      "where": "Not known.",
-      "homeState": "Not known.",
-      "pace": "Not known.",
-      "crew": "Not known.",
+      "olderHistory": "The newest 3,000 messages come at once, not in pages.",
+      "outline": "Fire reads the outline from the chat itself.",
+      "backgroundWork": "What Nod runs beside the chat are its tasks, and they show as the chat's rows.",
+      "workspaces": "Nod has one workspace, and its chat names it.",
+      "items": "The chat is shown from AHP's own parts.",
+      "where": "Nod's chat has no folder on this machine.",
+      "homeState": "Not built for Nod.",
+      "pace": "Not built for Nod.",
+      "crew": "Nod's tasks show as the chat's rows; its bots have chats of their own, which Fire doesn't show.",
       "continue": "No connection carries a read-only chat on yet."
     }
   },
   "behaviours": {
-    "yes": ["reply", "approvals", "stop", "resume", "subagents", "live", "find", "messageTools", "unheardReplies", "spokenAnswers"],
+    "yes": [
+      "reply",
+      "order",
+      "reasoning",
+      "toolOutput",
+      "approvals",
+      "stop",
+      "effort",
+      "commands",
+      "resume",
+      "toolsInOldChats",
+      "subagents",
+      "live",
+      "errors",
+      "find",
+      "convertFiles",
+      "messageTools",
+      "unheardReplies",
+      "spokenAnswers"
+    ],
     "app-cant": {
-      "queue": {"reason": "A second Nod message can start separate work.", "interface": "Nod's web API", "version": "0.9.8", "checked": "2026-12-23"},
-      "changes": {"reason": "Nod's files live in its own sandbox.", "interface": "Nod's web API", "version": "0.9.8", "checked": "2026-12-23"}
+      "queue": {
+        "reason": "A message to a working Nod goes into the work after its current step and can't be taken back.",
+        "interface": "Nod's web API",
+        "version": "0.11.4",
+        "checked": "2026-12-30"
+      },
+      "changes": {
+        "reason": "Nod says that it wrote a file in its sandbox, not what changed in it.",
+        "interface": "Nod's web API",
+        "version": "0.11.4",
+        "checked": "2026-12-30"
+      },
+      "modes": {
+        "reason": "Nod has no modes: the user's rules and its action check decide when it asks.",
+        "interface": "Nod's web API",
+        "version": "0.11.4",
+        "checked": "2026-12-30"
+      },
+      "titles": {
+        "reason": "The Nod conversation has no title.",
+        "interface": "Nod's web API",
+        "version": "0.11.4",
+        "checked": "2026-12-30"
+      },
+      "rewind": {
+        "reason": "Nod goes back to no earlier message; /clear starts fresh.",
+        "interface": "Nod's web API",
+        "version": "0.11.4",
+        "checked": "2026-12-30"
+      }
     },
     "not-built": {
-      "convertFiles": "Its chats take no attachments, so there is nothing to convert.",
-      "order": "Not known.",
-      "reasoning": "Not known.",
-      "toolOutput": "Not known.",
-      "effort": "Not known.",
-      "modes": "Not known.",
-      "commands": "Not known.",
-      "titles": "Not known.",
-      "toolsInOldChats": "Not known.",
-      "subagentChats": "Not known.",
-      "errors": "Not known.",
-      "rewind": "Not known.",
-      "goal": "Not known."
+      "subagentChats": "The rows show; their own chat doesn't open.",
+      "goal": "A Nod task has a goal and steps; Fire has no shared form for them yet."
     }
   },
   "metrics": {
-    "yes": ["limits", "history"],
+    "yes": [
+      "limits",
+      "history"
+    ],
     "app-cant": {
-      "context": {"reason": "It has no context window.", "interface": "Nod's web API", "version": "0.9.8", "checked": "2026-12-23"},
-      "chatTime": {"reason": "It has no time for a chat.", "interface": "Nod's web API", "version": "0.9.8", "checked": "2026-12-23"}
+      "context": {
+        "reason": "Nod gives the size of a model call only rounded, in words, and no count of the chat's context.",
+        "interface": "Nod's web API",
+        "version": "0.11.4",
+        "checked": "2026-12-30"
+      },
+      "chatTime": {
+        "reason": "Nod counts no time for its chat.",
+        "interface": "Nod's web API",
+        "version": "0.11.4",
+        "checked": "2026-12-30"
+      }
     },
     "not-built": {
       "chatTokens": "Nod has one chat and counts by kind of work: the Chat row in Stats & Usage.",
@@ -66,28 +174,40 @@
     }
   },
   "places": {
-    "yes": ["logo", "pages", "settingsPage", "catalogue", "updates", "commandLine", "noticeProfile"],
+    "yes": [
+      "logo",
+      "pages",
+      "settingsPage",
+      "catalogue",
+      "updates",
+      "commandLine",
+      "noticeProfile"
+    ],
     "app-cant": {},
     "not-built": {
-      "found": "Nobody is offered Nod yet: it connects only through an entry of its own.",
-      "desktopApp": "Nobody is offered Nod yet.",
-      "install": "Nobody is offered Nod yet.",
-      "setup": "Nobody is offered Nod yet.",
-      "signIn": "Nobody is offered Nod yet.",
-      "windowInApp": "Not built for Nod.",
-      "mcpServers": "Fire doesn't read Nod's servers.",
-      "mcpAdd": "Not built for Nod.",
+      "found": "Nod's desktop app lets in only its own window, with a new key at each start. A Nod server connects through an entry of its own, with its address and key.",
+      "desktopApp": "Nobody is offered Nod yet: see found.",
+      "install": "Nobody is offered Nod yet: see found.",
+      "setup": "Nobody is offered Nod yet: see found.",
+      "signIn": "Nobody is offered Nod yet: see found.",
+      "windowInApp": "Nod takes tools only from a server with an address; Fire's window tool is a program the app starts.",
+      "mcpServers": "Nod lists its servers at /api/apps/mcp; Fire doesn't read them.",
+      "mcpAdd": "Not built for Nod: it takes a server at an address only.",
       "updatesHeld": "Nod is an app of its own that Fire doesn't start.",
       "shortcuts": "No shortcut file of Nod's is known to Fire.",
       "ownTerminal": "Fire opens the terminals of Orca and OpenCode only.",
-      "keyFolder": "Nod's chat has no folder, and its bridge serves no files.",
-      "readme": "Nobody is offered Nod yet."
+      "keyFolder": "Nod's keys lie with its server, and its chat links to no files on this machine.",
+      "readme": "Nobody is offered Nod yet: see found."
     }
   },
-  "messageBox": {"notPlayed": "Nod runs on its own server, and no recording of it exists. Its bridge passes on the model's name and no other setting."},
+  "messageBox": {
+    "notPlayed": "Nod runs on its own server, and no recording of it exists. Its bridge passes on the models, the effort where a model has one, and /clear."
+  },
   "notPlayed": {
     "find": "Fire's own, over the chat's messages. Nobody has tried it in a Nod chat.",
-    "messageTools": "Fire's own, over the chat's messages. Nobody has tried them in a Nod chat.",
+    "commands": "Tried once on a real Nod 0.11.4 (30 December 2026): the list shows /clear and it runs. No recording plays it.",
+    "convertFiles": "Fire's own, before the file is sent. Nobody has tried it in a Nod chat.",
+    "messageTools": "Fire's own, over the chat's messages. Copy and Play show on a real Nod's messages; no recording plays them.",
     "unheardReplies": "Fire's own, from the chat's state. Nobody has seen the dot on a Nod chat.",
     "spokenAnswers": "Which choice a yes and a no pick is tested by itself (test_approvals_are_the_users.py). Nobody has answered Nod by voice."
   },
@@ -95,5 +215,9 @@
     "orca": "ai-vault/scanners",
     "never": "Nod has one chat and no list."
   },
-  "told": ["start", "steer", "queueEdit", "rename", "olderHistory"]
+  "told": [
+    "start",
+    "queueEdit",
+    "rename"
+  ]
 }

@@ -823,10 +823,10 @@ def test_the_stream_json_client_speaks_claude_codes_protocol(root):
 
         got = await turn("hello")
         kinds = [type(m).__name__ for m in got]
-        assert kinds[0] == "StreamEvent" and kinds[-2:] == ["AssistantMessage", "ResultMessage"]
+        assert kinds[:2] == ["SystemMessage", "StreamEvent"] and kinds[-2:] == ["AssistantMessage", "ResultMessage"]
         assert [b.text for b in got[-2].content if isinstance(b, cli.TextBlock)] == ["ok: hello"]
         result = got[-1]
-        assert (result.is_error, result.user_message_uuids, result.model_usage["fake-opus"]["contextWindow"]) == (
+        assert (result.is_error, result.user_message_uuids, result.model_usage["claude-haiku-9-9"]["contextWindow"]) == (
             False, ["u-hello"], 200000)
 
         got = await turn("ask")
@@ -1036,7 +1036,7 @@ def test_the_page_is_told_only_the_reasons_it_was_told_before():
     told = {path.parent.name: list(connection_features.offers(connection_features.load(path))["notOffered"]) for path in FEATURES}
     assert {name: names for name, names in told.items() if names} == {
         "claude-code": ["items"], "codex": ["reveal"], "hermes": ["continue"],
-        "nod": ["start", "steer", "queueEdit", "rename", "olderHistory"]}
+        "nod": ["start", "queueEdit", "rename"]}
     # The line under the message box is 14rem wide (native-chat.css, .fm-where-part): more words than this are cut.
     line = "Read-only here. " + connection_features.offers(connection_features.load(LIBRARY_DIR / "hermes" / "features.json"))["notOffered"]["continue"]
     assert line == "Read-only here. Hermes runs it elsewhere." and len(line) <= 42
@@ -1046,7 +1046,8 @@ def test_the_page_is_told_only_the_reasons_it_was_told_before():
 
 
 #: What a connection's folder holds besides its code. Any other file there is a leftover of somebody's run.
-DATA = {"features.json", "sections.json", "pages.json", "settings.json", "agents.json", "MAPPING.md"}
+DATA = {"features.json", "sections.json", "pages.json", "settings.json", "agents.json", "MAPPING.md",
+        "prompt_for_init_command.md"}  # Codex's own words for its /init
 #: The most one app may add to Fire. The largest today (Claude Code) has 276 KB.
 BYTES = 320_000
 

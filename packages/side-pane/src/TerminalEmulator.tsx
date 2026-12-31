@@ -131,8 +131,12 @@ async function automaticallyUseOptionAsAlt() {
   return !!layout && Object.entries(usLayout).every(([code, key]) => layout.get(code) === key);
 }
 
-export function TerminalEmulator({ home, handle, title, focused, hidden, findRequest, onFocus, onStopped, workspace, pane, onLive }: {
+/** Text to type into one terminal as if the user typed it (a drop's quoted paths); `n` makes each request new. */
+export type TypeRequest = { n: number; handle: string; text: string };
+
+export function TerminalEmulator({ home, handle, title, focused, hidden, findRequest, typeRequest = null, onFocus, onStopped, workspace, pane, onLive }: {
   home: string; handle: string; title: string; focused: boolean; hidden?: boolean; findRequest: number;
+  typeRequest?: TypeRequest | null;
   onFocus: () => void;
   /** The terminal ended; `untouched` when nothing was typed in it here (Orca keeps such a sole fresh pane open). */
   onStopped: (untouched: boolean) => void;
@@ -194,6 +198,11 @@ export function TerminalEmulator({ home, handle, title, focused, hidden, findReq
   }
 
   useEffect(() => { if (focused && findRequest) openFind(); }, [findRequest]);
+  useEffect(() => {
+    if (!typeRequest?.text || !emulator.current) return;
+    emulator.current.input(typeRequest.text);
+    emulator.current.focus();
+  }, [typeRequest?.n]);
   // Orca's own facts about this terminal: its pane key (Copy Pane ID) and its worktree (where file links resolve).
   useEffect(() => {
     if (home !== 'orca') return;

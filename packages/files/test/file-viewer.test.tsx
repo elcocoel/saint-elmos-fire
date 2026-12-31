@@ -128,3 +128,55 @@ test('an open file re-stats when its server watch changes and releases the strea
   }
   assert.equal(source?.closed, true);
 });
+
+test('a video and a sound get the browser’s player, never by itself; what it can’t play keeps “Open with default app”', async () => {
+  const React = (await import('react')).default;
+  const { create, act } = await import('react-test-renderer');
+  const { FileViewer } = await import('../src/FileViewer.tsx');
+  class Media extends EventTarget {
+    volume = 1; muted = false; paused = true; ended = false; duration = NaN; currentTime = 0; playbackRate = 1; videoWidth = 640; src = ''; plays = 0;
+    play() { this.plays += 1; } pause() {} load() {} removeAttribute() { this.src = ''; }
+  }
+  const original = globalThis.fetch;
+  Object.assign(globalThis, { window: new EventTarget(), document: new EventTarget(), HTMLVideoElement: Media });
+  let kind = 'video', made: Media[] = [], view!: ReturnType<typeof create>;
+  globalThis.fetch = async () => new Response(JSON.stringify({ ok: true, path: `/ws/a.${kind}`, version: '9-5', size: 9, mtimeMs: 5, kind, name: `a.${kind}` }));
+  const open = async (path: string) => {
+    made = [];
+    await act(async () => { view = create(React.createElement(FileViewer, { sessionId: 'codex_1', path }),
+      { createNodeMock: (node) => { if (node.type !== 'video' && node.type !== 'audio') return null; made.push(new Media()); return made.at(-1); } }); });
+    return view.root.findAll(node => node.type === kind)[0];
+  };
+  const words = () => JSON.stringify(view.toJSON());
+  try {
+    for (kind of ['video', 'audio']) {
+      const player = await open(`/ws/a.${kind}`);
+      assert.equal(player?.props.src, `/api/chats/codex_1/files/raw?path=%2Fws%2Fa.${kind}&v=9-5`);
+      assert.equal(player.props.controls, true);
+      assert.equal(player.props.preload, 'metadata');
+      assert.equal(player.props.autoPlay, undefined);
+      assert.equal(made[0]!.plays, 0);
+      assert.doesNotMatch(words(), /Can’t be shown/);
+      // Closed and opened again: the same place, speed and volume.
+      Object.assign(made[0]!, { duration: 60, currentTime: 21, playbackRate: 1.5, volume: 0.4 });
+      await act(async () => view.unmount());
+      await open(`/ws/a.${kind}`);
+      made[0]!.duration = 60;
+      made[0]!.dispatchEvent(new Event('loadedmetadata'));
+      assert.deepEqual([made[0]!.currentTime, made[0]!.playbackRate, made[0]!.volume], [21, 1.5, 0.4]);
+      await act(async () => view.root.findAll(node => node.type === kind)[0]!.props.onError());
+      assert.match(words(), /Can’t be shown yet.*Open with default app/);
+      await act(async () => view.unmount());
+    }
+    // Sound over no picture: a video the window has no decoder for.
+    kind = 'video';
+    await open('/ws/a.video');
+    made[0]!.videoWidth = 0;
+    await act(async () => { made[0]!.dispatchEvent(new Event('loadeddata')); });
+    assert.match(words(), /Can’t be shown yet.*Open with default app/);
+    await act(async () => view.unmount());
+  } finally {
+    globalThis.fetch = original;
+    for (const key of ['window', 'document', 'HTMLVideoElement']) Reflect.deleteProperty(globalThis, key);
+  }
+});
