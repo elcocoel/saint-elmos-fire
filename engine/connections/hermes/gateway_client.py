@@ -200,6 +200,23 @@ def tool_end(tool, name, args, result, *, failed=False, diff=None):
             **({"content": [{"type": "content", "content": block} for block in content]} if content else {})}
 
 
+#: Its to-do tool, and what it was called before.
+TODO_TOOLS = ("todo_list", "todo")
+
+
+def is_todo(name, args):
+    """Is it a call of its to-do tool, also through ``tool_call``, which runs the tools Hermes shows its model later?"""
+    if name == "tool_call":
+        calls = args.get("calls") if isinstance(args.get("calls"), list) else [args]
+        name = calls[0].get("name") if len(calls) == 1 and isinstance(calls[0], dict) else None
+    return name in TODO_TOOLS
+
+
+def todo_list(said):
+    """Hermes' to-do list as ACP's plan."""
+    return {"sessionUpdate": "plan", "entries": said.get("todos")}
+
+
 def text_update(kind, text, message=None):
     return {"sessionUpdate": kind, "content": {"type": "text", "text": text}, **({"messageId": message} if message else {})}
 
@@ -268,6 +285,9 @@ def history(messages):
                 calls[tool] = message.get("tool_name") or "tool", {}
                 yield tool_start(tool, *calls[tool]), False, said
             yield tool_end(tool, *calls[tool], raw, failed=failed(raw)), False, said
+            if is_todo(*calls[tool]) and not failed(raw):
+                with contextlib.suppress(ValueError, TypeError, AttributeError):
+                    yield todo_list(json.loads(raw)), False, said
 
 
 def question_form(asked):
@@ -744,6 +764,8 @@ class HermesClient:
                 name, args = chat.calls.get(tool) or (said.get("name") or "tool", said.get("args") or {})
                 update(tool_end(tool, name, args, said.get("result"), failed=bool(said.get("is_error")) or failed(said.get("result")),
                                 diff=said.get("inline_diff")))
+        elif kind == "todo.updated":
+            update(todo_list(said))
         elif kind in ("approval.request", "clarify.request"):
             if not again:
                 self.ask(chat, {**said, "kind": kind.partition(".")[0]})
@@ -1217,13 +1239,13 @@ class HermesClient:
     # ── the chat's own facts ──
 
     async def mutate(self, chat, operation, payload):
-        for attempt in range(3):
+        for attempt in range(6):
             try:
                 result = await self.rpc("session.mutate", timeout=120, session_id=chat.id, request_id=uuid.uuid4().hex, operation=operation,
                                         payload=payload, expected_revision=chat.revision, expected_generation=chat.generation)
                 break
             except GatewayError as exc:
-                if exc.reason not in ("revision_conflict", "stale_generation") or attempt == 2:
+                if exc.reason not in ("revision_conflict", "stale_generation") or attempt == 5:
                     raise
                 self.adopt(chat, await self.rpc("session.resume", session_id=chat.id, omit_messages=True), seq=False)
         if isinstance(result.get("revision"), int):

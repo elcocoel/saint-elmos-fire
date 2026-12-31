@@ -18,6 +18,7 @@ import '@elmo/transcript/orca/native-chat-turns.css';
 import '@elmo/transcript/orca/native-chat-tool-run.css';
 import '@elmo/transcript/orca/native-chat-notices.css';
 import '@elmo/transcript/orca/native-chat-queue.css';
+import '@elmo/transcript/orca/native-chat-task-list.css';
 import '@elmo/ui/overlay-skin.css';
 import '@elmo/composer-voice/chat-voice.css';
 import '@elmo/composer-voice/voice-boxes.css';

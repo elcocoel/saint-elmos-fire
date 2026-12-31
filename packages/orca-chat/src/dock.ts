@@ -642,6 +642,7 @@ export * from './interaction-command'
 export * from './context-usage'
 export * from './chat-history'
 export * from './host-message'
+export * from './task-list'
 export {
   NATIVE_CHAT_VISUAL_MAX_PER_MESSAGE, NATIVE_CHAT_VISUAL_DIRECTIVE_MAX_LINE_LENGTH,
   parseNativeChatVisualDirectiveLine, parseNativeChatWebhookDirectiveLine,

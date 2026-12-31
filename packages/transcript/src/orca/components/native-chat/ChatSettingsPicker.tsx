@@ -38,6 +38,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as Reac
 import { CaretDown, Check, PencilRuler, ShieldCheck, SlidersHorizontal, X } from '@phosphor-icons/react';
 
 import { touchLayout } from '@elmo/ui/client-platform';
+import { useComposerLine } from '@elmo/ui/ComposerLine';
 import {
   useChatSettings,
   type ChatModelOption,
@@ -730,6 +731,7 @@ export type ChatComposerPickersProps = Readonly<{ sessionId: string | null | und
  */
 export function ChatComposerPickers({ sessionId, agentLabel }: ChatComposerPickersProps) {
   const { options, pending, error, set, loadChoices, refreshPermissions } = useChatSettings(sessionId);
+  useComposerLine(error, 'error');
   const onSet: OnSet = (key, value) => void set(key, value);
   const facts = useJournalContextFacts(sessionId);
   const orcaComposer = useOrcaComposer(sessionId);
@@ -758,13 +760,7 @@ export function ChatComposerPickers({ sessionId, agentLabel }: ChatComposerPicke
         <ChatModelPicker key={sessionId} sessionId={sessionId} options={options} pending={pending} onSet={onSet} agentLabel={agentLabel}
           live={orcaComposer} loadChoices={loadChoices} />
       </div>
-      <div className="fm-composer-pickers-end">
-        {error ? (
-          <span className="fm-picker-error" role="alert" title={error}>
-            {error}
-          </span>
-        ) : null}
-      </div>
+      <div className="fm-composer-pickers-end" />
     </div>
   );
 }

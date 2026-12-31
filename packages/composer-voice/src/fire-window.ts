@@ -20,6 +20,7 @@ import '@elmo/transcript/orca/native-chat-turns.css'; // Orca's turn bar and rea
 import '@elmo/transcript/orca/native-chat-tool-run.css'; // Orca's tool runs
 import '@elmo/transcript/orca/native-chat-notices.css'; // Orca's notices and the inter-agent card
 import '@elmo/transcript/orca/native-chat-queue.css'; // Orca's queued messages, above the dock
+import '@elmo/transcript/orca/native-chat-task-list.css'; // Orca's to-do list, above the message box
 import '@elmo/ui/overlay-skin.css'; // the overlay language on Fire's lifted popups (voice settings, enrolment, devices, sheets)
 import '@elmo/composer-voice/chat-voice.css'; // "Voice for this chat" (ChatVoicePicker)
 import '@elmo/composer-voice/voice-boxes.css'; // Voice settings' voice boxes (VoiceBoxes)

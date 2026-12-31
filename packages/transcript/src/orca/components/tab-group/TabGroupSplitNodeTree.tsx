@@ -18,6 +18,8 @@
 //      minimum and scroll instead of crushing a pane (Fire's floor: fire-floor/src/window-group-frame.css).
 //   6. A finger on the line holds the page as a lifted thing does (@elmo/ui/finger-hold's fingerEdge): iOS selects no
 //      text while the line is held, between this finger and a second one neither.
+//   7. A drag starts from the split as it is on screen (startingRatio): a side held at its panes' minimum (5) is wider
+//      than its share says, and counted from the share the line would stand still under the hand until it caught up.
 import type * as React from 'react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { edgeTap } from '@elmo/ui/edge-tap'
@@ -41,6 +43,11 @@ function measuredRatio(first: HTMLElement, second: HTMLElement, isHorizontal: bo
   const size = isHorizontal ? a.width : a.height
   const total = size + (isHorizontal ? b.width : b.height)
   return total > 0 ? size / total : 0.5
+}
+
+/** Where a drag starts: the drawn ratio while the screen shows it (within a pixel), else what the screen shows. */
+export function startingRatio(drawn: number | null, measured: number, availablePx: number): number {
+  return drawn !== null && Math.abs(drawn - measured) * availablePx <= 1 ? drawn : measured
 }
 
 /**
@@ -125,7 +132,8 @@ export function ResizeHandle({
       const handleRect = handle.getBoundingClientRect()
       const handlePx = isHorizontal ? handleRect.width : handleRect.height
       const startPos = isHorizontal ? event.clientX : event.clientY
-      const startRatio = drawnRatio(firstPane, secondPane) ?? measuredRatio(firstPane, secondPane, isHorizontal)
+      const startAvailablePx = (isHorizontal ? startRect.width : startRect.height) - handlePx
+      const startRatio = startingRatio(drawnRatio(firstPane, secondPane), measuredRatio(firstPane, secondPane, isHorizontal), startAvailablePx)
       let draggedRatio: number | null = null
       const tap = edgeTap(handle, event)
 
@@ -137,7 +145,7 @@ export function ResizeHandle({
           pos: isHorizontal ? moveEvent.clientX : moveEvent.clientY,
           startContainerPos: isHorizontal ? startRect.left : startRect.top,
           containerPos: isHorizontal ? rect.left : rect.top,
-          startAvailablePx: (isHorizontal ? startRect.width : startRect.height) - handlePx,
+          startAvailablePx,
           availablePx: (isHorizontal ? rect.width : rect.height) - handlePx
         })
         if (ratio === null) {

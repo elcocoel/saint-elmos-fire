@@ -118,7 +118,7 @@ html[data-chat-width='full'] .fm-main [data-widget='control-dock'] .se-status-ba
   .fm-main [data-widget='control-dock'] .se-text-composer-widget {
     height: auto;
     min-height: max(calc(var(--control-dock-composer-height) - var(--s6)), calc(var(--control-dock-desktop-height) - var(--s6)));
-    grid-template-areas: 'editor' 'controls' 'attachments' 'error';
+    grid-template-areas: 'editor' 'controls' 'attachments';
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(var(--s8), 1fr) var(--s10) auto auto;
     column-gap: 0;
@@ -184,7 +184,7 @@ html[data-chat-width='full'] .fm-main [data-widget='control-dock'] .se-status-ba
   min-height: 0;
   --fm-fold-padding: calc(var(--composer-edge-inset) + (var(--s2) + var(--s1)) / 2);
   margin-block: var(--s5); padding-block: var(--fm-fold-padding);
-  grid-template-areas: 'attachments attachments attachments' 'editor stop send' 'error error error';
+  grid-template-areas: 'attachments attachments attachments' 'editor stop send';
   grid-template-columns: minmax(0, 1fr) auto var(--s10);
   grid-template-rows: auto var(--s10) auto;
   column-gap: var(--s1);
@@ -276,11 +276,6 @@ html[data-chat-width='full'] .fm-main [data-widget='control-dock'] .se-status-ba
 }
 @media (prefers-reduced-motion: reduce) {
   .fm-main [data-widget='control-dock'] .se-text-composer-widget { transition-duration: 0s; }
-}
-
-.fm-main [data-fm-folded='false'] .se-text-composer-widget:has(.fm-convert-offer) {
-  grid-template-areas: 'attachments' 'editor' 'controls' 'error';
-  grid-template-rows: auto minmax(max(var(--s12),var(--fm-text-height)),1fr) auto auto;
 }
 
 @property --fm-glide {

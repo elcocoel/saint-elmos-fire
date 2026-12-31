@@ -29,12 +29,14 @@ from fire_engine.homes.client import HomeRpcError
 from fire_engine.homes.supervisor import Homes, chat_id, short_title, split_chat_id, tree_state, _folder, _ms
 from fire_engine.orca_chat import ChatInfo, OptionRefused, OrcaCallError, SendReceipt, _context_view, payload_fingerprint
 from fire_engine.orca_rpc import OrcaUnavailable
+from fire_engine.task_lists import with_list
 from saint_elmo_kit import approval_words, pictures
 from saint_elmo_kit.extension import PAGE_FINISHED
 from saint_elmo_kit.helper_chats import is_helper
 from saint_elmo_kit.host import FOR_ROW, NO_ANSWER, OWN_MODELS
 from saint_elmo_kit.plain_error import NO_REASON, plain_error
 from saint_elmo_kit.notice import NOTICE, goal_in
+from saint_elmo_kit.task_list import TASKS
 from saint_elmo_kit.retry import RETRY
 from saint_elmo_kit.tool_facts import ACP_KIND, ASKED_BECAUSE, ASKS, CHANGES, FILES_MAX, GIVEN, OUTPUT_CUT, PLAN, WORDS
 
@@ -1154,6 +1156,9 @@ def page_of(state: dict, limit: int = 30, *, tool_details: bool = False, app: st
             if kind == "systemNotification" and isinstance((part.get("_meta") or {}).get(NOTICE), dict):
                 items.append({"itemId": f"{turn_id}:notice-{number}", "turnScope": scope, "observedAt": started,
                               "body": _notice_body(part)})
+            elif kind == "systemNotification" and isinstance((part.get("_meta") or {}).get(TASKS), dict):
+                items.append({"itemId": f"{turn_id}:tasks-{number}", "turnScope": scope, "observedAt": started,
+                              "body": {"kind": "tasks", "name": "update_steps", "input": part["_meta"][TASKS]}})
             elif kind == "markdown":
                 meta = part.get("_meta") or {}
                 items.append({"itemId": f"{turn_id}:{part.get('id')}", "turnScope": scope, "observedAt": started,
@@ -1225,7 +1230,7 @@ def page_of(state: dict, limit: int = 30, *, tool_details: bool = False, app: st
         between = item.pop("between", 0)
         sequence += 0 if between else 1
         item["sequence"] = sequence + between
-    items = items[-limit:] if limit else items
+    items = with_list(items[-limit:], items) if limit else items
     for item in items:  # only what is handed over: a long chat's older diffs cost nothing here
         item["revision"] = _revision(item["body"])
     waiting = [m for m in state.get("queuedMessages") or [] if m.get("kind", "queued") == "queued"]

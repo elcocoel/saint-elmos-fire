@@ -88,15 +88,6 @@
 .fm-permission-trigger[data-mode='full-access']:hover:not(:disabled),
 .fm-permission-trigger[data-mode='full-access'][aria-expanded='true'] { color: var(--status-warning); }
 .fm-permission-trigger .fm-picker-chevron { color: var(--text-secondary); }
-.fm-picker-error {
-  min-width: 0;
-  max-width: 10rem;
-  overflow: hidden;
-  color: var(--status-error);
-  font: var(--type-caption);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 /* The popovers (Radix DropdownMenuContent / PopoverContent): overlay.css .fm-popover, the one menu look; the
    caption type here. */

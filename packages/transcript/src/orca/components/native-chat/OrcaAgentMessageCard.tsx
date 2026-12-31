@@ -41,11 +41,58 @@ import {
   agentMessageSenderDisplayName,
   agentMessageSendersShown,
   UNNAMED_SENDER_LABEL,
-  type AgentMessageSender,
   type OrcaAgentMessage,
 } from '../../shared/agent-message-presentation';
 
 const plainBody = (text: string) => <div className="fm-agent-card-prose">{text}</div>;
+
+/** The card itself, folded until pressed: a round mark, the quiet words, the words that count, a caret, and what is under
+ *  them. A message between agents and a chat's task list (OrcaDockedTaskList.tsx) are both this card. */
+export function AgentCard({ heading, label, avatar, words, wordsAttrs, names, defaultOpen = false, children }: {
+  /** The card's kind, for its styles and tests. */
+  heading: string;
+  /** Set on the quiet words where a kind draws them its own way. */
+  wordsAttrs?: Readonly<Record<`data-${string}`, string | undefined>>;
+  avatar: ReactNode | ((open: boolean) => ReactNode);
+  words: ReactNode | ((open: boolean) => ReactNode);
+  names: ReactNode | ((open: boolean) => ReactNode);
+  /** What the toggle is called; its quiet words by default. */
+  label?: string;
+  defaultOpen?: boolean;
+  /** The body, drawn while open; without one the card does not open. */
+  children: (() => ReactNode) | null;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  const labelId = useId();
+  const bodyId = useId();
+  const isOpen = !!children && open;
+  return (
+    <TranscriptBox>
+      <div className="fm-agent-card" data-state={isOpen ? 'open' : 'closed'} data-heading={heading}>
+        <div className="fm-agent-card-head">
+          {children ? (
+            <button
+              type="button"
+              className="fm-agent-card-toggle"
+              aria-label={label}
+              aria-labelledby={label ? undefined : labelId}
+              aria-controls={bodyId}
+              aria-expanded={isOpen}
+              onClick={() => setOpen((value) => !value)}
+            />
+          ) : null}
+          {typeof avatar === 'function' ? avatar(isOpen) : avatar}
+          <span id={labelId} className="fm-agent-card-heading" {...wordsAttrs}>{typeof words === 'function' ? words(isOpen) : words}</span>
+          {typeof names === 'function' ? names(isOpen) : names}
+          {children ? <CaretDown aria-hidden="true" className="fm-agent-card-caret" /> : null}
+        </div>
+        {children ? (
+          <div id={bodyId} className="fm-agent-card-body" hidden={!isOpen}>{isOpen ? children() : null}</div>
+        ) : null}
+      </div>
+    </TranscriptBox>
+  );
+}
 
 export function OrcaAgentMessageCard({
   message,
@@ -61,54 +108,27 @@ export function OrcaAgentMessageCard({
   media?: ReactNode;
 }) {
   const host = message.host;
-  const [open, setOpen] = useState(defaultOpen || !!host?.open);
-  const labelId = useId();
-  const bodyId = useId();
-  const expandable = agentMessageCanCopy(message.text) || message.hasImages;
-  const isOpen = expandable && open;
   // Orca's item mail (sender orca:items): the to-do mark and "Item update", no sender to name.
   const itemMail = message.heading === 'item-update';
   return (
-    <TranscriptBox>
-      <div className="fm-agent-card" data-state={isOpen ? 'open' : 'closed'} data-heading={message.heading}>
-        <div className="fm-agent-card-head">
-          {expandable ? (
-            <button
-              type="button"
-              className="fm-agent-card-toggle"
-              aria-labelledby={labelId}
-              aria-controls={bodyId}
-              aria-expanded={isOpen}
-              onClick={() => setOpen((value) => !value)}
-            />
-          ) : null}
-          {itemMail ? (
-            <span className="fm-agent-card-avatar" data-item-mail="" aria-hidden="true"><ListChecks /></span>
-          ) : host ? (
-            <HostMarkAvatar mark={host.mark} />
-          ) : (
-            <AgentMessageAvatar sender={agentMessagePrimarySender(message.from)} />
-          )}
-          <span id={labelId} className="fm-agent-card-heading" data-item-mail={itemMail ? '' : undefined}>
-            {message.headingText}
-          </span>
-          {itemMail ? null : host ? (
-            host.sender ? <div className="fm-agent-card-senders"><span className="fm-agent-card-sender" title={host.sender}>{host.sender}</span></div> : null
-          ) : <AgentMessageSenders message={message} />}
-          {expandable ? <CaretDown aria-hidden="true" className="fm-agent-card-caret" /> : null}
-        </div>
-        {expandable ? (
-          <div id={bodyId} className="fm-agent-card-body" hidden={!isOpen}>
-            {isOpen ? (
-              <>
-                {media}
-                {renderBody(message.text)}
-              </>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-    </TranscriptBox>
+    <AgentCard
+      heading={message.heading}
+      defaultOpen={defaultOpen || !!host?.open}
+      avatar={itemMail ? (
+        <span className="fm-agent-card-avatar" data-item-mail="" aria-hidden="true"><ListChecks /></span>
+      ) : host ? (
+        <HostMarkAvatar mark={host.mark} />
+      ) : (
+        <AgentAvatar agent={agentMessageSavedKind(agentMessagePrimarySender(message.from))} />
+      )}
+      words={message.headingText}
+      wordsAttrs={{ 'data-item-mail': itemMail ? '' : undefined }}
+      names={itemMail ? null : host ? (
+        host.sender ? <div className="fm-agent-card-senders"><span className="fm-agent-card-sender" title={host.sender}>{host.sender}</span></div> : null
+      ) : <AgentMessageSenders message={message} />}
+    >
+      {agentMessageCanCopy(message.text) || message.hasImages ? () => <>{media}{renderBody(message.text)}</> : null}
+    </AgentCard>
   );
 }
 
@@ -131,11 +151,11 @@ function HostMarkAvatar({ mark }: { mark: HostCardMark }) {
   );
 }
 
-function AgentMessageAvatar({ sender }: { sender: AgentMessageSender | undefined }) {
-  const kind = agentMessageSavedKind(sender);
+/** An agent's own logo in the card's circle; `working`: it breathes, as its logo does in its row and its tab. */
+export function AgentAvatar({ agent, working = false }: { agent: string | null | undefined; working?: boolean }) {
   return (
-    <span className="fm-agent-card-avatar" title={kind ? agentName(kind) : undefined} aria-hidden="true">
-      <AgentIcon agent={kind ?? null} />
+    <span className="fm-agent-card-avatar" data-working={working ? '' : undefined} title={agent ? agentName(agent) : undefined} aria-hidden="true">
+      <AgentIcon agent={agent ?? null} />
     </span>
   );
 }

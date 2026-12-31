@@ -422,8 +422,7 @@ button.se-status-bar-copy { color: inherit; }
     "attachments"
     "target"
     "editor"
-    "controls"
-    "error";
+    "controls";
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto var(--s8) minmax(var(--s12), 1fr) var(--s10) auto;
   gap: 0;
@@ -473,7 +472,6 @@ button.se-status-bar-copy { color: inherit; }
 .se-composer-target-row { grid-area: target; }
 .se-composer-editor { grid-area: editor; }
 .se-composer-control-row { grid-area: controls; }
-.se-composer-error { grid-area: error; }
 
 .se-composer-target-row,
 .se-composer-control-row,
@@ -702,7 +700,6 @@ button.se-status-bar-copy { color: inherit; }
 }
 .se-composer-attachment > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .se-composer-attachment img { width: var(--s8); height: var(--s8); object-fit: cover; }
-.se-composer-error { margin-top: var(--s1); color: var(--status-error); font-size: var(--tracked-font-size); }
 
 /* One instrument, one visible hierarchy: settings, primary action, mode. */
 .se-voice-controls-widget {
@@ -1291,8 +1288,7 @@ button.se-status-bar-copy { color: inherit; }
     min-height: max(calc(var(--control-dock-composer-height) - var(--s6)), calc(var(--control-dock-desktop-height) - var(--s6)));
     grid-template-areas: "target editor"
       "controls controls"
-      "attachments attachments"
-      "error error";
+      "attachments attachments";
     grid-template-columns:
       minmax(calc(var(--s12) + var(--s12) + var(--s10)), calc(var(--s12) + var(--s12) + var(--s12) + var(--s4)))
       minmax(0, 1fr);

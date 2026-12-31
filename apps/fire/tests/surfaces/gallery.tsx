@@ -370,7 +370,7 @@ const ITEMS: readonly Item[] = [
   { name: 'Not live', kind: 'line', height: 120, surface: '.fm-line', ways: ALL,
     render: (close) => <div style={{ padding: 24 }}><NoticeLine className="fm-attention-line" onClose={close}>Not live · Orca stopped answering</NoticeLine></div> },
   { name: 'Convert an attachment', kind: 'line', height: 140, surface: '.fm-line', ways: ALL, render: (close) => (
-    <div style={{ padding: 24 }}><ConvertOfferCard chatId="claude-code~fixture" files={[{ id: 'f1', name: 'photo.HEIC', path: '/tmp/photo.HEIC' }] as never} onConvert={noop} onKeep={close} /></div>
+    <div style={{ padding: 24 }}><ConvertOfferCard files={[{ id: 'f1', name: 'photo.HEIC', path: '/tmp/photo.HEIC' }] as never} onConvert={noop} onKeep={close} /></div>
   ) },
   { name: 'A text attachment', kind: 'window', height: 560, surface: '.fm-text-dialog', ways: ALL, render: (close) => (
     <NativeChatTextAttachmentPreview path="/attachments/notes.txt" text={'The login page loses the session after a reload.\nSteps: sign in, reload, see the sign-in page again.\n'} sessionId={null} onClose={close} />

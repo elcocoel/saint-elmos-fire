@@ -2,6 +2,7 @@
 chosen, a review that begins and ends, where the chat's goal stands. The words are those of its terminal and of ``codex exec``."""
 from __future__ import annotations
 from saint_elmo_kit.notice import notice_part
+from saint_elmo_kit.task_list import tasks_part
 
 COMPACTED='Context compacted'
 #: Codex's terminal leaves out that its own safety review said yes.
@@ -25,6 +26,7 @@ def of_message(method,params):
     if method in WARNINGS:
         words=params.get('message')
         return None if method=='guardianWarning' and str(words).startswith(APPROVED) else notice_part(words,'warning')
+    if method=='turn/plan/updated':return tasks_part(params.get('plan'),title='step',explanation=params.get('explanation'))
     if method=='model/rerouted':return notice_part(f"model rerouted: {params.get('fromModel')} -> {params.get('toModel')}")
     return None
 

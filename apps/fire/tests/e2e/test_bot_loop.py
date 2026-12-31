@@ -935,7 +935,11 @@ def main(shots: Path) -> int:
             page("click", sel=f"[data-bot-page-toggle='{conductor['id']}']")
             until(lambda: page("count", sel=f"{surface} [data-bot-page]") and not page("count", sel="[data-bot-settings]"),
                   "opened again, the page is back on its own tab")
-            # Every divider resizes: between groups, and the page's edge; both kept after a reload.
+            # Every divider resizes: between groups, and the page's edge; both kept after a reload. In a window with room for
+            # it: at 1440 the three groups are all at their panes' minimum, the row scrolls and nothing can give way
+            # (window-group-frame.css). Two groups with one at its minimum: group_dividers_e2e.mjs.
+            page("size", width=1920, height=960)
+            time.sleep(0.5)
             first = "[data-window-group]"
             before = width(first)
             page("pull", sel=".fm-window-groups .tab-group-split-resize-handle", dx=160)
@@ -950,6 +954,7 @@ def main(shots: Path) -> int:
                   f"both sizes are kept ({moved} -> {(width(first), width(surface))})")
             assert len(groups_now()) == 3, "the three groups are kept"
             page("shot", name="10d-kept-window-resized.png")
+            page("size", width=1440, height=960)
         check("kept window: a bot's group holding three workspaces heals into a named group each, the page in its own", kept_window)
 
         # ── the same window, focused: the focused group's outline: --group-line, as thin as the status strip's rule over the
@@ -1034,6 +1039,9 @@ def main(shots: Path) -> int:
                     page("shot", name=f"{prefix}-tab-bar-left.png", clip=clip(x, by))
                     page("shot", name=f"{prefix}-tab-bar-right.png", clip=clip(x + w, by))
 
+            # A window that holds the three groups whole: in a narrower one the row scrolls to the group that takes focus.
+            page("size", width=1920, height=960)
+            time.sleep(0.5)
             keys = page("eval", js="[...document.querySelectorAll('[data-window-group]')].map((g) => g.getAttribute('data-window-group'))")
             assert len(keys) == 3, f"three groups: {keys}"
             strips = page("eval", js="[...document.querySelectorAll('.fm-window-group-head')].map((head) => [head.offsetHeight, [...head.querySelectorAll('button')].map((b) => b.className.includes('fm-window-group-close'))])")
@@ -1083,8 +1091,84 @@ def main(shots: Path) -> int:
             page("shot", name="11-outline-hovered.png")
             page("hover", sel="[data-bots-add]")
             until(lambda: page("eval", js=lined) == [keys[-1]], "and goes with the pointer")
+            # A bot's settings from its row's menu, by hand: the menu goes from under the pointer, and the row's hover card
+            # must not stay behind over the line.
+            page("hover", sel=".fm-sidebody .fm-row--workspace", text="Conductor")
+            page("click", sel="[aria-label='More for Conductor']")
+            page("click", sel="[data-bot-menu-item=settings]")
+            page("hover", sel=f"[data-window-group='{keys[-1]}'] .fm-window-group-name")
+            time.sleep(1)  # the card's own delay, and more
+            assert not page("count", sel=".fm-bot-hover"), "the bot's hover card goes when the pointer has left its row"
+            page("shot", name="11-outline-after-settings.png")
             page("eval", js=f"document.documentElement.setAttribute('data-constellation-mode', {json.dumps(modes)})")
+            page("size", width=1440, height=960)
         check("kept window, focused: the focused group's outline is one thin line over everything, taking no room", kept_window_focused)
+
+        # ── the same window, with what opens over it: the line is over its group's own content and under every panel and menu
+        #    opened from the rail (Connect an agent, an app's menu), the side panel (a chat's menu) and a tab (its menu, the +
+        #    beside it), light and dark ──
+        def panel_over_line():
+            page("offer", home={"id": "made-up", "name": "Made-up app", "agent": "pi", "state": "available", "builtIn": True})
+            page("goto", url="/")
+            page("wait", sel="[data-connect-trigger]", timeout=30_000)
+            until(lambda: page("count", sel="[data-window-group]") == 3, "the three groups are back")
+            first, second = page("eval", js="[...document.querySelectorAll('[data-window-group]')].map((g) => g.getAttribute('data-window-group'))")[:2]
+            group = lambda key: f"[data-window-group='{key}']"  # noqa: E731
+            # Everywhere the panel and the focused group's line cross, the panel is what is hit, the line hit-testable for
+            # that moment. `crossings`: how many such points there are; `under`: those where the line is on top.
+            over = lambda sel: page("eval", js=f"""(() => {{  // noqa: E731
+              const line = document.querySelector('[data-window-group][data-focused] > .fm-window-group-outline');
+              const panel = [...document.querySelectorAll({json.dumps(sel)})].find((el) => el.getClientRects().length);
+              if (!line || !panel) return {{ line: !!line, panel: !!panel }};
+              const l = line.getBoundingClientRect(), p = panel.getBoundingClientRect(), half = parseFloat(getComputedStyle(line).borderLeftWidth) / 2;
+              line.style.pointerEvents = 'auto';
+              const under = []; let crossings = 0;
+              const at = (x, y) => {{
+                if (x < p.left + 12 || x > p.right - 12 || y < p.top + 12 || y > p.bottom - 12) return;
+                crossings += 1;
+                const hit = document.elementFromPoint(x, y);
+                if (!panel.contains(hit)) under.push([Math.round(x), Math.round(y), hit ? String(hit.className) : 'nothing']);
+              }};
+              for (let i = 0; i <= 400; i += 1) {{
+                const x = l.left + half + (l.width - 2 * half) * i / 400, y = l.top + half + (l.height - 2 * half) * i / 400;
+                at(x, l.top + half); at(x, l.bottom - half); at(l.left + half, y); at(l.right - half, y);
+              }}
+              line.style.pointerEvents = '';
+              return {{ line: true, panel: true, crossings, under }};
+            }})()""")
+            # A right-click on `sel`, `inset` px in from the right edge of `edge`: its menu opens across the line there.
+            menu = lambda sel, edge=None, inset=8: page("eval", js=f"""(() => {{  // noqa: E731
+              const el = document.querySelector({json.dumps(sel)}), r = el.getBoundingClientRect();
+              const x = document.querySelector({json.dumps(edge or sel)}).getBoundingClientRect().right - {inset};
+              el.dispatchEvent(new MouseEvent('contextmenu', {{ bubbles: true, cancelable: true, button: 2, clientX: x, clientY: r.top + 8 }})); }})()""")
+            # What is opened, the group focused (its line is the one crossed), and how.
+            opened = [
+                ("connect", first, lambda: page("click", sel="[data-connect-trigger]"), "[role=dialog][aria-label='Connect an agent']"),
+                ("app-menu", first, lambda: menu(".fm-rail [data-home='orca']"), ".fm-rail .fm-home-menu"),
+                ("chat-menu", first, lambda: menu(".fm-sidebar [data-session-id]", ".fm-sidebar", 40), ".fm-chat-menu"),
+                ("tab-menu", first, lambda: menu(f"{group(first)} [data-tab-id]", group(first), 60), "[role=menu]"),
+                ("tab-new", second, lambda: page("click", sel=f"{group(second)} [aria-label='New tab']"), ".fm-tab-new-menu"),
+            ]
+            mode_was = page("eval", js="document.documentElement.getAttribute('data-constellation-mode')")
+            wrong = []
+            for mode in ("light", "dark"):
+                page("eval", js=f"document.documentElement.setAttribute('data-constellation-mode', '{mode}')")
+                for name, key, press, sel in opened:
+                    page("click", sel=f"{group(key)} .fm-window-group-name")
+                    page("press", key="Escape")
+                    press()
+                    until(lambda: over(sel).get("panel"), f"{name} is open")
+                    time.sleep(0.3)
+                    seen = over(sel)
+                    page("shot", name=f"12-over-line-{mode}-{name}.png")
+                    # No crossing would prove nothing.
+                    if seen.get("under") or not seen.get("crossings"):
+                        wrong.append((mode, name, seen.get("crossings"), (seen.get("under") or [])[:2]))
+                    page("press", key="Escape")
+            page("eval", js=f"document.documentElement.setAttribute('data-constellation-mode', {json.dumps(mode_was)})")
+            page("offer")
+            assert not wrong, f"the line is over an open panel: {wrong}"
+        check("kept window, panels: what opens from the rail, the side panel or a tab lies over the focused group's line", panel_over_line)
 
         # ── the same window, emptied: the last chat of a group closed from its tab's ×, the group closes and its room goes to its
         #    neighbours, as Orca's window closes with its last tab; the leftmost (main) group too; also after a reload ──

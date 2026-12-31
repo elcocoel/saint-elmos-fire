@@ -157,14 +157,25 @@ class PiHome(AcpHome):
             models = (await rpc.call("get_available_models"))["models"]
         return {"sessionId": native_id, **self.options(state, models)}
 
-    # Pi takes the chat's own model and thinking level when its next turn starts, before any input (``prompt``).
+    # Pi takes the chat's own model and thinking level when its next turn starts, before any input (``prompt``); a turn that
+    # runs takes them at once.
+
+    async def at_work(self, chat):
+        """The Pi that runs this chat's turn, also one that is only starting; None: no turn runs."""
+        while chat.task is not None and not chat.finishing and chat.key not in self.running:
+            await asyncio.sleep(0.02)
+        return self.running.get(chat.key)
 
     async def set_model(self, chat, model):
+        if rpc := await self.at_work(chat):
+            provider, _, name = model.partition("/")
+            await rpc.call("set_model", provider=provider, modelId=name)
         chat.said.pop(EFFORT, None)  # Pi says at the next turn what it made of it
         self.read_effort(chat, self.effort_options(model))  # another model can have other levels
 
     async def set_setting(self, chat, key, value):
-        pass
+        if rpc := await self.at_work(chat):
+            await rpc.call("set_thinking_level", level=value)
 
     def lane_of(self, chat):
         return None if chat.listed else super().lane_of(chat)
@@ -921,8 +932,9 @@ class PiHome(AcpHome):
             kind, error = "error", str(exc) or "Pi could not finish the turn."
         finally:
             self.running.pop(chat.key, None)
+            await self.reply_over(chat)
             self.cancelled.discard(chat.key)
-            chat.task = None
+            chat.task, chat.finishing = None, False
         fields = {"duration": int((time.monotonic() - started) * 1000)}
         if kind == "error":
             if "\n\nUse /login" in error:  # which only Pi's own screen has; the rest is where its guides are on the disk

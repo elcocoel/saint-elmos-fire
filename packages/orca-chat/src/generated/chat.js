@@ -4865,6 +4865,11 @@ function tookOverLabel(workspace) {
   return `Took over ${workspace}`;
 }
 
+// packages/orca-chat/lift/src/shared/agent-status/child-work/agent-status-child-work-value-guards.ts
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 // packages/orca-chat/lift/src/shared/native-chat/tools/native-chat-begin-patch.ts
 var FILE_HEADER = /^\*\*\* (Add|Update|Delete) File: (.+)$/;
 var FIRST_FILE_HEADER = new RegExp(FILE_HEADER.source, "m");
@@ -7918,9 +7923,9 @@ function readAgentSessionUsageLimit(value) {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return void 0;
   }
-  const record2 = { ...value };
-  const window2 = AGENT_SESSION_USAGE_LIMIT_WINDOWS.find((known) => known === record2.window);
-  const resetsAt = typeof record2.resetsAt === "number" && Number.isFinite(record2.resetsAt) && record2.resetsAt > 0 ? record2.resetsAt : void 0;
+  const record3 = { ...value };
+  const window2 = AGENT_SESSION_USAGE_LIMIT_WINDOWS.find((known) => known === record3.window);
+  const resetsAt = typeof record3.resetsAt === "number" && Number.isFinite(record3.resetsAt) && record3.resetsAt > 0 ? record3.resetsAt : void 0;
   return window2 || resetsAt ? { ...window2 ? { window: window2 } : {}, ...resetsAt ? { resetsAt } : {} } : void 0;
 }
 var SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1e3;
@@ -7931,8 +7936,8 @@ function readAgentSessionRequestTimeout(value) {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return void 0;
   }
-  const record2 = { ...value };
-  const { method, timeoutMs } = record2;
+  const record3 = { ...value };
+  const { method, timeoutMs } = record3;
   return typeof method === "string" && METHOD_NAME.test(method) && typeof timeoutMs === "number" && Number.isInteger(timeoutMs) && timeoutMs > 0 ? { method, timeoutMs } : void 0;
 }
 
@@ -9167,11 +9172,11 @@ function connectorMessageShownText(text) {
   if (!LABEL.test(lines[0] ?? "") || lines[1] !== NOTE) {
     return null;
   }
-  const messages = [];
+  const messages2 = [];
   let index = 2;
   while (index < lines.length) {
     const label2 = lines[index] ?? "";
-    if (label2 === "" && messages.length > 0) {
+    if (label2 === "" && messages2.length > 0) {
       break;
     }
     if (!LABEL.test(label2)) {
@@ -9187,11 +9192,11 @@ function connectorMessageShownText(text) {
       return null;
     }
     if (label2 === MESSAGE_LABEL) {
-      messages.push(lines.slice(index + 2, close).join("\n"));
+      messages2.push(lines.slice(index + 2, close).join("\n"));
     }
     index = close + 1;
   }
-  return messages.length > 0 ? messages.join("\n\n") : null;
+  return messages2.length > 0 ? messages2.join("\n\n") : null;
 }
 
 // packages/orca-chat/lift/src/shared/agent-session/journal/codex-browser-completion.ts
@@ -9336,8 +9341,8 @@ function withoutPendingNativeChatVisualDirectiveTail(text) {
 var BOT_QUIET_MARKER = "NO_REPLY";
 var MARKER_TAIL = "(?:[`*_.!]*|[^\\s_]\\S{0,15})";
 var ONLY_MARKER = new RegExp(`^[\`*_]*${BOT_QUIET_MARKER}${MARKER_TAIL}$`, "u");
-function isQuietBotResult(message) {
-  return ONLY_MARKER.test(message.trim());
+function isQuietBotResult(message2) {
+  return ONLY_MARKER.test(message2.trim());
 }
 var INLINE_MARKER_START = new RegExp(`^${BOT_QUIET_MARKER}${MARKER_TAIL}[ \\t]+`, "u");
 var INLINE_MARKER_END = /[.!?][ \t]+([`*_]*N\S*)$/;
@@ -9345,18 +9350,18 @@ var LEADING_MARKER_LINES = new RegExp(
   `^(?:[ \\t]*[\`*_]*${BOT_QUIET_MARKER}${MARKER_TAIL}[ \\t]*\\r?\\n(?:[ \\t]*\\r?\\n)*)+`,
   "u"
 );
-function withoutLeadingMarker(message) {
-  const start = message.trimStart();
+function withoutLeadingMarker(message2) {
+  const start = message2.trimStart();
   const prefix = LEADING_MARKER_LINES.exec(start) ?? INLINE_MARKER_START.exec(start);
-  return prefix ? start.slice(prefix[0].length) : message;
+  return prefix ? start.slice(prefix[0].length) : message2;
 }
-function withoutTrailingMarker(message, matches) {
-  let end = message.trimEnd().length;
-  const lastLineMatches = message.includes("\n", end) ? isQuietBotResult : matches;
+function withoutTrailingMarker(message2, matches) {
+  let end = message2.trimEnd().length;
+  const lastLineMatches = message2.includes("\n", end) ? isQuietBotResult : matches;
   let skippedMarker = false;
   while (end > 0) {
-    const start = message.lastIndexOf("\n", end - 1) + 1;
-    const line = message.slice(start, end).trimEnd();
+    const start = message2.lastIndexOf("\n", end - 1) + 1;
+    const line = message2.slice(start, end).trimEnd();
     const words = line.trimStart();
     const matchesMarker = skippedMarker ? isQuietBotResult : lastLineMatches;
     if (matchesMarker(words) || skippedMarker && !words) {
@@ -9366,18 +9371,18 @@ function withoutTrailingMarker(message, matches) {
     }
     const inline = INLINE_MARKER_END.exec(line);
     if (inline && matchesMarker(inline[1])) {
-      return message.slice(0, start + inline.index + 1);
+      return message2.slice(0, start + inline.index + 1);
     }
-    return skippedMarker ? message.slice(0, start + line.length) : message;
+    return skippedMarker ? message2.slice(0, start + line.length) : message2;
   }
-  return skippedMarker ? "" : message;
+  return skippedMarker ? "" : message2;
 }
-function stripQuietBotMarker(message) {
-  if (!message.includes(BOT_QUIET_MARKER)) {
-    return message;
+function stripQuietBotMarker(message2) {
+  if (!message2.includes(BOT_QUIET_MARKER)) {
+    return message2;
   }
-  const cleaned = withoutTrailingMarker(withoutLeadingMarker(message), isQuietBotResult);
-  return cleaned.trim() && !isQuietBotResult(cleaned) ? cleaned : message;
+  const cleaned = withoutTrailingMarker(withoutLeadingMarker(message2), isQuietBotResult);
+  return cleaned.trim() && !isQuietBotResult(cleaned) ? cleaned : message2;
 }
 
 // packages/orca-chat/lift/src/shared/orchestration/mailbox/reply-subject.ts
@@ -11288,7 +11293,7 @@ var K = new Uint32Array([
 function rotateRight(value, bits) {
   return value >>> bits | value << 32 - bits;
 }
-function sha256Js(message) {
+function sha256Js(message2) {
   const hash = new Uint32Array([
     1779033703,
     3144134277,
@@ -11299,11 +11304,11 @@ function sha256Js(message) {
     528734635,
     1541459225
   ]);
-  const bitLength = message.length * 8;
-  const paddedLength = (message.length + 8 >> 6) * 64 + 64;
+  const bitLength = message2.length * 8;
+  const paddedLength = (message2.length + 8 >> 6) * 64 + 64;
   const bytes = new Uint8Array(paddedLength);
-  bytes.set(message);
-  bytes[message.length] = 128;
+  bytes.set(message2);
+  bytes[message2.length] = 128;
   const view = new DataView(bytes.buffer);
   view.setUint32(paddedLength - 4, bitLength >>> 0, false);
   view.setUint32(paddedLength - 8, Math.floor(bitLength / 4294967296), false);
@@ -11358,8 +11363,8 @@ function sha256Js(message) {
   return digest;
 }
 var sha256Digest = sha256Js;
-function sha256(message) {
-  return sha256Digest(message);
+function sha256(message2) {
+  return sha256Digest(message2);
 }
 
 // packages/orca-chat/lift/src/shared/native-chat/input/composer/agent-image-paste.ts
@@ -11750,11 +11755,11 @@ function write(ledger) {
 }
 function canShowPerfNotice(id, now) {
   const ledger = read();
-  const record2 = ledger.notices[id];
-  if (ONCE_ONLY.has(id) && record2) {
+  const record3 = ledger.notices[id];
+  if (ONCE_ONLY.has(id) && record3) {
     return false;
   }
-  if (record2 && now < record2.snoozedUntil) {
+  if (record3 && now < record3.snoozedUntil) {
     return false;
   }
   if (!URGENT.has(id) && now - launchedAt < LAUNCH_QUIET_MS) {
@@ -11763,7 +11768,7 @@ function canShowPerfNotice(id, now) {
   if (ledger.lastToastAt !== null && now - ledger.lastToastAt < DAY) {
     return false;
   }
-  return !record2 || now - record2.lastShownAt >= (URGENT.has(id) ? DAY : WEEK);
+  return !record3 || now - record3.lastShownAt >= (URGENT.has(id) ? DAY : WEEK);
 }
 function recordPerfNoticeShown(id, now) {
   const ledger = read();
@@ -11777,13 +11782,13 @@ function recordPerfNoticeShown(id, now) {
 }
 function snoozePerfNotice(id, now) {
   const ledger = read();
-  const record2 = ledger.notices[id];
-  if (record2) {
+  const record3 = ledger.notices[id];
+  if (record3) {
     write({
       ...ledger,
       notices: {
         ...ledger.notices,
-        [id]: { ...record2, snoozedUntil: now + (URGENT.has(id) ? DAY : WEEK) }
+        [id]: { ...record3, snoozedUntil: now + (URGENT.has(id) ? DAY : WEEK) }
       }
     });
   }
@@ -12094,16 +12099,16 @@ function goneFromHost(automation, madeAt, host) {
     host && madeAt != null && madeAt < host.readAt && automation.bot?.botId === host.botId && !host.waitIds.has(automation.id)
   );
 }
-function waitRowState(message, cancelledWaits, now, host) {
-  if (message.waitEnded) {
-    const { ending, automation: automation2 } = message.waitEnded;
+function waitRowState(message2, cancelledWaits, now, host) {
+  if (message2.waitEnded) {
+    const { ending, automation: automation2 } = message2.waitEnded;
     return { kind: "ended", ending, ...automation2 ? { on: automation2.on ?? [] } : {} };
   }
-  if (message.savedWaitEnded) {
-    const on = message.savedWaitEndedOn;
-    return { kind: "ended", ending: message.savedWaitEnded, ...on ? { on } : {} };
+  if (message2.savedWaitEnded) {
+    const on = message2.savedWaitEndedOn;
+    return { kind: "ended", ending: message2.savedWaitEnded, ...on ? { on } : {} };
   }
-  const automation = message.automationSaved?.automation;
+  const automation = message2.automationSaved?.automation;
   if (!automation?.once) {
     return null;
   }
@@ -12115,7 +12120,7 @@ function waitRowState(message, cancelledWaits, now, host) {
   if (by !== void 0 && by <= now) {
     return { kind: "past", at: by };
   }
-  return goneFromHost(automation, message.timestamp, host) ? { kind: "over" } : { kind: "waiting", once: automation.once };
+  return goneFromHost(automation, message2.timestamp, host) ? { kind: "over" } : { kind: "waiting", once: automation.once };
 }
 function waitRowLabel(state, say2) {
   switch (state.kind) {
@@ -13066,10 +13071,10 @@ function codexHeartbeatDisplayText(item) {
   const content = messageTag ? tail.slice(messageTag[0].length) : tail;
   const footer = messageTag && content.includes(MESSAGE_END) ? MESSAGE_END : HEARTBEAT_END;
   const end = content.indexOf(footer);
-  const message = end === -1 ? content : content.slice(0, end);
+  const message2 = end === -1 ? content : content.slice(0, end);
   const trailing = end === -1 ? "" : content.slice(end + footer.length).replace(/^\s*<\/heartbeat>/, "");
   const decision = header[1] ?? header[2];
-  return [decision === "NOTIFY" ? message : "", trailing].map(trimBlankLines3).filter((part) => part.trim().length > 0).join("\n\n") || null;
+  return [decision === "NOTIFY" ? message2 : "", trailing].map(trimBlankLines3).filter((part) => part.trim().length > 0).join("\n\n") || null;
 }
 
 // packages/orca-chat/src/host-message.ts
@@ -13204,6 +13209,402 @@ function formatWaitTime(at, now = Date.now()) {
   return new Intl.DateTimeFormat(void 0, botWaitTimeFormat(at, now)).format(at);
 }
 var itemChip = (item) => `#${item.number} ${item.title}`;
+
+// packages/orca-chat/lift/src/shared/native-chat/input/task-lists/native-chat-task-list.ts
+var TASK_LIST_FORMATS = /* @__PURE__ */ new Map([
+  ["todowrite", { tool: "todowrite", entries: "todos", label: "content" }],
+  ["update_plan", { tool: "update_plan", entries: "plan", label: "step" }],
+  ["update_steps", { tool: "update_plan", entries: "steps", label: "title" }]
+]);
+var taskListFormat = (name) => TASK_LIST_FORMATS.get(name.trim().toLowerCase()) ?? null;
+function record2(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? value : null;
+}
+function nonemptyString(value) {
+  return typeof value === "string" && value.trim() ? value.trim() : void 0;
+}
+function parseTaskStatus(status, format) {
+  if (status === "in_progress" || format.tool === "update_plan" && status === "inProgress") {
+    return "in_progress";
+  }
+  if (status === "completed" || format.entries === "steps" && status === "done") {
+    return "completed";
+  }
+  if (format.entries === "steps" && (status === "skipped" || status === "failed")) {
+    return status;
+  }
+  return "pending";
+}
+function normalizeNativeChatTaskList(name, input) {
+  const format = taskListFormat(name);
+  if (!format) {
+    return null;
+  }
+  if (typeof input === "string") {
+    try {
+      input = JSON.parse(input);
+    } catch {
+      return null;
+    }
+  }
+  const value = record2(input);
+  let entries = value?.[format.entries];
+  if (format.entries === "steps" && typeof entries === "string") {
+    try {
+      entries = JSON.parse(entries);
+    } catch {
+      return null;
+    }
+  }
+  if (!Array.isArray(entries)) {
+    return null;
+  }
+  const tasks = [];
+  for (const entry of entries) {
+    const item = record2(entry);
+    const content = nonemptyString(item?.[format.label]);
+    if (!item || !content) {
+      continue;
+    }
+    const status = parseTaskStatus(item.status, format);
+    const activeForm = format.tool === "todowrite" ? nonemptyString(item.activeForm) : void 0;
+    tasks.push({ content, status, ...activeForm ? { activeForm } : {} });
+  }
+  if (entries.length > 0 && tasks.length === 0) {
+    return null;
+  }
+  const explanation = format.tool === "update_plan" ? nonemptyString(value?.explanation) : void 0;
+  const planId = format.entries === "steps" ? nonemptyString(value?.planId) : void 0;
+  return {
+    tasks,
+    ...explanation ? { explanation } : {},
+    ...planId ? { planId } : {}
+  };
+}
+function nativeChatCompletedTaskCount(list) {
+  return list.tasks.filter((task) => task.status === "completed").length;
+}
+function nativeChatTaskLabel(task) {
+  return task.status === "in_progress" && task.activeForm ? task.activeForm : task.content;
+}
+
+// packages/orca-chat/lift/src/shared/native-chat/transcript/notices/native-chat-provider-frame-summary.ts
+var CODEX_PLAN_UPDATED_FRAME_KIND = "notification:turn/plan/updated";
+
+// packages/orca-chat/lift/src/shared/native-chat/input/task-lists/native-chat-task-list-frames.ts
+var ACP_STANDARD_PLAN_ID = "acp-plan-default";
+var acpNamedPlanId = (planId) => planId.trim() ? `acp-plan:${planId.trim()}` : void 0;
+var ANTIGRAVITY_PLAN_KINDS = /* @__PURE__ */ new Set(["plan", "plan_update", "plan_removed"]);
+var scopedId = (v) => typeof v === "string" ? acpNamedPlanId(v) : void 0;
+var isTaskListProviderFrame = (frame) => Boolean(
+  frame && (frame.provider === "codex" && frame.kind === CODEX_PLAN_UPDATED_FRAME_KIND || frame.provider === "antigravity" && ANTIGRAVITY_PLAN_KINDS.has(frame.kind))
+);
+function itemsFrame(planId, entries) {
+  const steps = entries.flatMap((entry) => {
+    const title = isRecord(entry) && typeof entry.content === "string" ? entry.content.trim() : "";
+    return isRecord(entry) && title ? [{ title, status: entry.status }] : [];
+  });
+  return steps.length > 0 ? { kind: "items", input: { planId, steps } } : { kind: "removed", planId };
+}
+function readAntigravityPlanFrame(frame) {
+  if (!frame || frame.provider !== "antigravity" || !ANTIGRAVITY_PLAN_KINDS.has(frame.kind) || frame.payload.truncated) {
+    return null;
+  }
+  let payload;
+  try {
+    payload = JSON.parse(frame.payload.head);
+  } catch {
+    return null;
+  }
+  if (!isRecord(payload)) {
+    return null;
+  }
+  if (frame.kind === "plan_removed") {
+    const planId2 = scopedId(payload.planId);
+    return planId2 ? { kind: "removed", planId: planId2 } : null;
+  }
+  if (frame.kind === "plan") {
+    return Array.isArray(payload.entries) ? itemsFrame(ACP_STANDARD_PLAN_ID, payload.entries) : null;
+  }
+  const plan = isRecord(payload.plan) ? payload.plan : null;
+  const planId = scopedId(plan?.planId);
+  if (!plan || !planId) {
+    return null;
+  }
+  return plan.type === "markdown" || plan.type === "file" ? { kind: "removed", planId } : plan.type === "items" && Array.isArray(plan.entries) ? itemsFrame(planId, plan.entries) : null;
+}
+var messageFrame = (message2) => message2.role === "system" && message2.blocks.length === 1 && message2.blocks[0]?.type === "text" ? message2.blocks[0].providerFrame : void 0;
+var removedPlanIds = /* @__PURE__ */ new WeakMap();
+function removedTaskListPlanId(message2) {
+  if (message2.role !== "system") {
+    return null;
+  }
+  if (!removedPlanIds.has(message2)) {
+    const parsed = readAntigravityPlanFrame(messageFrame(message2));
+    removedPlanIds.set(message2, parsed?.kind === "removed" ? parsed.planId : null);
+  }
+  return removedPlanIds.get(message2) ?? null;
+}
+var projectedFrames = /* @__PURE__ */ new WeakMap();
+function projectNativeChatTaskListFrame(message2) {
+  if (message2.role !== "system") {
+    return message2;
+  }
+  const cached = projectedFrames.get(message2);
+  if (cached) {
+    return cached;
+  }
+  const frame = messageFrame(message2);
+  const isCodex = frame?.provider === "codex" && frame.kind === CODEX_PLAN_UPDATED_FRAME_KIND && !frame.payload.truncated && Boolean(normalizeNativeChatTaskList("update_plan", frame.payload.head));
+  const agy = isCodex ? null : readAntigravityPlanFrame(frame);
+  const projected = isCodex ? {
+    ...message2,
+    role: "assistant",
+    blocks: [
+      { type: "tool-call", name: "update_plan", input: frame.payload.head, state: "completed" }
+    ]
+  } : agy?.kind === "items" ? {
+    ...message2,
+    role: "assistant",
+    blocks: [
+      { type: "tool-call", name: "update_steps", input: agy.input, state: "completed" }
+    ]
+  } : message2;
+  projectedFrames.set(message2, projected);
+  return projected;
+}
+
+// packages/orca-chat/lift/src/shared/native-chat/tools/native-chat-tool-pairs.ts
+var PendingToolCalls = class {
+  first;
+  last;
+  byId;
+  get empty() {
+    return this.first === void 0;
+  }
+  add(slot, callId) {
+    const call = { slot, callId, previous: this.last };
+    if (this.last) {
+      this.last.next = call;
+    } else {
+      this.first = call;
+    }
+    this.last = call;
+    if (this.byId) {
+      this.indexCall(call, this.byId);
+    }
+  }
+  indexCall(call, byId) {
+    if (call.callId === void 0) {
+      return;
+    }
+    const queue = byId.get(call.callId);
+    if (queue) {
+      queue.last.nextWithId = call;
+      queue.last = call;
+    } else {
+      byId.set(call.callId, { first: call, last: call });
+    }
+  }
+  take(callId) {
+    let call = this.first;
+    if (call && callId !== void 0 && call.callId !== callId) {
+      if (!this.byId) {
+        const byId = /* @__PURE__ */ new Map();
+        for (let pending = call; pending; pending = pending.next) {
+          this.indexCall(pending, byId);
+        }
+        this.byId = byId;
+      }
+      call = this.byId.get(callId)?.first;
+    }
+    if (!call) {
+      return void 0;
+    }
+    if (call.previous) {
+      call.previous.next = call.next;
+    } else {
+      this.first = call.next;
+    }
+    if (call.next) {
+      call.next.previous = call.previous;
+    } else {
+      this.last = call.previous;
+    }
+    if (this.byId && call.callId !== void 0) {
+      const queue = this.byId.get(call.callId);
+      if (queue && call.nextWithId) {
+        queue.first = call.nextWithId;
+      } else {
+        this.byId.delete(call.callId);
+      }
+    }
+    if (!this.first) {
+      this.byId = void 0;
+    }
+    return call.slot;
+  }
+};
+function pairToolBlocks(blocks, limit = Infinity) {
+  const pairs = [];
+  pairToolBlocksReportingUnpaired(blocks, limit, pairs);
+  return pairs;
+}
+function pairToolBlocksReportingUnpaired(blocks, limit, pairs, onUnpaired) {
+  let pairCount = 0;
+  const pending = new PendingToolCalls();
+  for (let index = 0; index < blocks.length; index += 1) {
+    if (pairCount >= limit && pending.empty) {
+      break;
+    }
+    const block = blocks[index];
+    if (block.type === "tool-call") {
+      if (pairCount < limit) {
+        pending.add(pairCount, block.callId);
+        pairs?.push({ call: block });
+        pairCount += 1;
+      }
+      continue;
+    }
+    if (block.type !== "tool-result") {
+      continue;
+    }
+    const slot = pending.take(block.callId);
+    if (slot === void 0) {
+      onUnpaired?.(index);
+      if (pairCount < limit) {
+        pairs?.push({ result: block });
+        pairCount += 1;
+      }
+    } else if (pairs) {
+      pairs[slot].result = block;
+    }
+  }
+}
+
+// packages/orca-chat/lift/src/shared/native-chat/input/task-lists/native-chat-task-list-state.ts
+var callSnapshots = /* @__PURE__ */ new WeakMap();
+function nativeChatTaskListFromCall(call) {
+  if (!callSnapshots.has(call)) {
+    callSnapshots.set(call, normalizeNativeChatTaskList(call.name, call.input));
+  }
+  return callSnapshots.get(call) ?? null;
+}
+var snapshots = /* @__PURE__ */ new WeakMap();
+function messageSnapshots(message2) {
+  const cached = snapshots.get(message2);
+  if (cached) {
+    return cached;
+  }
+  const entries = [];
+  if (message2.role === "assistant") {
+    for (const { call, result } of pairToolBlocks(message2.blocks)) {
+      if (!call || call.state === "failed" || result?.isError) {
+        continue;
+      }
+      const list = nativeChatTaskListFromCall(call);
+      if (list) {
+        entries.push({ list, running: call.state === "running" });
+      }
+    }
+  }
+  snapshots.set(message2, entries);
+  return entries;
+}
+var finished = (list) => list.tasks.every(({ status }) => status !== "pending" && status !== "in_progress");
+function opensLaterTurn(message2, index, turnKeys) {
+  if (message2.role !== "user" || message2.steers || message2.queued || message2.pendingSend || message2.deliveryState || message2.unsent || message2.stoppedBeforeStart || message2.awaitsRetry) {
+    return false;
+  }
+  return turnKeys === void 0 || turnKeys[index] === message2.id;
+}
+function newestSnapshot(messages2, turnKeys) {
+  const keys = turnKeys?.length === messages2.length ? turnKeys : void 0;
+  const removed = /* @__PURE__ */ new Set();
+  let afterLaterTurn = false;
+  for (let index = messages2.length - 1; index >= 0; index--) {
+    const message2 = messages2[index];
+    if (!afterLaterTurn && opensLaterTurn(message2, index, keys)) {
+      afterLaterTurn = true;
+      continue;
+    }
+    const clearedPlanId = removedTaskListPlanId(message2);
+    if (clearedPlanId) {
+      removed.add(clearedPlanId);
+      continue;
+    }
+    const entries = messageSnapshots(message2);
+    for (let i = entries.length - 1; i >= 0; i--) {
+      const { list, running } = entries[i];
+      if (list.planId && removed.has(list.planId)) {
+        continue;
+      }
+      if (running && list.tasks.length === 0) {
+        continue;
+      }
+      return list.tasks.length > 0 ? { list, afterLaterTurn } : null;
+    }
+  }
+  return null;
+}
+function nativeChatDockedTaskList(messages2, turnKeys) {
+  const snapshot = newestSnapshot(messages2, turnKeys);
+  return snapshot && !(snapshot.afterLaterTurn && finished(snapshot.list)) ? snapshot.list : null;
+}
+
+// packages/orca-chat/src/task-list.ts
+function message({ itemId, body }) {
+  const base = { id: itemId, timestamp: null, source: "hook" };
+  if (body.kind === "message") return body.role === "user" ? { ...base, role: "user", blocks: [] } : null;
+  if (isTaskListProviderFrame(body.providerFrame)) {
+    return projectNativeChatTaskListFrame({
+      ...base,
+      role: "system",
+      blocks: [{ type: "text", text: body.text ?? "", providerFrame: body.providerFrame }]
+    });
+  }
+  if (body.kind !== "tool-call" && body.kind !== "tasks") return null;
+  return {
+    ...base,
+    role: "assistant",
+    blocks: [{ type: "tool-call", name: body.name ?? "", input: body.input, state: body.state ?? "completed", callId: itemId }]
+  };
+}
+var messages = /* @__PURE__ */ new WeakMap();
+function dockedTaskList(items) {
+  const rows = [];
+  for (const raw of items) {
+    const item = raw;
+    if (!item.body || item.agentId) continue;
+    if (!messages.has(item.body)) messages.set(item.body, message(item));
+    const said = messages.get(item.body);
+    if (said) rows.push({ item, message: said });
+  }
+  rows.sort((a, b) => a.item.sequence - b.item.sequence);
+  const openers = /* @__PURE__ */ new Map();
+  const turnKeys = rows.map(({ item, message: { id, role } }) => {
+    const turn = item.turnScope?.turnItemId;
+    if (!turn) return role === "user" ? id : void 0;
+    if (role === "user" && !openers.has(turn)) openers.set(turn, id);
+    return openers.get(turn);
+  });
+  return nativeChatDockedTaskList(rows.map((row) => row.message), turnKeys);
+}
+function taskStatusLabel(task) {
+  if (task.status === "completed") return translate("components.native-chat.taskList.completed", "Completed");
+  if (task.status === "in_progress") return translate("components.native-chat.taskList.inProgress", "In progress");
+  if (task.status === "skipped") return translate("components.native-chat.taskList.skipped", "Skipped");
+  if (task.status === "failed") return translate("components.native-chat.taskList.failed", "Failed");
+  return translate("components.native-chat.taskList.pending", "Pending");
+}
+function taskProgressLabel(completed, total) {
+  return translate("components.native-chat.taskList.progress", "{{completed}} of {{count}} tasks completed", {
+    completed,
+    count: total,
+    defaultValue_one: "{{completed}} of {{count}} task completed"
+  });
+}
+var taskListTitle = () => translate("components.native-chat.taskList.title", "Tasks");
 
 // packages/orca-chat/src/dock.ts
 var t2 = translate;
@@ -13589,6 +13990,7 @@ export {
   dockRow,
   dockRowAge,
   dockStateLabel,
+  dockedTaskList,
   formatBytes,
   formatContextTokenCount,
   groupedOrder,
@@ -13601,6 +14003,8 @@ export {
   isOrcaChatHistoryNoticeEligible,
   keyContextUsageRows,
   livePick,
+  nativeChatCompletedTaskCount,
+  nativeChatTaskLabel,
   parseAgentSessionInteractionCommand,
   parseNativeChatVisualDirectiveLine,
   parseNativeChatWebhookDirectiveLine,
@@ -13633,6 +14037,9 @@ export {
   structuredAgentSessionSendWire,
   summarizeContextUsage,
   switchingAccountsLabel,
+  taskListTitle,
+  taskProgressLabel,
+  taskStatusLabel,
   usageLimitSwitchHold,
   withoutPendingNativeChatVisualDirectiveTail,
   workerDockClearable,

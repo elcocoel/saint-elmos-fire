@@ -8,7 +8,7 @@
 // scratch fence, where WebKit can't start, runs the page from outside it).
 //   {"op":"click","sel":"[data-bot-id]","text":"Scout"}  ->  {"ok":true}
 //
-// ops: device (a new page at width by height, for a finger), tap, goto, click, fill (then Enter or blur), text, count, attr, wait (a selector visible), gone (detached), hover,
+// ops: device (a new page at width by height, for a finger), size (this window at width by height), tap, goto, click, fill (then Enter or blur), text, count, attr, wait (a selector visible), gone (detached), hover,
 // drag, pull (press, move by dx dy, let go), file (an input's file), press (a key), shot, eval, slow (late or failed reads); each takes sel and an optional `text` (has text) and `nth`.
 import { createRequire } from 'node:module';
 import net from 'node:net';
@@ -55,6 +55,7 @@ const ops = {
     await open({ viewport: { width, height }, screen: { width, height }, hasTouch: true, isMobile: true });
     await before.close();
   },
+  size: async ({ width, height }) => { await page.setViewportSize({ width, height }); },
   tap: async (cmd) => { await at(cmd).tap({ timeout: cmd.timeout ?? 10_000 }); },
   goto: async ({ url }) => {
     leaving = true;
@@ -101,6 +102,16 @@ const ops = {
       if (ms) await new Promise((resolve) => { setTimeout(resolve, ms); });
       // A page that moved on cut its request off.
       await (status ? route.fulfill({ status, json: { error: 'Orca didn’t answer' } }) : route.continue()).catch(() => {});
+    });
+  },
+  // The engine's list of apps, with one more on this machine to connect: the rail shows its +. None: as it is again.
+  offer: async ({ home }) => {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    if (!home) return;
+    await page.route((url) => url.pathname === '/api/homes', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      await route.fulfill({ response, json: { ...body, homes: [...body.homes, home] } });
     });
   },
 };

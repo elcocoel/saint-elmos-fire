@@ -581,6 +581,37 @@ def test_effort_is_in_the_effort_control_and_follows_the_model(root, home_id, id
     assert next(m for m in log if m.get("method") == "session/set_config_option")["params"]["configId"] == ident
 
 
+@pytest.mark.parametrize("answer, shown, asked", [
+    ([], "plan", 1),  # it takes the change during the reply, as ACP has it
+    ([{"error": {"code": -32600, "message": "Busy"}}], "plan", 2),  # it refuses one then: told again before the next message
+    ([{"error": {"code": -32600, "message": "Busy"}}], "build", 2),  # and refuses it for good: the chat shows what holds
+])
+def test_a_setting_picked_during_a_reply_stays_and_the_app_gets_it_before_the_next_message(root, answer, shown, asked):  # noqa: F811
+    def mode(value):
+        return {"configOptions": [{"id": "mode", "name": "Mode", "category": "mode", "type": "select", "currentValue": value,
+                                   "options": [{"value": "build", "name": "Build"}, {"value": "plan", "name": "Plan"}]}]}
+    script = {"new": [{"result": {"sessionId": "{session}", **mode("build")}}], "options": {"mode=plan": mode(shown)},
+              "prompts": {"First": [words("Working"), {"wait": "session/set_config_option", "then": answer, "reply": mode("plan")},
+                                    {"pause": 0.5}, words(" done"), {"result": {"stopReason": "end_turn"}}],
+                          "Second": [words("Next"), {"result": {"stopReason": "end_turn"}}]}}
+
+    async def play(chats, chat, homes):
+        async def chosen():
+            return (await chats.chat_options(chat))["permission"]["value"]
+
+        await chats.send(chat, "First")
+        await _until(lambda: "Working" in str(homes.homes["hermes"].link.client.states), 10, "the reply runs")
+        await chats.send(chat, "Second")  # it waits
+        assert (await chats.set_chat_option(chat, "permissionMode", "plan"))["ok"] and await chosen() == "plan"
+        await asyncio.sleep(0.2)
+        assert await chosen() == "plan", "the choice stays while the app replies"
+        await _done(chats, chat, 2)
+        assert await chosen() == shown
+
+    calls = [m["method"] for m in _talk(root, "hermes", script, play) if m.get("method") in ("session/prompt", "session/set_config_option")]
+    assert calls == ["session/prompt", *["session/set_config_option"] * asked, "session/prompt"]
+
+
 @pytest.mark.parametrize("model, effort, sent", [(None, "max", [("effort", "max")]), ("m-fast", None, [("model", "m-fast")])])
 def test_a_new_chat_starts_at_the_effort_it_was_given(root, model, effort, sent):  # noqa: F811
     script = {"new": [{"result": {"sessionId": "{session}", **_options("m-deep", "low")}}], "options": {

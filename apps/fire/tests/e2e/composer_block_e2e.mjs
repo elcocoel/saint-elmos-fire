@@ -5,7 +5,8 @@ import { launchBrowserServer } from '../../../../tools/test-browser.mjs';
 //  - beside the voice controls it collapses Full -> Trimmed -> Compact -> Folded as the width shrinks, every chip at
 //    once, never mixed;
 //  - the folded meter ends left of Send;
-//  - STOP never covers the text.
+//  - STOP never covers the text;
+//  - a refused choice is said on the line above the message box, and the control row stays as it was.
 // With more arguments, chats of a live Orca (Fire's live connection on, test_composer_block.py's live engine): the same
 // descent and fold run on the first chat's live composer, with long labels like a Claude chat's; then, with an
 // attachment staged, the pane switches to the second chat, back, and to a third the page never opened: each time one
@@ -122,6 +123,27 @@ try {
     check(errors.length === 0, `no page errors: ${errors.join('; ')}`);
     console.log(`composer-block (live Orca): ${checks} checks passed`);
   } else {
+    // A choice the app refuses: its words are on the line above the message box, and nothing in the box changes.
+    const box = () => page.evaluate(() => {
+      const form = document.querySelector('.se-text-composer-widget'), row = form.querySelector('.se-composer-control-row');
+      return JSON.stringify({ words: form.innerText, places: [...row.querySelectorAll('*')].map(el => el.getBoundingClientRect()).map(r => [r.x, r.width, r.height]) });
+    });
+    const refused = 'The app says no';
+    await page.route('**/api/commands', route => route.request().postData()?.includes('chats.setOption')
+      ? route.fulfill({ status: 409, json: { ok: false, message: refused } }) : route.continue());
+    const before = await box();
+    await page.locator('.fm-permission-trigger').click();
+    await page.locator('.fm-popover').getByText('Auto', { exact: true }).click();
+    const said = page.locator('.fm-attention-line', { hasText: refused });
+    await said.waitFor({ timeout: 10000 });
+    check(await said.evaluate(el => !el.closest('.se-control-dock')), 'the refusal is above the message box');
+    check(await box() === before, 'a refused choice leaves the message box as it was');
+    await page.unroute('**/api/commands');
+    await said.getByRole('button', { name: 'Close' }).click();
+    await said.waitFor({ state: 'detached' });
+    if (await page.locator('.fm-permission-trigger[aria-expanded="true"]').count()) await page.keyboard.press('Escape');
+    await page.mouse.move(0, 0);
+
     // A working turn: STOP is there, and long text never runs under it.
     await page.locator('.se-composer-textarea').fill('ask me');
     await page.locator('.se-composer-send').click();

@@ -53,6 +53,7 @@ from fire_engine.handoff import default_agent, default_surfaces, launch_handoff,
 from fire_engine.chat_lifecycle import ChatLifecycle, LifecycleRefused
 from fire_engine.hidden_chats import HiddenChats
 from fire_engine.user_turns import UserTurns
+from fire_engine.task_lists import with_list
 from fire_engine.orca_bots import BOT_ID
 from saint_elmo_kit.approval_words import orca_words
 from fire_engine import navigator, orca_connection, orca_live, terminal_agents
@@ -253,7 +254,8 @@ LIVE_FIELDS = ("working", "latestTurn", "actionablePromptIds", "queuedMessages",
 
 def live_page(chat: dict, limit: int = HISTORY_LIMIT, *, held: dict | None = None) -> dict:
     """One chat's newest journal items and current operational state."""
-    items = sorted(chat["items"].values(), key=lambda i: i.get("sequence") or 0)[-limit:]
+    held_items = sorted(chat["items"].values(), key=lambda i: i.get("sequence") or 0)
+    items = with_list(held_items[-limit:], held_items)
     return _live_overlay({"items": items, **{name: chat[name] for name in LIVE_FIELDS if name in chat}},
                          chat, held=held)
 

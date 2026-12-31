@@ -2,22 +2,13 @@ import { createContext, forwardRef, useContext, useEffect, useLayoutEffect, useR
 import { BellSimple, Circle, SpeakerSimpleHigh } from '@phosphor-icons/react';
 import { agentOf } from '@elmo/orca-client/offers';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
+import { AgentStateDot, useInStep } from '@elmo/ui/orca/components/agent/AgentStateDot';
 import { HiddenMark } from '@elmo/chat-lifecycle/PanelPieces';
 import { useChatContext } from '@elmo/orca-client/chat-facts';
 import { agentName, rowState, STATE_WORDS, type RowState, type TreeChat } from '@elmo/orca-client/orca-tree';
 import { contextUsageRingReadout, summarizeContextUsage } from '@elmo/transcript/orca/shared/native-chat-context-usage-summary';
 import { ChatRowLabel } from './orca/components/agent/ChatRowLabel';
 const LIVE_MARKS: readonly RowState[] = ['working', 'blocked', 'waiting', 'failed'];
-
-/** Every working light breathes in step: a light that starts later (a chat that just began working) joins the beat
- *  of those already breathing, instead of pulsing out of phase beside them. */
-function useInStep(node: RefObject<HTMLSpanElement | null>, state: RowState, background: boolean) {
-  useLayoutEffect(() => {
-    const el = node.current;
-    if (!el?.getAnimations) return;
-    for (const animation of el.getAnimations()) animation.startTime = 0;
-  }, [node, state, background]);
-}
 
 export function Dot({ state, background = false, detail }: { state: RowState; background?: boolean; detail?: string }) {
   const node = useRef<HTMLSpanElement | null>(null);
@@ -163,13 +154,6 @@ export type OrcaRowFacts = Readonly<{
  *  facts stay plain data. */
 export const OrcaChildToggle = createContext<((key: string) => void) | null>(null);
 
-/** Orca's state dot (AgentStateDot): drawn for every state, named as Orca names it. */
-function OrcaAgentDot({ state }: { state: string }) {
-  const node = useRef<HTMLSpanElement | null>(null);
-  useInStep(node, state as RowState, false);
-  return <span ref={node} className="fm-dot" data-s={state} data-orca-dot="" title={state} />;
-}
-
 export function ChatRowContent({ sessionId, glyph, title, chat, current = false, orca }: {
   sessionId: string; glyph: ReactNode; title: string; chat?: TreeChat; current?: boolean; orca?: OrcaRowFacts | null;
 }) {
@@ -187,14 +171,14 @@ export function ChatRowContent({ sessionId, glyph, title, chat, current = false,
     {orca.children ? <span className="fm-row-children" data-orca-children={orca.children}
       data-orca-children-open={orca.childrenOpen ? '' : undefined}
       title={`${orca.childrenOpen ? 'Hide' : 'Show'} ${orca.children} child agent${orca.children === 1 ? '' : 's'}`}>
-      +{orca.children}{!orca.childrenOpen && orca.childSignal ? <OrcaAgentDot state={orca.childSignal} /> : null}
+      +{orca.children}{!orca.childrenOpen && orca.childSignal ? <AgentStateDot state={orca.childSignal} /> : null}
     </span> : null}
     {orca.model ? <span className="fm-trail" data-orca-model={orca.model} title={orca.model}>{orca.model}</span> : null}
     {orca.time ? <span className="fm-trail" data-orca-time={orca.time}>{orca.time}</span> : null}
     {orca.unread ? <Circle weight="fill" className="fm-ws-unread" aria-label="Unread" data-orca-unread="" /> : null}
     {chat?.hiddenInOrca ? <HiddenMark /> : null}
     {chat?.unheard && !current ? <AudioQueuedDot /> : null}
-    {orca.dot ? <OrcaAgentDot state={orca.dot} /> : null}
+    {orca.dot ? <AgentStateDot state={orca.dot} /> : null}
   </>;
   return <>
     {glyph}

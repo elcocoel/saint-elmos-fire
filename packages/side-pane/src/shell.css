@@ -106,9 +106,11 @@
 }
 
 /* ── rail ─────────────────────────────────────────────────────────────── */
+/* One above the lines: the rail's own cards and menus (the + card, an app's) stand in its layer, so they open over the
+   focused group's line (fire-floor's window-group-frame.css). A phone's sheet sets its own below. */
 .fm-rail {
   position: relative;
-  z-index: 30;
+  z-index: calc(var(--layer-line) + 1);
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -676,9 +678,9 @@
 /* "+N": the child agents folded under an Orca agent row */
 .fm-row-children { flex: none; color: var(--type-item-secondary-tone); font-variant-numeric: tabular-nums; }
 @keyframes fm-pulse { 50% { opacity: var(--opacity-dimmed); } }
-/* A working chat's logo breathes at the light's own pulse, in the row and in the tab alike (one mark). */
-.fm-glyph[data-working] { animation: fm-pulse var(--duration-pulse) var(--touch-ease-color) infinite; }
-@media (prefers-reduced-motion: reduce) { .fm-glyph[data-working] { animation: none; } }
+/* A working chat's logo breathes at the light's own pulse, in the row, in the tab and on its task card alike (one mark). */
+.fm-glyph[data-working], .fm-agent-card-avatar[data-working] { animation: fm-pulse var(--duration-pulse) var(--touch-ease-color) infinite; }
+@media (prefers-reduced-motion: reduce) { .fm-glyph[data-working], .fm-agent-card-avatar[data-working] { animation: none; } }
 .fm-unheard { display: inline-grid; flex: none; place-items: center; color: var(--accent-text); }
 .fm-unheard svg { width: var(--icon-md); height: var(--icon-md); }
 @media (prefers-reduced-motion: reduce) { .fm-dot { animation: none !important; } }

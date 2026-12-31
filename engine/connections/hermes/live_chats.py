@@ -380,26 +380,49 @@ class GatewayChats(AcpHome):
         """Hermes runs its queue itself: here a message only goes into it."""
         if self.live(chat) is None:
             return super().advance_queue(chat)
-        if chat.key not in self.sending:
+        if chat.key not in self.sending and not chat.picked:
             self.sending[chat.key] = set()
             self.queueing[chat.key] = self.host.spawn(self.queue_up(chat))
 
     async def queue_up(self, chat):
         client = self.live(chat)
         try:
-            while client is not None:
+            while client is not None and not chat.picked:
                 message = next((message for message in self.queued(chat) if message["id"] not in self.rows.get(chat.key, {})), None)
                 if message is None:
                     return
                 self.sending[chat.key].add(message["id"])
                 blocks = await self.prompt_blocks(message["message"], images=True, folder=chat.folder)
-                number = await client.enqueue(chat.vendor_id, blocks, message["id"])
+                number = await client.enqueue(chat.vendor_id, blocks, f"{message['id']}~{uuid.uuid4().hex[:8]}")
                 if any(other["id"] == message["id"] for other in self.host.states[chat.channel].get("queuedMessages") or []):
                     self.rows.setdefault(chat.key, {})[message["id"]] = number
         except (AcpError, OSError) as exc:  # it stays on its card, with the reason, and Resume tries again
             self.publish_queue(chat, str(exc))
         finally:
             self.sending.pop(chat.key, None)
+
+    async def tell_app(self, chat, *, over=False):
+        """Hermes changes a chat's permission between its turns only, and begins what waits in its queue at once. Until it has
+        taken what the user picked, the messages sent here wait in Fire; the user's Stop still holds them."""
+        await super().tell_app(chat, over=over)
+        if (client := self.live(chat)) is None:
+            return
+        if chat.picked:
+            await self.take_back(chat, client)
+        elif chat.stopped:
+            self.publish_queue(chat, "stopped")
+        else:
+            self.advance_queue(chat)
+
+    async def take_back(self, chat, client):
+        if (sending := self.queueing.get(chat.key)) is not None:
+            await asyncio.wait({sending})
+        for ident in [ident for ident in self.rows.get(chat.key, {}) if ident not in self.theirs.get(chat.key, ())]:
+            if (number := self.rows[chat.key].pop(ident, None)) is not None:
+                try:
+                    await client.unqueue(chat.vendor_id, number)
+                except AcpError:  # it began meanwhile
+                    self.rows.setdefault(chat.key, {})[ident] = number
 
     async def resume_queue(self, conn, params):
         chat = self.chats.get(params.get("channel"))

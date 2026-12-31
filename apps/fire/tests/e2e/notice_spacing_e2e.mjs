@@ -94,11 +94,11 @@ async function verifyConvertOffer() {
   await page.goto(base);
   await page.locator(`[data-session-id="${chat}"]`).first().click();
   await page.locator('.fm-attach-input').setInputFiles({name:'fixture.HEIC',mimeType:'image/heic',buffer:Buffer.from('fixture')});
-  const offer=page.locator('.fm-convert-offer');
+  const offer=page.locator('.fm-attention-line',{hasText:'Convert to'});
   await offer.waitFor({timeout:20000});
-  assert.equal(await offer.evaluate(el=>el.parentElement.matches('.se-text-composer-widget') && !el.closest('.compact-transcript-content')),true);
-  await offer.getByRole('button',{name:'Keep as file'}).click();
-  console.log('HEIC offer verified inside the composer for '+chat);
+  assert.equal(await offer.evaluate(el=>!el.closest('.se-control-dock') && !el.closest('.compact-transcript-content')),true);
+  await offer.getByRole('button',{name:'Close'}).click();
+  console.log('HEIC offer verified on the line above the composer for '+chat);
 }
 
 async function compareTranscript() {

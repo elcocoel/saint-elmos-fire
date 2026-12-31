@@ -47,6 +47,7 @@ from saint_elmo_kit.notice import say_goal
 from saint_elmo_kit.pictures import LARGEST, Pictures, of_result
 from saint_elmo_kit.plain_error import NO_REASON, plain_error
 from saint_elmo_kit.retry import retry_part
+from saint_elmo_kit.task_list import tasks_part
 from saint_elmo_kit.start_reason import say_start_failed, start_reason
 from saint_elmo_kit import approval_words
 from saint_elmo_kit.tool_facts import ASKED_BECAUSE, ASKS, GIVEN as ALL_GIVEN, PLAN, WORDS, asks_meta, changes_meta, steered_id, steered_part
@@ -303,6 +304,9 @@ class Chat:
     settings: dict = field(default_factory=dict)
     #: What the app itself says this chat runs on, its model and every setting (``hear``): what is shown.
     said: dict = field(default_factory=dict)
+    #: The model and settings the user picked while the app replied, until it has taken them (``tell_app``); one at a time.
+    picked: dict = field(default_factory=dict)
+    telling: asyncio.Lock = field(default_factory=asyncio.Lock)
     #: Another program wrote in it since Fire read it.
     elsewhere: bool = False
     #: The app's group this chat lives in (a Hermes profile's id); "" for an app with one ACP process.
@@ -599,10 +603,11 @@ class AcpHome:
         return {"schema": {"type": "object", "properties": props}, "values": values}
 
     def runs_on(self, chat, key, lane, offered=None, default=None):
-        """What the chat has for its model or a setting, to show: the app's own word, else what was chosen for it here. The
+        """What the chat has for its model or a setting, to show: what the user picked during the reply and the app is still
+        to take, the app's own word, else what was chosen for it here. The
         default a new chat starts on stands only for one that is new, or whose app has opened it and doesn't say."""
         chosen = chat.model if key == "model" else chat.settings.get(key)
-        for value in (chat.said.get(key), chosen, None if chat.vendor_id else chat.config.get(key)):
+        for value in (chat.picked.get(key), chat.said.get(key), chosen, None if chat.vendor_id else chat.config.get(key)):
             if value and (offered is None or value in offered):
                 return value
         return None if self.will_say(chat) else lane.model_default if key == "model" else default
@@ -643,6 +648,37 @@ class AcpHome:
             chat.settings[key] = value
         chat.said[key] = value
         self.hear(chat, answer)
+
+    def pick(self, chat, config):
+        """The user changes settings while the app replies: they show at once, and the app is told at once, beside its reply."""
+        chat.picked.update(config)
+        self.sync_config(chat)
+        self.host.spawn(self.tell_app(chat))
+
+    async def tell_app(self, chat, *, over=False):
+        """Tell the app what the user picked during its reply. ACP lets a session's settings change at any time; what an app
+        refuses while it replies stays picked and is told again once the reply is ``over``, before the next message. Refused
+        then too, the chat shows what the app has."""
+        async with chat.telling:
+            for key, value in list(chat.picked.items()):
+                try:
+                    await self.choose(chat, key, value, picked=True)
+                    taken = chat.said.get(key) == value
+                except (AcpError, TimeoutError, OSError) as exc:
+                    taken = False
+                    logging.info("%s didn't take %s (%s)", self.name, key, exc)
+                if chat.picked.get(key) == value and (taken or over or chat.task is None):
+                    del chat.picked[key]
+            self.keep(chat)
+        self.sync_config(chat)
+        if chat.key in self.saved:
+            self.save(chat)
+
+    async def reply_over(self, chat):
+        """The reply has ended and the next message hasn't begun: what the app wouldn't take during it is told now."""
+        chat.finishing = True
+        while chat.picked:
+            await self.tell_app(chat, over=True)
 
     @staticmethod
     def models_of(chat, lane):
@@ -1363,6 +1399,8 @@ class AcpHome:
             kind, error = "error", start_reason(str(exc)) or plain_error(exc)
         if kind == "turnComplete":
             self.save(chat)
+            await self.reply_over(chat)  # picked while the app waited for the user's trust
+            chat.finishing = False
             if message is not None:
                 return await self.prompt(chat, turn, message)
         chat.task = None
@@ -1674,6 +1712,10 @@ class AcpHome:
             self.say(chat, active, "reasoning", text, message)
         elif kind in ("tool_call", "tool_call_update"):
             self.tool_update(chat, active["id"], update)
+        elif kind == "plan":  # its to-do list, whole each time
+            turns = [*(chat.replayed if chat.history is not None else ()), *(self.state_of(chat).get("turns") or ()), active]
+            if tasks := tasks_part(update.get("entries"), turns=turns):
+                self.emit(chat, "responsePart", active["id"], part=tasks)
         elif kind == "usage_update" and isinstance(update.get("size"), int) and isinstance(update.get("used"), int):
             # how full the app's context is, in the shared names (homes/chat.py _context_of)
             self.emit(chat, "usage", active["id"],
@@ -2680,7 +2722,8 @@ class AcpHome:
             if not config or any(key not in offered or value not in offered[key] for key, value in config.items()):
                 return self.host.reject(conn, channel, action, seq, "This chat can change only the settings its app offers.")
             if chat.task is not None:
-                return self.host.reject(conn, channel, action, seq, "Change this after the reply")
+                self.host.accept(conn, channel, action, seq)
+                return self.pick(chat, config)
             try:
                 await self.load_or_ask(chat)
                 for key, value in config.items():
@@ -2745,6 +2788,7 @@ class AcpHome:
             elif isinstance(exc, AcpSilent):
                 error = f"{self.name} stopped answering"
         finally:
+            await self.reply_over(chat)
             self.leave_unanswered(chat)
             self.their_calls_done(chat)
             if not chat.aside:  # there the helper goes on, beside the chat

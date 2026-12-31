@@ -29,6 +29,7 @@ from fire_engine import orca_live, preview_mode
 from fire_engine.homes.client import HomeWriteRefused, agent_request
 from fire_engine.orca_bots import place_bots
 from fire_engine.orca_rpc import OrcaRpc, OrcaUnavailable
+from fire_engine.task_lists import is_list_tool
 from fire_engine.visual_images import visual_page
 from saint_elmo_kit.approval_words import orca_words
 from fire_engine.home_sections import orca_rail_profile, ssh_port_scope
@@ -189,7 +190,7 @@ def orca_passthrough(item: dict) -> dict:
         raw_input = body.get("input")
         if raw_input is not None:
             text = raw_input if isinstance(raw_input, str) else json.dumps(raw_input, ensure_ascii=False, default=str)
-            body["input"] = text[:ORCA_INPUT_MAX]
+            body["input"] = text[:ORCA_TEXT_MAX if is_list_tool(body) else ORCA_INPUT_MAX]  # a cut list is no list
     if kind == "turn":
         body.pop("contextUsage", None)
     blocks = body.get("blocks")

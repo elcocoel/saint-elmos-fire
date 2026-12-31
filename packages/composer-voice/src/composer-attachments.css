@@ -53,12 +53,3 @@
 @media (prefers-reduced-motion: reduce) {
   .fm-main .se-control-dock { transition-duration: 0s; }
 }
-
-/* A11: the card offering to convert a file the agent can't see, right above the chips (ConvertOfferCard.tsx).
- * A line (overlay.css .fm-line) placed in the composer's attachments row. */
-.fm-convert-offer {
-  grid-area: attachments;
-  flex-wrap: wrap;
-  margin: calc(var(--space-1) * 1.5) var(--space-1) 0;
-}
-.fm-convert-offer-actions { display: inline-flex; flex-shrink: 0; gap: var(--space-2); }

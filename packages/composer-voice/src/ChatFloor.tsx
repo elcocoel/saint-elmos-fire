@@ -13,6 +13,7 @@
 'use client';
 
 import { CopySimple } from '@phosphor-icons/react';
+import { ComposerLine, ComposerLines } from '@elmo/ui/ComposerLine';
 import { NoticeLine } from '@elmo/ui/NoticeLine';
 import { holdPage } from '@elmo/ui/page-follow';
 import { memo, useCallback, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -27,6 +28,7 @@ import { withVoiceHome } from './voice-home';
 import './composer-fit.css';
 import './field-thumb.css';
 import './composer-tail.css';
+import { ConvertOfferLine } from './ConvertOfferCard';
 import { ComposerAttachments } from './ComposerAttachments';
 import { useComposerTextPieces } from './composer-text-pieces';
 import { PaneFileDrop } from './PaneFileDrop';
@@ -60,6 +62,8 @@ import { useDraftKeeper } from './draft-keeper';
 import { useSelectedDraft, useWithSelectedDraft } from './draft-store';
 import type { DraftCompositionTarget } from './draft-composition-target';
 import { QueuedMessages } from './QueuedMessages';
+import { chatWorking } from './chat-working';
+import { OrcaDockedTaskList } from '@elmo/transcript/orca/components/native-chat/OrcaDockedTaskList';
 import { OrcaApprovalCard } from '@elmo/transcript/orca/components/native-chat/prompts/OrcaApprovalCard';
 import { approvalRequest } from '@elmo/transcript/orca/shared/native-chat-approval-request';
 import { declineWords, pendingPlan, plannedChanges } from '@elmo/transcript/orca/shared/native-chat-edit-diff';
@@ -127,7 +131,10 @@ export function DraftComposer({ target, sending }: { target: DraftCompositionTar
   return (
     <div className="fm-chat-floor compact-viewport">
       <AttentionRow vm={vm} />
-      <DraftedComposer vm={withTurnQuietPlayer({ ...vm, sending }, player)} />
+      <ComposerLines>
+        <ComposerLine />
+        <DraftedComposer vm={withTurnQuietPlayer({ ...vm, sending }, player)} />
+      </ComposerLines>
       <ComposerFit />
       <TurnQuiet state={vm.agentLiveState} />
       <VoiceBoxesInSettings pipeline={vm.speechPipeline} onPipelineChange={vm.setSpeechPipeline} sessionId={vm.selectedOrcaChatId} />
@@ -237,11 +244,13 @@ function useSameItems<A extends readonly unknown[]>(items: A): A {
 }
 
 /** A pane's rail and transcript, drawn again only when one of its props changes (ChatPane keeps them steady). */
-const PaneTranscript = memo(function PaneTranscript({ navigator, findChat, ...transcript }:
-  OrcaConversationTranscriptProps & { navigator: ChatNavigator; findChat?: string }) {
+const PaneTranscript = memo(function PaneTranscript({ navigator, findChat, agentKind, working, ...transcript }:
+  OrcaConversationTranscriptProps & { navigator: ChatNavigator; findChat?: string; agentKind?: string; working: boolean }) {
   return (
     <ChatRailHost navigator={navigator} findChat={findChat}>
       <OrcaConversationTranscript {...transcript} />
+      {/* The chat's to-do list, between the transcript and the message box, as Orca docks it, on the transcript's ground. */}
+      <OrcaDockedTaskList key={transcript.conversationKey} items={transcript.items} agent={agentKind} working={working} />
     </ChatRailHost>
   );
 });
@@ -458,6 +467,8 @@ export function ChatPane({ vm, sessionId, chat, live, liveAgent, options }: {
         onRewind={canRewind ? onRewind : undefined}
         loadEarlier={navigator.loadEarlier ?? laneEarlier}
         agent={agent}
+        agentKind={sessionId && chat?.agent ? agentOf(sessionId, chat.agent) : undefined}
+        working={chatWorking(chat, live ? status?.status === 'working' : watch.working)}
         turns={turns}
         freshSession={live && vm.freshSessionId !== null}
         emptyLine={emptyLine}
@@ -531,7 +542,7 @@ export function ActiveFoot({ vm, live, options, composerPrompts }: {
     }]}
   />;
   return (
-    <>
+    <ComposerLines>
       {/* What follows, up to the app's box, stands over the chat that runs on under that box (native-box/). */}
       {live ? <AppGround /> : null}
       {/* One calm row, never an alarm and never a wall. It is bounded and
@@ -539,6 +550,8 @@ export function ActiveFoot({ vm, live, options, composerPrompts }: {
           often re-stated — can grow between the transcript and the
           composer and push the controls off the floor. */}
       <AttentionRow vm={vm} />
+      <ComposerLine />
+      {live ? <ConvertOfferLine sessionId={vm.selectedOrcaChatId} attachments={attachments} onRemove={vm.removeDraftAttachment} onSettled={vm.addDraftAttachment} /> : null}
       {live && chat && requests && <LiveQuestions chat={chat} requests={requests} atComposer />}
       {/* Orca 1.4.309: the chat's workers' open prompts, above the composer, not in it (WorkerApprovals.tsx). */}
       {live && chat ? <WorkerApprovals key={chat} sessionId={chat} /> : null}
@@ -571,7 +584,7 @@ export function ActiveFoot({ vm, live, options, composerPrompts }: {
       {live ? <VoiceBoxesInSettings pipeline={vm.speechPipeline} onPipelineChange={vm.setSpeechPipeline} sessionId={vm.selectedOrcaChatId} /> : null}
       {/* Fire for iPhone's own message box, when the user chose it there (native-box/): it works the dock above. */}
       {live ? <AppBox vm={vm} /> : null}
-    </>
+    </ComposerLines>
   );
 }
 

@@ -343,6 +343,7 @@
  * surface under it to blend with (a dimmed pane is a group of its own anyway). */
 .fm-shell [data-tab-group-id]:has(> [data-tab-group-body-id] > .fm-working-light > canvas) > [data-tab-group-body-id] { isolation: isolate; }
 .fm-shell [data-tab-group-id]:has(> [data-tab-group-body-id] > .fm-working-light > canvas) .fm-rail-host:has(> section.overflow-y-auto.bg-\[var\(--background\)\]) { background: var(--background); }
+.fm-shell [data-tab-group-id][data-focused] .fm-rail-host:has(> .fm-tasks),
 .fm-shell [data-tab-group-id][data-focused]:has(> [data-tab-group-body-id] > .fm-working-light > canvas) .fm-rail-host:has(> section.overflow-y-auto.bg-\[var\(--background\)\]) {
   --fm-pane-damp-centre: 0.7;
   --fm-pane-damp-mid: 0.35;
@@ -360,6 +361,8 @@
     )
     var(--background);
 }
+/* A chat with a to-do list under its transcript (native-chat-task-list.css): one ground behind both, in the same way. */
+.fm-shell [data-tab-group-id][data-focused] .fm-rail-host:has(> .fm-tasks) > section.overflow-y-auto.bg-\[var\(--background\)\] { background: transparent; }
 .fm-shell [data-tab-group-id]:has(> [data-tab-group-body-id] > .fm-working-light > canvas) .fm-rail-host > section.overflow-y-auto.bg-\[var\(--background\)\] {
   position: relative;
   z-index: 2;

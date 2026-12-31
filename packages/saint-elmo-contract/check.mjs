@@ -3284,6 +3284,18 @@ var saint_elmo_schema_default = {
         goal: { oneOf: [{ type: "null" }, { type: "object", required: ["objective", "status"], properties: { objective: { type: "string" }, status: { type: "string" } } }] }
       }
     },
+    TasksMeta: {
+      description: `_meta["saint-elmo/tasks"] on a systemNotification part (its content is empty): the to-do list the app keeps for the chat, whole each time it changes. The newest one is the chat's list, shown above the message box; one without steps takes it away.`,
+      type: "object",
+      required: ["steps"],
+      properties: {
+        steps: { type: "array", items: { type: "object", required: ["title", "status"], properties: {
+          title: { type: "string" },
+          status: { enum: ["pending", "in_progress", "completed", "skipped", "failed"] }
+        } } },
+        explanation: { type: "string", description: "Why the app changed its list, in its own words." }
+      }
+    },
     CheckMeta: { const: true, description: `_meta["saint-elmo/check"] on a test chat's SessionSummary (the bridge's own, for its self-test): Fire leaves it out of the panel.` },
     QueueFollowUpsConfig: { type: "boolean", description: "Root config property saint-elmo/queueFollowUps (RootState.config.values): the home's own setting, do words sent while a turn runs wait as a queued card (Orca: nativeChatQueueFollowUps, on unless explicitly off)." },
     ItemView: {

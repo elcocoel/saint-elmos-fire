@@ -218,16 +218,17 @@ class GeminiHome(AcpHome):
             if (not self.offer_remember or not lane or not lane.model_how or set(changes) != {"remember:model"}
                     or model not in [entry["id"] for entry in lane.models]):
                 return self.host.reject(conn, channel, action, seq, "Choose a model available in this chat.")
-            if chat.task is not None:
-                return self.host.reject(conn, channel, action, seq, "Change this after the reply")
             async with self.config_lock:
-                try:
-                    await self.load(chat)
-                    await self.choose(chat, "model", model)
-                except (AcpError, TimeoutError, OSError):
-                    return self.host.reject(conn, channel, action, seq, "Gemini CLI could not change the chat’s model.")
-                chat.model = model
-                self.sync_config(chat)
+                if chat.task is not None:
+                    self.pick(chat, {"model": model})
+                else:
+                    try:
+                        await self.load(chat)
+                        await self.choose(chat, "model", model)
+                    except (AcpError, TimeoutError, OSError):
+                        return self.host.reject(conn, channel, action, seq, "Gemini CLI could not change the chat’s model.")
+                    chat.model = model
+                    self.sync_config(chat)
                 if chat.key in self.saved:
                     self.save(chat)
                 try:

@@ -91,6 +91,7 @@ BRIDGE_VERSION = "0.1.0"
 AGENT = "claude"  # Orca's name for Claude Code's agent
 IDLE, ERROR, IN_PROGRESS, INPUT_NEEDED = 1, 2, 8, 24
 ACTIVITY = 31
+START_AFRESH = ""  # no effort of Claude Code's: its process for the chat is replaced before the next turn
 IDLE_DISCONNECT_S = 15 * 60  # a chat's Claude Code process stops after this long without a turn
 DRAIN_TIMEOUT_S = 20.0
 TERMINAL_TASKS = {"completed", "failed", "stopped", "killed"}
@@ -1663,6 +1664,13 @@ class ClaudeCodeHome:
         client = chat.client
         if client is None:
             return  # the next start uses the new settings
+        telling = self._tell_client(chat, client, changed)
+        if chat.turn is None and not chat.outstanding:
+            await telling
+        else:  # Claude Code looks a model up first; what the reply asks meanwhile is answered
+            self.host.spawn(telling)
+
+    async def _tell_client(self, chat: Chat, client: ClaudeSDKClient, changed: dict) -> None:
         try:
             if "model" in changed:
                 await client.set_model(None if changed["model"] == "default" else changed["model"])
@@ -1672,7 +1680,10 @@ class ClaudeCodeHome:
                 await self._ask_settings(chat)
         except Exception:  # noqa: BLE001
             logger.exception("changing a setting in Claude Code failed; it applies at the next start")
-            self._stop_client(chat)
+            if chat.turn is None and not chat.outstanding:
+                self._stop_client(chat)
+            else:  # the reply goes on; the fresh start comes before the next message (ensure_client)
+                chat.client_effort = START_AFRESH
         # effort takes a fresh start of the chat's process; it happens before the next turn (ensure_client)
 
     def _mode_is(self, chat: Chat, mode: str) -> None:

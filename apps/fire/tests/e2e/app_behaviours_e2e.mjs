@@ -84,10 +84,11 @@ const LOOK = {
 
   async convertFiles(t) {
     await t.page.locator('.fm-attach-input').first().setInputFiles({ name: 'scan.bmp', mimeType: 'image/bmp', buffer: bitmap(64) });
-    const offer = t.page.locator('.fm-convert-offer');
+    const offer = t.page.locator('.fm-attention-line', { hasText: 'Convert to' });
     if (!(await t.there(offer))) { await t.shot('convertFiles'); return 'the picture is attached, and nothing offers to convert it'; }
     const words = (await offer.textContent()).trim();
     if (!words.includes('scan.bmp · Convert to PNG?')) return `the offer says ${words}`;
+    if (!(await offer.evaluate((el) => !el.closest('.se-control-dock')))) return 'the offer is inside the message box';
     await t.shot('convertFiles');
     await offer.getByRole('button', { name: 'Convert', exact: true }).click();
     const chip = t.page.locator('.fm-attach-strip .fm-chip');

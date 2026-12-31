@@ -273,12 +273,12 @@ test('the chip goes in the model slot end column, so the model stays centred; el
   assert.deepEqual(row.children, [model, host, send]); // Orca's options not drawn yet: between the model and Send
   const pickers = new El('fm-composer-pickers');
   const end = new El('fm-composer-pickers-end');
-  const error = new El('fm-picker-error');
+  const other = new El();
   model.append(pickers);
   pickers.append(end);
-  end.append(error);
+  end.append(other);
   assert.equal(placeChip(dock as unknown as HTMLElement, host as unknown as HTMLElement), true);
-  assert.deepEqual(end.children, [error, host]);
+  assert.deepEqual(end.children, [other, host]);
   assert.deepEqual(row.children, [model, send]);
   assert.equal(placeChip(new El() as unknown as HTMLElement, host as unknown as HTMLElement), false);
 });

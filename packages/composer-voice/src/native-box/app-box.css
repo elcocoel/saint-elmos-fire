@@ -24,7 +24,7 @@ html[data-chat-width='full'] .fm-app-box > span { max-width: none; }
   position: absolute; inset: auto var(--s3) 0; height: var(--s1); min-height: 0; padding: 0;
 }
 :root[data-app-box] .fm-main [data-tab-group-body-id] .se-composer-textarea { height: 100%; min-height: 0; }
-:root[data-app-box] .fm-main [data-tab-group-body-id] :is(.fm-attach-strip-host, .fm-convert-offer, .se-composer-error) { position: static; visibility: visible; translate: none; transform: none; }
+:root[data-app-box] .fm-main [data-tab-group-body-id] .fm-attach-strip-host { position: static; visibility: visible; translate: none; transform: none; }
 /* The chips stand whole above the app's box, in the dock's own height, and scroll sideways there. */
 :root[data-app-box] .fm-main [data-tab-group-body-id] .fm-attach-strip-host { display: block; padding: 0 var(--s3); }
 :root[data-app-box] .fm-main [data-tab-group-body-id] .fm-attach-strip { position: static; transform: none; }
@@ -47,4 +47,4 @@ html[data-chat-width='full'] .fm-app-box > span { max-width: none; }
 }
 .fm-app-ground[data-stands] ~ .fm-app-box { margin-top: var(--s2); }
 /* An agent's terminal ends above all this: nothing runs on under a line there, and its last row stays whole. */
-.fm-main [data-agent-dock='terminal'] .fm-app-ground:not(:has(~ [data-widget='control-dock'] :is(.fm-attach-strip-host, .fm-convert-offer, .se-composer-error)))::before { content: none; }
+.fm-main [data-agent-dock='terminal'] .fm-app-ground:not(:has(~ [data-widget='control-dock'] .fm-attach-strip-host))::before { content: none; }

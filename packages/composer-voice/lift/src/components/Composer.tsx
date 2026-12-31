@@ -1,6 +1,6 @@
 // Lifted from: Saint Elmo Systems
 // Mode: verbatim-partial
-// Modifications: Keep the input mode rail enabled while working and show the selection immediately. Drop the attach menu (no door passes an uploader, so it never showed).
+// Modifications: Keep the input mode rail enabled while working and show the selection immediately. Drop the attach menu (no door passes an uploader, so it never showed). Its errors and notices go on the line above the message box, never in it.
 'use client';
 
 import { type CSSProperties, type ReactNode } from 'react';
@@ -16,6 +16,7 @@ import {
 } from '@/shared/control-dock-widgets';
 import { ResizeHandle, useResizableHeight } from '@/shared/web-ui';
 import { touchLayout } from '@elmo/ui/client-platform';
+import { useComposerLine } from '@elmo/ui/ComposerLine';
 import type { AgentView } from '@/lib/domain/types';
 import type { VoiceMode } from '@/lib/voice/audio-session';
 import {
@@ -78,8 +79,8 @@ const DOCK_COPY = Object.freeze({
     attachmentsLabel: 'Attachments',
     removeAttachmentPrefix: 'Remove',
     attachLabel: 'Attach an image',
-    uploading: 'Uploading…',
   }),
+  uploading: 'Uploading…',
   composerRegionPrefix: 'Message',
   queueingPlaceholder: 'Agent is working — type to queue a message into the turn…',
   queueSendTitle: 'Queue this message into the running turn',
@@ -309,6 +310,8 @@ export function Composer({
     submissionSession,
     uploadAttachment,
   });
+  useComposerLine(uploading ? DOCK_COPY.uploading : null);
+  useComposerLine(attachError ?? outcomeNotice, 'error');
   const sendPresentation = deriveComposerSendPresentation({
     uploading,
     sending,
@@ -505,8 +508,6 @@ export function Composer({
               ? (queueing ? DOCK_COPY.queueSendLabel : DOCK_COPY.sendingLabel)
               : DOCK_COPY.sendLabel,
           }}
-          uploading={uploading}
-          errorLabel={attachError ?? outcomeNotice}
         />
       }
       voice={

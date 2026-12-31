@@ -133,6 +133,37 @@ def test_task_frames_preserve_native_ids_and_ignore_a_late_run(monkeypatch):
     assert row["settledAt"] == 100
 
 
+def test_a_setting_claude_refuses_during_a_reply_leaves_the_reply_and_comes_with_the_next_message(monkeypatch, tmp_path):
+    import asyncio
+    from pathlib import Path
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "connections" / "claude-code"))
+    from bridge import Chat, ClaudeCodeHome, Turn
+    from saint_elmo_kit.host import Host
+
+    asked = []
+
+    class Refuses:
+        async def set_permission_mode(self, mode):
+            asked.append(mode)
+            raise RuntimeError("not now")
+
+    async def run():
+        adapter = ClaudeCodeHome(Host(token="fixture", server_info={"name": "fixture", "version": "1"}), HOME, tmp_path, None, "2.1.319")
+        chat = Chat("talk", "Scratch", tmp_path, NATIVE, {"model": "default", "effort": "default", "permissions": "default"}, check=True)
+        adapter.add_chat(chat)
+        chat.client, chat.client_effort, chat.stop_event = Refuses(), "default", asyncio.Event()
+        chat.turn = Turn("turn-1", 0)
+        await adapter._apply_settings(chat, {"permissions": "plan"})
+        for _ in range(5):
+            await asyncio.sleep(0)
+        assert asked == ["plan"] and chat.settings["permissions"] == "plan"
+        assert not chat.stop_event.is_set(), "the reply goes on"
+        assert chat.client_effort != chat.settings["effort"], "the next message starts Claude Code afresh, with the choice"
+
+    asyncio.run(run())
+
+
 def test_resumed_turn_usage_reports_its_own_cost_instead_of_the_session_total(monkeypatch, tmp_path):
     from pathlib import Path
 

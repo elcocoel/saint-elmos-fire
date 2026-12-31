@@ -48,7 +48,7 @@
    its age; its light stays. A row becomes current on the tap's click, after WebKit's hover check, so one tap still
    opens a chat. A finger gets Apple's 44 pt around the x; the x it shows stays the same. The smaller, later control
    sits on top: the x goes just above the panel's sash (z 25 in side-pane's shell.css), which gives up that patch
-   beside the row and still drags everywhere else; it stays below the rail (30). */
+   beside the row and still drags everywhere else; it stays below the rail. */
 @media (hover: none) {
   .fm-row-close { z-index: 26; }
   /* an open menu lies over the other rows' x and "…", which showed through it and took its taps */

@@ -2,7 +2,7 @@
 // from where it was grabbed, over the split's size less the handle's, clamped to 15–85% without snapping.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dragRatio, MAX_RATIO, MIN_RATIO } from '../src/orca/components/tab-group/TabGroupSplitNodeTree.tsx';
+import { dragRatio, MAX_RATIO, MIN_RATIO, startingRatio } from '../src/orca/components/tab-group/TabGroupSplitNodeTree.tsx';
 
 const at = (startRatio: number, travel: number, more: Partial<Parameters<typeof dragRatio>[0]> = {}) =>
   dragRatio({ startRatio, startPos: 500, pos: 500 + travel, startContainerPos: 0, containerPos: 0, startAvailablePx: 1000, availablePx: 1000, ...more });
@@ -32,6 +32,13 @@ test('when the split itself moves or resizes during the drag, the first side kee
   // The split grew by 200px and moved 100px left: the first side was 500px, the pointer travelled 50px.
   const ratio = at(0.5, 50, { containerPos: -100, availablePx: 1200 });
   assert.ok(ratio !== null && Math.abs(ratio * 1200 - (500 + 50 + 100)) < 1e-9, String(ratio));
+});
+
+test('a side held at its minimum starts the drag from where the line is, not from the share it was given', () => {
+  // A window of 914px shared half and half, the second side held at 540px: the line stands at 374px.
+  assert.equal(startingRatio(0.5, 374 / 914, 914), 374 / 914);
+  assert.equal(startingRatio(0.5, 500.4 / 1000, 1000), 0.5, 'a rounded pixel is no difference');
+  assert.equal(startingRatio(null, 0.4, 1000), 0.4);
 });
 
 test('no room, no answer', () => {

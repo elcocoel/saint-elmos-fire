@@ -76,7 +76,6 @@ export interface TextComposerCopy {
   /** Prefixed to an attachment's name for its remove control. */
   removeAttachmentPrefix: string;
   attachLabel: string;
-  uploading: string;
 }
 
 export interface TextComposerWidgetProps {
@@ -122,8 +121,6 @@ export interface TextComposerWidgetProps {
 
   send: ComposerSendPresentation;
 
-  uploading?: boolean;
-  errorLabel?: string | null;
 }
 
 export function TextComposerWidget({
@@ -152,8 +149,6 @@ export function TextComposerWidget({
   modelFact = null,
   turnStop = null,
   send,
-  uploading = false,
-  errorLabel = null,
 }: TextComposerWidgetProps) {
   const statedModel = modelFact?.label ?? null;
   const showModelFact = Boolean(statedModel || modelFact?.effort);
@@ -290,9 +285,6 @@ export function TextComposerWidget({
             <SemanticIcon name="send" />
           </button>
         </div>
-
-        {uploading ? <p className="se-composer-error">{copy.uploading}</p> : null}
-        {errorLabel ? <p className="se-composer-error">{errorLabel}</p> : null}
       </form>
     </section>
   );

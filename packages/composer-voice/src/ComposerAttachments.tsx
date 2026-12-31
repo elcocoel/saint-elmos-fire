@@ -24,9 +24,9 @@
 //   - A9: a reload brings the draft's files back (draft-keeper.ts). A file Orca's store no longer holds is
 //     Orca's dashed chip in its place (native-chat-image-reattach.ts); × removes it; while one is there a send is held
 //     with Orca's reason on the floor's notice ("An image couldn't be brought back. Remove it to send.").
-//   - A11: a stored file the agent can't see (HEIC/HEIF, AVIF, camera RAW, TIFF, BMP) brings a small card
-//     above the chips (ConvertOfferCard.tsx, attachment-convert.ts): Convert swaps each chip for the engine's
-//     converted copy; Keep as file (or Esc) leaves it as Orca has it. One card per chat for what came in together.
+//   - A11: a stored file the agent can't see (HEIC/HEIF, AVIF, camera RAW, TIFF, BMP) brings an offer on
+//     the line above the message box (ConvertOfferCard.tsx, attachment-convert.ts): Convert swaps each chip for the engine's
+//     converted copy; its × (or Esc) leaves it as Orca has it. One line per chat for what came in together.
 // Each chat has its own chips: the host draws the focused chat's draft and pending uploads only.
 'use client';
 
@@ -67,8 +67,7 @@ import { clipboardAttachmentPayload, clipboardImageAsPng } from './orca/componen
 import { nativeChatTextPaste } from './orca/components/native-chat/paste/native-chat-long-paste';
 import { STAGE_SETTLE_MS, useVoiceStaging } from './voice-staging';
 import { uploadUntilStored } from './upload-again';
-import { ConvertOfferCard } from './ConvertOfferCard';
-import { convertOffered, dismissConversion, offerConversion, useOfferedFiles, withdrawConversion } from './attachment-convert';
+import { offerConversion, withdrawConversion } from './attachment-convert';
 import { useOffers } from '@elmo/orca-client/offers';
 import './composer-attachments.css';
 import { motionReduced } from '@elmo/ui/reduced-motion';
@@ -235,7 +234,6 @@ export function ComposerAttachments({
     [attachments, pending, unavailable, sessionId],
   );
   // A11: the card for this chat's files the agent can't see, while they are still in the draft.
-  const offered = useOfferedFiles(sessionId, attachments);
   // A9: a send this chat's dashed chips held says why, in Orca's words.
   useEffect(() => (sessionId ? onNativeChatSendHeld((scope, reason) => { if (scope === sessionId) notify(reason); }) : undefined), [sessionId, notify]);
   const lastStrip = useRef<HTMLElement | null>(null);
@@ -391,17 +389,6 @@ export function ComposerAttachments({
               <input ref={fileInput} type="file" multiple className="fm-attach-input" tabIndex={-1} aria-hidden="true" onChange={onPicked} />
             </div>,
             hosts.plus,
-          )
-        : null}
-      {hosts && sessionId && offered.length > 0
-        ? createPortal(
-            <ConvertOfferCard
-              chatId={sessionId}
-              files={offered}
-              onKeep={() => dismissConversion(sessionId)}
-              onConvert={() => convertOffered(sessionId, { remove: onRemove, settle: onSettled, notify })}
-            />,
-            hosts.form,
           )
         : null}
       {hosts && staged

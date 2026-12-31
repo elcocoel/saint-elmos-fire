@@ -4,8 +4,7 @@
 // BMP) to every agent as a file path, so the agent never sees the picture; Orca shows such a file as its file card
 //, and so do we when the reader keeps it.
 //
-// A small card right above the composer's chip strip, in the overlay language, no
-// modal. One card per chat gathers what was attached together ("3 files: …"); Convert or Keep as file; Esc keeps.
+// A line above the message box (ConvertOfferCard.tsx), no modal. One per chat gathers what was attached together ("3 files: …"); Convert or Keep as file; Esc keeps.
 // Convert: each file's chip becomes the converted copy's (pending, "Converting <name>…", then stored), which the
 // engine makes from the stored original with macOS's sips and puts into Orca's store (attachment_convert.py); a send
 // meanwhile waits for it as for an upload. If a conversion fails, the original comes back into

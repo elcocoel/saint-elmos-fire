@@ -63,6 +63,7 @@ export function HoverAnchor({ card, children, openMs = HOVER_OPEN_MS }: {
   const [at, setAt] = useState<{ top: number; left?: number; right?: number } | null>(null);
   const anchor = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const place = useRef<HTMLDivElement>(null);
   const clear = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; };
   const show = () => {
     clear();
@@ -76,13 +77,26 @@ export function HoverAnchor({ card, children, openMs = HOVER_OPEN_MS }: {
     }, openMs);
   };
   const hide = () => { clear(); timer.current = setTimeout(() => setAt(null), HOVER_CLOSE_MS); };
-  useEffect(() => clear, []);
+  // A row's menu that closes under the pointer takes the row's pointerleave with it (Bot settings…), and the card would
+  // stay over the window: the first thing outside the row and the card that the pointer enters ends the hover too.
+  const watched = useRef<AbortController | null>(null);
+  const unwatch = () => { watched.current?.abort(); watched.current = null; };
+  const watch = () => {
+    watched.current = new AbortController();
+    document.addEventListener('pointerover', ({ target }) => {
+      if (anchor.current?.contains(target as Node) || place.current?.contains(target as Node)) return;
+      unwatch();
+      hide();
+    }, { signal: watched.current.signal });
+  };
+  useEffect(() => () => { clear(); unwatch(); }, []);
   return (
     <div ref={anchor} className="fm-bot-hover-anchor" onPointerEnter={(event) => { if (hovers(event)) show(); }} onPointerLeave={hide}
+      onPointerOver={(event) => { if (hovers(event) && !watched.current) watch(); }}
       onFocus={() => { if (!pressedByFinger()) show(); }} onBlur={hide}>
       {children}
       {at ? createPortal(
-        <div className="fm-bot-hover-place" style={at} onPointerEnter={clear} onPointerLeave={hide}>
+        <div ref={place} className="fm-bot-hover-place" style={at} onPointerEnter={clear} onPointerLeave={hide}>
           {card(() => setAt(null))}
         </div>, document.body) : null}
     </div>

@@ -62,7 +62,8 @@
     "src/shared/agent-session/journal/codex-browser-completion.ts",
     "src/shared/native-chat/took-over-notice.ts",
     "src/shared/connector-asker-prompt.ts",
-    "src/shared/bots/bot-row-line.ts"
+    "src/shared/bots/bot-row-line.ts",
+    "src/shared/native-chat/input/task-lists/native-chat-task-list-state.ts"
   ],
   "assets": [
     "LICENSE",

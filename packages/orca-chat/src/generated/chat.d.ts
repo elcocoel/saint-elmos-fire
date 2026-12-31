@@ -346,3 +346,14 @@ export type HostMessageContext = { firstKickoffId: string | null; runs: unknown[
 export function hostMessageContext(items: readonly Record<string, unknown>[]): HostMessageContext
 /** Orca's words for a host-written item; null for anything Orca draws as an ordinary message or row. */
 export function hostMessageWords(item: Record<string, unknown>, context?: HostMessageContext): HostMessageWords | null
+
+// ── the to-do list above the message box (src/task-list.ts) ──
+export type NativeChatTask = { content: string; status: 'pending' | 'in_progress' | 'completed' | 'skipped' | 'failed'; activeForm?: string }
+export type NativeChatTaskList = { tasks: NativeChatTask[]; explanation?: string; planId?: string }
+/** The chat's list as Orca docks it, of its items as Orca's journal holds them; null when there is none to show. */
+export function dockedTaskList(items: readonly Readonly<Record<string, unknown>>[]): NativeChatTaskList | null
+export function nativeChatCompletedTaskCount(list: NativeChatTaskList): number
+export function nativeChatTaskLabel(task: NativeChatTask): string
+export function taskStatusLabel(task: NativeChatTask): string
+export function taskProgressLabel(completed: number, total: number): string
+export function taskListTitle(): string
