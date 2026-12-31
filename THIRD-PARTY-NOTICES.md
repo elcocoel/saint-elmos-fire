@@ -655,6 +655,7 @@ MIT License:
 - `katex`: Copyright (c) 2013-2020 Khan Academy and other contributors
 - `linkifyjs`: Copyright (c) 2024 Nick Frasser
 - `orderedmap`: Copyright (C) 2016 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+- `pele`: Copyright (c) 2026 kepano
 - `prosemirror-commands`: Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 - `prosemirror-dropcursor`: Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 - `prosemirror-gapcursor`: Copyright (C) 2015-2017 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
@@ -862,7 +863,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### DOMPurify (inside Monaco Editor)
+### DOMPurify (also inside Monaco Editor)
 
 https://github.com/cure53/DOMPurify, (c) Cure53 and other contributors. Released under the Apache License 2.0 and the Mozilla Public License 2.0; Fire uses it under the Apache License 2.0, printed in full under pdf.js below.
 

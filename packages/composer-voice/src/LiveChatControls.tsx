@@ -20,6 +20,7 @@ import { useDismiss } from '@elmo/ui/dismiss';
 import { COMPOSER_MENU_WIDTH, ComposerMenu } from '@elmo/ui/ComposerMenu';
 import { usePopover } from '@elmo/ui/orca/components/native-chat/NativeChatPopover';
 import type { FloorViewModel } from './ChatFloor';
+import { useCopyFailure } from './copy-failure';
 import { useSelectedDraft } from './draft-store';
 import { interactionSend } from '@elmo/orca-chat/generated/chat.js';
 
@@ -115,6 +116,7 @@ export function LiveComposer({ chat, journal, promptHome, vm, options, render, o
   const [selection, setSelection] = useState(0);
   const [closedFor, setClosedFor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const copyError = useCopyFailure(error);
   const [clear, setClear] = useState<((confirmed: boolean) => void) | null>(null);
   const anchor = useRef<HTMLElement | null>(null);
   const popover = usePopover(anchor, 'start', COMPOSER_MENU_WIDTH, { refocus: false });
@@ -268,7 +270,7 @@ export function LiveComposer({ chat, journal, promptHome, vm, options, render, o
   };
 
   return <>
-    {error && <NoticeLine tone="error" className="fm-attention-line" onClose={() => setError(null)}>{error}</NoticeLine>}
+    {error && <NoticeLine tone="error" className="fm-attention-line" onCopy={copyError} onClose={() => setError(null)}>{error}</NoticeLine>}
     {render({ ...vm, sendMessage: wrap(vm.sendMessage), steerMessage: wrap(vm.steerMessage) })}
     <span hidden ref={marker} />
     {popover.open && entries.length > 0 && <ComposerMenu place={popover.place} panel={popover.panel} label="Slash commands"

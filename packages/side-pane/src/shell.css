@@ -159,16 +159,11 @@
   max-height: calc(100vh - 2 * var(--space-2));
   overflow: auto;
 }
-/* one app from the next: each reason reads with its own button, not with the one above it */
-.fm-connect-builtin + .fm-connect-builtin { padding-top: var(--rhythm-group); }
+/* the head stays, the apps under it scroll */
+.fm-menu.fm-connect { overflow: hidden; }
+.fm-connect > .fm-surface-head { flex: none; }
 .fm-connect-lead { margin: 0; padding: var(--overlay-item-padding); }
 .fm-connect-actions { display: flex; align-items: center; gap: var(--space-2); }
-.fm-connect-actions[data-has-secondary] .fm-connect-copy { flex: none; }
-.fm-connect-actions[data-has-secondary] .fm-overlay-control {
-  height: auto;
-  min-height: var(--overlay-control-height);
-  padding-block: var(--space-1);
-}
 .fm-connect-copy {
   height: var(--overlay-control-height);
   padding: 0 var(--space-3);
@@ -561,6 +556,7 @@
 /* A filter that matches nothing. Orca's empty state (PaletteState: centred, the title, then a quieter
    hint), drawn with the panel's own item pair. */
 .fm-empty { padding: var(--space-6) var(--space-3); text-align: center; }
+.fm-empty > .fr-tiles { margin-block: var(--space-2); text-align: start; }
 .fm-empty__title { margin: 0; font: var(--type-item); color: var(--type-item-tone); }
 .fm-empty__hint { margin: var(--space-1) 0 0; font: var(--type-item-secondary); color: var(--type-item-secondary-tone); }
 .fm-trail { flex: none; min-width: var(--space-6); text-align: right; font: var(--type-item-secondary); font-variant-numeric: tabular-nums; color: var(--type-item-secondary-tone); }
@@ -1134,6 +1130,7 @@
   box-shadow: none;
 }
 .fm-ws-notice .fm-line-text {
+  color: var(--status-error);
   display: flex;
   align-items: center;
   gap: var(--space-1);

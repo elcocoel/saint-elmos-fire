@@ -117,17 +117,17 @@ test('words: Orca\'s headline, verdict, alert, run length and tokens; model ids 
   assert.equal(subagentModelLabel('claude-haiku-5-5-20261001'), 'Haiku 5.5');
   assert.equal(subagentModelLabel('gpt-5-5'), 'GPT-5.5');
   assert.equal(subagentFacts({ id: 'a', ...WORKING }), 'General purpose · Opus 5.5');
-  assert.equal(subagentEntryStatus({ id: 'a', ...WORKING }), 'working · 228.5k tokens');
-  assert.equal(subagentEntryStatus({ id: 'b', ...DONE }), 'completed · 8m 51s · 243.5k tokens');
+  assert.equal(subagentEntryStatus({ id: 'a', ...WORKING }), 'working');
+  assert.equal(subagentEntryStatus({ id: 'b', ...DONE }), 'done · 8m 51s');
   // Earlier runs count as worked.
-  assert.equal(subagentEntryStatus({ id: 'b', ...DONE, tokens: undefined, earlierRunsMs: 60_000 }), 'completed · 9m 51s');
+  assert.equal(subagentEntryStatus({ id: 'b', ...DONE, tokens: undefined, earlierRunsMs: 60_000 }), 'done · 9m 51s');
   assert.equal(subagentEntryStatus({ id: 'c', label: 'x', state: 'paused-by-newer-host' }), 'status unavailable');
   const mixed = subagentGroupHeader([{ id: 'a', ...WORKING }, { id: 'b', ...DONE, state: 'failed' }]);
   assert.equal(mixed.headline, 'Kicked off 2 subagents');
-  assert.equal(subagentGroupStatus(mixed), '1 working +1 failed · 472k tokens');
+  assert.equal(subagentGroupStatus(mixed), '1 working +1 failed');
   const ran = subagentGroupHeader([{ id: 'a', ...DONE }, { id: 'b', ...DONE, settledAt: 600_000 }]);
   assert.equal(ran.headline, 'Ran 2 subagents');
-  assert.equal(subagentGroupStatus(ran), 'completed · 9m 59s · 487k tokens');
+  assert.equal(subagentGroupStatus(ran), 'done · 9m 59s');
   assert.deepEqual(disambiguateSubagentLabels(['Audit', 'Audit', 'Audit 2']), ['Audit', 'Audit 3', 'Audit 2']);
   assert.equal(subagentResultText('## Findings The schema **holds**; see `schema.json`. ## Next'), 'Findings The schema holds; see schema.json. Next');
 });
@@ -141,11 +141,10 @@ test('the row draws the subagent, never its frozen sentence, and opens to what i
   const row = renderer.root.find((n) => n.props['data-subagent-row'] === '' && typeof n.type === 'string');
   assert.equal(row.type, 'details');
   assert.equal(row.props['data-state'], 'working');
-  assert.equal(flat(row.find((n) => n.type === 'summary')), 'Parser audit' + 'working · 228.5k tokens' + '›');
+  assert.equal(flat(row.find((n) => n.type === 'summary')), 'Parser audit' + 'working' + '›');
   assert.equal(flat(row.find((n) => n.props.className === 'fm-subagent-step')), 'Bash: ls src');
   assert.equal(flat(row.find((n) => n.props.className === 'fm-subagent-facts')), 'General purpose · Opus 5.5');
-  // The state mark names the state for a screen reader.
-  assert.equal(row.find((n) => n.props.role === 'img').props['aria-label'], 'Working');
+  assert.equal(row.find((n) => n.props.className === 'fm-dot').props['data-s'], 'working', 'the sidebar\'s light');
   renderer.unmount();
 });
 
@@ -154,7 +153,7 @@ test('siblings draw as one roster row that opens to one row each; a settled one 
   const rows = renderer.root.findAll((n) => n.props['data-subagent-row'] === '' && typeof n.type === 'string');
   assert.equal(rows.length, 3, 'the roster and its two subagents');
   assert.equal(rows[0]!.props['data-subagent-group'], '');
-  assert.equal(flat(rows[0]!.findAll((n) => n.type === 'summary')[0]!), 'Kicked off 2 subagents' + '1 working +1 failed · 472k tokens' + '›');
+  assert.equal(flat(rows[0]!.findAll((n) => n.type === 'summary')[0]!), 'Kicked off 2 subagents' + '1 working +1 failed' + '›');
   assert.equal(flat(rows[2]!.find((n) => n.props.className === 'fm-subagent-result')), 'Findings\nThe schema holds; see schema.json.');
   renderer.unmount();
 });

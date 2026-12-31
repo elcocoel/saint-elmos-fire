@@ -1,11 +1,11 @@
-"""A running command's still dot (Orca 1.4.309) on the real page, in a scratch Orca world only.
+"""A running command's light on the real page, in a scratch Orca world only.
 
 Run it inside the world: ``tools/scratch-orca.sh run .venv/bin/python -m pytest apps/fire/tests/e2e/test_command_dot.py``
 after ``SCRATCH_ORCA_CODEX=fixture tools/scratch-orca.sh up`` and ``npm run build``. Outside a scratch HOME it skips.
 
 A fresh Codex chat (e2e_chats.py, the Codex fixture), Fire's engine on its own port with that chat allowed, and
 ``command_dot_e2e.mjs`` on the page: the fixture's WAVE2_A_TASKS turn leaves two background commands running; their
-rows hold Orca's still dot in the working colour, never a spinner.
+rows hold the sidebar's breathing light, as all work of others does.
 """
 
 from __future__ import annotations

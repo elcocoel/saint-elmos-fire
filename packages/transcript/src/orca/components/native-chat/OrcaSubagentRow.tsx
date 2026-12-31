@@ -5,10 +5,9 @@
 //   src/renderer/src/components/native-chat/messages/events/NativeChatEventRow.tsx (the row that opens to its details)
 // MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
 // Changes:
-//   - Fire's background-task row (OrcaNoticeRow.tsx BackgroundTaskRow: the agent mark, the state mark, the name, its
-//     status words) in place of Orca's event row with a badge; the row is a native disclosure (<details>), so a tap or
-//     Enter opens it, and its status words say what Orca's badge and hover time say: the state, the run's length once
-//     settled, the tokens. No live clock (as Fire's task rows: live time is not drawn in the transcript).
+//   - Fire's one row for the work of others (WorkRow.tsx: the agent mark, the light, the name, the state and the time) in
+//     place of Orca's event row with a badge; the row is a native disclosure (<details>), so a tap or Enter opens it, and
+//     its end says what Orca's badge and hover time say: the state, the run's length once settled. The tokens on hover. No live clock (as Fire's task rows: live time is not drawn in the transcript).
 //   - No Open button: Orca opens a subagent in its own sheet; a Claude subagent has no chat of its own that Fire can
 //     open, so the row opens to its details only.
 //   - The result is plain text in a quiet box that scrolls (subagentResultText): the host keeps only a capped excerpt
@@ -21,10 +20,8 @@ import type { ReactNode } from 'react';
 import { Robot } from '@phosphor-icons/react';
 
 import type { ItemView } from '@elmo/orca-client/companion-api';
-import type { OrcaBackgroundTaskState } from '../../shared/native-chat-notice';
 import {
   normalizeSubagentState,
-  SUBAGENT_STATE_HEADING,
   subagentResultText,
   subagentEntryDetail,
   subagentEntryStatus,
@@ -32,21 +29,15 @@ import {
   subagentGroupHeader,
   subagentGroupStatus,
   subagentRowOfItems,
+  subagentTokensText,
+  subagentWorkState,
   type OrcaSubagentEntry,
   type OrcaSubagentGroup,
   type OrcaSubagentState,
 } from '../../shared/native-chat-subagents';
-import { TaskStateMark } from './OrcaNoticeRow';
+import { WorkRow } from './WorkRow';
 
-/** The task row's state mark for a subagent's state. */
-const MARK: Record<OrcaSubagentState, OrcaBackgroundTaskState> = {
-  working: 'working',
-  completed: 'done',
-  idle: 'idle',
-  stopped: 'idle',
-  failed: 'blocked',
-  unverifiable: 'unverifiable',
-};
+const KIND = <Robot aria-hidden="true" className="fm-notice-task-kind" />;
 
 const plainBody = (text: string) => <div className="fm-notice-prose">{text}</div>;
 
@@ -82,11 +73,9 @@ function SubagentGroupRow({ group }: { group: OrcaSubagentGroup }) {
   return (
     <details className="fm-notice-task fm-subagent" data-subagent-row="" data-subagent-group="" data-state={state}>
       <summary className="fm-notice-task-head">
-        <Robot aria-hidden="true" className="fm-notice-task-kind" />
-        <TaskStateMark state={MARK[state]} label={SUBAGENT_STATE_HEADING[state]} />
-        <span className="fm-notice-task-label" title={header.headline}>{header.headline}</span>
-        <span className="fm-notice-task-status">{subagentGroupStatus(header)}</span>
-        <span aria-hidden="true" className="fm-notice-details-chevron">›</span>
+        <WorkRow icon={KIND} state={subagentWorkState(state)} name={header.headline} status={subagentGroupStatus(header)} more={header.tokens}>
+          <span aria-hidden="true" className="fm-notice-details-chevron">›</span>
+        </WorkRow>
       </summary>
       <div className="fm-subagent-rows">
         {group.agents.map((agent) => <SubagentEntryRow key={agent.id} agent={agent} />)}
@@ -102,26 +91,19 @@ function SubagentEntryRow({ agent }: { agent: OrcaSubagentEntry }) {
   const step = working ? subagentEntryDetail(agent) : null;
   const result = working ? '' : subagentResultText(agent.lastMessage ?? '');
   const facts = subagentFacts(agent);
-  const head = (
-    <>
-      <Robot aria-hidden="true" className="fm-notice-task-kind" />
-      <TaskStateMark state={MARK[state]} label={SUBAGENT_STATE_HEADING[state]} />
-      <span className="fm-notice-task-label" title={agent.label}>{agent.label}</span>
-      <span className="fm-notice-task-status">{subagentEntryStatus(agent)}</span>
-    </>
-  );
+  const row = { icon: KIND, state: subagentWorkState(state), name: agent.label, status: subagentEntryStatus(agent),
+    more: typeof agent.tokens === 'number' ? subagentTokensText(agent.tokens) : null };
   if (!step && !result && !facts) {
     return (
       <div className="fm-notice-task" data-subagent-row="" data-state={state}>
-        <div className="fm-notice-task-head">{head}</div>
+        <div className="fm-notice-task-head"><WorkRow {...row} /></div>
       </div>
     );
   }
   return (
     <details className="fm-notice-task fm-subagent" data-subagent-row="" data-state={state}>
       <summary className="fm-notice-task-head">
-        {head}
-        <span aria-hidden="true" className="fm-notice-details-chevron">›</span>
+        <WorkRow {...row}><span aria-hidden="true" className="fm-notice-details-chevron">›</span></WorkRow>
       </summary>
       <div className="fm-subagent-body">
         {step ? <p className="fm-subagent-step">{step}</p> : null}

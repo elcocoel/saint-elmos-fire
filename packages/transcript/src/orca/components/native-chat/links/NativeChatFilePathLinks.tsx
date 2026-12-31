@@ -21,10 +21,12 @@
 //   3. Reaches Fire's MarkdownView through its host hook (MarkdownViewHostContext): each row that links paths adds the
 //      pass to the host above it, so only a row whose answers changed renders again; the components stay the host's,
 //      so nothing remounts.
+//   4. The same rows draw a mermaid block as its diagram once their text has settled (Orca: `renderMermaid={!streaming}`).
 'use client';
 
 import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { MarkdownViewHostContext, type MarkdownViewHost } from '@/shared/transcript-widgets/MarkdownView';
+import MermaidBlock from '../../editor/diagrams/MermaidBlock';
 import { linkNativeChatFilePaths, type FileLinkExists } from './native-chat-file-link-tree';
 import {
   createNativeChatFileLinkChecker,
@@ -107,6 +109,7 @@ function withPathLinks(outer: MarkdownViewHost | null, exists: FileLinkExists): 
 export function NativeChatFilePathLinks({ streaming = false, children }: { streaming?: boolean; children: ReactNode }) {
   const exists = useNativeChatFileLinkExistsFrom(useContext(NativeChatFileLinkExistenceContext), true, streaming);
   const outer = useContext(MarkdownViewHostContext);
-  const host = useMemo(() => (exists ? withPathLinks(outer, exists) : outer), [outer, exists]);
+  const linked = useMemo(() => (exists ? withPathLinks(outer, exists) : outer), [outer, exists]);
+  const host = useMemo(() => (streaming ? linked : { ...linked, diagram: MermaidBlock }), [linked, streaming]);
   return <MarkdownViewHostContext.Provider value={host}>{children}</MarkdownViewHostContext.Provider>;
 }

@@ -13,7 +13,7 @@ export function ConvertOfferCard({ files, onConvert, onKeep }: {
   onKeep: () => void;
 }) {
   return (
-    <NoticeLine className="fm-attention-line" onClose={onKeep} actions={
+    <NoticeLine tone="notice" className="fm-attention-line" onClose={onKeep} actions={
       <button type="button" className="fm-overlay-control fm-overlay-control--primary" onClick={onConvert}>
         Convert
       </button>

@@ -163,6 +163,52 @@ function providerRowState(row: AgentChildRowModel): WorkerDockRowView['state'] {
   }
 }
 
+/** Fire: a row's state in the words and lights every list of others' work shares (@elmo/transcript work-of-others.ts).
+ *  Orca's dock states fold these together (a finished subagent and an idle one are both 'idle'). */
+export type DockWork = 'working' | 'done' | 'failed' | 'waiting' | 'idle' | 'stopped' | 'coordinator' | 'unverifiable'
+
+function providerWork(row: AgentChildRowModel, listed: boolean): DockWork {
+  switch (row.displayState) {
+    case 'working':
+    case 'monitoring':
+      return 'working'
+    case 'interrupted':
+      return 'stopped'
+    case 'idle':
+      return row.kind === 'agent' ? 'idle' : 'stopped'
+    case 'blocked':
+      // A listed child that is blocked needs the user; a background task's own 'blocked' is Orca's word for failed.
+      return listed ? 'waiting' : 'failed'
+    default:
+      return row.displayState
+  }
+}
+
+function workerWork(row: WorkerDockRowView): DockWork {
+  if (row.retired) return 'done'
+  switch (row.state) {
+    case 'starting':
+    case 'running':
+    case 'saving':
+    case 'stopping':
+      return 'working'
+    case 'failed':
+    case 'unexpected':
+      return 'failed'
+    case 'needs-you':
+      return 'waiting'
+    case 'waiting':
+    case 'coordinator':
+      return 'coordinator'
+    case 'idle':
+      return 'idle'
+    default:
+      return 'unverifiable'
+  }
+}
+
+type RowView = WorkerDockRowView & { work?: DockWork }
+
 function workerChildren(row: AgentChildRowModel): AgentChildRowModel[] {
   return [row, ...row.owned.flatMap(workerChildren)]
 }
@@ -174,7 +220,7 @@ export type DockRoster = {
   background: StructuredSessionBackgroundTasksView
   identities: WorkerDockIdentity[]
   countIdentities: { id: string; state: WorkerDockRowView['state']; kind?: string }[]
-  rows: Map<string, WorkerDockRowView>
+  rows: Map<string, RowView>
   incomplete: boolean
   unavailable: boolean
   elsewhere: readonly WorkerDockElsewhereEntry[]
@@ -231,7 +277,7 @@ export function dockRoster(input: DockInput): DockRoster {
   const providerRows = groups.flatMap((group) =>
     group.tasks
       .flatMap(({ row }) => workerChildren(row))
-      .map((row): WorkerDockRowView => {
+      .map((row): RowView => {
         const view = views.get(row.id)
         const state = providerRowState(row)
         return {
@@ -247,6 +293,7 @@ export function dockRoster(input: DockInput): DockRoster {
           title: view?.description ?? agentChildRowName(row) ?? agentChildRowDetailText(row, input.now),
           model: row.model ?? null,
           state,
+          work: providerWork(row, view !== undefined),
           changedAt: view?.settledAt ?? row.firstObservedAt ?? null,
           startedAt: row.firstObservedAt || null,
           reason: state === 'failed' || state === 'unexpected' ? (view?.lastMessage ?? null) : null,
@@ -259,7 +306,7 @@ export function dockRoster(input: DockInput): DockRoster {
         }
       })
   )
-  const rows = new Map([...workerRows, ...providerRows.map((row) => [row.id, row] as const)])
+  const rows = new Map<string, RowView>([...workerRows, ...providerRows.map((row) => [row.id, row] as const)])
   const identities = [...workerIdentities, ...providerRows].sort(compareWorkerDockEntries)
   const hasWork = Boolean(
     background.workerDock?.open || background.tasks.length || background.children?.length || background.incomplete
@@ -369,6 +416,10 @@ export type DockRow = Readonly<{
   /** Line 2: a state other than plain running, else the progress note. */
   detail: string
   stateLabel: string
+  /** Its state among all the work of others: one word and one light. */
+  work: DockWork
+  /** Under the row: what the state's one word leaves out ("Stopping…"), else a working row's progress note. */
+  under: string
   /** The row's whole accessible label. */
   label: string
   glyph: WorkerDockGlyph
@@ -405,7 +456,7 @@ export function rowAction(row: WorkerDockRowView, pending = false): DockRowActio
   }
 }
 
-export function dockRow(row: WorkerDockRowView, mixed: boolean, progressAge = '', pending = false): DockRow {
+export function dockRow(row: RowView, mixed: boolean, progressAge = '', pending = false): DockRow {
   const title = workerDockRowTitle(row)
   const activity = workerDockActivityBadge(row)
   const state = activity ? workerActivityBadgeLabel(activity, t) : workerDockStateLabel(t, row.state)
@@ -422,6 +473,7 @@ export function dockRow(row: WorkerDockRowView, mixed: boolean, progressAge = ''
   const label = [mixed ? workerDockKindLabel(t, row.kind) : '', workerDockSpokenTitle(row.kind, title), agentLabel, state, progress, remote]
     .filter(Boolean)
     .join(' · ')
+  const work = row.work ?? workerWork(row)
   return {
     id: row.id,
     row,
@@ -431,6 +483,13 @@ export function dockRow(row: WorkerDockRowView, mixed: boolean, progressAge = ''
     agentLabel,
     detail: row.state !== 'running' ? state : progressNote,
     stateLabel: state,
+    work,
+    under:
+      row.state === 'starting' || row.state === 'saving' || row.state === 'stopping' || (row.state === 'unexpected' && work === 'failed')
+        ? state
+        : row.state === 'running'
+          ? progressNote
+          : '',
     label,
     glyph: workerDockGlyph(row),
     remote,

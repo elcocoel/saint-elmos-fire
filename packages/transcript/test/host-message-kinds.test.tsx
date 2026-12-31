@@ -170,15 +170,14 @@ test('a wait whose run is in the chat: the run stands for the card', () => {
   assert.equal(cardsIn(covered)[0]?.headingText, 'Wait over');
 });
 
-test('a run that could not start is an error event row with its error', () => {
+test('a run that could not start is the box for what went wrong, with its error', () => {
   const [notice] = noticesIn(layoutOf([item('n1', 'automation-run-not-started', { run, actsFor: [], error: 'The chat was closed.', text: RUN_TEXT, at: 1 })]));
-  assert.equal(notice?.tone, 'error');
-  assert.deepEqual([notice?.request?.heading, notice?.request?.recipient, notice?.request?.subject], ["Couldn't start", 'Morning digest', 'The chat was closed.']);
+  assert.deepEqual([notice?.look, notice?.tone, notice?.text], ['line', 'error', "Couldn't start Morning digest · The chat was closed."]);
   const again = noticesIn(layoutOf([
     item('n2', 'automation-run-not-started', { run, actsFor: [], error: 'The chat was closed.', text: RUN_TEXT, at: 1 }),
     userMessage('n3', RUN_TEXT, { origin: 'automation-run', automationRun: run }),
   ]));
-  assert.equal(again[0]?.request?.subject, 'Sent again');
+  assert.equal(again[0]?.text, "Couldn't start Morning digest · Sent again");
 });
 
 test('a tool added is an event row', () => {

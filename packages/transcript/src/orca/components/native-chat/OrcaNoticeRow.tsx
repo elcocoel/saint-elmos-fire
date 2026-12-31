@@ -31,29 +31,25 @@
 
 import { RequestNote } from './prompts/RequestCard';
 import { TranscriptBox } from './TranscriptBox';
+import { WorkRow } from './WorkRow';
+import { NoticeBox } from '@elmo/ui/NoticeLine';
 
 import type { ReactNode } from 'react';
 import {
   ArrowsInSimple,
   CaretRight,
   CheckCircle,
-  CopySimple,
-  X,
-  CircleDashed,
-  CircleNotch,
   Clock,
   FlowArrow,
   Hourglass,
   ListChecks,
   Wrench,
-  Info,
   PaperPlaneTilt,
   Prohibit,
   Pulse,
   Question,
   Robot,
   TerminalWindow,
-  Warning,
   WarningCircle,
   type Icon,
 } from '@phosphor-icons/react';
@@ -63,10 +59,10 @@ import {
   botMemoryUpdatedRows,
   type BotMemoryUpdatedNote,
   type BotMemoryUpdatedRow,
+  backgroundWorkState,
   NATIVE_CHAT_NOTICE_COPY,
   type OrcaBackgroundTaskKind,
   type OrcaBackgroundTaskRun,
-  type OrcaBackgroundTaskState,
   type OrcaEventIcon,
   type OrcaEventLine,
   type OrcaNotice,
@@ -85,28 +81,12 @@ const EVENT_ICONS: Record<OrcaEventIcon, Icon> = {
   done: CheckCircle,
 };
 
-const TONE_ICONS: Record<NonNullable<OrcaNotice['tone']>, Icon> = {
-  warning: Warning,
-  error: WarningCircle,
-  notice: Info,
-};
-
 export const BACKGROUND_TASK_KIND_ICONS: Record<OrcaBackgroundTaskKind, Icon> = {
   agent: Robot,
   command: TerminalWindow,
   monitor: Pulse,
   workflow: FlowArrow,
   unknown: Question,
-};
-
-const TASK_STATE_LABELS: Record<OrcaBackgroundTaskState, string> = {
-  working: 'Working',
-  monitoring: 'Monitoring background tasks',
-  waiting: 'Waiting for input',
-  blocked: 'Blocked',
-  done: 'Done',
-  idle: 'Idle',
-  unverifiable: 'No recent update',
 };
 
 const plainBody = (text: string) => <div className="fm-notice-prose">{text}</div>;
@@ -264,21 +244,13 @@ function MemoryUpdatedRow({ summary, note }: { summary: string; note: BotMemoryU
   );
 }
 
-/** A boxed line with its icon when it has a tone; plain text when it has none. */
+/** A boxed line with its icon when it has a tone; plain text when it has none: Fire's one box (@elmo/ui/NoticeLine). */
 function NoticeLine({ notice, actions, actionError, onDismiss, onCopy }: NoticeProps) {
-  const ToneIcon = notice.tone ? TONE_ICONS[notice.tone] : null;
   return (
-    <div className="fm-notice-line" data-tone={notice.tone ?? undefined} data-boxed={ToneIcon ? '' : undefined}>
-      <div className="fm-notice-line-row">
-        {ToneIcon ? <ToneIcon aria-hidden="true" className="fm-notice-line-icon" /> : null}
-        <p className="fm-notice-line-text">{renderNoticeMessage(notice.text)}</p>
-        {actions}
-        {onCopy && <button type="button" className="fm-transcript-action" title="Copy error" aria-label="Copy error" onClick={onCopy}><CopySimple aria-hidden /></button>}
-        {onDismiss && <button type="button" className="fm-transcript-action" title="Dismiss notice" aria-label="Dismiss notice" onClick={onDismiss}><X aria-hidden /></button>}
-      </div>
+    <NoticeBox tone={notice.tone} actions={actions} onCopy={onCopy} onClose={onDismiss} below={<>
       <NoticeDetails detail={notice.detail} format={notice.detailFormat} />
       {actionError && <RequestNote alert>{actionError}</RequestNote>}
-    </div>
+    </>}>{renderNoticeMessage(notice.text)}</NoticeBox>
   );
 }
 
@@ -366,49 +338,12 @@ export function BackgroundTaskRow({ task, action }: { task: OrcaBackgroundTaskRu
   return (
     <div className="fm-notice-task" data-state={task.state}>
       <div className="fm-notice-task-head">
-        <KindIcon aria-hidden="true" className="fm-notice-task-kind" />
-        {/* Orca 1.4.309: a command still running holds a still dot, not a spinner (NativeChatBackgroundTaskRun :72, :77-86). */}
-        <TaskStateMark state={task.state} still={task.kind === 'command' && task.state === 'working'} />
-        <span className="fm-notice-task-label" title={task.label}>
-          {task.label}
-        </span>
-        <span className="fm-notice-task-status">{task.status}</span>
-        {action}
+        <WorkRow icon={<KindIcon aria-hidden="true" className="fm-notice-task-kind" />} state={backgroundWorkState(task.state)}
+          name={task.label} status={task.status} more={task.tokens}>{action}</WorkRow>
       </div>
       {task.sentence === null ? null : <p className="fm-notice-task-sentence">{task.sentence}</p>}
       {task.output === null ? null : <p className="fm-notice-task-output">{task.output}</p>}
     </div>
-  );
-}
-
-/** AgentStateDot at size sm: a spinner while working, a check when done, a dashed ring when unknown, a dot else.
- *  `label` names the state for a row with words of its own (a subagent's). */
-export function TaskStateMark({ state, label = TASK_STATE_LABELS[state], still = false }: {
-  state: OrcaBackgroundTaskState;
-  label?: string;
-  /** A working command's mark: a still dot in the working colour. */
-  still?: boolean;
-}) {
-  const glyph =
-    state === 'working' && still ? (
-      <span className="fm-notice-state-dot" />
-    ) : state === 'working' ? (
-      <CircleNotch aria-hidden="true" className="fm-notice-state-icon fm-notice-state-spin" />
-    ) : state === 'monitoring' ? (
-      <Pulse aria-hidden="true" className="fm-notice-state-icon" />
-    ) : state === 'done' ? (
-      <CheckCircle aria-hidden="true" weight="fill" className="fm-notice-state-icon" />
-    ) : state === 'unverifiable' ? (
-      <CircleDashed aria-hidden="true" className="fm-notice-state-icon" />
-    ) : state === 'waiting' ? (
-      <Question aria-hidden="true" className="fm-notice-state-icon" />
-    ) : (
-      <span className="fm-notice-state-dot" />
-    );
-  return (
-    <span className="fm-notice-state" data-state={state} role="img" aria-label={label}>
-      {glyph}
-    </span>
   );
 }
 

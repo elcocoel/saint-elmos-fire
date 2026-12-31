@@ -259,7 +259,7 @@ test('a system row with a background-task block draws Orca’s task row, its pla
   assert.equal(notice?.look, 'background-task');
   assert.equal(notice?.text, '');
   assert.deepEqual(notice?.tasks, [
-    { taskId: 'b1', kind: 'command', state: 'done', label: WATCH, status: 'done · 18.2k · 3m 12s', sentence: WATCH_SENTENCE, output: 'Output: /tmp/b1.output' },
+    { taskId: 'b1', kind: 'command', state: 'done', label: WATCH, status: 'done · 3m 12s', tokens: '18.2k tokens', sentence: WATCH_SENTENCE, output: 'Output: /tmp/b1.output' },
   ]);
 
   // Real prose beside the block stays; a live task has no fixed duration; an unknown state is unverifiable.
@@ -279,34 +279,21 @@ test('a system row with a background-task block draws Orca’s task row, its pla
 
   const renderer = render(<OrcaNoticeRow notice={notice!} />);
   assert.equal(byClass(renderer, 'fm-notice-task-label')[0]!.props.children, WATCH);
-  assert.equal(byClass(renderer, 'fm-notice-task-status')[0]!.props.children, 'done · 18.2k · 3m 12s');
+  assert.equal(byClass(renderer, 'fm-notice-task-status')[0]!.props.children, 'done · 3m 12s');
   assert.equal(byClass(renderer, 'fm-notice-task-sentence')[0]!.props.children, WATCH_SENTENCE);
-  assert.equal(byClass(renderer, 'fm-notice-state')[0]!.props['aria-label'], 'Done');
+  assert.equal(byClass(renderer, 'fm-dot')[0]!.props['data-s'], 'done');
   // The twin sentence is said once, by the task row.
   assert.equal(textOf(renderer).split(WATCH_SENTENCE).length - 1, 1);
 });
 
-test("Orca 1.4.309: a working command's row holds a still dot; other working tasks keep the spinner", () => {
-  const notice = noticeOfItem(
-    system([
-      { type: 'background-task', taskId: 'c1', kind: 'command', label: 'npm test', state: 'working', startedAt: 1_000 },
-      { type: 'background-task', taskId: 'a1', kind: 'agent', label: 'Explore', state: 'working', startedAt: 1_000 },
-      { type: 'background-task', taskId: 'm1', kind: 'monitor', label: 'logs', state: 'working', startedAt: 1_000 },
-      { type: 'background-task', taskId: 'c2', kind: 'command', label: 'npm run build', state: 'done', startedAt: 1_000, settledAt: 2_000 },
-    ]),
-  );
-  const renderer = render(<OrcaNoticeRow notice={notice!} />);
-  const rows = byClass(renderer, 'fm-notice-task');
-  const mark = (row: Node) => row.findAll((node: Node) => typeof node.type === 'string' && String(node.props.className ?? '').split(' ').includes('fm-notice-state'))[0]!;
-  const spins = (row: Node) => row.findAll((node: Node) => String(node.props.className ?? '').includes('fm-notice-state-spin')).length > 0;
-  const dot = (row: Node) => row.findAll((node: Node) => node.props.className === 'fm-notice-state-dot').length === 1;
-  assert.deepEqual(rows.map((row) => [row.props['data-state'], spins(row), dot(row)]), [
-    ['working', false, true],
-    ['working', true, false],
-    ['working', true, false],
-    ['done', false, false],
-  ]);
-  assert.equal(mark(rows[0]!).props['aria-label'], mark(rows[1]!).props['aria-label'], 'the same state words');
+test("one light and one word per state, whatever the work is", () => {
+  const work = [['command', 'working', 'working', 'working'], ['agent', 'working', 'working', 'working'], ['monitor', 'monitoring', 'working', 'working'],
+    ['command', 'done', 'done', 'done'], ['agent', 'blocked', 'failed', 'failed'], ['workflow', 'waiting', 'waiting', 'waiting on you']] as const;
+  const notice = noticeOfItem(system(work.map(([kind, state], index) => ({ type: 'background-task', taskId: `t${index}`, kind, label: `Task ${index}`, state, startedAt: 1_000 }))));
+  const rows = byClass(render(<OrcaNoticeRow notice={notice!} />), 'fm-notice-task');
+  const part = (row: Node, name: string) => row.findAll((node: Node) => node.props.className === name)[0]!;
+  assert.deepEqual(rows.map((row) => [part(row, 'fm-dot').props['data-s'], part(row, 'fm-notice-task-status').props.children]),
+    work.map(([, , light, word]) => [light, word]));
 });
 
 // ─── Notice rendering ───────────────────────────────────────────────────
@@ -468,7 +455,7 @@ test('live child state updates the existing task row without duplicating its fal
     state: 'monitoring', settledTasks: [{ id: 'cmd', kind: 'command', state: 'done', startedAt: 1_000, totalTokens: 2100 }],
   } });
   assert.equal(notice?.text, '');
-  assert.equal(notice?.tasks?.[0]?.status, 'done · 2.1k');
+  assert.deepEqual([notice?.tasks?.[0]?.status, notice?.tasks?.[0]?.tokens], ['done', '2.1k tokens']);
   assert.equal(notice?.tasks?.[1]?.status, 'done · 0s');
   assert.equal(noticeOfItem(item)?.tasks?.[0]?.state, 'working');
 });

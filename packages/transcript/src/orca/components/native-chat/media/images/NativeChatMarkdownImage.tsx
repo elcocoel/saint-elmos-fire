@@ -31,13 +31,17 @@
 //      that still come here are this machine's own.
 //   8. A file's address with a space in it, or a Windows path, is read as Orca reads it (../../../../../file-addresses.ts);
 //      the URL rule keeps a Windows drive's path (`C:\…`), which the default rule takes for a scheme.
+//   9. A picture's mark on a video (`![…](clip.mp4)`) is a video: Fire's player (@elmo/files' MediaViewer, the file
+//      tab's), at the size a picture has, asked for only near the view; one that can't play is its name, a link to it.
 'use client';
 
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { defaultUrlTransform, type Components, type UrlTransform } from 'react-markdown';
 import type { MarkdownViewHost } from '@/shared/transcript-widgets/MarkdownView';
+import MediaViewer from '@elmo/files/orca/components/editor/MediaViewer';
 import { PanZoomImageDialog } from '@elmo/ui/orca/components/editor/PanZoomImageDialog';
 import { isWindowsDrivePath, routeNativeChatHref } from '../../../../shared/native-chat-href-routing';
+import { isVideoPath } from '../../../../shared/native-chat-text-attachment-references';
 import { observeTranscriptVisibility } from './native-chat-image-visibility';
 import { NativeChatMarkdownLink } from '../../links/NativeChatMarkdownLink';
 import { botItemReferenceNumber } from '../../../../../item-link-context';
@@ -50,7 +54,7 @@ export type LocalImageSrcOf = (path: string) => string | null;
 
 /** The chat a transcript's markdown images belong to (Orca's NativeChatMarkdownImageOwnerContext). Without one, a
  *  local image shows only its title, as Orca's does without a runtime. */
-export type NativeChatMarkdownImageOwner = Readonly<{ localImageSrc: LocalImageSrcOf | null; onNotice?: (text: string) => void }>;
+export type NativeChatMarkdownImageOwner = Readonly<{ localImageSrc: LocalImageSrcOf | null; localVideoSrc?: LocalImageSrcOf | null; onNotice?: (text: string) => void }>;
 export const NativeChatMarkdownImageOwnerContext = createContext<NativeChatMarkdownImageOwner | null>(null);
 
 type MarkdownImageProps = {
@@ -174,8 +178,32 @@ export const nativeChatMarkdownUrlTransform: UrlTransform = (url, key, node) =>
     ? url
     : defaultUrlTransform(url);
 
+/** The engine's address for a video's bytes, or the video's own on this machine's web; null when it isn't a video. */
+function videoSource(src: string, localVideoSrc: LocalImageSrcOf | null | undefined): string | null {
+  if (/^https?:/i.test(src)) return isVideoPath(src.replace(/[?#].*$/, '')) ? src : null;
+  const route = routeNativeChatHref(src);
+  return route.kind === 'file' && isVideoPath(route.pathText) ? localVideoSrc?.(route.pathText) ?? null : null;
+}
+
+function NativeChatMarkdownVideo({ src, href, name }: { src: string; href: string; name: string }): React.JSX.Element {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    if (near || !ref.current) return; // once drawn it stays, so scrolling away never stops it
+    return observeTranscriptVisibility(ref.current, setNear);
+  }, [near]);
+  const words = <NativeChatMarkdownLink href={href}>{name}</NativeChatMarkdownLink>;
+  return (
+    <span ref={ref} className="fm-md-video">
+      {near ? <MediaViewer key={src} src={src} audio={false} name={name} playbackKey={src} unplayable={words} /> : words}
+    </span>
+  );
+}
+
 function NativeChatOwnedMarkdownImage({ src, alt }: { src?: unknown; alt?: string }): React.JSX.Element | null {
   const owner = useContext(NativeChatMarkdownImageOwnerContext);
+  const video = typeof src === 'string' ? videoSource(src, owner?.localVideoSrc) : null;
+  if (video) return <NativeChatMarkdownVideo src={video} href={src as string} name={alt?.trim() || basename((src as string).replace(/[?#].*$/, ''))} />;
   return (
     <NativeChatMarkdownImage
       src={typeof src === 'string' ? src : undefined}

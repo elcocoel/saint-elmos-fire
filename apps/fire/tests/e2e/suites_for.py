@@ -118,7 +118,7 @@ SUITES: dict[str, Suite] = {
     "agent-switch": Suite("apps/fire/tests/e2e/test_agent_switch.py", "the agent switch on a scratch Orca's Codex chat (other agents' models and CLI checks stood in, nothing started): the rail, a pick for the next message, Orca's pending line and Cancel, the switching send queued for the picked agent exactly as Orca's own wire sends it and deleted before it runs, an unswitched send unchanged; an agent's pick refused; the CLI update section in Orca's words, its Update reaching only a fake run, an agent's press and relay call refused"),
     "automation-run": Suite("apps/fire/tests/e2e/test_automation_run.py", "a scratch Orca's Codex chat held at a question with a message queued behind it: Orca's real card reads as its words with Edit; with the run record Orca writes on an automation's message stood in on its queue frames (Orca refuses bots.create to an agent's RPC caller), it reads as the automation's name and offers no Edit; without it, as before"),
     "plan-prompt": Suite("apps/fire/tests/e2e/test_plan_prompt.py", "`/plan <prompt>` typed in Fire's composer on a scratch Orca's Codex chat: Orca sets the chat's mode to Plan, then the prompt alone is sent (never the /plan word); /plan and /default alone set the mode and send nothing"),
-    "command-dot": Suite("apps/fire/tests/e2e/test_command_dot.py", "a scratch Orca's Codex chat with two background commands running: each command row holds Orca's still dot in the working colour, never a spinner"),
+    "command-dot": Suite("apps/fire/tests/e2e/test_command_dot.py", "a scratch Orca's Codex chat with two background commands running: each command row holds the sidebar's breathing light"),
     "context-usage": Suite("apps/fire/tests/e2e/test_context_usage.py", "a scratch Orca's Codex chat after a reply: the composer's wheel and its card say what Orca's own selector and words say on the facts Orca sent"),
     "message-box-row": Suite("apps/fire/tests/e2e/test_message_box_row_page.py", "the message box's control row for every app Fire connects (recordings of the real apps, found by themselves): a new chat, after a turn, during one, an old chat, at every step of the ladder; each setting an app sends in its place, equal spaces, the context ring with model and effort as one piece; the rows of all apps in one picture (no Orca, no tokens)"),
     "request-card": Suite("apps/fire/tests/e2e/test_request_card_page.py", "the card an agent asks with, with very long contents (a stand-in Claude Code): its question and its answers in view together in a low window, a split pane and on a phone"),
@@ -593,6 +593,7 @@ PLAN_PROMPT_CODE = ("apps/fire/tests/e2e/*plan_prompt*", "packages/orca-chat/src
 #: The command-dot suite runs for a change to a background task row's state mark.
 COMMAND_DOT_CODE = ("apps/fire/tests/e2e/*command_dot*",
                     "packages/transcript/src/orca/components/native-chat/OrcaNoticeRow.tsx",
+                    "packages/transcript/src/orca/components/native-chat/WorkRow.tsx",
                     "packages/transcript/src/orca/native-chat-notices.css")
 
 #: The context-usage suite runs for a change to the composer's context readout or the facts it reads.
@@ -910,7 +911,7 @@ def plan(files: list[str], *, everything: bool = False) -> Plan:
             picked.reasons.append(f"{path}: /plan <prompt> (Orca's parser, the mode set first, the prompt sent alone)")
         if _command_dots(path) and "command-dot" not in picked.suites:
             take({"command-dot": ()})
-            picked.reasons.append(f"{path}: a background task row's state mark (a running command's still dot)")
+            picked.reasons.append(f"{path}: a background task row's light")
         if _context_usages(path) and "context-usage" not in picked.suites:
             take({"context-usage": ()})
             picked.reasons.append(f"{path}: the composer's context readout (Orca's selector, its words, its card)")

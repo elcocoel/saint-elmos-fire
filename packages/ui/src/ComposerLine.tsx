@@ -33,10 +33,11 @@ export function useComposerLine(text: string | null | undefined, tone?: 'error')
   }, [say, from, text, tone]);
 }
 
-export function ComposerLine() {
+/** `onCopy`: an error's Copy (NoticeBox). */
+export function ComposerLine({ onCopy }: { onCopy?: (text: string) => void }) {
   const lines = useContext(SaidContext);
   const say = useContext(SayContext);
   return Object.entries(lines).map(([from, { text, tone }]) => (
-    <NoticeLine key={from} tone={tone} className="fm-attention-line" onClose={() => say(from, null)}>{text}</NoticeLine>
+    <NoticeLine key={from} tone={tone} className="fm-attention-line" onCopy={onCopy && tone === 'error' ? () => onCopy(text) : undefined} onClose={() => say(from, null)}>{text}</NoticeLine>
   ));
 }

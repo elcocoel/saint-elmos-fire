@@ -1,0 +1,34 @@
+/* Ported from stablyai/orca @ 4f816346 (v1.4.328): src/renderer/src/assets/mermaid-diagrams.css
+ * MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
+ * Changes: Fire's tokens; the diagram is a picture in the words (.fm-md-image, native-chat-media.css): its own width up
+ * to the words', no taller than a picture, the picture's corners and hairline. */
+.fm-mermaid { width: min(var(--diagram-width), calc(var(--s12) * 8 * var(--diagram-shape))); }
+.fm-mermaid > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-row);
+  outline: var(--stroke) solid var(--edge);
+}
+
+/* The diagram reads its colours through these, so a theme switch recolours it without drawing it again. */
+.pele {
+  --pele-bg: var(--background);
+  --pele-fg: var(--text-primary);
+  --pele-muted: var(--text-secondary);
+  --pele-line: var(--text-secondary);
+  --pele-surface: var(--surface-muted);
+  --pele-surface-alt: var(--surface-sunken);
+  --pele-border: var(--edge-strong);
+  --pele-accent: var(--accent-text);
+  --pele-critical: var(--status-error);
+  /* A chart's parts: a visual page's five (visual-document.ts), then three more. */
+  --pele-series-1: var(--accent-text);
+  --pele-series-2: var(--status-success);
+  --pele-series-3: var(--status-warning);
+  --pele-series-4: var(--status-error);
+  --pele-series-5: var(--text-secondary);
+  --pele-series-6: var(--code-keyword);
+  --pele-series-7: var(--code-function);
+  --pele-series-8: var(--code-type);
+}

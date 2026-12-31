@@ -530,10 +530,18 @@ html[data-fr-selecting] .fr-language-tiles .fm-chip-toggle[data-tip]::after { di
 .fr-tile > .fr-check { width: var(--space-6); height: var(--space-6); place-items: center; }
 .fr-tile .fr-check-mark { width: var(--icon-menu); height: var(--icon-menu); }
 .fr-tile > :is(.fr-state, button) { flex: none; }
+/* Two buttons (Try again, Open): beside the words, or, in a tile too narrow for that, on one row under them, with the
+   tile's inline padding above and below too. */
+.fr-tile:has(> .fr-tile-body) { container-type: inline-size; }
+.fr-tile-body { display: flex; flex: 1; align-items: center; gap: var(--space-2); min-width: 0; }
+.fr-tile-buttons { display: flex; flex: none; gap: var(--space-2); }
+@container (max-width: 18rem) {
+  .fr-tile-body { flex-direction: column; align-items: stretch; padding-block: var(--space-2); }
+}
 /* On a tile's fill its button takes the next one. A greyed tile hasn't that fill, so there it keeps the one every button has
    (.fm-overlay-control), as the button beside a greyed voice engine does (voice-boxes.css). */
-.fr-tile:where(:not([data-blocked])) > button { background: var(--overlay-item-selected); }
-.fr-tile:where(:not([data-blocked])) > button:hover:not(:disabled) { background: var(--accent-subtle); }
+.fr-tile:where(:not([data-blocked])) > button, .fr-tile-buttons > button { background: var(--overlay-item-selected); }
+.fr-tile:where(:not([data-blocked])) > button:hover:not(:disabled), .fr-tile-buttons > button:hover:not(:disabled) { background: var(--accent-subtle); }
 /* A choice's card that holds its own button (ChoiceCard): the tile's own two columns, the words and the button, each
    in the middle of its height; the choice is laid under them. */
 .fr-tile--holds { position: relative; }

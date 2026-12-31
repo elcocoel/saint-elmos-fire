@@ -9,7 +9,7 @@
       "reason": "draws nothing: setup's data, which its two pages hand to AppearanceChoice" },
     { "file": "packages/side-pane/src/shell.css", "choice": "appearance", "line": ".fm-menu.fm-appearance .fm-modes",
       "reason": "where the buttons stand in the menu's own head on a narrow phone, not how they look" },
-    { "file": "packages/first-run/src/PlainSetup.tsx", "choice": "card", "line": "fr-option-copy",
+    { "file": "packages/first-run/src/AppTiles.tsx", "choice": "card", "line": "fr-option-copy",
       "reason": "an app's tile in setup, to connect it: how an app is connected is not decided yet" },
     { "file": "packages/first-run/src/frames.tsx", "choice": "card", "line": "fr-option-copy",
       "reason": "the full setup's ticks: several are on at once, one can need another, and the card is one of a few: the owner decides" },

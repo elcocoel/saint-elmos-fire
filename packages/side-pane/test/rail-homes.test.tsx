@@ -494,7 +494,7 @@ test('an app that waits for its sign-in is named, so its line is not read with t
   ] };
   const r = await mount();
   try {
-    assert.match(textOf(r.root.findByProps({ className: 'fm-empty' })), /OneUse this agent in Fire\.ConnectTwoFinish signing inTry again/);
+    assert.match(textOf(r.root.findByProps({ className: 'fm-empty' })), /OneConnectTTwoFinish signing inTry again/);
   } finally {
     act(() => r.unmount());
   }

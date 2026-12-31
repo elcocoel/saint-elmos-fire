@@ -11,6 +11,7 @@ import { DisclosureSummary } from '@elmo/ui/DisclosureSummary';
 import { AppearanceChoice } from '@elmo/ui/AppearanceChoice';
 import type { PickerTheme } from '@elmo/ui/ThemePicker';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
+import { APP_COPY } from './app-rows';
 import { FirstRunPanel, type DownloadCue } from './FirstRunPanel';
 import type { SetProgress } from './downloads';
 import { listed, type ChooserAnswer, type Preset } from './chooser';
@@ -29,7 +30,7 @@ export const COPY = {
   next: 'Continue',
   done: 'Done',
   back: 'Back',
-  connected: 'Connected',
+  connected: APP_COPY.connected,
   // 1 · settle everything
   welcome: 'Welcome to Fire',
   tagline: 'Choose your languages',

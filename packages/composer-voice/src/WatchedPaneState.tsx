@@ -22,6 +22,7 @@
 'use client';
 
 import type { LiveRequest } from '@elmo/orca-client/chat-requests';
+import { useCopyFailure } from './copy-failure';
 import { cancelRequest } from './LiveChatControls';
 import { NoticeLine } from '@elmo/ui/NoticeLine';
 import { useMemo, useRef } from 'react';
@@ -85,7 +86,8 @@ export async function answerWatchedApproval(chat: string, itemId: string, option
 
 /** This pane's own errors, as a line (ChatFloor's AttentionRow). */
 export function PaneAttentionRow({ error, onDismiss }: { error: string | null; onDismiss: () => void }) {
-  return error ? <NoticeLine tone="error" className="fm-attention-line" onClose={onDismiss}>{error}</NoticeLine> : null;
+  const copy = useCopyFailure(error);
+  return error ? <NoticeLine tone="error" className="fm-attention-line" onCopy={copy} onClose={onDismiss}>{error}</NoticeLine> : null;
 }
 
 /** Orca's queued cards for this chat, each action through the engine's card routes for it. */

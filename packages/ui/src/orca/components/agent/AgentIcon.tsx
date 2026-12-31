@@ -68,6 +68,16 @@ function PiIcon({ size, className }: { size: number; className?: string }) {
   );
 }
 
+// Copilot wears GitHub's mark: the drawing of composer-voice/lift/public/service-marks/github.svg, its path unchanged. As a
+// picture its currentColor was black in every theme.
+function CopilotIcon({ size, className }: { size: number; className?: string }) {
+  return (
+    <svg className={className} fill="currentColor" height={size} width={size} viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
+    </svg>
+  );
+}
+
 function NodIcon({ size, className }: { size: number; className?: string }) {
   return (
     <svg className={className} fill="none" height={size} width={size} viewBox="0 0 21 21" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -128,7 +138,6 @@ const canonical = (agent: string | null | undefined) => agent ? ALIASES[agent] ?
 const CURSOR_CUBE = new URL('../../assets/agent-icons/cursor.png', import.meta.url).href;
 
 const FAVICONS: Readonly<Record<string, string>> = {
-  copilot: '/service-marks/github.svg',
   minimax: new URL('../../assets/agent-icons/minimax.svg', import.meta.url).href,
   antigravity: new URL('../../assets/agent-icons/antigravity.png', import.meta.url).href,
   gemini: new URL('../../assets/agent-icons/gemini.png', import.meta.url).href,
@@ -164,13 +173,14 @@ const NAMES: Readonly<Record<string, string>> = {
 export const orcaAgent = <Agent extends string | null | undefined>(agent: Agent) => agent === 'cursor' ? 'cursor-agent' : agent;
 
 /** Which mark an agent gets (Orca's order): its own SVG, else its bundled favicon, else its letter. Exported for tests. */
-export function agentIconKind(agent: string | null | undefined): 'claude' | 'openai' | 'opencode' | 'goose' | 'pi' | 'nod' | 'grok' | 'omp' | 'favicon' | 'letter' {
+export function agentIconKind(agent: string | null | undefined): 'claude' | 'openai' | 'opencode' | 'goose' | 'pi' | 'copilot' | 'nod' | 'grok' | 'omp' | 'favicon' | 'letter' {
   agent = canonical(agent);
   if (agent === 'claude' || agent === 'claude-agent-teams') return 'claude';
   if (agent === 'codex') return 'openai';
   if (agent === 'opencode' || agent === 'opencode2') return 'opencode';
   if (agent === 'goose') return 'goose';
   if (agent === 'pi') return 'pi';
+  if (agent === 'copilot') return 'copilot';
   if (agent === 'nod') return 'nod';
   if (agent === 'grok') return 'grok';
   if (agent === 'omp') return 'omp';
@@ -198,6 +208,8 @@ export function AgentIcon({ agent, size = 14, className }: AgentIconProps) {
       return <GooseIcon size={size} className={className} />;
     case 'pi':
       return <PiIcon size={size} className={className} />;
+    case 'copilot':
+      return <CopilotIcon size={size} className={className} />;
     case 'nod':
       return <NodIcon size={size} className={className} />;
     case 'grok':

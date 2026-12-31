@@ -1,7 +1,7 @@
 /* Fire host file (voice-input fix): a spoken row's life, drawn with the transcript's own tokens.
    While it is heard, sent or held back its words are the secondary text tone, never the sent message's primary; Orca's
    own row that settles it takes the same element (one key) and the primary tone. A Not sent row (only ever at
-   the live edge) says why under its words, when there is a why, and offers Send and Discard as the speech controls'
+   the live edge) says why under its words, when there is a why, in the box for what went wrong, and offers Send and Discard as the speech controls'
    own round icon buttons (SpeakerTurn's SpeechButton; no sizes of their own here). */
 .fm-heard-row[data-heard='listening'] p,
 .fm-heard-row[data-heard='sending'] p,
@@ -37,7 +37,6 @@
   gap: var(--space-2);
 }
 
-.fm-heard-reason {
-  font: var(--type-item);
-  color: var(--text-tertiary);
-}
+.fm-heard-unsent > .fm-notice-line { flex: 1; }
+/* Its reason is the box's, not the row's quieter words. */
+.fm-heard-row[data-heard='unsent'] .fm-notice-line-text { color: inherit; }

@@ -37,9 +37,10 @@ const route = (path: string) => `/api/chats/${CHAT}/image?path=${encodeURICompon
 const OWNER = { localImageSrc: route };
 const seenAt = new Map<string, string>();
 const section = { scrollHeight: 2000, scrollTop: 0, clientHeight: 800, addEventListener() {}, removeEventListener() {}, scrollTo() {} };
+const player = { addEventListener() {}, removeEventListener() {}, removeAttribute() {}, pause() {}, load() {}, duration: NaN };
 const NODES = {
   createNodeMock: (element: { type: unknown }) =>
-    element.type === 'section' ? section : { parentElement: section, getBoundingClientRect: () => ({ top: 0, bottom: 0, width: 0, height: 0 }) },
+    element.type === 'section' ? section : element.type === 'video' ? player : { parentElement: section, getBoundingClientRect: () => ({ top: 0, bottom: 0, width: 0, height: 0 }) },
 };
 
 let sequence = 0;
@@ -204,6 +205,24 @@ test('a failed image shows its title; without an owner a local image is only its
   assert.deepEqual(imgs(ownerless.root), []);
   assert.deepEqual(labels(ownerless.root), ['View image: square.png']);
   assert.equal(ownerless.root.findByType('a').props.href, 'https://example.com/x.png');
+});
+
+test('a video in the words plays in Fire’s player, read through the chat; one it can’t play, and one from the web, is a link', () => {
+  const owner = { ...OWNER, localVideoSrc: (path: string) => `/raw?path=${path}` };
+  const view = render(
+    <NativeChatMarkdownImageOwnerContext.Provider value={owner}>
+      <MarkdownViewHostContext.Provider value={NATIVE_CHAT_MARKDOWN_IMAGE_HOST}>
+        <MarkdownView>{'![Walk](/tmp/a8/walk.MP4) ![](http://localhost:3000/b.webm?v=1) ![web](https://example.com/x.mp4) [file](/tmp/a8/walk.mp4)'}</MarkdownView>
+      </MarkdownViewHostContext.Provider>
+    </NativeChatMarkdownImageOwnerContext.Provider>,
+  );
+  const players = () => view.root.findAllByType('video').map((n) => [n.props.src, n.props['aria-label']]);
+  const links = () => view.root.findAllByType('a').map((n) => n.children.join(''));
+  assert.deepEqual(players(), [['/raw?path=/tmp/a8/walk.MP4', 'Walk'], ['http://localhost:3000/b.webm?v=1', 'b.webm']]);
+  assert.deepEqual(links(), ['web', 'file']);
+  act(() => view.root.findAllByType('video')[0].props.onError());
+  assert.equal(players().length, 1);
+  assert.deepEqual(links(), ['Walk', 'web', 'file']);
 });
 
 test('the hook carries F3’s shape: a host’s plugins run after Fire’s, its components go over Fire’s, the caller’s link rules still win', () => {

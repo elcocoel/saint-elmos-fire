@@ -104,7 +104,7 @@ import { reopenChat } from '@elmo/orca-client/chat-lifecycle-api';
 import { botOlderChats, olderToggleLabel } from '@elmo/orca-client/bot-older-chats';
 import { openBotSettings, readBotSettings, writeBot, type BotSettingsWrite } from '@elmo/orca-client/bot-settings';
 import { rowMenu as botRowMenu, type BotSettingsRead } from '@elmo/orca-bots/generated/bot-settings';
-import { BuiltInRow } from './ConnectCard';
+import { AppOffers } from './ConnectCard';
 export { AudioQueuedDot, ContextRing, Dot } from './ChatRowContent';
 
 /** The key of the Projects head's place among the panel's sections, filled once the workspace controls are in hand. */
@@ -154,8 +154,8 @@ function CrewLinesMark({ lines, depth }: { lines: CrewLines; depth: number }) {
 function WorkspaceRemovalNotice({ depth }: { depth: number }) {
   const [dismissed, setDismissed] = useState(false);
   return dismissed ? null : (
-    <div className="fm-ws-notice" style={depthStyle(depth)}>
-      <NoticeLine tone="error" onClose={() => setDismissed(true)}>
+    <div className="fm-ws-notice" role="alert" style={depthStyle(depth)}>
+      <NoticeLine onClose={() => setDismissed(true)}>
         <Warning aria-hidden="true" focusable="false" /> Removal failed
       </NoticeLine>
     </div>
@@ -2134,12 +2134,12 @@ export function OrcaPanel({
         {stuck && error && !tree ? (
           <div className="fm-empty" role="status" data-stuck={stuck.id}>
             {/* Orca's row carries setup's line; here it says what is wrong first. */}
-            {stuck.action ? <BuiltInRow home={stuck.id === ORCA_HOME ? { ...stuck, reason: error } : stuck} onDone={() => {}} quiet /> : <p className="fm-empty__hint">{error}</p>}
+            {stuck.action ? <AppOffers homes={[stuck.id === ORCA_HOME ? { ...stuck, reason: error, short: undefined } : stuck]} /> : <p className="fm-empty__hint">{error}</p>}
           </div>
         ) : empty && !tree ? (
           <div className="fm-empty" role="status">
             <p className="fm-empty__title">No app is connected</p>
-            {available.map((home) => <BuiltInRow key={home.id} home={home} onDone={() => {}} quiet />)}
+            {available.length ? <AppOffers homes={available} /> : null}
             {/* The + has the same rows as here; Setup also has the apps that aren't on this machine. */}
             <p className="fm-empty__hint">{available.length ? 'Connect one in Setup' : 'Connect one in Setup'}</p>
           </div>

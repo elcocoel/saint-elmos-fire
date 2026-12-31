@@ -197,8 +197,8 @@ test('every thing a hover over its row brings out is known: how a finger meets i
   // A worker's Stop or Clear in a chat's workers list: shown by hover only where a pointer hovers, and always where none
   // does, as a bot's worker keeps its Stop. A tap on the row only showed it, and the worker's chat took a second tap.
   const dock = readFileSync('packages/transcript/src/orca/native-chat-worker-dock.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.match(dock, /@media \(hover: hover\) \{\s*\.fm-worker-row:hover \.fm-worker-row-action \{ display: inline-flex; \}\s*\.fm-worker-row\[data-has-action\]:hover \.fm-worker-row-age \{ visibility: hidden; \}\s*\}/);
-  assert.match(dock, /@media \(hover: none\) \{\s*\.fm-worker-row-action \{ display: inline-flex; \}\s*\.fm-worker-row\[data-has-action\] \.fm-worker-row-age \{ visibility: hidden; \}\s*\}/);
+  assert.match(dock, /@media \(hover: hover\) \{\s*\.fm-worker-row:hover \.fm-worker-row-action \{ display: inline-flex; \}\s*\.fm-worker-row\[data-has-action\]:hover \.fm-notice-task-status \{ visibility: hidden; \}\s*\}/);
+  assert.match(dock, /@media \(hover: none\) \{\s*\.fm-worker-row-action \{ display: inline-flex; \}\s*\.fm-worker-row\[data-has-action\] \.fm-worker-row-open \{ padding-inline-end: var\(--space-8\); \}/, 'it stands beside the state and the time');
   const bots = readFileSync('packages/side-pane/src/bot-page/bot-page.css', 'utf8');
   assert.match(bots, /@media \(hover: none\) \{ \.fm-bot-worker-stop \{ display: inline-flex; \} \}/, 'the rule it follows');
 });

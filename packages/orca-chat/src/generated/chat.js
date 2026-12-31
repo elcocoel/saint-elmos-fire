@@ -13651,6 +13651,43 @@ function providerRowState(row) {
       return "running";
   }
 }
+function providerWork(row, listed) {
+  switch (row.displayState) {
+    case "working":
+    case "monitoring":
+      return "working";
+    case "interrupted":
+      return "stopped";
+    case "idle":
+      return row.kind === "agent" ? "idle" : "stopped";
+    case "blocked":
+      return listed ? "waiting" : "failed";
+    default:
+      return row.displayState;
+  }
+}
+function workerWork(row) {
+  if (row.retired) return "done";
+  switch (row.state) {
+    case "starting":
+    case "running":
+    case "saving":
+    case "stopping":
+      return "working";
+    case "failed":
+    case "unexpected":
+      return "failed";
+    case "needs-you":
+      return "waiting";
+    case "waiting":
+    case "coordinator":
+      return "coordinator";
+    case "idle":
+      return "idle";
+    default:
+      return "unverifiable";
+  }
+}
 function workerChildren(row) {
   return [row, ...row.owned.flatMap(workerChildren)];
 }
@@ -13709,6 +13746,7 @@ function dockRoster(input) {
         title: view?.description ?? agentChildRowName2(row) ?? agentChildRowDetailText2(row, input.now),
         model: row.model ?? null,
         state,
+        work: providerWork(row, view !== void 0),
         changedAt: view?.settledAt ?? row.firstObservedAt ?? null,
         startedAt: row.firstObservedAt || null,
         reason: state === "failed" || state === "unexpected" ? view?.lastMessage ?? null : null,
@@ -13819,6 +13857,7 @@ function dockRow(row, mixed, progressAge = "", pending = false) {
   const progress = progressNote ? `${progressNote} ${progressAge}`.trim() : "";
   const agentLabel = row.kind === "worker" ? formatAgentTypeLabel(row.agent, t2("components.native-chat.workerDock.unknownAgent", "Agent")) : "";
   const label2 = [mixed ? workerDockKindLabel(t2, row.kind) : "", workerDockSpokenTitle(row.kind, title), agentLabel, state, progress, remote].filter(Boolean).join(" · ");
+  const work = row.work ?? workerWork(row);
   return {
     id: row.id,
     row,
@@ -13828,6 +13867,8 @@ function dockRow(row, mixed, progressAge = "", pending = false) {
     agentLabel,
     detail: row.state !== "running" ? state : progressNote,
     stateLabel: state,
+    work,
+    under: row.state === "starting" || row.state === "saving" || row.state === "stopping" || row.state === "unexpected" && work === "failed" ? state : row.state === "running" ? progressNote : "",
     label: label2,
     glyph: workerDockGlyph(row),
     remote,

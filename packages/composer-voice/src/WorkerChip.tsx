@@ -12,7 +12,8 @@
 //   …/dock/worker-dock-groups.ts (a held order while the pointer is on the open panel :46-62)
 //   …/dock/use-worker-dock-owner-actions.ts (Stop: workerDockStop; Clear: workerDockAcknowledge, 1000 at a time)
 //   …/NativeChatBackgroundTasksStatus.tsx (a subagent's or command's Stop: agentSession.cancel {taskId}; Stop all)
-// Changes: Fire's tokens and Phosphor icons for Orca's Tailwind and lucide; one fixed footprint for the transcript's
+// Changes: a row is Fire's one row for the work of others (@elmo/transcript WorkRow.tsx), as the transcript lists helpers and
+// background work; Fire's tokens and Phosphor icons for Orca's Tailwind and lucide; one fixed footprint for the transcript's
 // end room (the chip's height is a token) instead of Orca's measured one; no virtualised list (Orca virtualises past
 // its card budget). A worker row opens the worker's chat from the live crew (its dispatch), as Orca's crew opener
 // does. Not drawn yet: a command's details dialog and a subagent's own view (Fire has neither yet); those rows do not
@@ -21,7 +22,7 @@
 // controls walk lists their buttons as the user's (data-surface-human-only, @elmo/surface/controls). The hover that opens
 // and folds the panel is a hovering pointer's only: a finger's tap on a row left the panel, which folded under it.
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowClockwise, CaretUp, Question, Stop, TerminalWindow, X } from '@phosphor-icons/react';
+import { ArrowClockwise, CaretUp, Robot, Stop, TerminalWindow, X } from '@phosphor-icons/react';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
 import { hovers } from '@elmo/ui/finger-hover';
 import { OrcaLiveContext } from '@elmo/orca-client/orca-live';
@@ -38,6 +39,10 @@ import {
   type WorkerDockGlyph,
   type WorkerDockRowView,
 } from '@elmo/orca-chat/generated/chat.js';
+import { BACKGROUND_TASK_KIND_ICONS } from '@elmo/transcript/orca/components/native-chat/OrcaNoticeRow';
+import { WorkRow } from '@elmo/transcript/orca/components/native-chat/WorkRow';
+import { normalizeBackgroundTaskKind } from '@elmo/transcript/orca/shared/native-chat-notice';
+import { WORK_WORD, workStatus } from '@elmo/transcript/orca/shared/work-of-others';
 import '@elmo/transcript/orca/native-chat-worker-dock.css';
 
 const NO_APPROVALS: readonly never[] = [];
@@ -91,16 +96,11 @@ function ChipDot({ glyph, terminal }: { glyph: WorkerDockGlyph | false; terminal
   return <span className="fm-worker-mark" aria-hidden="true"><span className="fm-worker-dot" data-glyph={glyph === false ? 'none' : glyph} /></span>;
 }
 
-function RowGlyph({ row }: { row: DockRow }) {
-  if (row.kind === 'worker') {
-    return <span className="fm-worker-mark fm-worker-agent" aria-hidden="true">
-      <AgentIcon agent={row.agent ?? ''} size={14} />
-      <span className="fm-worker-badge" data-glyph={row.glyph} />
-    </span>;
-  }
-  if (row.glyph === 'ask') return <span className="fm-worker-mark" aria-hidden="true" data-glyph="ask"><Question /></span>;
-  if (row.glyph === 'running') return <span className="fm-worker-mark" aria-hidden="true"><span className="fm-worker-spinner" /></span>;
-  return <span className="fm-worker-mark" aria-hidden="true"><span className="fm-worker-dot" data-glyph={row.glyph} /></span>;
+/** A worker's logo; any other work's kind, as its row in the transcript has it. */
+function RowIcon({ row }: { row: DockRow }) {
+  if (row.kind === 'worker') return <span className="fm-worker-logo" aria-hidden="true"><AgentIcon agent={row.agent ?? ''} size={14} /></span>;
+  const KindIcon = BACKGROUND_TASK_KIND_ICONS[normalizeBackgroundTaskKind(row.kind)];
+  return <KindIcon aria-hidden="true" className="fm-notice-task-kind" />;
 }
 
 /** The chip's text: the lead stays whole; each trailing count drops out whole when the chip runs out of room. */
@@ -184,15 +184,11 @@ function Row({ row, now, pending, onOpen, onAction }: {
     <div className="fm-worker-row" data-worker-dock-row={row.id} data-worker-dock-state={view.state} data-has-action={action ? '' : undefined}>
       <button type="button" className="fm-worker-row-open" aria-label={row.label} aria-disabled={onOpen ? undefined : true}
         onClick={onOpen}>
-        <RowGlyph row={row} />
-        <span className="fm-worker-row-text">
-          <span className="fm-worker-row-line">
-            <span className="fm-worker-row-title" data-command={row.command ? '' : undefined}>{row.title}</span>
-            {row.agentLabel ? <span className="fm-worker-row-agent">{row.agentLabel}</span> : null}
-            {age ? <span className="fm-worker-row-age" title={view.changedAt ? new Date(view.changedAt).toLocaleString() : undefined}>{age}</span> : null}
-          </span>
-          {row.detail ? <span className="fm-worker-row-detail" data-state={view.state}>{row.detail}</span> : null}
+        <span className="fm-notice-task-head">
+          <WorkRow icon={<RowIcon row={row} />} state={row.work} name={row.title} status={workStatus(WORK_WORD[row.work], age)}
+            more={[row.agentLabel, view.changedAt ? new Date(view.changedAt).toLocaleString() : ''].filter(Boolean).join(' · ')} />
         </span>
+        {row.under ? <span className="fm-notice-task-sentence fm-worker-row-under" data-state={view.state}>{row.under}</span> : null}
       </button>
       {action ? (
         <button type="button" className="fm-worker-row-action" aria-label={action.label} title={action.label}
@@ -336,10 +332,9 @@ export function WorkerChip({ sessionId, plan }: { sessionId: string; plan: DockP
                         <button type="button" className="fm-worker-row-open" aria-label={entry.label}
                           aria-disabled={entry.openable && show ? undefined : true}
                           onClick={entry.openable && show ? () => { setOpen(false); show(entry.entry.sessionId); } : undefined}>
-                          <span className="fm-worker-mark" aria-hidden="true"><span className="fm-worker-spinner" /></span>
-                          <span className="fm-worker-row-text"><span className="fm-worker-row-line">
-                            <span className="fm-worker-row-title">{entry.title}</span>
-                          </span></span>
+                          <span className="fm-notice-task-head">
+                            <WorkRow icon={<Robot aria-hidden="true" className="fm-notice-task-kind" />} state="working" name={entry.title} status={WORK_WORD.working} />
+                          </span>
                         </button>
                       </div>
                     ))}

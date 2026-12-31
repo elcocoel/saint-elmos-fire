@@ -61,6 +61,9 @@ export type DockRow = Readonly<{
   agentLabel: string
   detail: string
   stateLabel: string
+  /** Its state among all the work of others: one word and one light (@elmo/transcript work-of-others.ts). */
+  work: 'working' | 'done' | 'failed' | 'waiting' | 'idle' | 'stopped' | 'coordinator' | 'unverifiable'
+  under: string
   label: string
   glyph: WorkerDockGlyph
   remote: string

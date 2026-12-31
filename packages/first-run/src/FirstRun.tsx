@@ -24,6 +24,7 @@ import { actionLabel, actOnHome, downloadApp, fetchHomes, progressWords, refresh
 import { desktopWindows, FirstRunOverlay, FirstRunPanel, type DownloadCue } from './FirstRunPanel';
 import { DownloadsPill, useDownloads } from './DownloadsList';
 import { AppsFrame, COPY, Later, Next, SettleFrame, WelcomeVoice, type AppRow, type FrameNav, type SetupAppearance } from './frames';
+import { appFailure, appRows } from './app-rows';
 import { PLAIN_COPY, PlainSetup, SetupLine } from './PlainSetup';
 import { SetupSurface } from './SetupSurface';
 import { usePlainVoice } from './plain-voice';
@@ -50,6 +51,8 @@ const ARRIVAL_GUARD_MS = 800;
  *  page two waits for them and connects the app by itself. */
 const FINISHED_IN_APP = new Set(['sign-in', 'open-code', 'open-claude', 'finish-hermes', 'access', 'quota']);
 
+export { appFailure, appRows } from './app-rows';
+
 export type FirstRunProps = {
   permissions?: React.ReactNode;
   onClose?: () => void;
@@ -60,9 +63,6 @@ export type FirstRunProps = {
   fetcher?: Fetch;
 };
 
-/** The apps pane's rows, from the engine's homes: offered (on this machine, not connected), connected, or on its way.
- *  A found built-in app's "connect" is no step for the person: the engine names it for the "+"
- *  card's one click, and here it is the ticked box itself, so the app is ticked and connects like any other. */
 /** Each language's advice: what adding it needs with the picks, and, for one the engine speaks with its fallback's voice
  *  in this answer (Português (Portugal) without VoxCPM2), its line. Advice only: every language stays pickable. */
 function withHeld(answer: ChooserAnswer, advice?: ReadonlyMap<string, string>): ReadonlyMap<string, string> | undefined {
@@ -72,32 +72,8 @@ function withHeld(answer: ChooserAnswer, advice?: ReadonlyMap<string, string>): 
   return new Map([...(advice ?? []), ...answer.held.flatMap((id) => { const said = line(id); return said ? [[id, said] as const] : []; })]);
 }
 
-/** An app's press that failed: the engine's own words, else what is known, with the short sentence for its tile. */
 /** The first read failed: said once, with the engine's reason when it gave one. */
 const setupFailed = (reason: string) => [PLAIN_COPY.failed, ...(reason === reasonFromStatus(500) ? [] : [plainReason(reason)])].join(' ');
-
-export function appFailure(name: string, failed: unknown): Failure {
-  const failure = pressFailure(failed, PLAIN_COPY.unanswered, PLAIN_COPY.timedOut(name));
-  const short = failure.error === PLAIN_COPY.unanswered ? PLAIN_COPY.unansweredShort : failure.error === PLAIN_COPY.timedOut(name) ? PLAIN_COPY.timedOutShort : undefined;
-  return { ...failure, ...(short ? { errorShort: short } : {}) };
-}
-
-export function appRows(homes: readonly Home[], connecting: ReadonlySet<string>, errors: Readonly<Record<string, string>>, failures: Readonly<Record<string, Failure>> = {}): AppRow[] {
-  return homes.filter((h) => h.state !== 'leaving').map((h) => {
-    const action = h.action === 'connect' ? undefined : h.action;
-    const connected = h.state === 'connected' && !action;
-    const waiting = !action && h.state === 'available' && connecting.has(h.id) && !errors[h.id];
-    const words = connected || action ? undefined : waiting ? 'Connecting' : h.state === 'available' ? undefined
-      : h.state === 'not connected' || h.state === 'waiting' ? (h.reason || progressWords(h)) : progressWords(h);
-    const press = errors[h.id] && failures[h.id]?.error === errors[h.id] ? failures[h.id] : undefined;
-    const details = press?.errorDetails || h.details;
-    const short = { [PLAIN_COPY.timedOut(h.name)]: PLAIN_COPY.timedOutShort, ...(h.reason && h.short ? { [h.reason]: h.short } : {}), ...(h.note && h.noteShort ? { [h.note]: h.noteShort } : {}), ...(press?.errorShort ? { [press.error]: press.errorShort } : {}) };
-    return { id: h.id, name: h.name, agent: h.agent, short, offered: (!!action || h.state === 'available') && !waiting, connected, words,
-      ...(action ? { action, reason: h.reason, ...(h.step ? { step: h.step } : {}), ...(h.bytes ? { bytes: h.bytes } : {}), ...(h.with ? { with: h.with } : {}) } : connected && h.note ? { reason: h.note } : {}),
-      ...(h.secondaryAction ? { secondaryAction: h.secondaryAction } : {}),
-      ...(h.account ? {account: h.account} : {}), ...(details ? { details } : {}), error: errors[h.id] };
-  });
-}
 
 /** An app download's row in the downloads list (its id prefixed, apart from the voice boxes'). */
 const APP_ROW = 'app:';

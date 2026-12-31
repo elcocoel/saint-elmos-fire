@@ -1,7 +1,7 @@
-// A running command's row on the real page, as Orca 1.4.309 draws it (test_command_dot.py starts the engine on a fresh
+// A running command's row on the real page (test_command_dot.py starts the engine on a fresh
 // Codex fixture chat): the fixture's WAVE2_A_TASKS turn leaves two background commands running ("Index notes",
-// "Summarize notes"). Each command row in the transcript holds a still dot in the working colour, never a spinner
-// (NativeChatBackgroundTaskRun: isWorkingCommand), and nothing in it animates.
+// "Summarize notes"). Each command row in the transcript holds the sidebar's breathing light, as all work of others does
+// (WorkRow.tsx).
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { launchTestBrowser } from './test_browser.mjs';
@@ -55,14 +55,10 @@ try {
   for (let index = 0; index < (await working.count()); index += 1) {
     const row = working.nth(index);
     const label = labels[index];
-    check(`${label}: a still dot`, (await row.locator('.fm-notice-state .fm-notice-state-dot').count()) === 1);
-    check(`${label}: no spinner`, (await row.locator('.fm-notice-state-spin').count()) === 0);
-    const look = await row.locator('.fm-notice-state-dot').evaluate((dot) => {
-      const style = getComputedStyle(dot);
-      const mark = getComputedStyle(dot.parentElement);
-      return { background: style.backgroundColor, color: mark.color, animation: style.animationName, width: dot.getBoundingClientRect().width };
-    });
-    check(`${label}: the working colour, still`, look.background === look.color && look.animation === 'none' && look.width > 0, JSON.stringify(look));
+    const light = row.locator('.fm-dot');
+    check(`${label}: the sidebar's working light`, (await light.count()) === 1 && (await light.getAttribute('data-s')) === 'working');
+    const look = await light.evaluate((dot) => ({ animation: getComputedStyle(dot).animationName, width: dot.getBoundingClientRect().width }));
+    check(`${label}: it breathes`, look.animation === 'fm-pulse' && look.width > 0, JSON.stringify(look));
   }
   if (shots) {
     mkdirSync(shots, { recursive: true });

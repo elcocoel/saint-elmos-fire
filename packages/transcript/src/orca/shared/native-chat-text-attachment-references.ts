@@ -37,6 +37,11 @@ export function isPicturePath(path: string): boolean {
   return IMAGE_FILE_EXTENSIONS.some((extension) => name.length > extension.length && name.endsWith(extension));
 }
 
+/** Host: a video by its name, as the engine's own table has them (file_kinds.py): it plays in the chat. */
+export function isVideoPath(path: string): boolean {
+  return /[^\\/]\.(?:mp4|m4v|mov|webm)$/i.test(path);
+}
+
 /** Guess by extension only without bytes; use isBinaryBuffer for content-based detection. */
 export function hasBinaryFileExtension(filePath: string | undefined): boolean {
   if (filePath === undefined) {

@@ -172,6 +172,10 @@
 }
 .fm-notice-line-text { flex: 1; min-width: 0; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
+/* With Copy and close beside them, the icon and the first line stand at the buttons' middle. */
+.fm-notice-line[data-boxed] .fm-notice-line-row:has(> button) > .fm-notice-line-icon { translate: 0 var(--space-1); }
+.fm-notice-line[data-boxed] .fm-notice-line-row:has(> button) > .fm-notice-line-text { padding-block: var(--space-1); }
+
 .fm-notice-aside {
   min-width: 0;
   max-width: 100%;
@@ -262,7 +266,6 @@
   gap: calc(var(--space-1) * 1.5);
 }
 .fm-notice-task-kind { width: var(--icon-menu); height: var(--icon-menu); flex: none; color: var(--text-tertiary); }
-.fm-notice-task[data-tone='error'] .fm-notice-task-kind { color: var(--status-error); }
 .fm-notice-task-label {
   min-width: 0;
   overflow: hidden;
@@ -337,36 +340,9 @@
 /* Inside a reply (under its header, above its words): the reply's own gap below. */
 .fm-reply-lead { margin-bottom: var(--space-2); }
 
-/* AgentStateDot, size sm: a 10px box; a 6px dot, or a 10px glyph. */
-.fm-notice-state {
-  display: inline-flex;
-  width: calc(var(--space-2) + var(--space-1) / 2);
-  height: calc(var(--space-2) + var(--space-1) / 2);
-  flex: none;
-  align-items: center;
-  justify-content: center;
-}
-.fm-notice-state-icon { width: 100%; height: 100%; }
-.fm-notice-state-dot {
-  display: block;
-  width: calc(var(--space-1) * 1.5);
-  height: calc(var(--space-1) * 1.5);
-  border-radius: var(--radius-full);
-  background: var(--edge-strong);
-}
-.fm-notice-state[data-state='working'],
-.fm-notice-state[data-state='monitoring'] { color: var(--status-progress); }
-.fm-notice-state[data-state='done'] { color: var(--status-success); }
-.fm-notice-state[data-state='unverifiable'],
-.fm-notice-state[data-state='waiting'] { color: var(--status-warning); }
-.fm-notice-state[data-state='blocked'] .fm-notice-state-dot { background: var(--status-error); }
-/* A working command's still dot (Orca 1.4.309): the working colour, no motion. */
-.fm-notice-state[data-state='working'] .fm-notice-state-dot { background: currentColor; }
-.fm-notice-state-spin { animation: fm-notice-spin 1s linear infinite; }
-@keyframes fm-notice-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   .fm-notice-memory-caret { transition: none; }
-  .fm-notice-state-spin { animation: none; } }
+}
 
 /* ─── Inter-agent card ─────────────────────────────────────────────────── */
 

@@ -61,7 +61,7 @@ for (const chatId of ['pi~one', 'codex~two', 'claude_code_three']) {
       await act(async () => { copies[1]!.props.onClick(); await new Promise((done) => setTimeout(done, 5)); });
       assert.equal(copied.at(-1), 'I tried.');
       assert.equal(asked.length, chatId.includes('~') ? 0 : 1, "only Orca's page can hold a message cut short");
-      act(() => buttons(renderer, 'Dismiss notice')[0]!.props.onClick());
+      act(() => buttons(renderer, 'Close')[0]!.props.onClick());
       assert.equal(buttons(renderer, 'Copy error').length, 0);
       act(() => renderer.unmount());
     } finally {
@@ -73,6 +73,6 @@ for (const chatId of ['pi~one', 'codex~two', 'claude_code_three']) {
 
 test('the HUD draws the rows alone', () => {
   const renderer = drawn('pi~one', false);
-  assert.equal(['Copy error', 'Dismiss notice', 'Copy message'].flatMap((name) => buttons(renderer, name)).length, 0);
+  assert.equal(['Copy error', 'Close', 'Copy message'].flatMap((name) => buttons(renderer, name)).length, 0);
   act(() => renderer.unmount());
 });

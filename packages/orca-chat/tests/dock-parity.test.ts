@@ -154,12 +154,14 @@ test('an open approval turns its worker into Waiting on you, its question the ti
   assert.equal(first.row.state, 'needs-you')
   assert.equal(first.title, 'Run tests for p1')
   assert.equal(first.detail, 'Waiting on you')
+  assert.deepEqual([first.work, first.under], ['waiting', ''])
 })
 
 test('a lost feed marks unsettled workers Status unavailable, without Stop', () => {
   const plan = planDock(input({ workers: [worker('a')], dockLive: false }))
   assert.equal(plan.agents.rows[0].row.state, 'unavailable')
   assert.equal(plan.agents.rows[0].detail, 'Status unavailable')
+  assert.equal(plan.agents.rows[0].work, 'unverifiable')
   assert.equal(plan.agents.rows[0].action, null)
 })
 

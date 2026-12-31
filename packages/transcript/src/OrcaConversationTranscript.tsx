@@ -62,6 +62,7 @@ import {
   type TurnPlaybackControl,
   type UnconfirmedTurnControl,
 } from '@/shared/transcript-widgets';
+import { fileRawUrl } from '@elmo/files/files-api';
 import { MarkdownViewHostContext } from '@/shared/transcript-widgets/MarkdownView';
 import { SpeechButton } from '@/shared/transcript-widgets/SpeakerTurn';
 import { FOOT_THRESHOLD_PX, useFollowTheFoot } from '@/shared/web-ui';
@@ -108,6 +109,7 @@ import { OrcaNoticeRow, OrcaSwitchingAccountsLine } from './orca/components/nati
 import { OrcaSubagentRun } from './orca/components/native-chat/OrcaSubagentRow';
 import { subagentFoldKeyOfItem } from './orca/shared/native-chat-subagents';
 import { TranscriptBox } from './orca/components/native-chat/TranscriptBox';
+import { NoticeBox } from '@elmo/ui/NoticeLine';
 import { OrcaAgentMessageCard } from './orca/components/native-chat/OrcaAgentMessageCard';
 import { useNativeChatOlderHistoryAutoload } from './orca/components/native-chat/viewport/history/use-native-chat-older-history-autoload';
 import { NativeChatOlderHistoryRow } from './orca/components/native-chat/viewport/history/NativeChatOlderHistoryRow';
@@ -208,11 +210,11 @@ const HEARD_STATUS: Record<HeardState, { word: string; tone: 'muted' | 'live' | 
   sending: { word: 'sending', tone: 'muted' },
   sent: { word: 'sending', tone: 'muted' },
   answered: { word: 'answered', tone: 'muted' },
-  unsent: { word: 'not sent', tone: 'error' },
+  unsent: { word: 'not sent', tone: 'muted' }, // what went wrong says it in the box under the words
 };
 
-/** Words that did not go out, at the live edge: why, when there is a why (a held one-word reply has none),
- *  and two round icon buttons, the speech controls' own: Send (arrow up: the words alone, into this pane's chat) and
+/** Words that did not go out, at the live edge: why, when there is a why (a held one-word reply has none), in Fire's box
+ *  for what went wrong (NoticeBox), and two round icon buttons, the speech controls' own: Send (arrow up: the words alone, into this pane's chat) and
  *  Discard (x: the row and its words are gone). Left alone, they go in front of the next message in their chat. */
 function HeardUnsent({ reason, held, onSend, onDiscard }: {
   reason?: string; held?: boolean; onSend?: () => Promise<unknown>; onDiscard?: () => Promise<unknown>;
@@ -222,11 +224,13 @@ function HeardUnsent({ reason, held, onSend, onDiscard }: {
     setBusy(true);
     try { await run(); } finally { setBusy(false); }
   } : undefined;
+  const buttons = <>
+    {onSend ? <SpeechButton label="Send" glyph={ArrowUp} disabled={busy} onClick={act(onSend)} /> : null}
+    {onDiscard ? <SpeechButton label="Discard" glyph={X} disabled={busy} onClick={act(onDiscard)} /> : null}
+  </>;
   return (
     <div className="fm-heard-unsent" role="group" aria-label="Not sent">
-      {reason && !held ? <span className="fm-heard-reason">{reason}</span> : null}
-      {onSend ? <SpeechButton label="Send" glyph={ArrowUp} disabled={busy} onClick={act(onSend)} /> : null}
-      {onDiscard ? <SpeechButton label="Discard" glyph={X} disabled={busy} onClick={act(onDiscard)} /> : null}
+      {reason && !held ? <NoticeBox tone="error" actions={buttons}><span className="fm-heard-reason">{reason}</span></NoticeBox> : buttons}
     </div>
   );
 }
@@ -324,6 +328,8 @@ export function OrcaConversationTranscript({
   );
   const holdingForTurn = useCallback((rowId: string): TurnHolding | null => holdingByRow?.get(rowId) ?? null, [holdingByRow]);
   const runtimeOwnsTurn = turns.some((turn) => runtime.turnId !== undefined && turn.turnId === runtime.turnId && turn.runtime);
+  // This device's own notices are what it lost (the microphone).
+  const troubles = useMemo(() => deviceNotices.map((notice) => ({ ...notice, level: 'warn' })), [deviceNotices]);
 
   return (
     <OrcaTranscriptPane
@@ -334,7 +340,7 @@ export function OrcaConversationTranscript({
       placeKey={placeKey}
       labelFor={labelFor}
       runtimeBySpeaker={runtimeBySpeaker}
-      notices={[...deviceNotices, ...(runtimeOwnsTurn ? [] : runtime.notices)]}
+      notices={[...troubles, ...(runtimeOwnsTurn ? [] : runtime.notices)]}
       progress={runtimeOwnsTurn ? null : runtime.progress}
       missions={missions}
       emptyState={<ConversationEmptyState agent={agent} freshSession={freshSession} line={emptyLine} />}
@@ -649,7 +655,8 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
     <NativeChatImageAttachments blocks={images} imageSrc={imageSrc} onNotice={notify} className="fm-media-strip-run" />
   );
   const markdownImageOwner = useMemo<NativeChatMarkdownImageOwner>(
-    () => ({ localImageSrc: chatId ? (path) => chatImageUrl(chatId, path) : null, onNotice: notify }),
+    () => ({ localImageSrc: chatId ? (path) => chatImageUrl(chatId, path) : null,
+      localVideoSrc: chatId ? (path) => fileRawUrl(chatId, path) : null, onNotice: notify }),
     [chatId, notify],
   );
   // A6: Orca's buttons for the stored files an operator's words name.
@@ -932,10 +939,32 @@ const HINT_LINE =
 /** What a stop says about itself is whole without its code; every other notice keeps the code that names it. */
 const STOP_CODES: ReadonlySet<string> = new Set(['cancel-turn', 'stop-output', 'no_live_turn']);
 
-function SessionHint({ notices, progress }: { notices: readonly { code?: string | null; text: string }[]; progress: string | null }) {
-  if (notices.length === 0 && !progress) return null;
+type SessionNotice = { code?: string | null; text: string; level?: string };
+/** A notice that something went wrong (the engine's `warn`: a message not delivered; a lost microphone), not one that informs. */
+const wentWrong = (notice: SessionNotice) => notice.level === 'warn' && !(notice.code && STOP_CODES.has(notice.code));
+
+function SessionHint({ notices: all, progress }: { notices: readonly SessionNotice[]; progress: string | null }) {
+  const [closed, setClosed] = useState<ReadonlySet<SessionNotice>>(new Set());
+  const lifecycle = useChatLifecycle(); // the window's; the HUD draws the box alone
+  const wrong = all.filter((notice) => wentWrong(notice) && !closed.has(notice));
+  const notices = all.filter((notice) => !wentWrong(notice));
+  if (notices.length === 0 && wrong.length === 0 && !progress) return null;
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      lifecycle?.notify?.('Error copied');
+    } catch {
+      lifecycle?.notify?.('Couldn’t copy');
+    }
+  };
   return (
     <>
+      {wrong.map((notice, index) => (
+        <TranscriptBox key={`wrong:${index}`}>
+          <NoticeBox tone="error" role="alert" onCopy={lifecycle ? () => void copy(notice.text) : undefined}
+            onClose={lifecycle ? () => setClosed((before) => new Set([...before, notice])) : undefined}>{notice.text}</NoticeBox>
+        </TranscriptBox>
+      ))}
       <div role="status" aria-live="polite" aria-atomic="false">
         {notices.map((notice, index) => (
           <div key={`${notice.code ?? 'notice'}:${index}`} className={HINT_LINE}>

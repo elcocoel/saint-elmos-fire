@@ -60,6 +60,7 @@ import type { ItemView } from '@elmo/orca-client/companion-api';
 import { turnVerdict } from './native-chat-turn-status';
 import { formatContextTokenCount } from './native-chat-context-usage-summary';
 import { hostDrawingOf } from './host-message-kind';
+import { WORK_WORD, workStatus, type WorkState } from './work-of-others';
 
 // ─── Presentation keys and copy ─────────────────────────────────────────────
 
@@ -157,8 +158,10 @@ export type OrcaBackgroundTaskRun = Readonly<{
   kind: OrcaBackgroundTaskKind;
   state: OrcaBackgroundTaskState;
   label: string;
-  /** "done · 18.2k · 3m 12s". */
+  /** The state and the time: "done · 3m 12s". */
   status: string;
+  /** "18.2k tokens", on hover. */
+  tokens: string | null;
   /** The provider's own outcome sentence, when it sent one. */
   sentence: string | null;
   /** "Output: /tmp/…", when the provider named the file. */
@@ -687,26 +690,19 @@ const BACKGROUND_TASK_COPY = {
   monitor: 'Background monitor',
   unknown: 'Background task',
   outputFile: 'Output: {{value0}}',
-  stateWorking: 'working',
-  stateMonitoring: 'monitoring',
-  stateWaiting: 'waiting',
-  stateBlocked: 'blocked',
-  stateDone: 'done',
-  stateIdle: 'stopped',
-  stateUnverifiable: 'status unavailable',
-  reasonWaiting: 'needs approval',
-  reasonBlocked: 'failed',
 } as const;
 
-const STATE_WORDS: Record<OrcaBackgroundTaskState, string> = {
-  working: BACKGROUND_TASK_COPY.stateWorking,
-  monitoring: BACKGROUND_TASK_COPY.stateMonitoring,
-  waiting: BACKGROUND_TASK_COPY.stateWaiting,
-  blocked: BACKGROUND_TASK_COPY.stateBlocked,
-  done: BACKGROUND_TASK_COPY.stateDone,
-  idle: BACKGROUND_TASK_COPY.stateIdle,
-  unverifiable: BACKGROUND_TASK_COPY.stateUnverifiable,
+const WORK_STATES: Record<OrcaBackgroundTaskState, WorkState> = {
+  working: 'working',
+  monitoring: 'working', // a monitor that watches is at work
+  waiting: 'waiting',
+  blocked: 'failed', // Orca's settled task that failed
+  done: 'done',
+  idle: 'stopped',
+  unverifiable: 'unverifiable',
 };
+/** A background task's state among all the work of others (work-of-others.ts). */
+export const backgroundWorkState = (state: OrcaBackgroundTaskState): WorkState => WORK_STATES[state];
 
 const KIND_NOUNS: Record<OrcaBackgroundTaskKind, string> = {
   agent: 'background agent',
@@ -799,16 +795,13 @@ function backgroundTaskRun(block: BackgroundTaskBlock): OrcaBackgroundTaskRun {
     isSettledBackgroundTaskState(state) && block.startedAt !== undefined && block.settledAt !== undefined
       ? formatDuration(Math.max(0, (block.settledAt - block.startedAt) / 1000))
       : null;
-  const reason =
-    state === 'waiting' ? BACKGROUND_TASK_COPY.reasonWaiting : state === 'blocked' ? BACKGROUND_TASK_COPY.reasonBlocked : null;
   return {
     taskId: block.taskId,
     kind,
     state,
     label: usableLabel(block.label) ?? BACKGROUND_TASK_COPY[kind],
-    status: [STATE_WORDS[state], reason, block.tokens === undefined ? null : formatBackgroundTaskTokens(block.tokens), duration]
-      .filter((part): part is string => part !== null)
-      .join(' · '),
+    status: workStatus(WORK_WORD[WORK_STATES[state]], duration),
+    tokens: block.tokens === undefined ? null : `${formatBackgroundTaskTokens(block.tokens)} tokens`,
     sentence: block.summary?.trim() || block.error?.trim() || null,
     output: block.outputFile ? BACKGROUND_TASK_COPY.outputFile.replace('{{value0}}', () => block.outputFile!) : null,
   };

@@ -22,9 +22,15 @@
 //      same as drawing it whole. Without `growing` a message is drawn whole, as before.
 //   5. Code takes the theme's colours (@elmo/composer-voice/code-colours.css) in place of highlight.js's github.css.
 //   6. Bold is bold (29 Dec): `**…**` was drawn in medium, lighter than the heading it stood in.
+//   7. A table's cells keep the side its columns ask for (`:--`, `:-:`, `--:`), heads too.
+//   8. A note (`> [!WARNING]`, NOTE, TIP, IMPORTANT, CAUTION, as GitHub reads it: the mark alone on the quote's first
+//      line) is the quote with the word as its label and an icon, not the raw mark.
+//   9. A mermaid block is drawn by the host's `diagram`, where it has one (Fire's transcript, once a reply is complete),
+//      as a picture, without the block's bar. Asked for its source it is the block again, with Source to go back.
 'use client';
 
-import { createContext, Fragment, memo, useContext, useEffect, useMemo, useState, type ReactNode, type MouseEventHandler } from 'react';
+import { createContext, Fragment, memo, useContext, useEffect, useMemo, useState, type ComponentType, type ReactNode, type MouseEventHandler } from 'react';
+import { Info, Lightbulb, Star, Warning, WarningCircle, type Icon } from '@phosphor-icons/react';
 import ReactMarkdown, { type Components, type Options, type UrlTransform } from 'react-markdown';
 import { splitMarkdown, type MarkdownBlock, type MarkdownSplit } from '@elmo/composer-voice/markdown-blocks';
 import remarkGfm from 'remark-gfm';
@@ -67,7 +73,10 @@ function CodeBlock({ children, className }: { children?: ReactNode; className?: 
   const [wrap, setWrap] = useState<boolean | null>(null); // Fire (modification 3): null is the screen's default
   const language = /language-([\w+-]+)/.exec(className ?? '')?.[1];
   const raw = flattenText(children);
-  return (
+  const host = useContext(MarkdownViewHostContext);
+  const Diagram = language?.toLowerCase() === 'mermaid' ? host?.diagram : undefined; // Fire (modification 9)
+  const [source, setSource] = useState(false);
+  const block = (
     <div data-code-block="" className="group relative my-3 overflow-hidden rounded-sm border border-[var(--border)]">
       <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--surface-muted)] px-3 py-1">
         <span className="font-display text-label uppercase tracking-widest text-[var(--text-tertiary)]">
@@ -87,6 +96,11 @@ function CodeBlock({ children, className }: { children?: ReactNode; className?: 
         >
           Wrap
         </button>
+        {Diagram && source ? (
+          <button type="button" aria-pressed className={`${HEADER_BUTTON} ${PRESSED}`} onClick={() => setSource(false)}>
+            Source
+          </button>
+        ) : null}
         <button
           type="button"
           className={HEADER_BUTTON}
@@ -106,7 +120,11 @@ function CodeBlock({ children, className }: { children?: ReactNode; className?: 
       </pre>
     </div>
   );
+  return Diagram && !source ? <Diagram source={raw} code={block} onSource={() => setSource(true)} /> : block;
 }
+
+// Fire (modification 8): the five notes, by their mark.
+const NOTES: Record<string, Icon> = { Note: Info, Tip: Lightbulb, Important: Star, Warning, Caution: WarningCircle };
 
 const MD_COMPONENTS: Components = {
   p: ({ children }) => (
@@ -147,9 +165,21 @@ const MD_COMPONENTS: Components = {
     </ol>
   ),
   li: ({ children }) => <li>{children}</li>,
-  blockquote: ({ children }) => (
-    <blockquote className="my-3 border-l-2 border-[var(--accent)] pl-4 italic text-[var(--text-primary)]">{children}</blockquote>
-  ),
+  blockquote: ({ children, node }) => {
+    const note = node?.properties.dataNote;
+    const NoteIcon = typeof note === 'string' ? NOTES[note] : undefined;
+    return (
+      <blockquote className="my-3 border-l-2 border-[var(--accent)] pl-4 italic text-[var(--text-primary)]">
+        {NoteIcon ? (
+          <p className="mb-1 flex items-center gap-1 font-display text-label uppercase not-italic tracking-widest text-[var(--text-secondary)]">
+            <NoteIcon aria-hidden="true" className="h-[var(--icon-menu)] w-[var(--icon-menu)]" />
+            {note as string}
+          </p>
+        ) : null}
+        {children}
+      </blockquote>
+    );
+  },
   hr: () => <hr className="my-4 border-[var(--border)]" />,
   table: ({ children }) => (
     <div className="my-3 overflow-x-auto rounded-sm border border-[var(--border)]">
@@ -159,13 +189,13 @@ const MD_COMPONENTS: Components = {
     </div>
   ),
   thead: ({ children }) => <thead className="bg-[var(--surface-muted)]">{children}</thead>,
-  th: ({ children }) => (
-    <th className="border-b border-[var(--border)] px-3 py-1.5 text-left font-display text-label uppercase tracking-widest text-[var(--text-secondary)]">
+  th: ({ children, style }) => (
+    <th style={style} className="border-b border-[var(--border)] px-3 py-1.5 text-left font-display text-label uppercase tracking-widest text-[var(--text-secondary)]">
       {children}
     </th>
   ),
-  td: ({ children }) => (
-    <td className="border-b border-[var(--border-subtle)] px-3 py-1.5 align-top text-[var(--text-primary)]">
+  td: ({ children, style }) => (
+    <td style={style} className="border-b border-[var(--border-subtle)] px-3 py-1.5 align-top text-[var(--text-primary)]">
       {children}
     </td>
   ),
@@ -204,11 +234,17 @@ export type MarkdownViewHost = {
   rehypePlugins?: Options['rehypePlugins'];
   components?: Components;
   urlTransform?: UrlTransform;
+  /** Fire (modification 9): draws a mermaid block. */
+  diagram?: ComponentType<MarkdownDiagramProps>;
 };
+
+/** Fire (modification 9): a diagram's source; `code` is its code block, shown while (or when) it can't be drawn;
+ *  `onSource` shows that block in the diagram's place. */
+export type MarkdownDiagramProps = { source: string; code: ReactNode; onSource: () => void };
 
 export const MarkdownViewHostContext = createContext<MarkdownViewHost | null>(null);
 
-type MdNode = { type: string; value?: string; children?: MdNode[]; position?: { start: { offset?: number }; end: { offset?: number } } };
+type MdNode = { type: string; value?: string; children?: MdNode[]; data?: { hProperties?: Record<string, string> }; position?: { start: { offset?: number }; end: { offset?: number } } };
 
 /** Fire (modification 2): an inline formula that starts with a digit was two prices ("$5 and then $10"): its text again. */
 function pricesAreText() {
@@ -229,9 +265,29 @@ function pricesAreText() {
   };
 }
 
+/** Fire (modification 8): a quote whose first line is a note's mark alone carries the note, and loses the mark. */
+function notesInQuotes() {
+  const walk = (node: MdNode) => node.children?.forEach((child) => {
+    walk(child);
+    const first = child.type === 'blockquote' ? child.children?.[0] : undefined;
+    const words = first?.type === 'paragraph' ? first.children?.[0] : undefined;
+    const mark = words?.type === 'text' ? /^\[!(note|tip|important|warning|caution)\][ \t]*(\r?\n|$)/i.exec(words.value ?? '') : null;
+    if (!mark || !first?.children || !words) return;
+    if (!mark[2] && first.children.length > 1) { // the text ends at the mark: only a line break may follow it
+      if (first.children[1].type !== 'break') return;
+      first.children.splice(1, 1);
+    }
+    words.value = words.value!.slice(mark[0].length);
+    if (!words.value) first.children.shift();
+    if (!first.children.length) child.children!.shift();
+    child.data = { ...child.data, hProperties: { dataNote: mark[1][0].toUpperCase() + mark[1].slice(1).toLowerCase() } };
+  });
+  return (tree: MdNode) => walk(tree);
+}
+
 // Fire (modification 4): the plugin lists and components, made once; a host's are added once per host.
 type Plugins = NonNullable<Options['remarkPlugins']>;
-const REMARK_PLUGINS: Plugins = [remarkGfm, remarkMath, pricesAreText];
+const REMARK_PLUGINS: Plugins = [remarkGfm, remarkMath, pricesAreText, notesInQuotes];
 const REHYPE_PLUGINS: Plugins = [[rehypeHighlight, { ignoreMissing: true }], rehypeKatex];
 
 /** Fire (modification 4): one block of a message (or the whole message), parsed again only when its text changes. */

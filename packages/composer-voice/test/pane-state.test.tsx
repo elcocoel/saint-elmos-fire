@@ -174,9 +174,9 @@ test('attention: a line with the error; its × clears it; nothing to say draws n
   let dismissed = 0;
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => { renderer = TestRenderer.create(<PaneAttentionRow error="Orca didn’t answer" onDismiss={() => dismissed++} />); });
-  const row = renderer.root.findByProps({ role: 'alert' });
-  assert.equal(row.props.className, 'fm-line fm-attention-line');
-  assert.equal(textOf(row.findByProps({ className: 'fm-line-text' })), 'Orca didn’t answer');
+  const row = renderer.root.find((n) => typeof n.type === 'string' && n.props.role === 'alert');
+  assert.equal(row.props.className, 'fm-notice-line fm-attention-line');
+  assert.equal(textOf(row.findByProps({ className: 'fm-notice-line-text' })), 'Orca didn’t answer');
   act(() => buttonNamed(renderer.root, 'Close').props.onClick());
   assert.equal(dismissed, 1);
   act(() => { renderer.update(<PaneAttentionRow error={null} onDismiss={() => {}} />); });

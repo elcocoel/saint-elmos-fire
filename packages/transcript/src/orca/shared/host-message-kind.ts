@@ -59,6 +59,11 @@ export function hostDrawingOfWords(words: HostMessageWords): HostDrawing {
       return { drawing: 'card', card: { mark: { kind: 'orca', icon: 'orca' }, heading: HOST_CARD_FALLBACK_HEADING, sender: '', text: words.text, open: false } };
     case 'event': {
       const [first, ...rest] = words.lines.map((line) => ({ heading: line.lead, recipient: line.name, subject: line.after, icon: EVENT_ICONS[words.icon] }));
+      // It went wrong: Fire's one box for that (@elmo/ui/NoticeLine), with the row's words.
+      if (words.tone === 'error') {
+        return { drawing: 'notice', notice: { look: 'line', tone: 'error',
+          text: words.lines.map((l) => [[l.lead, l.name].filter(Boolean).join(' '), l.after].filter(Boolean).join(' · ')).join('\n') } };
+      }
       return {
         drawing: 'notice',
         notice: { look: 'request', tone: words.tone ?? null, text: words.lines.map((l) => [l.lead, l.name, l.after].filter(Boolean).join(' ')).join('\n'), request: first!, ...(rest.length ? { moreRequests: rest } : {}) },

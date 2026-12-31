@@ -24,6 +24,7 @@ import type { ItemView } from '@elmo/orca-client/companion-api';
 import { nativeChatLevelShortLabel } from '@elmo/ui/orca/shared/native-chat-session-option-labels';
 import { formatContextTokenCount } from './native-chat-context-usage-summary';
 import { formatNativeChatDuration } from './native-chat-turn-status';
+import { WORK_WORD, workStatus, type WorkState } from './work-of-others';
 
 // ─── Blocks ─────────────────────────────────────────────────────────────────
 
@@ -366,42 +367,20 @@ export function subagentRowOfItems(items: readonly ItemView[]): OrcaSubagentRowV
 // ─── Words ──────────────────────────────────────────────────────────────────
 
 export const NATIVE_CHAT_SUBAGENT_GROUP_COPY = {
-  stateCompleted: 'completed',
-  stateWorking: 'working',
-  stateIdle: 'idle',
-  stateFailed: 'failed',
-  stateStopped: 'stopped',
-  stateUnverifiable: 'status unavailable',
   stateUnverifiableCount: '{{count}} with status unavailable',
   started: { one: 'Kicked off {{count}} subagent', other: 'Kicked off {{count}} subagents' },
   ran: { one: 'Ran {{count}} subagent', other: 'Ran {{count}} subagents' },
   tokens: '{{value0}} tokens',
 } as const;
 
-/** The heading word for a state (NativeChatSubagentStatusIcon's label). */
-export const SUBAGENT_STATE_HEADING: Record<OrcaSubagentState, string> = {
-  completed: 'Completed',
-  working: 'Working',
-  idle: 'Idle',
-  failed: 'Failed',
-  stopped: 'Stopped',
-  unverifiable: 'Status unavailable',
-};
-
-const SINGLE_STATE_WORDS: Record<OrcaSubagentState, string> = {
-  completed: NATIVE_CHAT_SUBAGENT_GROUP_COPY.stateCompleted,
-  working: NATIVE_CHAT_SUBAGENT_GROUP_COPY.stateWorking,
-  idle: NATIVE_CHAT_SUBAGENT_GROUP_COPY.stateIdle,
-  failed: NATIVE_CHAT_SUBAGENT_GROUP_COPY.stateFailed,
-  stopped: NATIVE_CHAT_SUBAGENT_GROUP_COPY.stateStopped,
-  unverifiable: NATIVE_CHAT_SUBAGENT_GROUP_COPY.stateUnverifiable,
-};
+/** A subagent's state among all the work of others (work-of-others.ts). */
+export const subagentWorkState = (state: OrcaSubagentState): WorkState => (state === 'completed' ? 'done' : state);
 
 /** Single-child verdicts omit the count; a group's include it, except completed, which means the whole group. */
 export function subagentStateLabel(state: OrcaSubagentState, count: number, groupTotal: number): string {
-  if (state === 'completed' || groupTotal <= 1) return SINGLE_STATE_WORDS[state];
+  if (state === 'completed' || groupTotal <= 1) return WORK_WORD[subagentWorkState(state)];
   if (state === 'unverifiable') return NATIVE_CHAT_SUBAGENT_GROUP_COPY.stateUnverifiableCount.replace('{{count}}', String(count));
-  return `${count} ${SINGLE_STATE_WORDS[state]}`;
+  return `${count} ${WORK_WORD[subagentWorkState(state)]}`;
 }
 
 export const subagentTokensText = (tokens: number): string =>
@@ -529,15 +508,12 @@ export function subagentFacts(entry: OrcaSubagentEntry): string | null {
 /** One subagent's line: its state word, its run's length once settled, its tokens ("completed · 8m 51s · 243.5k tokens"). */
 export function subagentEntryStatus(entry: OrcaSubagentEntry): string {
   const state = normalizeSubagentState(entry.state);
-  const run = state === 'working' ? null : settledRunText(subagentWorkStartedAt(entry), entry.settledAt ?? null);
-  return [SINGLE_STATE_WORDS[state], run, typeof entry.tokens === 'number' ? subagentTokensText(entry.tokens) : null]
-    .filter((part): part is string => part !== null)
-    .join(' · ');
+  return workStatus(WORK_WORD[subagentWorkState(state)],
+    state === 'working' ? null : settledRunText(subagentWorkStartedAt(entry), entry.settledAt ?? null));
 }
 
-/** A roster's line after its headline: "2 working +1 failed · 1.2M tokens", "completed · 12m 3s · 1.2M tokens". */
+/** A roster's line after its headline: "2 working +1 failed", "done · 12m 3s". */
 export function subagentGroupStatus(header: OrcaSubagentGroupHeader): string {
   const verdict = header.alert === null ? header.verdict : `${header.verdict} +${header.alert}`;
-  const run = header.working ? null : settledRunText(header.clockStartedAt, header.settledAt);
-  return [verdict, run, header.tokens].filter((part): part is string => part !== null).join(' · ');
+  return workStatus(verdict, header.working ? null : settledRunText(header.clockStartedAt, header.settledAt));
 }

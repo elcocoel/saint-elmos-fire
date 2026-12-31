@@ -12,7 +12,6 @@
 // pane does, from its watch feed, and says its own errors (WatchedPaneState.tsx; Orca draws every split pane's chat).
 'use client';
 
-import { CopySimple } from '@phosphor-icons/react';
 import { ComposerLine, ComposerLines } from '@elmo/ui/ComposerLine';
 import { NoticeLine } from '@elmo/ui/NoticeLine';
 import { holdPage } from '@elmo/ui/page-follow';
@@ -22,7 +21,7 @@ import { EMPTY_SESSION_RUNTIME_STATE } from '@/lib/domain/session-runtime-state'
 import { AgentConversationComposer } from '@/components/AgentConversationComposer';
 import { OrcaConversationTranscript, type OrcaConversationTranscriptProps } from '@elmo/transcript/OrcaConversationTranscript';
 import { ComposerFit } from './ComposerFit';
-import { copyOf } from './failure-details';
+import { useCopyFailure, useCopyFailures } from './copy-failure';
 import { TurnQuiet, useTurnQuietPlayer, withTurnQuietPlayer } from './TurnQuiet';
 import { withVoiceHome } from './voice-home';
 import './composer-fit.css';
@@ -128,11 +127,12 @@ export function DraftComposer({ target, sending }: { target: DraftCompositionTar
   useEffect(() => {
     if (sending && isListening) stopListening();
   }, [sending, isListening, stopListening]);
+  const copyLine = useCopyFailures();
   return (
     <div className="fm-chat-floor compact-viewport">
       <AttentionRow vm={vm} />
       <ComposerLines>
-        <ComposerLine />
+        <ComposerLine onCopy={copyLine} />
         <DraftedComposer vm={withTurnQuietPlayer({ ...vm, sending }, player)} />
       </ComposerLines>
       <ComposerFit />
@@ -162,23 +162,11 @@ export function AttentionRow({ vm }: { vm: FloorViewModel }) {
   const away = unlisted !== null && !app?.connected;
   const known = app !== null;  // not yet: nothing shows, and nothing is settled
   useEffect(() => { if (away && known) setHidden(vm.error); }, [away, known, vm.error]);
-  const lifecycle = useChatLifecycle();
-  const notify = lifecycle?.notify;
-  const copy = lifecycle && vm.selectedOrcaChatId && vm.error // the window's; the HUD has the line alone
-    ? <button className="fm-transcript-action" type="button" title="Copy error" aria-label="Copy error"
-        onClick={async () => {
-          if (!vm.error) return;
-          try {
-            await navigator.clipboard.writeText(copyOf(vm.error));
-            notify?.('Error copied');
-          } catch {
-            notify?.('Couldn’t copy');
-          }
-        }}><CopySimple aria-hidden /></button>
-    : undefined;
+  const copyError = useCopyFailure(vm.error);
+  const copy = vm.selectedOrcaChatId ? copyError : undefined;
   if (!vm.error || vm.error === hidden || away) return null;
   const close = () => (vm.errorDismissible ? vm.dismissSelectedError() : setHidden(vm.error));
-  return <NoticeLine tone="error" className="fm-attention-line" onClose={close} actions={copy}>
+  return <NoticeLine tone="error" className="fm-attention-line" onClose={close} onCopy={copy}>
     {app ? `This chat is gone from ${app.name}` : vm.error}
   </NoticeLine>;
 }
@@ -519,6 +507,7 @@ export function ActiveFoot({ vm, live, options, composerPrompts }: {
   const player = useTurnQuietPlayer();
   const stream = useContext(OrcaLiveContext);
   const lifecycle = useChatLifecycle();
+  const copyLine = useCopyFailures();
   const chat = vm.selectedOrcaChatId;
   const journal = chat ? stream.journals?.[chat] : undefined;
   const laneItems = vm.selectedOrcaItems;
@@ -550,7 +539,7 @@ export function ActiveFoot({ vm, live, options, composerPrompts }: {
           often re-stated — can grow between the transcript and the
           composer and push the controls off the floor. */}
       <AttentionRow vm={vm} />
-      <ComposerLine />
+      <ComposerLine onCopy={copyLine} />
       {live ? <ConvertOfferLine sessionId={vm.selectedOrcaChatId} attachments={attachments} onRemove={vm.removeDraftAttachment} onSettled={vm.addDraftAttachment} /> : null}
       {live && chat && requests && <LiveQuestions chat={chat} requests={requests} atComposer />}
       {/* Orca 1.4.309: the chat's workers' open prompts, above the composer, not in it (WorkerApprovals.tsx). */}

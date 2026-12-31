@@ -1,5 +1,5 @@
 // Fire host file. The rail's two cards, in the overlay
-// language with our tokens: the "+" card (this machine's apps, each on its own button: found apps, a built-in one to
+// language with our tokens: the "+" card (this machine's apps as setup's tiles: found apps, a built-in one to
 // connect again, a first step such as Open Code in Claude), an app's card, opened from its rail icon (what's coming
 // through: where it stands, what it offers, what it doesn't and why, its bridge's last error, the agent's own chat), and
 // an app's right-click menu (Disconnect). The setup message an outside agent pasted to build its own bridge is not
@@ -11,56 +11,53 @@ import { useEffect, useRef, useState } from 'react';
 import { useDismiss } from '@elmo/ui/dismiss';
 import { Plugs } from '@phosphor-icons/react';
 import { CornerClose, SurfaceHead } from '@elmo/ui/SurfaceHead';
-import { getLines } from '@elmo/ui/size';
+import { ScrollArea } from '@elmo/ui/ScrollArea';
+import { AppTiles } from '@elmo/first-run/AppTiles';
+import { appFailure, appRows, plainRow } from '@elmo/first-run/app-rows';
+import type { Failure } from '@elmo/first-run/downloads';
 import { AgentIcon } from '@elmo/ui/orca/components/agent/AgentIcon';
-import { actionButton, actionLabel, actOnHome, connectHome, disconnectHome, fetchSetupChat, ORCA_HOME, progressWords, type Home, type SetupChat } from '@elmo/orca-client/homes';
+import { actionLabel, actOnHome, connectHome, disconnectHome, fetchSetupChat, ORCA_HOME, progressWords, refreshHomes, type Home, type SetupChat } from '@elmo/orca-client/homes';
 
-/** An app on this machine, offered on its own button: a built-in one the user disconnected or one found here (one click,
- *  no paste: its connection comes with Fire), or the first step one needs (Open Code in Claude). The window's empty
- *  side panel offers the same rows (OrcaPanel). */
-export function BuiltInRow({ home, onDone, quiet, titled }: { home: Home; onDone: () => void; /** In the window's empty side panel: the panel's own hint type. */ quiet?: boolean;
-  /** The card around it has the app's name as its title. */ titled?: boolean }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const connect = async (secondary = false) => {
-    setBusy(true);
-    setError(null);
+const press = (was: ReadonlySet<string>, id: string, on: boolean): ReadonlySet<string> => new Set(on ? [...was, id] : [...was].filter((one) => one !== id));
+
+/** Apps on this machine as setup's tiles (AppTiles): one the user disconnected or one found here connects on its button
+ *  (its connection comes with Fire), one that needs a step has the step. The "+" card, the window's empty side panel
+ *  (OrcaPanel) and an app's own card draw it. */
+export function AppOffers({ homes, titled, onDone }: { homes: readonly Home[]; /** In the app's own card, whose head has its logo and name. */ titled?: boolean; /** An app was connected. */ onDone?: () => void }) {
+  const asking = useRef(new Set<string>());
+  const [asked, setAsked] = useState<ReadonlySet<string>>(() => new Set());
+  /** Pressed here, for as long as the engine says it is joining. */
+  const [joining, setJoining] = useState<ReadonlySet<string>>(() => new Set());
+  const [failures, setFailures] = useState<Readonly<Record<string, Failure>>>({});
+  const start = async (id: string, secondary = false) => {
+    const home = homes.find((one) => one.id === id);
+    if (!home || asking.current.has(id)) return;
+    asking.current.add(id);
+    setAsked((was) => press(was, id, true));
+    setJoining((was) => press(was, id, true));
+    setFailures(({ [id]: _gone, ...rest }) => rest);
     try {
       const action = secondary ? home.secondaryAction : home.action;
-      if (action) {
-        await actOnHome(home.id, action, fetch);
-        setBusy(false);
-      } else {
-        await connectHome(home.id);
-        onDone();
+      if (action) await actOnHome(id, action);
+      else {
+        await connectHome(id);
+        onDone?.();
       }
+      await refreshHomes().catch(() => {}); // the tile says Connecting until the list has the app's answer
     } catch (failed) {
-      setError(failed instanceof Error ? failed.message : String(failed));
-      setBusy(false);
+      setFailures((was) => ({ ...was, [id]: appFailure(home.name, failed) }));
+    } finally {
+      asking.current.delete(id);
+      setAsked((was) => press(was, id, false));
     }
   };
-  const button = actionButton(home.action ?? 'connect', home.name, home.step);
-  const secondary = actionButton(home.secondaryAction, home.name);
-  const label = !home.action && busy ? 'Connecting' : button?.label;
-  return (
-    <div className="fm-connect-builtin" data-home={home.id}>
-      {!titled && <p className={quiet ? 'fm-empty__title' : 'fm-connect-lead'}>{home.name}</p>}
-      {home.action && getLines(home).map((line) => <p key={line} className={quiet ? 'fm-empty__hint' : 'fm-connect-lead'}>{line}</p>)}
-      <div className="fm-connect-actions" data-has-secondary={home.secondaryAction ? true : undefined}
-        style={quiet ? { justifyContent: 'center', marginTop: 'var(--space-2)' } : undefined}>
-        {label && <button type="button" className="fm-connect-copy" disabled={busy} aria-label={button?.full}
-          onKeyDown={(event) => { if (home.action && ['Enter', ' '].includes(event.key)) event.preventDefault(); }}
-          onClick={() => void connect()}>{label}</button>}
-        {secondary && <button type="button" aria-label={secondary.full}
-          className="fm-overlay-control" disabled={busy} onClick={() => void connect(true)}>
-          {secondary.label}</button>}
-      </div>
-      {error && error !== home.reason && <span className="fm-connect-reason" role="alert">{error}</span>}
-    </div>
-  );
+  const errors = Object.fromEntries(Object.entries(failures).map(([id, failure]) => [id, failure.error]));
+  const pressed = new Set([...asked, ...homes.filter((home) => home.action === 'joining' && joining.has(home.id)).map((home) => home.id)]);
+  return <AppTiles apps={appRows(homes, asked, errors, failures)} pressed={pressed} titled={titled}
+    onPress={(id) => void start(id)} onAction={(id) => void start(id)} onSecondary={(id) => void start(id, true)} />;
 }
 
-/** The "+" card: this machine's apps, each on its own button. It can be closed at any time; the progress lives on the
+/** The "+" card: this machine's apps, a tile each. It can be closed at any time; the progress lives on the
  * rail icon. */
 export function ConnectCard({ available = [], onClose }: { available?: readonly Home[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -68,7 +65,7 @@ export function ConnectCard({ available = [], onClose }: { available?: readonly 
   return (
     <div className="fm-menu fm-connect" role="dialog" aria-label="Connect an agent" ref={ref}>
       <SurfaceHead icon={<Plugs aria-hidden="true" />} title="Connect an agent" onClose={onClose} />
-      {available.map((home) => <BuiltInRow key={home.id} home={home} onDone={onClose} />)}
+      <ScrollArea><AppOffers homes={available} onDone={onClose} /></ScrollArea>
     </div>
   );
 }
@@ -110,6 +107,9 @@ export function HomeProgressCard({ home, onClose }: { home: Home; onClose: () =>
   const ref = useRef<HTMLDivElement>(null);
   useDismiss(true, onClose, [ref, '[data-progress-trigger]']);
   const words = progressWords(home);
+  const step = home.action === 'start-orca' || (home.id !== ORCA_HOME && home.action && actionLabel(home.action, home.name));
+  // What its tile says went wrong says more than "Not answering" or "Not connected" over it.
+  const told = !!step && ['unreachable', 'not connected'].includes(home.state) && home.action !== 'install' && !!plainRow(appRows([home], new Set(), {})[0]!, false).line;
   const offers = home.switchedOn ?? [];
   const extras = offers.filter((cap) => !CORE.has(cap)).map((cap) => OFFER_WORDS[cap] ?? cap);
   // one line per reason: a bridge often gives the same reason for many
@@ -118,8 +118,8 @@ export function HomeProgressCard({ home, onClose }: { home: Home; onClose: () =>
   return (
     <div className="fm-menu fm-home-progress" role="dialog" aria-label={`${home.name}: what's coming through`} ref={ref}>
       <SurfaceHead icon={<AgentIcon agent={home.agent} size={14} />} title={home.name} onClose={onClose} />
-      <p className="fm-connect-lead" data-state={home.state}>{words.charAt(0).toUpperCase() + words.slice(1)}</p>
-      {home.action === 'start-orca' || (home.id !== ORCA_HOME && home.action && actionLabel(home.action, home.name)) ? <BuiltInRow home={home} onDone={onClose} titled />
+      {told ? null : <p className="fm-connect-lead" data-state={home.state}>{words.charAt(0).toUpperCase() + words.slice(1)}</p>}
+      {step ? <AppOffers homes={[home]} titled onDone={onClose} />
         : home.reason ? <p className="fm-connect-lead fm-connect-reason">{home.reason}</p> : null}
       {offers.length ? (
         <p className="fm-connect-lead" data-offers="">

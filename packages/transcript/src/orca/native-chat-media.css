@@ -120,3 +120,14 @@
   outline: var(--stroke) solid var(--edge);
 }
 .fm-md-image-label { color: var(--type-item-secondary-tone); font: var(--type-item); }
+
+/* A video in the words (Fire's player, @elmo/files' MediaViewer): the picture's size, corners and hairline. */
+.fm-md-video { display: block; margin: var(--space-3) 0; }
+.fm-md-video .fm-file-media { display: block; padding: 0; }
+.fm-md-video video {
+  display: block;
+  max-width: 100%;
+  max-height: calc(var(--s12) * 8);
+  border-radius: var(--radius-row);
+  outline: var(--stroke) solid var(--edge);
+}
