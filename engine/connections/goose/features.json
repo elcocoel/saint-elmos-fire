@@ -1,6 +1,6 @@
 {
   "capabilities": {
-    "yes": ["start", "handoff", "models", "queuePause", "queueEdit", "attachments", "attachmentUpload", "where", "steer", "questions", "usage", "agentRef",
+    "yes": ["start", "handoff", "models", "queuePause", "queueEdit", "attachments", "attachmentUpload", "search", "where", "steer", "questions", "usage", "agentRef",
             "rename", "closeReopen", "crew"],
     "app-cant": {
       "accountUsage": {"reason": "Goose runs on the user's own provider and says nothing of a plan or its limits.", "interface": "Goose's ACP (goose acp)", "version": "1.64.0", "checked": "2026-12-23"}
@@ -10,7 +10,6 @@
       "olderHistory": "The whole chat comes at once, not in pages.",
       "outline": "Fire reads the outline from the chat itself.",
       "files": "Not built in the shared bridge.",
-      "search": "Not built in the shared bridge.",
       "git": "Not built in the shared bridge.",
       "backgroundWork": "What Goose runs beside a chat are its sub-agents, and they show as the chat's crew.",
       "workspaces": "Fire places the chats by their folder.",
@@ -23,14 +22,13 @@
   },
   "behaviours": {
     "yes": ["reply", "order", "reasoning", "toolOutput", "changes", "approvals", "stop", "queue", "effort", "modes",
-            "commands", "titles", "resume", "toolsInOldChats", "subagents", "subagentChats", "errors", "find", "convertFiles", "messageTools",
+            "commands", "titles", "resume", "rewind", "toolsInOldChats", "subagents", "subagentChats", "errors", "find", "convertFiles", "messageTools",
             "unheardReplies", "spokenAnswers"],
     "app-cant": {
       "live": {"reason": "Each running Goose tells only of its own turns; a chat that went on in another one shows in Fire once its list is read again, every two minutes.", "interface": "Goose's ACP (goose acp)", "version": "1.64.0", "checked": "2026-12-26"}
     },
     "not-built": {
-      "rewind": "Goose has it; Fire has no shared form for it yet.",
-      "goal": "Goose lists a /goal command; nothing shows the goal."
+      "goal": "Its /goal is taken as a message and answered in the chat. Goose tells no state of the goal over ACP, and has no pause."
     }
   },
   "helperChats": {

@@ -32,6 +32,7 @@ from pi_schema import app_form
 from fire_engine.homes.supervisor import chat_id, split_chat_id
 from fire_engine.store_watch import store_changes
 from saint_elmo_kit import registry
+from saint_elmo_kit.attached import with_paths
 from saint_elmo_kit.chat_files import Disk, NewestFiles
 from saint_elmo_kit.chat_list import Row
 from saint_elmo_kit.kit_platform import unix_sockets
@@ -47,8 +48,8 @@ from pi_native import composer_prompts, read_inventory
 from pi_world import (LEVEL_LABELS, LEVELS, answers, context_usage, default_model_reading, dialog_options, last_compaction,
                       model_catalog_reading, model_patterns, model_preference_changes, nearest_level, records, session_branch,
                       session_catalog, session_files, session_measurements, session_record, session_replay, session_tree,
-                      subagent_details, subagent_rows, thinking_levels, tool_result, tool_words, turns_missing, usage_by_model,
-                      user_settings, workspace_rows)
+                      shortened, subagent_details, subagent_rows, thinking_levels, tool_result, tool_words, turns_missing,
+                      usage_by_model, user_settings, workspace_rows)
 
 logger = logging.getLogger("pi-bridge")
 
@@ -417,8 +418,11 @@ class PiHome(AcpHome):
 
     # ── words sent into a running turn ──
 
-    async def pi_input(self, message, *, images):
-        """A message as Pi's RPC takes it: its words with the attached files named, and its images."""
+    async def pi_input(self, chat, message, *, images):
+        """A message as Pi's RPC takes it: its words with the attached files named, and its images. A file named with ``@`` is
+        its path in the words, as Pi's own editor writes it."""
+        if "@" in (words := message.get("text") or ""):
+            message = {**message, "text": await asyncio.to_thread(with_paths, words, chat.folder)}
         blocks = await self.prompt_blocks(message, images=images)
         text = "\n\n".join(block["text"] if block["type"] == "text" else
                             f"Attached local file: {_uri_path(block['uri'])}" for block in blocks if block["type"] != "image")
@@ -435,7 +439,7 @@ class PiHome(AcpHome):
         rpc = self.running.get(chat.key)
         if rpc is None or self.turn_of(chat) != turn:
             return False
-        text, images = await self.pi_input(message, images=rpc.takes_images)
+        text, images = await self.pi_input(chat, message, images=rpc.takes_images)
         # An extension can take the words itself: then no message of the user's follows.
         return True if (await rpc.call("steer", message=text, **images) or {}).get("disposition") == "handled" else None
 
@@ -791,6 +795,9 @@ class PiHome(AcpHome):
                 elif kind == "auto_retry_start":
                     self.emit(chat, "responsePart", turn, part=retry_part(
                         event.get("errorMessage"), attempt=event.get("attempt"), limit=event.get("maxAttempts")))
+                elif kind == "compaction_end":
+                    if part := shortened(event.get("result") or {}):
+                        self.emit(chat, "responsePart", turn, part=part)
                 elif kind == "tool_execution_start":
                     name = event["toolName"]
                     tool = f"pi-tool:{event['toolCallId']}"
@@ -869,7 +876,7 @@ class PiHome(AcpHome):
                     state = await rpc.call("get_state")
                 await self.apply_effort(chat, rpc, state, model_id(model))
                 rpc.takes_images = "image" in model.get("input", [])
-                text, images = await self.pi_input(message, images=rpc.takes_images)
+                text, images = await self.pi_input(chat, message, images=rpc.takes_images)
                 self.running[chat.key] = rpc
                 if chat.named and state.get("sessionName") != chat.title:
                     await rpc.call("set_session_name", name=chat.title)  # named before Pi had a recording to name

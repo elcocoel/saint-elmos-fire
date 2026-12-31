@@ -3,7 +3,8 @@
 The file is read in a thread, from where the last reading ended. Nobody has the chat open: its turns are put together
 there too (``Book``) and come into its state at once. Somebody has it open: each thing is told as an action."""
 from __future__ import annotations
-import json,os
+import functools,json,os
+from pathlib import Path
 import codex_pictures,notices,permissions,recorded
 from asks import file_changes,reply_words,tool_words
 from saint_elmo_kit.ahp_reducers import IS_ARCHIVED,reduce
@@ -14,25 +15,57 @@ from saint_elmo_kit.tool_facts import changes_meta,output,steered_id,steered_par
 PIECE,TOLD=32*1024*1024,20
 
 
+@functools.lru_cache(maxsize=2000)
+def earlier(path):
+    """Going back to an earlier message begins a new file (0.180.0), whose first line names the one the messages before it
+    stay in and where they end there: those files, the first one first, each with that place."""
+    with open(path,'rb') as file:line=file.readline()
+    if not line.endswith(b'\n'):raise OSError('its first line is still being written')  # asked again with the next change
+    try:base=json.loads(line)['payload'].get('history_base')
+    except (ValueError,KeyError,TypeError,AttributeError):base=None
+    if not base:return ()
+    name,home=f"rollout-*{base['thread_id']}.jsonl",next((folder.parent for folder in Path(path).parents if folder.name in ('sessions','archived_sessions')),None)
+    kept=next(iter([*Path(path).parent.glob(name),*(home.glob('*sessions/**/'+name) if home else ())]),None)
+    return (*earlier(str(kept)),(str(kept),base['end_byte_offset'])) if kept else ()
+
+
+def before(path):
+    """How much of the chat stands in those files: places in it are counted from the first one's start."""
+    return sum(end for _,end in earlier(str(path)))
+
+
 def piece(path,offset,inode):
-    """What stands in the file after ``offset``: its events with their places, where the next piece begins, whether it
-    was the last, the file it was, and whether that is another file than ``inode`` (or a shorter one), read from its start."""
+    """What stands in the chat's file after ``offset``: its events with their places, where the next piece begins, whether
+    it was the last, the file it was, and whether that is another file than ``inode`` (or a shorter one), read from its start."""
+    stat=os.stat(path);own=before(path);anew=inode is not None and (stat.st_ino!=inode or own+stat.st_size<offset)
+    if anew:offset=0
+    begins=0
+    for kept,ends in earlier(str(path)):
+        if offset<begins+ends:
+            events,offset,_=read(kept,offset,begins,begins+ends)
+            return events,offset,False,stat.st_ino,anew
+        begins+=ends
+    return (*read(path,offset,own,None),stat.st_ino,anew)
+
+
+def read(path,offset,begins,ends):
+    """A piece of one file, which begins at ``begins`` of the chat and counts until ``ends`` (None: all of it)."""
     with open(path,'rb') as file:
-        stat=os.fstat(file.fileno());anew=inode is not None and (stat.st_ino!=inode or stat.st_size<offset)
-        if anew:offset=0
-        file.seek(offset);end=offset+PIECE;events=[];sent_at=None
+        file.seek(offset-begins);end=offset+PIECE;events=[];sent_at=None
+        if ends is not None:end=min(end,ends)
         while offset<end:
             line=file.readline()
-            if not line.endswith(b'\n'):return events,offset,True,stat.st_ino,anew
-            if b'"input_image"' in line and b'"role":"user"' in line:sent_at=offset  # the pictures of the message told next
+            if not line.endswith(b'\n'):return events,offset if ends is None else ends,True
+            if b'"input_image"' in line and b'"role":"user"' in line:sent_at=offset-begins  # the pictures of the message told next
             if b'event_msg' in line or b'"turn_context"' in line[:200] or b'"image_generation_call"' in line:  # the rest is what the model was sent, most of the file
                 try:event=json.loads(line)
                 except ValueError:event=None
                 if isinstance(event,dict) and isinstance(event.get('payload'),dict) and (event.get('type') in ('event_msg','turn_context') or event['payload'].get('type')=='image_generation_call'):
                     if sent_at is not None and codex_pictures.item_of(event).get('type')=='UserMessage':event['sent_at'],sent_at=sent_at,None
+                    if begins or ends is not None:event['stands']=(path,offset-begins)  # the file it is in, and where there
                     events.append((offset,event))
             offset+=len(line)
-        return events,offset,False,stat.st_ino,anew
+        return events,offset,False
 
 
 def runs_with(events,since):

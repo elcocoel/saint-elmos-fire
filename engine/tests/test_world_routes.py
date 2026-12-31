@@ -165,17 +165,17 @@ def test_discover_lists_every_available_family_command_and_each_route_exists(ser
         "agents.launchSettings", "agents.setLaunchSettings",
         "workspaces.activate", "workspaces.set", "workspaces.markRead", "workspaces.reorder",
         "projects.rename", "view.sidebar.configure",
-        "chats.stopTask", "chats.rewind", "chats.command",
-        "chats.goal", "chats.restart", "chats.restartOffers", "chats.dismissRestartOffers",
+        "chats.stopTask", "chats.command",
+        "chats.restart", "chats.restartOffers", "chats.dismissRestartOffers",
         "chats.continueInterrupted", "chats.cancelUsageContinuation",
         "chats.autoName", "chats.fork", "chats.handoffStatus", "crew.address", "history.preview",
         "history.revealSavedLocation", "parties.open", "placement.activate", "placement.move", "placement.setProps", "workers.allowAutoClose",
         "workers.dockRead", "workers.dockStop", "workers.dockClear", "workers.answerApproval", "chats.stopAllTasks",
         "agentCliUpdate.check", "agentCliUpdate.run",
     }
-    # The "/" list, a question's answer and cancel, and an item's whole text, are every app's: there without Orca too. That an agent is
-    # refused the answer and the cancel is tests/test_agent_cards.py's.
-    assert {"chats.send", "chats.history", "chats.commands", "chats.answer", "chats.cancelRequest", "chats.item", "view.read", "homes.list"} <= set(listed)
+    # The "/" list, a question's answer and cancel, going back to an earlier message, the goal, and an item's whole text,
+    # are every app's: there without Orca too. That an agent is refused the answer and the cancel is tests/test_agent_cards.py's.
+    assert {"chats.send", "chats.history", "chats.commands", "chats.answer", "chats.cancelRequest", "chats.rewind", "chats.goal", "chats.item", "view.read", "homes.list"} <= set(listed)
     routes = _routes(app)
     for name, c in listed.items():
         assert c["status"] in ("done", "partial") and c["support"] == {"state": "supported"}

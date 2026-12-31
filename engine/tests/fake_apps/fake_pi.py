@@ -2,7 +2,7 @@
 bridge makes, sends the events Pi 1.11.0 sends for a turn, and keeps each session's recording as Pi does. The message
 picks the turn: ``edit``, ``edit-fails``, ``write``, ``bash``, ``wait`` (until a steer or an abort), ``/ask`` (an
 extension's input), ``/edit`` (its editor of several lines), ``fail`` (the model's error), ``no key`` (Pi without an
-account), ``ask twice`` (a tool that asks two things in a row, whatever became of the first).
+account), ``shorten`` (Pi shortens the chat after its reply), ``ask twice`` (a tool that asks two things in a row, whatever became of the first).
 Every request goes to ``$FAKE_LOG``, one JSON line each."""
 
 import json
@@ -104,6 +104,11 @@ class Pi:
             self.reply({"type": "text", "text": ""}, stop="error", errorMessage="The model is gone.")
         else:
             self.reply({"type": "text", "text": f"Done at {self.level}."})
+        if text == "shorten":
+            done = {"summary": "Short.", "firstKeptEntryId": self.leaf, "tokensBefore": 125020}
+            self.send(type="compaction_start", reason="threshold")
+            self.record("compaction", **done)
+            self.send(type="compaction_end", reason="threshold", result=done, aborted=False, willRetry=False)
         self.busy = False
         self.send(type="agent_settled", aborted=self.stop.is_set())
         if self.idle:

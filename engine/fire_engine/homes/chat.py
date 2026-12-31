@@ -34,7 +34,7 @@ from saint_elmo_kit.extension import PAGE_FINISHED
 from saint_elmo_kit.helper_chats import is_helper
 from saint_elmo_kit.host import FOR_ROW, NO_ANSWER, OWN_MODELS
 from saint_elmo_kit.plain_error import NO_REASON, plain_error
-from saint_elmo_kit.notice import NOTICE
+from saint_elmo_kit.notice import NOTICE, goal_in
 from saint_elmo_kit.retry import RETRY
 from saint_elmo_kit.tool_facts import ACP_KIND, ASKED_BECAUSE, ASKS, CHANGES, FILES_MAX, GIVEN, OUTPUT_CUT, PLAN, WORDS
 
@@ -53,6 +53,8 @@ CREW_MAX_CHATS = 200
 CREW_SECTIONS = ("managedBy", "managing", "talkingWith")
 #: How long a setting's write waits for the app's answer (its echo, or its refusal in its own words).
 SETTING_ECHO_S = 5.0
+GOAL_S = 30.0
+REWIND_ECHO_S = 90.0  # the app may have to open the chat first, and is read again after it
 #: The setting Orca's permission chip shows, as the bridges name it (the contract template's "Permissions").
 PERMISSION_KEYS = ("permissions", "permissionMode")
 #: The chip's setting for an app that has none of those: ACP's "mode" (Gemini: Default, Auto Edit, YOLO, Plan).
@@ -470,6 +472,9 @@ class HomesChat:
             if newest is not None and turns[-1].get("id") != newest and all(turn.get("id") != newest for turn in reversed(turns)):
                 telling += 1
             self._tellings[session_id] = turns[-1].get("id"), telling
+        elif newest is not None:  # back to before the first message
+            telling += 1
+            self._tellings[session_id] = None, telling
         return telling
 
     @staticmethod
@@ -830,6 +835,59 @@ class HomesChat:
         await _confirm_write(client, seq, "stopping the turn", 18, stopped)
         return {"value": {"cancelled": True}}
 
+    async def rewinds(self, session_id: str) -> bool:
+        """Whether this home chat's app goes back to an earlier message: its bridge says so (``rewind`` in its profile)."""
+        _, home, session = self._home(session_id)
+        if home is None or (home.link.client.profile or {}).get("rewind") != 1:
+            return False
+        _, state = await self._chat_state(home, session)
+        return self._read_only(home, session, state) is None
+
+    async def rewind(self, session_id: str, item_id: str) -> dict:
+        """Back to before the user's message ``item_id``, by the app's own call: its bridge asks the app, and says the turns
+        that stay (AHP's chat/truncated: up to and including ``turnId``, or none)."""
+        home_id, home, session = self._home(session_id)
+        refusal = self._refuse(home_id, "drive")
+        if refusal:
+            raise OrcaCallError(refusal)
+        if not await self.rewinds(session_id):
+            raise OrcaCallError("Not available here")
+        channel, state = await self._chat_state(home, session)
+        if state.get("activeTurn"):
+            raise OrcaCallError("A turn is already running.")
+        turns = state.get("turns") or []
+        at = next((n for n, turn in enumerate(turns) if _message_id(turn) == (item_id, "user")), None)
+        if at is None:
+            raise OrcaCallError("That message is no longer here.")
+        client = home.link.client
+        seq = await client.dispatch(channel, {"type": "chat/truncated", **({"turnId": turns[at - 1]["id"]} if at else {})})
+        await _confirm_write(client, seq, "going back", REWIND_ECHO_S)
+        return {"itemId": item_id, "epoch": "home"}
+
+    async def goal(self, session_id: str) -> dict | None:
+        """The goal of a home chat whose app takes one here (``goal`` in its bridge's profile): {"current": the goal or None};
+        None for every other chat."""
+        _, home, session = self._home(session_id)
+        if home is None or (home.link.client.profile or {}).get("goal") != 1:
+            return None
+        _, state = await self._chat_state(home, session)
+        return None if self._read_only(home, session, state) else {"current": goal_in(state)}
+
+    async def change_goal(self, session_id: str, change: dict) -> dict:
+        """Set, pause, go on with or clear the goal: the app does it, and says what became of it in the chat."""
+        home_id, home, _ = self._home(session_id)
+        refusal = self._refuse(home_id, "drive")
+        if refusal:
+            raise OrcaCallError(refusal)
+        if await self.goal(session_id) is None:
+            raise OrcaCallError("Not available here")
+        channel, _ = await self._chat_state(home, split_chat_id(session_id)[1])
+        try:
+            await asyncio.wait_for(home.link.client.request("x-saint-elmo/goal", {"channel": channel, "change": change}), GOAL_S)
+        except HomeRpcError as exc:
+            raise OrcaCallError(str(exc.message or exc)) from exc
+        return {"ok": True}
+
     async def respond_approval(self, session_id: str, item_id: str, expected_revision: int, option_id: str, *, words: str = "") -> dict:
         home_id, home, session = self._home(session_id)
         if home is None:
@@ -1039,8 +1097,17 @@ NOTICE_LOOKS = {"compaction": {"presentation": "compaction"}, "columns": {"prese
 
 
 def _notice_body(part: dict) -> dict:
-    look = NOTICE_LOOKS.get(part["_meta"][NOTICE].get("kind"), {"tone": "notice"})
-    return {"kind": "status", "type": "text", "text": str(part.get("content") or ""), **look}
+    said, words = part["_meta"][NOTICE], str(part.get("content") or "")
+    look = NOTICE_LOOKS.get(said.get("kind"), {"tone": "notice"}) if words else {}  # no words of the app's: nothing to draw
+    goal = {} if "goal" not in said else {"threadGoal": {"state": "set", "goal": said["goal"]} if said["goal"] else {"state": "cleared"}}
+    return {"kind": "status", "type": "text", "text": words, **look, **goal}
+
+
+def _message_id(turn: dict) -> tuple[str, str]:
+    """The id of the message a turn began with, and whose it is."""
+    message = turn.get("message") or {}
+    role = "system" if (message.get("origin") or {}).get("kind") == "systemNotification" else "user"
+    return (message.get("_meta") or {}).get("saint-elmo/nativeItemId") or f"{turn.get('id')}:{role}", role
 
 
 def page_of(state: dict, limit: int = 30, *, tool_details: bool = False, app: str | None = None) -> dict:
@@ -1068,10 +1135,8 @@ def page_of(state: dict, limit: int = 30, *, tool_details: bool = False, app: st
         latest = {"itemId": turn_id, "turn": body}
         scope = {"kind": "turn", "turnItemId": turn_id}
         message = turn.get("message") or {}
-        system_message = (message.get("origin") or {}).get("kind") == "systemNotification"
-        role = "system" if system_message else "user"
-        native_item = (message.get("_meta") or {}).get("saint-elmo/nativeItemId")
-        items.append({"itemId": native_item or f"{turn_id}:{role}", "turnScope": scope, "observedAt": started,
+        message_id, role = _message_id(turn)
+        items.append({"itemId": message_id, "turnScope": scope, "observedAt": started,
                       "body": {"kind": "message", "role": role, "blocks": message_blocks(message)}})
         asked: list[str] = []  # what this turn's own calls asked the user: their rows say it already
         retry = None  # the row of the retries going on: one row says the latest, until the app does something else

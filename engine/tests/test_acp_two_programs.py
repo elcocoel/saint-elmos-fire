@@ -116,6 +116,37 @@ def test_a_turn_the_app_begins_itself_is_a_turn(root):  # noqa: F811
                 "after": {"GO": [{"pause": 0.3}, runs("p2"), words("The build is done."), own("turn_completed", stop_reason="end_turn")]}}, scenario)
 
 
+def test_the_goal_is_the_apps_and_is_paused_by_its_own_call_and_cleared_by_its_command(root):  # noqa: F811
+    """It says its goal again and again as it works: a row for each change, in its words. One it reached is no goal any more."""
+    spec, methods = DIALECT["goal"], DIALECT["methods"]
+    said = lambda status, ended=None: told(spec["notice"], goal=status and {"objective": "Count", "status": status}, ended=ended)  # noqa: E731
+    calls = {**OWN, methods["goalPause"]: {**OWN[methods["goalPause"]], "answers": [{"params": {"sessionId": "{session}"}, "result": {"changed": True}}]}}
+
+    async def scenario(chats, chat, _homes):
+        assert await chats.goal(chat) == {"current": None}
+        assert (await chats.send(chat, "GO")).ok
+        rows = [body for body in bodies(await _done(chats, chat)) if "threadGoal" in body]
+        assert [(row["text"], row["threadGoal"]) for row in rows] == [
+            ("Goal: Count", {"state": "set", "goal": {"objective": "Count", "status": "active"}}),
+            ("Goal paused: Count", {"state": "set", "goal": {"objective": "Count", "status": "paused"}})]
+        assert (await chats.goal(chat))["current"]["status"] == "paused"
+        await chats.change_goal(chat, {"kind": "status", "status": "paused"})
+        await chats.change_goal(chat, {"kind": "clear"})
+        page = await _done(chats, chat, 2)
+        assert shape(page)[-1] == ("assistant", "Cleared.") and await chats.goal(chat) == {"current": None}
+        assert (await chats.send(chat, "REACH")).ok
+        rows = [body for body in bodies(await _done(chats, chat, 3)) if "threadGoal" in body]
+        assert (rows[-1]["text"], rows[-1]["threadGoal"]) == ("Goal complete: Count", {"state": "cleared"})
+        assert await chats.goal(chat) == {"current": None}
+
+    log = play(root, {"session": "chat-1", "own": calls, "prompts": {
+        "GO": [said("active"), said("active"), words("One."), said("active"), said("paused"), END],
+        "/goal": [said(None), words("Cleared."), END],
+        "REACH": [said("active"), words("All."), said(None, {"objective": "Count", spec["end"]: "complete"}), END]}}, scenario)
+    assert len([m for m in log if m.get("method") == methods["goalPause"] and m["params"]]) == 1
+    assert [m["params"]["prompt"][0]["text"] for m in log if m.get("method") == "session/prompt"] == ["GO", "/goal clear", "REACH"]
+
+
 def test_a_sub_agent_told_by_notices_has_its_own_chat(root):  # noqa: F811
     async def scenario(chats, chat, homes):
         assert (await chats.send(chat, "GO")).ok

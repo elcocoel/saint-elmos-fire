@@ -77,9 +77,9 @@ from saint_elmo_kit.plain_error import app_reason  # noqa: E402
 from saint_elmo_kit.extension import reduce_any  # noqa: E402
 from saint_elmo_kit.retry import retry_part  # noqa: E402
 from saint_elmo_kit.usage_days import UsageDays  # noqa: E402
-from saint_elmo_kit.tool_facts import GIVEN, PLAN, WORDS, changes_meta, output  # noqa: E402
+from saint_elmo_kit.tool_facts import GIVEN, PLAN, WORDS, changes_meta, output, steered_id, steered_part  # noqa: E402
 from file_changes import done_changes, planned_changes  # noqa: E402
-from transcript import TranscriptReader, epoch, iso, text_of  # noqa: E402
+from transcript import TranscriptReader, epoch, iso, shortened, text_of  # noqa: E402
 from saint_elmo_kit.host import (  # noqa: E402
     ALREADY_EXISTS, CONFLICT, INVALID_PARAMS, NOT_FOUND, PERMISSION_DENIED, ROOT, SESSION_EXISTS, Conn, Host, RpcError,
     extension_error,
@@ -118,6 +118,7 @@ BLOCKED = [CONFIG_DIR, FIRE / "homes"]  # and every app's own key folders (``key
 from fire_engine import desktop_platform  # noqa: E402
 from fire_engine.desktop_platform import app_data, git_program, open_link
 from fire_engine import acp_dialect, connection_features, image_shrink, key_folders, mcp_registration, window_mcp
+from fire_engine.acp_home import going, point_of
 from fire_engine.attachments import IMAGE_LIMITS
 from fire_engine.mcp_inventory import claude_managed_folder
 from fire_engine.store_watch import store_changes
@@ -280,6 +281,7 @@ class Turn:
     started: float
     uuids: set = field(default_factory=set)  # Claude Code user-message uuids this turn carries (send, steers)
     taken: set = field(default_factory=set)
+    steered: dict = field(default_factory=dict)  # the uuid of steered words on their way -> (their id, the message)
     tools: dict = field(default_factory=dict)  # tool_use_id -> ToolCall
     parts: dict = field(default_factory=dict)  # (api message id, block index) -> part id
     streamed: str = ""  # all text streamed in the turn, to tell a message's text was already shown
@@ -427,6 +429,7 @@ class ClaudeCodeHome:
         self.version = version
         self.models: list[dict] = FALLBACK_MODELS
         self.output_styles: list[str] = []
+        self.goes_back = False  # whether it knows how to go back to an earlier message
         self.settings_lock = asyncio.Lock()
         self.usage_days = UsageDays(journals, claude_usage.answers)
         self.commands: list[dict] = []  # its "/" commands as Claude Code listed them when it started
@@ -489,7 +492,7 @@ class ClaudeCodeHome:
                 "home": {"id": self.home_id, "name": "Claude Code", "agent": AGENT, "version": self.version},
                 **connection_features.offers(connection_features.load(Path(__file__).with_name("features.json"))),
                 # every chat it starts or resumes gets --mcp-config with Fire's window (window_mcp.claude_args)
-                "windowTools": True,
+                "windowTools": True, **({"rewind": 1} if self.goes_back else {}),
                 "sections": SECTIONS, "world": 1, "userWritesOnly": True,
                 # the bridge writes only the chats it hosts; the Claude app's own chats are listed read-only
                 "dialect": {"steer": "inject", "queue": "bridge", "otherWriters": "marked"}}
@@ -780,6 +783,7 @@ class ClaudeCodeHome:
             if models:
                 self.models = models
             self.commands = info.get("commands") or []
+            self.goes_back = await client.knows_rewind()
             self.output_styles = [style for style in info.get("available_output_styles") or [] if isinstance(style, str) and style]
             self.version = info.get("claude_code_version") or self.version
         except Exception as exc:
@@ -998,9 +1002,34 @@ class ClaudeCodeHome:
             self.host.update_session(chat.session, {"_meta": self._summary(chat)["_meta"]})
 
     @staticmethod
+    def _without_cut(actions: list[dict]) -> list[dict]:
+        """A transcript's actions without the turns the user went back from."""
+        out, begins = [], {}
+        for action in actions:
+            if action["type"] == "chat/truncated":
+                del out[begins.get(action["before"], len(out)):]
+                continue
+            if action["type"] == "chat/turnStarted":
+                begins[action["turnId"]] = len(out)
+            out.append(action)
+        return out
+
+    def _told(self, channel: str, action: dict) -> None:
+        """One action of a followed transcript. Going back in Fire is in the chat already when the transcript says it."""
+        if action["type"] == "chat/truncated":
+            state = self.host.states[channel]
+            turns = [*state["turns"], *([state["activeTurn"]] if state.get("activeTurn") else [])]
+            at = next((n for n, turn in enumerate(turns) if turn["id"] == action["before"]), None)
+            if at is None:
+                return
+            action = {"type": "chat/truncated", **({"turnId": turns[at - 1]["id"]} if at else {})}
+        self.host.emit(channel, action)
+
+    @staticmethod
     def _built(channel: str, state: dict, actions: list[dict], keep: int | None = None) -> dict:
         """A chat's state from a transcript: its actions through AHP's own reducers, the oldest turns left out (before
         reducing: a long session's whole history through the reducers takes seconds)."""
+        actions = ClaudeCodeHome._without_cut(actions)
         if keep is not None:
             starts = [i for i, a in enumerate(actions) if a.get("type") == "chat/turnStarted"]
             if len(starts) > keep:
@@ -1294,7 +1323,7 @@ class ClaudeCodeHome:
         actions = chat.follower.read_new() + chat.follower.settle()
         for action in actions:
             try:
-                self.host.emit(chat.chat, action)
+                self._told(chat.chat, action)
             except Exception:  # noqa: BLE001
                 logger.debug("a live transcript action was refused: %s", action.get("type"))
         if actions:
@@ -1362,7 +1391,7 @@ class ClaudeCodeHome:
         actions = reader.read_new() + reader.settle(app_idle=self._idle_hint(window))
         for action in actions:
             try:
-                self.host.emit(window.chat, action)
+                self._told(window.chat, action)
             except Exception:  # noqa: BLE001
                 logger.debug("a live transcript action was refused: %s", action.get("type"))
         if actions:
@@ -1554,15 +1583,29 @@ class ClaudeCodeHome:
                 return reject("No running turn.")
             self.host.accept(conn, channel, action, client_seq)
             self._cancelled(chat)
-            if state.get("queuedMessages"):
+            if self.state(chat).get("queuedMessages"):
                 chat.paused = "cancelled"
             self._publish_queue(chat)
+            self._sync_status(chat)
+        elif kind == "chat/truncated":
+            async with chat.send_lock:
+                if reason := await self._go_back(chat, action):
+                    return reject(reason)
+                self.host.accept(conn, channel, action, client_seq)
             self._sync_status(chat)
         elif kind == "chat/pendingMessageSet":
             if action.get("kind") not in ("queued", "steering") or not isinstance(action.get("message"), dict):
                 return reject("A pending message is queued or steering, with a message.")
+            steers = action["kind"] == "steering" and active and chat.turn is not None
+            card = next((m for m in state.get("queuedMessages") or [] if m["id"] == action["id"]), None)
+            if active and chat.turn is not None and action["id"] in [ident for ident, _ in chat.turn.steered.values()]:
+                return reject("No such waiting message.")  # Claude Code has it already
+            if steers:
+                action = {**action, "_meta": {"saint-elmo/userItemId": f"{active['id']}:{steered_id(action['id'])}"}}
             self.host.accept(conn, channel, action, client_seq)
-            if action["kind"] == "steering" and self.state(chat).get("activeTurn") and chat.turn is not None:
+            if steers:
+                if card is not None:  # its card stays in sight until Claude Code has read it
+                    self._emit(chat, {**card, "type": "chat/pendingMessageSet", "kind": "queued"})
                 self._steer(chat, action["id"], action["message"])
             self._publish_queue(chat)
             if not self.state(chat).get("activeTurn"):
@@ -1833,9 +1876,11 @@ class ClaudeCodeHome:
         return {"type": "user", "message": {"role": "user", "content": content}, "parent_tool_use_id": None,
                 "uuid": payload_uuid}
 
-    def _send(self, chat: Chat, turn: Turn, message: dict) -> None:
+    def _send(self, chat: Chat, turn: Turn, message: dict, steers: str | None = None) -> None:
         payload_uuid = str(uuid.uuid4())
         turn.uuids.add(payload_uuid)
+        if steers is not None:
+            turn.steered[payload_uuid] = (steers, message)
 
         async def go():
             async with chat.send_lock:
@@ -1876,16 +1921,60 @@ class ClaudeCodeHome:
         self._sync_status(chat)
         self._send(chat, turn, message)
 
+    async def _go_back(self, chat: Chat, action: dict) -> str | None:
+        """Claude Code takes a message and what came after it out of the conversation; files stay. The reason when it doesn't."""
+        turns = self.state(chat)["turns"]
+        at = going(turns, action)
+        if at is None or chat.turn is not None or chat.outstanding or chat.draining:
+            return "Claude Code can't go back to that message now."
+
+        def read():
+            reader = TranscriptReader(transcript_path(chat.folder, chat.cli_session), describe_tool)
+            reader.read_new()
+            return reader.begun
+        said = await asyncio.to_thread(read)
+        which = point_of(turns, at, [(words, uuid) for words, uuid, _ in said])
+        if which is None:
+            return "Claude Code has this chat otherwise."
+        try:
+            if chat.shared and chat.foreign_seen:
+                chat.foreign_seen = False
+                await self._restart_client(chat)
+            told = await (await self.ensure_client(chat)).rewind(which, said[-1][1])
+        except (CLIError, TimeoutError) as exc:
+            return str(exc)
+        self._arm_idle(chat)
+        return None if told.get("rewound") else f"Claude Code: {told.get('error')}"
+
     def _steer(self, chat: Chat, pending_id: str, message: dict) -> None:
         """Steering words go into the running turn: Claude Code takes them in at its next step, or answers them
-        right after, inside the same turn."""
-        self.host.emit(chat.chat, {"type": "chat/pendingMessageRemoved", "kind": "steering", "id": pending_id})
-        self._send(chat, chat.turn, message)
+        right after, inside the same turn. They wait where they were sent until it says it has them (``_taken_in``)."""
+        self._send(chat, chat.turn, message, steers=pending_id)
+
+    def _taken_in(self, chat: Chat, uuids) -> None:
+        """Claude Code names the messages it works on: steered words among them show in the turn, here."""
+        turn = chat.turn
+        for one in uuids if turn is not None and turn.steered else ():
+            if one not in turn.steered:
+                continue
+            ident, message = turn.steered.pop(one)
+            entry = next((m for m in self.state(chat).get("queuedMessages") or [] if m["id"] == ident), None)
+            if entry is not None:
+                self._emit(chat, {"type": "chat/pendingMessageRemoved", "kind": entry.get("kind", "queued"), "id": ident})
+                self._publish_queue(chat)
+            self._emit(chat, {"type": "chat/responsePart", "turnId": turn.id, "part": steered_part(
+                steered_id(ident), message.get("text") or "", message.get("attachments"))})
+
+    def _keep_steered(self, chat: Chat) -> None:
+        """Words the ended turn never took in wait as queued messages, so none are lost."""
+        for entry in [m for m in self.state(chat).get("queuedMessages") or [] if m.get("kind") == "steering"]:
+            self._emit(chat, {"type": "chat/pendingMessageSet", "kind": "queued", "id": entry["id"], "message": entry["message"]})
 
     def _cancelled(self, chat: Chat) -> None:
         """Fire's Stop (already applied to the state): interrupt Claude Code and drop what it still sends."""
         turn = chat.turn
         chat.turn = None
+        self._keep_steered(chat)
         if turn is not None and turn.watchdog is not None:
             turn.watchdog.cancel()
         for waiter in list(chat.waiters.values()):
@@ -1941,6 +2030,8 @@ class ClaudeCodeHome:
             if isinstance(msg, ResultMessage):
                 self._drained(chat)
             return
+        self._taken_in(chat, (msg.data.get("user_message_uuids") if isinstance(msg, SystemMessage)
+                              else getattr(msg, "user_message_uuids", None)) or ())
         if isinstance(msg, (TaskStartedMessage, TaskNotificationMessage, TaskUpdatedMessage)):
             return self._on_task(chat, msg)
         if isinstance(msg, RateLimitEvent):
@@ -1952,9 +2043,10 @@ class ClaudeCodeHome:
                 self._observe_catalog(chat, msg.data)
             elif msg.subtype == "status" and msg.data.get("permissionMode"):
                 self._mode_is(chat, msg.data["permissionMode"])
-            elif (msg.subtype == "api_retry" and not msg.data.get("parent_tool_use_id") and chat.turn is not None
-                  and self.state(chat).get("activeTurn")):
-                self._emit(chat, {"type": "chat/responsePart", "turnId": chat.turn.id, "part": retry_of(msg.data)})
+            elif (msg.subtype in ("api_retry", "compact_boundary") and not msg.data.get("parent_tool_use_id")
+                  and chat.turn is not None and self.state(chat).get("activeTurn")):
+                part = retry_of(msg.data) if msg.subtype == "api_retry" else shortened(msg.data)
+                self._emit(chat, {"type": "chat/responsePart", "turnId": chat.turn.id, "part": part})
             return
         if isinstance(msg, ResultMessage):
             return self._on_result(chat, msg)
@@ -2077,6 +2169,7 @@ class ClaudeCodeHome:
         taken = set(msg.user_message_uuids or ([msg.user_message_uuid] if msg.user_message_uuid else []))
         if not taken:
             taken = set(chat.outstanding)
+        self._taken_in(chat, taken)
         chat.outstanding -= taken
         chat.has_history = True
         turn = chat.turn
@@ -2125,6 +2218,7 @@ class ClaudeCodeHome:
                 info["_meta"] = meta
             self._emit(chat, {"type": "chat/usage", "turnId": turn.id, "usage": info})
         chat.turn = None
+        self._keep_steered(chat)
         aborted = msg is not None and str(msg.terminal_reason or "").startswith("aborted")
         if msg is not None and msg.is_error and not aborted:
             text = msg.result or "; ".join(msg.errors or []) or msg.subtype
@@ -2155,6 +2249,7 @@ class ClaudeCodeHome:
         active = self.state(chat).get("activeTurn")
         if turn is None or not active or active["id"] != turn.id:
             return
+        self._keep_steered(chat)
         duration = int((time.monotonic() - turn.started) * 1000)
         self._emit(chat, {"type": "chat/error", "turnId": turn.id, "duration": duration,
                           "part": {"kind": "error", "error": {"errorType": "home", "message": text}}})

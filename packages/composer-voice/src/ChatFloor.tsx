@@ -201,11 +201,12 @@ function watchedAgent(agentViews: FloorViewModel['agentViews'], sessionId: strin
   };
 }
 
-/** A chat's recovery options (rewind, its history floor): asked once per chat and epoch, while it is not working. */
+/** A chat's recovery options (rewind, its goal, its history floor): asked once per chat and epoch, while it is not working.
+ *  Another app's chat is asked also while it works: the goal it works on can be paused then. */
 function useRecoveryOptions(chat: string | null, ready: boolean, epoch?: string, working?: boolean) {
   const [held, setHeld] = useState<{ chat: string; epoch?: string; options: RecoveryOptions } | null>(null);
   useEffect(() => {
-    if (!chat || !ready || working) return;
+    if (!chat || !ready || (working && epoch !== HOME_EPOCH)) return;
     const controller = new AbortController();
     chatAction<RecoveryOptions>(chat, 'recovery-options', undefined, controller.signal)
       .then((options) => { if (!controller.signal.aborted) setHeld({ chat, epoch, options }); }, () => undefined);
@@ -219,6 +220,10 @@ function historyFloor(items: readonly ItemView[], epoch?: string, options?: Reco
   const boundary = items.findLast((item) => item.kind === 'status' && item.orca?.body.presentation === 'context-cleared');
   return Math.max(boundary?.sequence ?? 0, host && host.epoch === epoch ? host.sequence : 0);
 }
+
+/** The epoch of another app's chat (the engine's `page_of`), and whether it is in a turn: its row says so. */
+const HOME_EPOCH = 'home';
+const inTurn = (chat?: PlacedChat) => !!chat && ['working', 'waiting', 'blocked'].includes(chat.state);
 
 const NO_ITEMS: readonly ItemView[] = [];
 const NO_TURNS: readonly Turn[] = [];
@@ -289,6 +294,8 @@ export function ChatPane({ vm, sessionId, chat, live, liveAgent, options }: {
   const [rewinding, setRewinding] = useState<{ itemId: string; epoch: string } | null>(null);
   const [rewindPending, setRewindPending] = useState(false);
   const epoch = journal?.cursor?.epoch;
+  // Another app's chat has no journal: the engine reads the app's own turns (homes/chat.py `page_of`).
+  const otherApps = homeOfId(sessionId) !== null;
   const floor = journal ? historyFloor(items, epoch, options) : 0;
   const navigator = useChatNavigator(sessionId, items, epoch, floor); // the message rail, older pages
 
@@ -358,9 +365,9 @@ export function ChatPane({ vm, sessionId, chat, live, liveAgent, options }: {
   // Everything the rail and transcript take keeps its identity while what it comes from is unchanged, so PaneTranscript
   // draws again only for this pane's own reasons, not for every commit of the window's view model (a focus change makes
   // about eight: every row of both transcripts drew in each).
-  const cursorEpoch = journal?.cursor?.epoch;
+  const cursorEpoch = otherApps ? HOME_EPOCH : journal?.cursor?.epoch;
   const canRewind = !!(live && cursorEpoch && options?.rewind?.supported && !status?.rewindBlockedReason
-    && status?.status !== 'working' && status?.status !== 'attention');
+    && status?.status !== 'working' && status?.status !== 'attention' && !(otherApps && inTurn(chat)));
   const onRewind = useCallback((itemId: string) => { if (cursorEpoch) setRewinding({ itemId, epoch: cursorEpoch }); }, [cursorEpoch]);
   const { hasEarlierTranscript, loadEarlierTranscript, loadingEarlierTranscript } = vm;
   const laneEarlier = useMemo(() => (live && hasEarlierTranscript ? { load: loadEarlierTranscript, loading: loadingEarlierTranscript } : null),
@@ -373,7 +380,6 @@ export function ChatPane({ vm, sessionId, chat, live, liveAgent, options }: {
     readSelectedDraft, selectedOrcaChatId, setSelectedDraft]);
   const { pendingConsent, answerConsent } = vm;
   // Orca's requests come with its journal; another app's questions are on the chat's own items.
-  const otherApps = homeOfId(sessionId) !== null;
   const paneItems = live ? laneItems : watch.items;
   const requestItems = useMemo(() => (journal || !otherApps ? journal?.requestItems : questionsOfItems(paneItems)),
     [journal, otherApps, paneItems]);
@@ -408,7 +414,7 @@ export function ChatPane({ vm, sessionId, chat, live, liveAgent, options }: {
   const chipShown = !!(sessionId && workerDock?.shown);
   const liveFoot = useMemo(() => (live ? (
     <>
-      {sessionId && journal ? <LiveGoal chat={sessionId} items={navigator.items} options={options} /> : null}
+      {sessionId && (journal || otherApps) ? <LiveGoal chat={sessionId} items={navigator.items} options={options} /> : null}
       {sessionId && usage ? <LiveRecovery key={JSON.stringify([sessionId, usage.turnItemId, usage.resetsAt])}
         chat={sessionId} usage={usage} /> : null}
       {pendingConsent ? (
@@ -590,8 +596,10 @@ export function ChatFloorPane({ vm, sessionId, chat, focused, onFocus }: {
   const deferredLive = useDeferredValue(live);
   const shownLive = live && deferredLive;
   // Every pane's, live or watched: a focus change neither asks again nor drops what its pane draws from them.
-  const options = useRecoveryOptions(sessionId, !!journal, journal?.cursor?.epoch,
-    sessionId ? stream.statuses.get(sessionId)?.status === 'working' : false);
+  const otherApps = homeOfId(sessionId) !== null;
+  const app = useAppOfChat(otherApps ? sessionId : null);
+  const options = useRecoveryOptions(sessionId, otherApps ? !!app?.connected : !!journal, otherApps ? HOME_EPOCH : journal?.cursor?.epoch,
+    otherApps ? inTurn(chat) : sessionId ? stream.statuses.get(sessionId)?.status === 'working' : false);
   return (
     <>
       {/* One component, live or watched: focus changes its props, so its transcript stays mounted (ChatPane). */}

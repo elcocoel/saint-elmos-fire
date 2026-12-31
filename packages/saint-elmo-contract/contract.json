@@ -17,8 +17,8 @@
       "commands": ["initialize", "ping", "reconnect", "listSessions", "subscribe", "createSession", "disposeSession", "fetchTurns", "resourceRead", "resourceList", "resourceResolve", "resourceWrite", "resourceMkdir", "resourceMove", "resourceCopy", "resourceDelete"],
       "clientNotifications": ["dispatchAction", "unsubscribe"],
       "serverNotifications": ["action", "root/sessionAdded", "root/sessionRemoved", "root/sessionSummaryChanged"],
-      "clientActions": ["session/titleChanged", "chat/turnStarted", "chat/pendingMessageSet", "chat/pendingMessageRemoved", "chat/queuedMessagesReordered", "chat/turnCancelled", "chat/toolCallConfirmed", "chat/inputAnswerChanged", "chat/inputCompleted", "chat/configChanged", "chat/isReadChanged"],
-      "serverActions": ["root/agentsChanged", "root/configChanged", "session/ready", "session/creationFailed", "session/chatAdded", "session/chatUpdated", "session/titleChanged", "chat/turnStarted", "chat/delta", "chat/responsePart", "chat/reasoning", "chat/toolCallStart", "chat/toolCallDelta", "chat/toolCallReady", "chat/toolCallConfirmed", "chat/toolCallComplete", "chat/turnComplete", "chat/turnCancelled", "chat/error", "chat/usage", "chat/pendingMessageSet", "chat/pendingMessageRemoved", "chat/queuedMessagesReordered", "chat/inputRequested", "chat/inputCompleted", "chat/configChanged", "chat/isReadChanged", "chat/isArchivedChanged", "chat/backgroundWorkSet", "chat/backgroundWorkRemoved", "chat/turnsLoaded", "chat/activityChanged"]
+      "clientActions": ["session/titleChanged", "chat/turnStarted", "chat/pendingMessageSet", "chat/pendingMessageRemoved", "chat/queuedMessagesReordered", "chat/turnCancelled", "chat/toolCallConfirmed", "chat/inputAnswerChanged", "chat/inputCompleted", "chat/configChanged", "chat/isReadChanged", "chat/truncated"],
+      "serverActions": ["root/agentsChanged", "root/configChanged", "session/ready", "session/creationFailed", "session/chatAdded", "session/chatUpdated", "session/titleChanged", "chat/turnStarted", "chat/delta", "chat/responsePart", "chat/reasoning", "chat/toolCallStart", "chat/toolCallDelta", "chat/toolCallReady", "chat/toolCallConfirmed", "chat/toolCallComplete", "chat/turnComplete", "chat/turnCancelled", "chat/error", "chat/usage", "chat/pendingMessageSet", "chat/pendingMessageRemoved", "chat/queuedMessagesReordered", "chat/inputRequested", "chat/inputCompleted", "chat/configChanged", "chat/isReadChanged", "chat/isArchivedChanged", "chat/backgroundWorkSet", "chat/backgroundWorkRemoved", "chat/turnsLoaded", "chat/truncated", "chat/activityChanged"]
     },
     "notUsedParts": ["terminals", "changesets", "canvases", "automations", "completions", "telemetry", "drafts on the wire (Orca keeps drafts in the browser)", "several chats per session", "windowed delivery", "authenticate (auth is the transport's: a Bearer token on the upgrade)", "createChat", "moveChat"]
   },
@@ -106,8 +106,8 @@
     "subagentChats":  {"what": "A sub-agent's own chat, to read.", "uses": ["_meta saint-elmo/childWork"]},
     "live":           {"what": "A chat used in the app itself is followed here as it happens.", "uses": ["the same actions, from the app's own events"]},
     "errors":         {"what": "What went wrong, in the app's words.", "uses": ["chat/error"]},
-    "rewind":         {"what": "Back to an earlier message.", "uses": []},
-    "goal":           {"what": "The chat's goal, and how far it is.", "uses": []},
+    "rewind":         {"what": "Back to an earlier message: the app's own call, and the turns that stay.", "uses": ["chat/truncated"]},
+    "goal":           {"what": "The chat's goal, and how far it is, as the app says it; set, pause, go on, clear.", "uses": ["_meta saint-elmo/notice (goal)", "x-saint-elmo/goal"]},
     "find":           {"what": "Find in this chat. Fire's own, over the chat's messages.", "uses": ["ChatState.turns"]},
     "convertFiles":   {"what": "An attached file the agent can't see (HEIC, TIFF, RAW) is offered as a JPEG or PNG. Fire's own, over the app's attachment store.", "uses": ["x-saint-elmo/attachmentUpload*", "resourceRead"]},
     "messageTools":   {"what": "Copy a message, a picture or an error, close an error, fold a long message. Fire's own, over the chat's messages.", "uses": ["ChatState.turns"]},

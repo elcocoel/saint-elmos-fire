@@ -26,6 +26,7 @@ from fire_engine.fire_folder import fire_folder
 from fire_engine.homes.supervisor import chat_id
 from gemini_sections import advertised_commands, auth_method, checkpoints, hooks, memory_sources, text_file, mcp_servers, model_choices, planned_tasks, readings, recorded_tools, skills
 from gemini_inventory import EXTENSION_NAME, HOLDS, agents, answers, extensions, usage_groups
+from saint_elmo_kit.attached import named_at
 from saint_elmo_kit.chat_files import Disk, NewestFiles
 from saint_elmo_kit.chat_list import Row
 from saint_elmo_kit.host import INVALID_PARAMS, RpcError
@@ -239,13 +240,14 @@ class GeminiHome(AcpHome):
                 return self.host.accept(conn, channel, action, seq)
         return await super().dispatch(conn, channel, action, seq)
 
-    async def prompt_blocks(self, message, *, images):
+    async def prompt_blocks(self, message, *, images, folder=None):
         """Gemini asks the user before it reads a file outside the chat's folder, and it can't be given one more folder
-        for one chat. A file the user attached goes in the message itself instead: no folder is opened to it."""
-        blocks = await AcpHome.prompt_blocks(message, images=images)
+        for one chat. A file the user attached goes in the message itself instead: no folder is opened to it. So does one the user named with ``@``."""
+        blocks = await AcpHome.prompt_blocks(message, images=images, folder=folder)
         for at, block in enumerate(blocks):
             path = _uri_path(block["uri"]) if block["type"] == "resource_link" else None
-            if path is not None and Path(os.path.realpath(path)).is_relative_to(os.path.realpath(self.store)):
+            if path is not None and (Path(os.path.realpath(path)).is_relative_to(os.path.realpath(self.store))
+                                     or named_at(message.get("text") or "", block["uri"])):
                 blocks[at] = await asyncio.to_thread(embedded, path, block)
         return blocks
 

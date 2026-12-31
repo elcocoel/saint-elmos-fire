@@ -273,7 +273,7 @@ def test_stop_ends_a_tool_that_goes_on_asking(pi):
 def test_an_old_chat_reads_the_same_from_pis_recording(pi, root):  # noqa: F811
     async def live(fire):
         chat = await fire.chat(effort="high")
-        for words in CALL:
+        for words in (*CALL, "shorten"):
             await fire.say(chat, words)
         await fire.working(chat, "wait", "Working.")
         assert (await fire.lane.send(chat, "also this")).ok
@@ -306,6 +306,8 @@ def test_an_old_chat_reads_the_same_from_pis_recording(pi, root):  # noqa: F811
     read, effort, used, later = pi(old)
     slow = ("bash", "cancelled", "", None)  # the fake's waiting call never got a result
     assert [row for row in read if row != slow] == said
+    assert ("status", json.dumps({"kind": "status", "type": "text", "text": "Compacted from 125,020 tokens",
+                                  "presentation": "compaction"})) in read
     assert (effort, used) == ("high", 150)
     assert later == [*read, ("user", "Written in Pi")], "a message written in Pi shows after the others"
 

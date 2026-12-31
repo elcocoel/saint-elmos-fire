@@ -13,6 +13,7 @@ import asyncio
 import base64
 import contextlib
 import datetime
+import itertools
 import json
 import logging
 import mimetypes
@@ -35,13 +36,14 @@ from fire_engine.cli_launch import launch
 from fire_engine.desktop_platform import git_program, open_link
 from fire_engine.fire_folder import fire_folder, project_folders
 from fire_engine.homes.supervisor import chat_id
-from saint_elmo_kit import registry
-from saint_elmo_kit.attached import attachment, told_apart
+from saint_elmo_kit import find_text, registry
+from saint_elmo_kit.attached import attachment, named_files, told_apart
 from saint_elmo_kit.chat_files import Disk
 from saint_elmo_kit.chat_list import ANSWER_S, ChatList, Lists, Row, first_words
 from saint_elmo_kit.cut_off import last_said, lasted
 from saint_elmo_kit.host import (CONFLICT, FOR_ROW, NO_ANSWER, OWN_MODELS, Host, ROOT, RpcError, INVALID_PARAMS, NOT_FOUND, PERMISSION_DENIED, SESSION_EXISTS, extension_error,
                                  reduce_any)
+from saint_elmo_kit.notice import say_goal
 from saint_elmo_kit.pictures import LARGEST, Pictures, of_result
 from saint_elmo_kit.plain_error import NO_REASON, plain_error
 from saint_elmo_kit.retry import retry_part
@@ -161,6 +163,15 @@ HANDOFF_CHARS = 60_000  # of a chat's words, given to the agent it is handed to
 
 #: How the id of a turn begins that only Fire knows of (its question about a new chat's folder): no app plays it back.
 OWN_TURN = "folder-"
+#: And of one that only holds what the app says of the chat's goal between two turns: the app says its goal again.
+GOAL_TURN = "goal-"
+
+
+def goal_word(change) -> str:
+    """What the user does with a goal, as it follows /goal in an app that has the command."""
+    if change.get("kind") == "set":
+        return change["objective"]
+    return "clear" if change.get("kind") == "clear" else "pause" if change.get("status") == "paused" else "resume"
 
 
 def folder_settled(turn) -> bool:
@@ -197,6 +208,55 @@ def window_servers(key: str) -> list[dict]:
     return window_mcp.acp_servers(chat=f"{home}~{key}" if home else None)
 
 
+def going(turns, action):
+    """The first of the turns a ``chat/truncated`` takes away: the one after ``turnId``, or the first. None: it isn't one the
+    user's own message began."""
+    kept = action.get("turnId")
+    at = 0 if kept is None else next((n + 1 for n, turn in enumerate(turns) if turn["id"] == kept), None)
+    if at is None or at >= len(turns) or turns[at]["id"].startswith(OWN_TURN) or \
+            (turns[at]["message"].get("origin") or {}).get("kind") == "systemNotification":
+        return None
+    return at
+
+
+def point_of(turns, at, points):
+    """Which of the app's messages turn ``at`` began with. ``points``: (words, which) of each message the app has. Both are read
+    from the end, and have to say the same: Fire guesses nothing. An app can leave out a turn that was stopped or failed, keep
+    a "/" command in other words, and have words added to a turn as a message of their own, or not at all."""
+    left, spare = list(points), 0
+
+    def take(words):
+        nonlocal spare
+        ours = words.strip()
+        for skipped in range(min(spare + 1, len(left))):
+            theirs, which = left[-1 - skipped]
+            if theirs.strip().startswith(ours) if ours else not theirs.strip():
+                del left[-1 - skipped:]
+                spare -= skipped
+                return which
+        return None
+    for number in range(len(turns) - 1, at - 1, -1):
+        turn = turns[number]
+        if turn["id"].startswith(OWN_TURN):
+            continue
+        for part in reversed(turn.get("responseParts") or []):
+            if _from_user(part):
+                take(str(part.get("content") or ""))
+        message = turn["message"]
+        which = take(message["text"])
+        if which is None and number > at:
+            if turn.get("state") == "complete" and not message["text"].startswith("/") and (message.get("origin") or {}).get("kind") != "systemNotification":
+                return None
+            spare += 1
+    return which
+
+
+def reply_of(turn):
+    """The words of a turn's reply, without its spaces."""
+    return "".join("".join(str(part.get("content") or "").split()) for part in turn.get("responseParts") or []
+                   if part.get("kind") == "markdown" and not _from_user(part))
+
+
 @dataclass
 class Chat:
     key: str
@@ -212,6 +272,9 @@ class Chat:
     replayed: list = field(default_factory=list)
     #: When the replayed words were said (``acp_dialect.said_at``); None: the app doesn't tell, or no replay is read.
     said_at: datetime.datetime | None = None
+    #: The app's own mark of each message in its replay (``rewind``), by turn, while the user goes back to one; and that replay.
+    marks: dict | None = None
+    played: list = field(default_factory=list)
     permissions: dict = field(default_factory=dict)
     words: dict = field(default_factory=dict)  # by call: what the user wrote beside their answer to it, until it is read
     #: The app's questions the user hasn't answered: AHP request id -> future of the user's dispatch (None: none came).
@@ -261,6 +324,8 @@ class Chat:
     resent: str | None = None
     #: The app runs a turn of its own here (``ownTurns``): what ends it, with the stop reason; and why the queue stood still then.
     own_turn: asyncio.Future | None = None
+    #: What the app said of the chat's goal while it was read (``goal_said``).
+    goal: tuple | None = None
     held: str | None = None
     #: The app has ended the turn and Fire is still reading what is left of it; the app has begun its next one meanwhile.
     finishing: bool = False
@@ -412,6 +477,8 @@ class AcpHome:
         host.requests["x-saint-elmo/attachmentUploadCommit"] = self.upload_commit
         host.requests["x-saint-elmo/attachmentUploadAbort"] = self.upload_abort
         host.requests["resourceRead"] = self.resource_read
+        host.requests["x-saint-elmo/findPaths"] = self.find_paths
+        host.requests["x-saint-elmo/search"] = self.search_files
         if agent in mcp_files.ADAPTERS:
             host.requests["x-saint-elmo/mcpRegistration"] = self.register_mcp
         if "close" in (self.dialect.get("methods") or {}):
@@ -419,6 +486,9 @@ class AcpHome:
                 host.requests[f"x-saint-elmo/{name}"] = handler
         if self.dialect.get("subagents"):
             host.requests["x-saint-elmo/crew"] = self.crew
+        if self.dialect.get("goal"):
+            host.requests["x-saint-elmo/goal"] = self.goal
+            host.profile["goal"] = 1
         host.add_channel(ROOT, {"agents": self.root_agents(), "activeSessions": 0})
 
     # ── lanes: one ACP process each (the app's only one, one per group, or one for the chats of the program it was before) ──
@@ -1376,7 +1446,7 @@ class AcpHome:
                 self.hear(chat, result)
                 self.read_effort(chat, result)
                 saved, replayed = self.host.states[chat.channel]["turns"], self.played_back(chat, replayed)
-                went_on = len(replayed) > sum(not turn["id"].startswith(OWN_TURN) for turn in saved)
+                went_on = len(replayed) > sum(not turn["id"].startswith((OWN_TURN, GOAL_TURN)) for turn in saved)
                 if self.forgets_on_load or not (went_on or chat.elsewhere and chat.said.get("model") != lane.model_default):
                     await self.choose_again(chat, lane, under_their_names(chosen, read_settings(result or {}, lane.dialect)))
                 chat.elsewhere = False
@@ -1386,6 +1456,8 @@ class AcpHome:
                 # An app replays what it kept: no stops or errors, some no file change, and a turn stopped before its reply
                 # can merge into the next one. The turns this bridge saved are the chat as it was seen. The replay wins only
                 # when it holds turns the saved record doesn't (a chat listed from the app, or continued in the app itself).
+                if chat.marks is not None:
+                    chat.played = replayed
                 if went_on:
                     times = await self.kept_times(chat)
                     if len(times) == len(replayed):
@@ -1399,6 +1471,8 @@ class AcpHome:
                 chat.history, chat.replayed, chat.said_at = None, [], None
                 self.forget_turn(chat)
             self.agents_done(chat)
+            if chat.goal:
+                self.goal_said(chat, *chat.goal)
 
     async def choose_again(self, chat, lane, chosen):
         """An app can forget between its runs what was chosen for a chat here: it is told again. Not for a chat that went on
@@ -1415,13 +1489,13 @@ class AcpHome:
     def carried_on(saved, replayed):
         """A chat of this bridge that went on in the app itself: the turns seen here as they were (their files, their times,
         a change the app doesn't play back), and after them the app's own. Not the same turns: the app's replay, whole."""
-        seen = [turn for turn in saved if not turn["id"].startswith(OWN_TURN)]
+        seen = [turn for turn in saved if not turn["id"].startswith((OWN_TURN, GOAL_TURN))]
         same = all(theirs["message"]["text"].strip().startswith(ours["message"]["text"].strip()) for ours, theirs in zip(seen, replayed))
         return [*saved, *replayed[len(seen):]] if same else replayed
 
     def never_used(self, chat):
         """A chat started here that no message was sent in yet, or none the app ever finished a turn for."""
-        return chat.key in self.saved and all(turn["id"].startswith(OWN_TURN) or turn.get("state") == "error"
+        return chat.key in self.saved and all(turn["id"].startswith((OWN_TURN, GOAL_TURN)) or turn.get("state") == "error"
                                               for turn in self.host.states[chat.channel]["turns"])
 
     async def start_again(self, chat, lane):
@@ -1482,6 +1556,12 @@ class AcpHome:
         said = {**said, "text": said["text"] + text, **({"attachments": [*said.get("attachments", []), *files]} if files else {})}
         chat.history = {**chat.history, "activeTurn": {**active, "message": said}}
         chat.messages[""] = message
+
+    @staticmethod
+    def mark(chat, lane, update):
+        """What the app calls this message when it is asked to go back to it."""
+        if chat.marks is not None and (active := chat.history.get("activeTurn")):
+            chat.marks.setdefault(active["id"], acp_dialect.at(update.get("_meta"), lane.dialect["rewind"]["at"]))
 
     def replayed_picture(self, chat, content):
         """A picture the user sent, as the app kept it: a file in this bridge's store, where the pictures sent here are."""
@@ -1548,6 +1628,9 @@ class AcpHome:
         if kind == "session_info_update":
             run = acp_dialect.at(update.get("_meta"), (lane.dialect.get("steerRun") or {}).get("at") or ("",))
             chat.run = run if isinstance(run, str) else chat.run
+            goals = lane.dialect.get("goal") or {}
+            if goals.get("update") in (update.get("_meta") or {}):
+                self.goal_said(chat, update["_meta"][goals["update"]], goals)
             self.app_title(chat, update.get("title"))
         if kind in ("config_option_update", "current_mode_update"):
             self.read_effort(chat, update)
@@ -1561,9 +1644,11 @@ class AcpHome:
         if chat.history is not None:
             said_at = acp_dialect.said_at(update, lane.dialect, params.get("_meta"))
             if kind == "user_message_chunk" and isinstance(text, str):
-                return self.replayed_user(chat, text, message, said_at)
+                self.replayed_user(chat, text, message, said_at)
+                return self.mark(chat, lane, update)
             if kind == "user_message_chunk" and isinstance(content, dict) and content.get("type") == "image":
                 self.replayed_user(chat, "", message, said_at)  # it can be all of the message, or its first piece
+                self.mark(chat, lane, update)
                 return self.replayed_picture(chat, content)
             chat.said_at = said_at or chat.said_at
             if not chat.history.get("activeTurn") and kind in ("agent_message_chunk", "agent_thought_chunk", "tool_call"):
@@ -1606,11 +1691,53 @@ class AcpHome:
             return self.page_finished(lane, params.get("elicitationId"))
         if (chat := self.by_vendor.get((lane.key, params.get("sessionId")))) is None:
             return
-        settled, turns = dialect.get("steerSettled") or {}, dialect.get("ownTurns") or {}
-        if method == settled.get("method"):
+        settled, turns, goals = dialect.get("steerSettled") or {}, dialect.get("ownTurns") or {}, dialect.get("goal") or {}
+        if method == goals.get("notice"):
+            over = params.get(goals["ended"])
+            self.goal_said(chat, params.get(goals["goal"]) or (over and {**over, "status": over.get(goals["end"])}), goals)
+        elif method == settled.get("method"):
             self.steer_settled(chat, params.get(settled["id"]), params.get(settled["state"]), settled)
         elif method == turns.get("method") and params.get(turns["running"]):
             self.app_begins(chat)
+
+    # ── the chat's goal: the app keeps it, and goes on with it from one turn to the next ──
+
+    def goal_said(self, chat, goal, spec):
+        """The chat's goal as the app says it now, None without one. One that is reached is over, and no goal of the chat any
+        more. While a chat is read the app says it too: that waits until its turns are there."""
+        if chat.history is not None:
+            chat.goal = (goal, spec)
+            return
+        chat.goal = None
+        status = goal.get("status") if goal else None
+        words = "\n".join(filter(None, (spec["words"].get(status, "") + str(goal["objective"]), goal.get("reason")))) if goal else ""
+        if say_goal(self.host, chat.channel, goal if status != "complete" else None, words, GOAL_TURN + uuid.uuid4().hex[:12]):
+            self.publish_status(chat)
+            if chat.key in self.saved and not self.host.states[chat.channel].get("activeTurn"):
+                self.save(chat)
+
+    async def goal(self, _conn, params):
+        chat, change = self.chats.get(params.get("channel")), params.get("change") or {}
+        lane = self.lane_of(chat) if chat is not None else None
+        if lane is None or chat.parent:
+            raise RpcError(INVALID_PARAMS, "This chat isn’t available")
+        try:
+            await self.load_or_ask(chat)
+            await self.change_goal(chat, lane, change)
+        except (AcpError, OSError, TimeoutError) as exc:
+            raise RpcError(-32000, why(exc, "Goal not changed")) from exc
+        return {}
+
+    async def change_goal(self, chat, lane, change):
+        """What the user does with the goal: the app's own call for it, else its own command, sent as the user's message."""
+        word = goal_word(change)
+        if method := getattr(lane.client, "own", {}).get({"pause": "goalPause", "resume": "goalResume"}.get(word)):
+            await lane.client.call(method, {"sessionId": chat.vendor_id})
+            return
+        self.host.emit(chat.channel, {"type": "chat/pendingMessageSet", "kind": "queued", "id": "goal-" + uuid.uuid4().hex[:12],
+                                      "message": {"text": f"/goal {word}", "origin": {"kind": "user"}}})
+        self.advance_queue(chat)
+        self.hold_queue(chat, self.queue_held(chat))
 
     def page_finished(self, lane, page):
         """The user is through with a page a server asked for, also after the turn that asked: its request says so."""
@@ -1696,7 +1823,7 @@ class AcpHome:
         only the first is done, which the "finished" notice and the fold of older chats go by. None for a helper's chat."""
         if chat.parent is not None:
             return None
-        turns = [turn for turn in state.get("turns") or [] if not turn["id"].startswith(OWN_TURN)]
+        turns = [turn for turn in state.get("turns") or [] if not turn["id"].startswith((OWN_TURN, GOAL_TURN))]
         return {24: "blocked", 8: "working", 2: "failed"}.get(state["status"] & 31) or (
             "failed" if turns and turns[-1].get("state") == "error" else "done" if turns or chat.listed else "idle")
 
@@ -2049,6 +2176,7 @@ class AcpHome:
                 # an app with a command for it announces nothing: its chats list the command (steer_way)
                 **({} if self.dialect.get("steerCommand") else {"steer": any(client.steers for client in clients) or own("steer")}),
                 **({"rename": own("rename")} if "rename" in methods else {}),
+                **({"rewind": own("rewind")} if "rewind" in methods else {}),
                 **({"closeReopen": own("close", "reopen")} if "close" in methods else {}),
                 **({"usage": context} if window else {}),
                 **(dict.fromkeys(("subagents", "subagentChats", "crew"), helpers) if crew else {})}
@@ -2129,14 +2257,14 @@ class AcpHome:
         """Give the app the words: True, it took them; False, it didn't; None, it says itself when it takes them in; the app's
         own id of them, when it says so by playing them back (``words_read``)."""
         if way == "own":
-            blocks, run = await self.prompt_blocks(message, images=lane.takes_images), lane.dialect.get("steerRun") or {}
+            blocks, run = await self.prompt_blocks(message, images=lane.takes_images, folder=chat.folder), lane.dialect.get("steerRun") or {}
             if run and chat.run is None:
                 return False
             result = await lane.client.call(lane.client.own["steer"], {
                 "sessionId": chat.vendor_id, "prompt": blocks, **({run["as"]: chat.run} if run else {})}, timeout=30)
             return result.get("messageId") if isinstance(result.get("messageId"), str) else True
         if way == "session":
-            blocks = await self.prompt_blocks(message, images=lane.takes_images)
+            blocks = await self.prompt_blocks(message, images=lane.takes_images, folder=chat.folder)
             result = await lane.client.call("_session/steering", {"sessionId": chat.vendor_id, "prompt": blocks}, timeout=30)
             return result.get("outcome") == "injected"
         words = f"/{lane.dialect['steerCommand']['name']} {message['text'].strip()}"
@@ -2185,16 +2313,20 @@ class AcpHome:
         return (words or bool(files)) and len(files) == len(message.get("attachments") or [])
 
     @staticmethod
-    async def prompt_blocks(message, *, images):
+    async def prompt_blocks(message, *, images, folder=None):
         """ACP's prompt for one message: a text block for the words, then each attachment as an image block (when the
         app's ``promptCapabilities.image`` says it takes them: PNG, JPEG, GIF or WebP up to 5 MB, a bigger one as a
         smaller copy: ``image_shrink``) or a resource_link (every ACP agent takes those: the app reads the file
-        itself; an image no copy fits goes so)."""
+        itself; an image no copy fits goes so). A file of the chat's ``folder`` named with ``@`` goes along the same way, its
+        name staying in the words."""
         blocks = []
         text = message.get("text")
         if isinstance(text, str) and text.strip():
             blocks.append({"type": "text", "text": text})
-        for item in message.get("attachments") or []:
+        named = []
+        if folder is not None and isinstance(text, str) and "@" in text:
+            named = [{"uri": Path(path).as_uri()} for path in await asyncio.to_thread(named_files, text, folder)]
+        for item in [*(message.get("attachments") or []), *named]:
             path = _uri_path(item.get("uri")) if isinstance(item, dict) else None
             if path is None:
                 continue
@@ -2363,6 +2495,72 @@ class AcpHome:
         self.host.accept(conn, channel, {**action, "title": title}, seq)
         self.set_title(chat, title)
 
+    # ── back to an earlier message ──
+
+    def rewinds(self, lane):
+        return "rewind" in getattr(lane.client, "own", {})
+
+    async def rewind_chat(self, conn, chat, lane, action, seq):
+        """Back to before a message, by the app's own call; then the chat is read from the app again."""
+        def no(words):
+            return self.host.reject(conn, chat.channel, action, seq, words)
+        if chat.task is not None:
+            return no("A turn is already running.")
+        try:
+            await self.load_or_ask(chat)
+            if chat.untrusted:
+                return no("Not available here")
+            at = going(self.host.states[chat.channel]["turns"], action)
+            stays = await self.app_rewinds(chat, lane, at) if at is not None else None
+            if stays is None:
+                return no("The app doesn’t go back to that message.")
+        except (AcpError, TimeoutError, OSError) as exc:
+            return no(why(exc, "Didn’t go back"))
+        chat.own_change = True
+        self.host.accept(conn, chat.channel, action, seq)
+        if chat.key in self.saved:
+            self.save(chat)
+        self.publish_status(chat)
+        await self.show_rewound(chat, stays)
+
+    async def play(self, chat):
+        """The chat as the app has it now: the turns it plays back, with its own mark of each message."""
+        chat.marks, chat.loaded = {}, False
+        try:
+            await self.load(chat)
+            return [(turn, chat.marks.get(turn["id"])) for turn in chat.played]
+        finally:
+            chat.marks, chat.played = None, []
+
+    async def app_rewinds(self, chat, lane, at):
+        """The app's own call for it (``rewind`` in its row): the app's turns before that message, which stay. None: it has no
+        such message, or says no."""
+        spec, before = lane.dialect["rewind"], self.host.states[chat.channel]["turns"]
+        played = await self.play(chat)
+        turns = self.host.states[chat.channel]["turns"]
+        if [turn["id"] for turn in turns] != [turn["id"] for turn in before]:  # it went on in the app meanwhile, and shows so now
+            return None
+        which = point_of(turns, at, [(turn["message"]["text"], n) for n, (turn, mark) in enumerate(played) if mark is not None])
+        if which is None or any(mark == played[which][1] for _, mark in played[:which]):  # it would take that one away too
+            return None
+        said = await lane.client.call(lane.client.own["rewind"], {"sessionId": chat.vendor_id, spec["as"]: played[which][1], **spec.get("with", {})})
+        return [turn for turn, _ in played[:which]] if "done" not in spec or (said or {}).get(spec["done"]) is True else None
+
+    async def show_rewound(self, chat, stays):
+        """What stays is what the app says stays: where that isn't ``stays`` any more, its own turns are shown (Goose goes
+        back to a second, and a reply that ended in it goes too)."""
+        try:
+            played = [turn for turn, _ in await self.play(chat)]
+        except (AcpError, TimeoutError, OSError) as exc:  # it is loaded with the next message
+            logger.info("%s didn't play a chat back after going back in it: %s", self.agent, exc)
+            return
+        if [(turn["message"]["text"], reply_of(turn)) for turn in played] != [(turn["message"]["text"], reply_of(turn)) for turn in stays]:
+            self.host.emit(chat.channel, {"type": "chat/truncated"})
+            self.host.emit(chat.channel, {"type": "chat/turnsLoaded", "turns": played})
+            if chat.key in self.saved:
+                self.save(chat)
+            self.publish_status(chat)
+
     def show_archived(self, chat, archived):
         if bool(self.host.states[chat.channel]["status"] & ARCHIVED) != archived:
             self.host.emit(chat.channel, {"type": "chat/isArchivedChanged", "isArchived": archived})
@@ -2496,6 +2694,8 @@ class AcpHome:
                 self.save(chat)
         elif kind == "chat/isReadChanged":
             self.host.accept(conn, channel, action, seq)
+        elif kind == "chat/truncated" and self.rewinds(lane):
+            await self.rewind_chat(conn, chat, lane, action, seq)
         else:
             self.host.reject(conn, channel, action, seq, "Not available here")
 
@@ -2518,7 +2718,7 @@ class AcpHome:
             else:
                 await self.provider_again(chat, lane)
                 ended = (await lane.client.call("session/prompt", {
-                    "sessionId": chat.vendor_id, "prompt": await self.prompt_blocks(message, images=lane.takes_images)})).get("stopReason")
+                    "sessionId": chat.vendor_id, "prompt": await self.prompt_blocks(message, images=lane.takes_images, folder=chat.folder)})).get("stopReason")
             while ended != "cancelled" and chat.helpers_ask:  # the turn stays, for the requests alone, until the user has answered
                 self.leave_unanswered(chat, helpers=False)
                 self.agents_done(chat)
@@ -2630,6 +2830,34 @@ class AcpHome:
         roots |= {Path(os.path.realpath(c.folder)) for c in self.chats.values()}
         roots -= {home, Path("/")}
         return any(real == root or root in real.parents for root in roots)
+
+    # ── the files of a chat's folder: Go to File, Search contents, @file ──
+
+    def files_of(self, chat, words=""):
+        """The chat's own files with ``words`` in their path. As ``_readable``: never the home folder as a whole, nor credentials."""
+        folder = str(chat.folder)
+        if os.path.realpath(folder) in (os.path.realpath(os.path.expanduser("~")), os.path.realpath("/")):
+            return
+        for path in find_text.walk(folder):
+            if words in os.path.relpath(path, folder).lower() and find_text.inside(folder, path) and not key_folders.closed(path):
+                yield path
+
+    async def find_paths(self, _conn, params):
+        chat, limit = self._chat_param(params), int(params.get("limit") or 100)
+        files = self.files_of(chat, str(params.get("query") or "").lower())
+        found = await asyncio.to_thread(lambda: list(itertools.islice(files, limit + 1)))
+        return {"paths": [{"uri": Path(path).as_uri(), "relativePath": os.path.relpath(path, chat.folder)} for path in found[:limit]],
+                "truncated": len(found) > limit}
+
+    async def search_files(self, _conn, params):
+        chat = self._chat_param(params)
+        if not params.get("query"):
+            raise RpcError(INVALID_PARAMS, "Say what to search for.")
+        files = await asyncio.to_thread(lambda: list(self.files_of(chat)))
+        try:
+            return await find_text.search(chat.folder, files, params, lambda path: Path(path).as_uri())
+        except find_text.SearchFailed as exc:
+            raise RpcError(INVALID_PARAMS, str(exc)) from None
 
     async def mcp_names(self):
         """The names the app itself has given to servers and tools of its own, beside its settings file."""
@@ -2769,6 +2997,8 @@ async def main(*, home_type=AcpHome, connect=over_acp, profile=None, features=No
                 home.expected.update({""} if before else ())
         announced = home.announced()  # what the app says of itself wins over the file
         host.profile.update(connection_features.offers(features, announced))
+        if announced.get("rewind"):
+            host.profile["rewind"] = 1
         for words in connection_features.mismatches(features, announced):
             logger.warning("%s's features.json is out of date: %s", agent, words)
         from fire_engine.desktop_platform import unix_sockets

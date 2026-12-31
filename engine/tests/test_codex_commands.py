@@ -35,7 +35,7 @@ def test_a_sent_command_does_what_it_does_in_codex(root):  # noqa: F811
         for one in (chat, OLD):
             listed = (await client.request("x-saint-elmo/composerPrompts", {"operation": "list", "target": one, "arguments": {}}))["commands"]
             names = [row["name"] for row in listed]
-            assert {"compact", "review", "init", "plan", "diff", "status", "mcp", "ps", "stop", "rename", "count-notes"} == set(names)
+            assert {"compact", "review", "init", "plan", "diff", "status", "mcp", "ps", "stop", "rename", "goal", "count-notes"} == set(names)
         said = {words: await _sent(lane, chat, words) for words in (
             "/compact", "/review", "/review the words only", "/ps", "/stop", "/mcp", "/diff", "/rename", "/rename The notes", "/status",
             "/count-notes now", "/no-such-command", "/plan", "/plan and count", "/init")}
@@ -112,3 +112,61 @@ def test_what_codex_says_itself_stays_in_the_chat(root):  # noqa: F811
 
     assert _read(root, use) == [("user", "warn me"), ("notice", "model rerouted: one -> two"), ("warning", "This was routed to two."),
                                 ("assistant", "ok: warn me")], "in its own words, but not that its own review said yes"
+
+
+async def _goal_rows(lane, chat, until):
+    """The chat's rows once ``until`` is among them: (role or look, words, the goal the row carries)."""
+    for _ in range(150):
+        page = await lane.history(chat)
+        rows = [(body.get("tone") or body.get("role"), body["text"] if body["kind"] == "status" else body["blocks"][0]["text"].strip() if body["blocks"] else "",
+                 body.get("threadGoal")) for body in (item["body"] for item in page["items"]) if body["kind"] in ("status", "message")]
+        if any(until in words for _, words, _ in rows):
+            return [row for row in rows if row[1]], page
+        await asyncio.sleep(0.1)
+    raise AssertionError(rows)
+
+
+def test_a_goal_shows_as_codex_has_it_with_the_turns_codex_runs_for_it(root):  # noqa: F811
+    async def use(homes, lane):
+        chat = await _new_chat(homes, "codex", root)
+        assert await lane.goal(chat) == {"current": None}
+        assert (await lane.send(chat, "/goal Count the notes")).ok
+        rows, _ = await _goal_rows(lane, chat, "Goal complete")
+        after = await lane.goal(chat)
+        return rows, after, await _sent(lane, chat, "/goal"), await _sent(lane, chat, "/goal pause")
+
+    rows, after, shown, _ = _read(root, use)
+    goal = {"objective": "Count the notes", "status": "active"}
+    assert rows[:3] == [("user", "/goal Count the notes", None), ("notice", "Goal active\nObjective: Count the notes", {"state": "set", "goal": goal}),
+                        ("assistant", "Round one.", None)]
+    assert rows[3:] == [("assistant", "Round two.", None), ("notice", "Goal complete\nObjective: Count the notes Time: 1m.", {"state": "cleared"})]
+    assert after == {"current": None}, "a goal that is reached is over"
+    [_, (look, words)] = shown
+    assert look == "command-output" and "Status:" in words and "complete" in words and "1.02K" in words
+
+
+def test_a_goal_that_runs_is_paused_and_cleared_at_once_and_takes_words(root):  # noqa: F811
+    async def use(homes, lane):
+        chat = await _new_chat(homes, "codex", root)
+        with_goal = lane.change_goal
+        try:
+            await with_goal(chat, {"kind": "status", "status": "paused"})
+        except Exception as exc:  # noqa: BLE001
+            none = str(exc)
+        await with_goal(chat, {"kind": "set", "objective": "wait for the notes"})
+        await _goal_rows(lane, chat, "Working.")
+        await with_goal(chat, {"kind": "status", "status": "paused"})
+        paused, page = await _goal_rows(lane, chat, "Goal paused")
+        assert (await lane.send(chat, "/goal resume")).ok
+        await _goal_rows(lane, chat, "/goal resume")
+        resumed = await lane.goal(chat)
+        await with_goal(chat, {"kind": "clear"})
+        cleared, _ = await _goal_rows(lane, chat, "Goal cleared")
+        return none, paused[-1], page["working"], resumed, cleared[-1]
+
+    none, paused, working, resumed, cleared = _read(root, use)
+    goal = {"objective": "wait for the notes", "status": "paused"}
+    assert none == "No goal is set. Use `/goal <objective>` to create one."
+    assert paused == ("notice", "Goal paused\nObjective: wait for the notes", {"state": "set", "goal": goal}) and working
+    assert resumed == {"current": {**goal, "status": "active"}}, "a command about the goal doesn't wait for the turn to end"
+    assert cleared == ("notice", "Goal cleared", {"state": "cleared"})

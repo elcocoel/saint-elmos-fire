@@ -1,6 +1,6 @@
 {
   "capabilities": {
-    "yes": ["start", "handoff", "models", "queuePause", "queueEdit", "attachments", "attachmentUpload", "where", "steer", "questions",
+    "yes": ["start", "handoff", "models", "queuePause", "queueEdit", "attachments", "attachmentUpload", "search", "where", "steer", "questions",
             "usage", "agentRef", "accountUsage"],
     "app-cant": {},
     "not-built": {
@@ -9,7 +9,6 @@
       "olderHistory": "The whole chat comes at once, not in pages.",
       "outline": "Fire reads the outline from the chat itself.",
       "files": "Not built in the shared bridge.",
-      "search": "Not built in the shared bridge.",
       "git": "Not built in the shared bridge.",
       "backgroundWork": "Not known.",
       "workspaces": "Fire places the chats by their folder.",

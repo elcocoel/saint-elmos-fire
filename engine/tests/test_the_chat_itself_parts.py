@@ -136,6 +136,19 @@ def test_a_message_sent_from_fire_reads_as_it_was_sent(claude, tmp_path):
     assert typed["message"] == {"text": words}, "words typed in Claude Code itself stay as they are"
 
 
+def test_a_chat_claude_code_shortened_says_so_and_keeps_its_summary_to_itself(claude, tmp_path):
+    shortened = {"type": "system", "subtype": "compact_boundary", "content": "Conversation compacted", "timestamp": "2026-12-23T10:00:09Z"}
+    summary = _said("00:10", "user", "This session is being continued", isCompactSummary=True, turnOrigin="sdk")
+    asked, reply = _said("00:00", "user", "One", turnOrigin="human"), _said("00:12", "assistant", "Done.")
+    part = {"kind": "systemNotification", "content": "Conversation compacted", "_meta": {"saint-elmo/notice": {"kind": "compaction"}}}
+    actions = _transcript(tmp_path, asked, shortened, summary, reply)
+    assert [action["type"] for action in actions] == ["chat/turnStarted", "chat/responsePart", "chat/responsePart"]
+    assert actions[1]["part"] == part, "in the turn that runs"
+    actions = _transcript(tmp_path, shortened, summary)
+    assert [action["type"] for action in actions] == ["chat/turnStarted", "chat/responsePart", "chat/turnComplete"]
+    assert (actions[0]["message"]["text"], actions[1]["part"]) == ("", part), "between two turns, on /compact"
+
+
 def test_a_turn_ends_with_its_own_last_line(claude, tmp_path):
     actions = _transcript(tmp_path, _said("00:00", "user", "One", turnOrigin="human"), _said("00:08", "assistant", "Done."),
                           {"type": "queue-operation", "timestamp": "2026-12-23T10:10:43Z"},  # written as the next message is sent

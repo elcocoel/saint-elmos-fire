@@ -14,12 +14,13 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from fire_engine.acp_agents import program_env
-from fire_engine.acp_home import main
+from fire_engine.acp_home import AcpHome, main
 from fire_engine.acp_pages import UNANSWERED, PagedHome, profile_for, row
 from fire_engine.cli_launch import launch
 from fire_engine.homes.supervisor import chat_id
 from fire_engine.store_watch import file_changes
 from saint_elmo_kit import usage as shape
+from saint_elmo_kit.attached import with_paths
 from saint_elmo_kit.chat_list import EVERY_S
 from saint_elmo_kit.host import INVALID_PARAMS, RpcError
 
@@ -78,6 +79,13 @@ class GooseHome(PagedHome):
 
     def summary_metadata(self, chat, writable):
         return {"saint-elmo/agentRef": {"agent": "goose", "id": chat.vendor_id, "transport": "acp"}}
+
+    @staticmethod
+    async def prompt_blocks(message, *, images, folder=None):
+        """A file named with ``@`` goes as Goose's own window writes it: its path, in the words."""
+        if folder is not None and "@" in (text := message.get("text") or ""):
+            message = {**message, "text": await asyncio.to_thread(with_paths, text, folder)}
+        return await AcpHome.prompt_blocks(message, images=images)
 
     async def own_folder(self):
         self.folder = self.folder or await asyncio.to_thread(data_folder, os.environ[program_env(self.agent)])

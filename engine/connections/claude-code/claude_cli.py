@@ -549,6 +549,20 @@ class ClaudeSDKClient:
     async def effective_settings(self) -> dict:
         return await self._control({"subtype": "get_settings"}, timeout=3)
 
+    async def rewind(self, message: str, last: str) -> dict:
+        """Take the user's ``message`` and what came after it out of the conversation. ``last``: the last one Fire knows of; with
+        a later one Claude Code refuses, as when another program has the chat open."""
+        return await self._control({"subtype": "rewind_conversation", "target_message_uuid": message,
+                                    "last_seen_user_message_uuid": last, "refuse_if_open_elsewhere": True}, timeout=30)
+
+    async def knows_rewind(self) -> bool:
+        """Asked for no message, a Claude Code that has it says one is missing; an older one doesn't know the request."""
+        try:
+            await self._control({"subtype": "rewind_conversation"}, timeout=10)
+        except (CLIError, TimeoutError) as exc:
+            return "target_message_uuid" in str(exc)
+        return False
+
     async def session_usage(self) -> dict:
         return await self._control({"subtype": "get_usage", "skip_behaviors": True}, timeout=3)
 

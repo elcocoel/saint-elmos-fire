@@ -179,9 +179,16 @@
           "type": "object",
           "additionalProperties": false,
           "required": [],
-          "properties": {"steer": {"$ref": "#/$defs/text"}, "rename": {"$ref": "#/$defs/text"}, "close": {"$ref": "#/$defs/text"}, "reopen": {"$ref": "#/$defs/text"}, "info": {"$ref": "#/$defs/text"}, "context": {"$ref": "#/$defs/text"}},
+          "properties": {"steer": {"$ref": "#/$defs/text"}, "rename": {"$ref": "#/$defs/text"}, "close": {"$ref": "#/$defs/text"}, "reopen": {"$ref": "#/$defs/text"}, "info": {"$ref": "#/$defs/text"}, "context": {"$ref": "#/$defs/text"}, "rewind": {"$ref": "#/$defs/text"}, "goalPause": {"$ref": "#/$defs/text"}, "goalResume": {"$ref": "#/$defs/text"}},
           "minProperties": 1,
           "description": "What the app does by a method of its own because ACP has no word for it. Each is asked of the app itself, once for each version of it."
+        },
+        "rewind": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["at", "as"],
+          "properties": {"at": {"$ref": "#/$defs/words"}, "as": {"$ref": "#/$defs/text"}, "with": {"type": "object"}, "done": {"$ref": "#/$defs/text"}},
+          "description": "How it goes back to before a message of the user's (methods.rewind): where in _meta its replay says which message it is, the parameter that goes in, what else its call takes, and the word of its answer that is true when it did."
         },
         "steerRun": {
           "type": "object",
@@ -196,6 +203,16 @@
           "required": ["words", "id", "method", "state", "read", "next"],
           "properties": {"words": {"$ref": "#/$defs/text"}, "id": {"$ref": "#/$defs/text"}, "method": {"$ref": "#/$defs/text"}, "state": {"$ref": "#/$defs/text"}, "read": {"$ref": "#/$defs/text"}, "next": {"$ref": "#/$defs/text"}},
           "description": "Its steer takes words only, under an id of Fire's, and what became of them comes later: the parameters for the words and the id, the notification that settles them (it has the same id), where that says the state, and the two states: the running turn read them, or the app says them itself in a turn of its own, next."
+        },
+        "goal": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["words"],
+          "properties": {
+            "update": {"$ref": "#/$defs/text"}, "notice": {"$ref": "#/$defs/text"}, "goal": {"$ref": "#/$defs/text"}, "ended": {"$ref": "#/$defs/text"}, "end": {"$ref": "#/$defs/text"},
+            "words": {"type": "object", "additionalProperties": {"type": "string"}}},
+          "oneOf": [{"required": ["update"]}, {"required": ["notice", "goal", "ended", "end"]}],
+          "description": "The app keeps a goal for a chat and says how it stands (objective, status). update: in session_info_update's _meta, under this key. Or notice: a notification of its own, with where the goal is in it, where one that ended is, and what says how. words: the app's own, before the objective, for each status it has."
         },
         "ownUpdates": {"$ref": "#/$defs/words", "description": "Notifications of its own that have session/update's form (sessionId, update) and tell what ACP has no word for."},
         "ownTurns": {

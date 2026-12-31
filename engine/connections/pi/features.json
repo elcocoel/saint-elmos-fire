@@ -1,6 +1,6 @@
 {
   "capabilities": {
-    "yes": ["start", "handoff", "models", "queuePause", "queueEdit", "attachments", "attachmentUpload", "where", "agentRef",
+    "yes": ["start", "handoff", "models", "queuePause", "queueEdit", "attachments", "attachmentUpload", "search", "where", "agentRef",
             "steer", "questions", "rename", "usage", "continue"],
     "app-cant": {
       "accountUsage": {"reason": "Pi has none in its interface or on its screens.", "interface": "Pi's RPC (pi --mode rpc)", "version": "1.11.0", "checked": "2026-12-23"}
@@ -11,7 +11,6 @@
       "olderHistory": "The whole chat comes at once, not in pages.",
       "outline": "Fire reads the outline from the chat itself.",
       "files": "Not known.",
-      "search": "Not built in the Pi bridge.",
       "git": "Not known.",
       "backgroundWork": "Not known.",
       "workspaces": "Fire places the chats by their folder.",

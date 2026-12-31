@@ -134,7 +134,7 @@ def refusal(code: int, message: str, reason: str | None = None) -> JSONResponse:
 
 
 def mount(app: FastAPI, lane: ChatLane, *, orca: bool = True) -> None:
-    """Answering a question, in any app's chat; the rest is Orca's own and comes only with Orca (``orca``)."""
+    """Answering a question and going back to an earlier message, in any app's chat; the rest is Orca's own and comes only with Orca (``orca``)."""
     async def read(method: str, fields: dict, *, timeout_s: float = 8.0):
         if orca_live.hub() is None:
             return refusal(404, "Not available now")
@@ -246,6 +246,59 @@ def mount(app: FastAPI, lane: ChatLane, *, orca: bool = True) -> None:
                 fields["pickedAgent"] = {"agent": picked["agent"], **(
                     {"permissionMode": picked["permissionMode"]} if picked.get("permissionMode") else {})}
         return await read("agentSession.commands", fields)
+
+    @app.get("/api/chats/{chat}/recovery-options")
+    async def recovery_options(chat: str, request: Request):
+        home = split_chat_id(chat) is not None
+        denied = access(request, chat, home=home)
+        if denied is not None:
+            return denied
+        if home:
+            try:
+                goal = await lane._chat.goal(chat)
+                return {"rewind": {"supported": await lane._chat.rewinds(chat)}, **({"threadGoal": goal} if goal else {})}
+            except OrcaCallError as exc:
+                return refusal(409, str(exc))
+            except OrcaUnavailable:
+                return refusal(502, "The app didn’t answer")
+        result = await read("agentSession.options", {"sessionId": chat})
+        if not isinstance(result, dict):
+            return result
+        context = result.get("contextUsage") or {}
+        goal = result.get("threadGoal") or result.get("reportedThreadGoal") or {}
+        return {key: result[key] for key in (
+            "conversationCommands", "compactInstructions", "rewind", "threadGoal", "reportedThreadGoal",
+        ) if key in result} | {"contextFloor": context.get("contextFloor") or goal.get("contextFloor")}
+
+    @app.post("/api/chats/{chat}/rewind")
+    async def rewind(chat: str, body: Rewind, request: Request):
+        home = split_chat_id(chat) is not None
+        denied = access(request, chat, home=home)
+        if denied is not None:
+            return denied
+        if home:
+            try:
+                return {"ok": True, "value": await lane._chat.rewind(chat, body.itemId)}
+            except OrcaCallError as exc:
+                return refusal(409, str(exc))
+            except OrcaUnavailable:
+                return refusal(502, "The app didn’t answer")
+        return await write(chat, "agentSession.rewind", body.model_dump(exclude={"confirm"}), timeout_s=195)
+
+    @app.post("/api/chats/{chat}/goal")
+    async def goal(chat: str, body: Goal, request: Request):
+        home = split_chat_id(chat) is not None
+        denied = access(request, chat, home=home)
+        if denied is not None:
+            return denied
+        if home:
+            try:
+                return {"ok": True, "value": await lane._chat.change_goal(chat, body.model_dump()["change"])}
+            except OrcaCallError as exc:
+                return refusal(409, str(exc))
+            except (OrcaUnavailable, TimeoutError):
+                return refusal(502, "The app didn’t answer")
+        return await write(chat, "agentSession.threadGoal", body.model_dump())
 
     if not orca:
         return
@@ -396,20 +449,6 @@ def mount(app: FastAPI, lane: ChatLane, *, orca: bool = True) -> None:
             return refusal(502, "That didn’t work")
         return result
 
-    @app.get("/api/chats/{chat}/recovery-options")
-    async def recovery_options(chat: str, request: Request):
-        denied = access(request, chat)
-        if denied is not None:
-            return denied
-        result = await read("agentSession.options", {"sessionId": chat})
-        if not isinstance(result, dict):
-            return result
-        context = result.get("contextUsage") or {}
-        goal = result.get("threadGoal") or result.get("reportedThreadGoal") or {}
-        return {key: result[key] for key in (
-            "conversationCommands", "compactInstructions", "rewind", "threadGoal", "reportedThreadGoal",
-        ) if key in result} | {"contextFloor": context.get("contextFloor") or goal.get("contextFloor")}
-
     @app.post("/api/chats/{chat}/conversation-command")
     async def conversation_command(chat: str, body: ConversationCommand, request: Request):
         denied = access(request, chat)
@@ -421,20 +460,6 @@ def mount(app: FastAPI, lane: ChatLane, *, orca: bool = True) -> None:
             return refusal(400, "Clear does not take additional options.")
         return await write(chat, "agentSession.conversationCommand",
                            body.model_dump(exclude_none=True, exclude={"confirm"}), timeout_s=195)
-
-    @app.post("/api/chats/{chat}/goal")
-    async def goal(chat: str, body: Goal, request: Request):
-        denied = access(request, chat)
-        if denied is not None:
-            return denied
-        return await write(chat, "agentSession.threadGoal", body.model_dump())
-
-    @app.post("/api/chats/{chat}/rewind")
-    async def rewind(chat: str, body: Rewind, request: Request):
-        denied = access(request, chat)
-        if denied is not None:
-            return denied
-        return await write(chat, "agentSession.rewind", body.model_dump(exclude={"confirm"}), timeout_s=195)
 
     @app.post("/api/chats/{chat}/continue-interrupted")
     async def continue_interrupted(chat: str, body: Interrupted, request: Request):

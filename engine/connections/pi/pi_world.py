@@ -10,6 +10,7 @@ import re
 
 from saint_elmo_kit import approval_words, usage as shape
 from saint_elmo_kit.chat_files import listing
+from saint_elmo_kit.notice import notice_part
 from saint_elmo_kit.pictures import of_message, of_result
 from saint_elmo_kit.usage_days import day_of
 from saint_elmo_kit.tool_facts import asks_meta, changes_meta, output, patch_change, steered_part, text_change
@@ -203,6 +204,12 @@ def tool_result(name, args, result, failed, keep=None):
     return {"success": not failed, "pastTenseMessage": name, **({"content": content} if content else {})}, meta
 
 
+def shortened(compaction):
+    """Pi shortened the chat: the words of its own window."""
+    before = compaction.get("tokensBefore")
+    return notice_part(f"Compacted from {before:,} tokens", "compaction") if type(before) is int else None
+
+
 def context_usage(usage, window):
     """A reply's usage in the shared names; Pi counts everything the reply read and wrote as what fills the window."""
     if not isinstance(usage, dict):
@@ -262,6 +269,8 @@ def session_replay(path, windows=None, pictures=None):
             replay.level = row["thinkingLevel"]
         elif row.get("type") == "compaction":
             usage = None  # Pi knows what fills the window again with its next reply
+            if turns and (part := shortened(row)):
+                turns[-1]["responseParts"].append(part)
         message = row.get("message") or {}
         if row.get("type") != "message" or not isinstance(message, dict):
             continue

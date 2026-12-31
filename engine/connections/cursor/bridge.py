@@ -11,13 +11,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import cursor_files
 import grok_files
 import grok_usage
-from fire_engine.acp_home import main
+from fire_engine.acp_home import AcpHome, main
 from fire_engine.acp_pages import SETTINGS, UNANSWERED, PagedHome, profile_for, row
 from fire_engine.settings_files import form_of
 from saint_elmo_kit import usage as shape
+from saint_elmo_kit.attached import named
+from saint_elmo_kit.notice import notice_part
 
 HERE = Path(__file__).parent
 PROJECT = "cursor~project:"
+#: How a chat's shortening ended (``/compact``, or by itself when it is full), in Grok Build's own words. It says so in an
+#: update of its own; the turn has no other answer.
+COMPACTION = {"auto_compact_completed": "Context compacted", "auto_compact_failed": "Compaction failed.",
+              "auto_compact_cancelled": "Compaction cancelled."}
 
 
 class CursorHome(PagedHome):
@@ -30,6 +36,22 @@ class CursorHome(PagedHome):
         self.own_files = grok_files if self.primary.key else cursor_files
         if self.primary.key:
             self.host.requests["x-saint-elmo/accountUsage"] = self.account_usage
+
+    @staticmethod
+    async def prompt_blocks(message, *, images, folder=None):
+        """Grok Build reads a file named with ``@`` itself, up to the next space. One in quotes (its path has a space), or with
+        a sentence's sign right after it, goes along."""
+        if folder is not None and "@" in (text := message.get("text") or ""):
+            missed = [{"uri": Path(path).as_uri()} for start, end, path in await asyncio.to_thread(named, text, folder)
+                      if text[start + 1] in "\"'" or text[end:end + 1].strip()]
+            message = {**message, "attachments": [*(message.get("attachments") or []), *missed]}
+        return await AcpHome.prompt_blocks(message, images=images)
+
+    def own_update(self, lane, params):
+        kind, chat = (params.get("update") or {}).get("sessionUpdate"), self.by_vendor.get((lane.key, params.get("sessionId")))
+        if kind in COMPACTION and chat is not None and (active := self.state_of(chat).get("activeTurn")):
+            return self.emit(chat, "responsePart", active["id"], part=notice_part(COMPACTION[kind], "compaction"))
+        return super().own_update(lane, params)
 
     async def account_usage(self, _conn, _params):
         """What is used of the plan; signed out, Grok Build says so."""

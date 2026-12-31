@@ -4,8 +4,9 @@ from pathlib import Path
 from contextlib import aclosing
 from functools import partial
 import base,codex_pictures,journal,notices,recorded
-from asks import REPLY_TO,RESOLVED,Asks,file_changes,later_questions,refusal,tool_words
+from asks import REPLY_TO,RESOLVED,Asks,file_changes,later_questions,refusal,reply_words,tool_words
 from fire_engine import connection_features
+from fire_engine.acp_home import going,point_of
 from fire_engine.store_watch import REPAIR_S, OpenFileChanges, store_changes
 from native import GONE,RPC,BACKGROUND,HOME,STATE,window
 from files import PICTURES,Files,uri_path
@@ -25,6 +26,7 @@ from saint_elmo_kit.chat_list import BATCH, FOUND, ChatList, Lists, Row, first_w
 from saint_elmo_kit import approval_words,helper_chats
 from saint_elmo_kit.cut_off import lasted
 from saint_elmo_kit.kit_platform import lock_exclusive,unix_sockets
+from saint_elmo_kit.notice import say_goal
 from saint_elmo_kit.plain_error import plain_error
 from saint_elmo_kit.retry import retry_part
 from saint_elmo_kit.start_reason import say_start_failed
@@ -34,7 +36,7 @@ from saint_elmo_kit.start_reason import say_start_failed
 SETUP=None
 CODEX_HOME = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex").expanduser().resolve()
 ROLLOUT_ROOTS = {"sessions", "archived_sessions"}
-ROLLOUT_ID = re.compile(r"([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.jsonl$")
+ROLLOUT_ID = re.compile(r"([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:_[0-9a-f-]{36})?\.jsonl$")  # with a second id: the user went back in it
 
 #: The chat earlier versions made by themselves when they connected: kept only where the person used it. (Their hidden
 #: "Fire check" chat, codex-check, isn't made or followed any more.)
@@ -51,7 +53,7 @@ ORIGINS,SEARCHED=5000,20
 OWN,BY_AGENTS=['cli','vscode','exec','appServer','unknown'],['subAgent']
 WALK_S=10  # s one list may walk Codex's files; the panel's list waits 20 for its answer
 #: What Codex only does to a thread it has open.
-NEEDS_THREAD=('chat/configChanged','session/titleChanged','chat/isArchivedChanged')
+NEEDS_THREAD=('chat/truncated','chat/configChanged','session/titleChanged','chat/isArchivedChanged')
 #: What Codex does to a thread nobody has open. For anything else it says "thread not found" (seen with 0.180.0).
 CLOSED_WILL_DO=('thread/name/set','thread/archive','thread/unarchive')
 
@@ -332,6 +334,12 @@ class CodexApp:
             self.using[cid]-=1
             async with door:
                 if not self.using[cid] and cid in self.taken:self.taken.discard(cid);await self.let_go(cid)
+    async def goes_back(self):
+        """Whether this Codex has going back to an earlier message: one without it doesn't know the word."""
+        try:await asyncio.wait_for(self.on_thread('','thread/revert'),5)
+        except RuntimeError as exc:return 'unknown variant' not in str(exc)
+        except TimeoutError:return False
+        return True
     async def let_go(self,cid):
         with contextlib.suppress(Exception):await self.rpc.call('thread/unsubscribe',{'threadId':self.native.get(cid,cid)})
     async def take(self,cid):
@@ -384,9 +392,10 @@ class CodexApp:
             collaborationMode={'mode':cfg.get('mode','default'),'settings':{'model':cfg['model'],'reasoning_effort':cfg['effort']}})
     async def _turn(self,chat,text,ask):
         tid=self.native[chat.id];q=self.rpc.queues[tid]
-        since=[(d.get('method'),d.get('params') or {}) for d in (q.get_nowait() for _ in range(q.qsize()))]
+        since=[(d.get('method'),d.get('params') or {}) for d in self.unread(tid,q)]
         for said in self.commands.unsaid(chat,[*self.early.pop(tid,()),*since]):yield {'notice':said}
-        begin,answer=await self.commands.begin(chat,text if isinstance(text,dict) else {'text':text},q)
+        if isinstance(text,dict) and (runs:=text.get('begun')):begin,answer=(lambda:asyncio.sleep(0,{'turn':{'id':runs}})),None
+        else:begin,answer=await self.commands.begin(chat,text if isinstance(text,dict) else {'text':text},q)
         if begin is None:
             for said in answer:yield {'notice':said}
             return
@@ -452,13 +461,29 @@ class CodexApp:
             self.leave(chat,q,asks)
             if not completed:
                 if native_turn is None:
-                    with contextlib.suppress(Exception):native_turn=(await asyncio.shield(start))['turn']['id']
+                    with contextlib.suppress(Exception):native_turn=(await asyncio.shield(start))['turn']['id'];self.own_turns.add(native_turn)
                 if native_turn:
                     # An acknowledgement can precede the native started notification.
                     for attempt in range(20):
                         try:await self.on_thread(chat.id,'turn/interrupt',turnId=native_turn);break
                         except Exception:await asyncio.sleep(.05)
             self.turn_ids.pop(chat.id,None)
+    def unread(self,tid,q):
+        """What nobody read of a chat, taken out of its queue, up to where a turn begins that Codex runs by itself: that is
+        for the turn that shows it."""
+        said=[q.get_nowait() for _ in range(q.qsize())]
+        at=next((n for n,d in enumerate(said) if self.by_itself(tid,d)),len(said))
+        for d in said[at:]:q.put_nowait(d)
+        return said[:at]
+    def by_itself(self,tid,d):
+        """The turn a thread's notification begins and nothing here did: Codex goes on with the chat's goal. Else None."""
+        if d.get('method')!='turn/started' or d['params'].get('threadId')!=tid or d['params']['turn']['id'] in self.own_turns:return None
+        return d['params']['turn']['id']
+    def waits_to_show(self,tid):
+        """Such a turn that nobody read yet."""
+        q=self.rpc.queues.get(tid);said=[q.get_nowait() for _ in range(q.qsize())] if q else []
+        for d in said:q.put_nowait(d)
+        return next(filter(None,(self.by_itself(tid,d) for d in said)),None)
     def listen(self,chat,q,ask,**kw):
         """From here Codex' requests for the chat come to its turn, with those that came while none read them."""
         for d in self.waiting.pop(chat.id,[]):q.put_nowait(d)
@@ -466,7 +491,7 @@ class CodexApp:
         return asks
     def leave(self,chat,q,asks):
         self.reading.pop(chat.id,None);self.asking.pop(chat.id,None);self.holding.discard(chat.id);asks.close()
-        unread=[d for d in (q.get_nowait() for _ in range(q.qsize())) if 'id' in d]
+        unread=[d for d in self.unread(self.native.get(chat.id),q) if 'id' in d]
         if unread:self.waiting.setdefault(chat.id,[]).extend(unread)
     async def aside(self,chat,_,ask):
         """A turn for what a helper asks while the chat has none of its own: over once the user has answered."""
@@ -539,6 +564,7 @@ class CodexBridge(Bridge):
         profile.update(connection_features.offers(connection_features.load(Path(__file__).with_name("features.json"))))
         profile["dialect"].update(otherWriters="marked", steer="inject")
         profile["world"] = 1
+        profile["goal"] = 1
         profile["sections"] = SECTIONS
         return profile
 
@@ -666,6 +692,10 @@ class CodexBridge(Bridge):
             # Closing or naming an old chat doesn't make it a new one: it is asked for by itself.
             self.host.spawn(self.thread_changed(params.get('threadId'), {'thread/archived': True, 'thread/unarchived': False}.get(method),
                                                 deleted=method == 'thread/deleted'))
+        if method in ('thread/goal/updated', 'thread/goal/cleared') and (live := self.live_of(params.get('threadId'))) is not None:
+            self.goal_is(live, params.get('goal'))
+        if method == 'turn/started' and (live := self.live_of(params.get('threadId'))) is not None:
+            asyncio.get_running_loop().call_soon(self.next_by_itself, live)  # once its queue has it
         if method == 'thread/closed' and (ident := params.get('threadId')) in self.app.closed and not self.app.using.get(ident):
             self.app.closed[ident] = now_iso()
         if method in ('item/started', 'item/completed') and (params.get('item') or {}).get('type') == 'commandExecution':
@@ -674,6 +704,37 @@ class CodexBridge(Bridge):
             self.world.note_helper(params.get('threadId'), params.get('item') or {}, over=method == 'item/completed')
         if method in ('turn/completed', 'thread/backgroundTerminals/changed'):
             self.background.invalidate(params.get('threadId'))
+
+    def live_of(self, thread):
+        """The chat of a thread Codex has open for Fire."""
+        cid = next((cid for cid, native in self.app.native.items() if native == thread), None)
+        live = self.live.get('ahp-chat:/' + str(cid))
+        return live if live is not None and not live.chat.read_only else None
+
+    def goal_is(self, live, goal):
+        """The chat's goal, as Codex says it now. One that is reached is over: the chat has none after it."""
+        words = notices.of_goal(goal) if goal else notices.GOAL_CLEARED
+        if say_goal(self.host, live.channel, goal if goal and goal['status'] != 'complete' else None, words, f't-{uuid.uuid4().hex[:8]}'):
+            self._status(live)
+            self.persist(live)
+
+    def next_by_itself(self, live):
+        """The turn Codex began by itself, to go on with the chat's goal, shown as any other once none runs. The user's words that wait go into it: Codex goes from one such turn to
+        the next, and leaves no moment between them. True: it is there."""
+        tid, state = self.app.native.get(live.chat.id), self.host.states[live.channel]
+        if state.get('activeTurn') or live.chat.id in self.app.writing or not (runs := self.app.waits_to_show(tid)):
+            return False
+        turn = f't-{uuid.uuid4().hex[:8]}'
+        self.host.emit(live.channel, {'type': 'chat/turnStarted', 'turnId': turn, 'startedAt': now_iso(),
+                                      'message': {'text': '', 'origin': {'kind': 'systemNotification'}}})
+        self._run(live, turn, {'begun': runs})
+        first = next(iter(state.get('queuedMessages') or []), None)
+        if first and not self.queue.paused(live) and not self.commands.waits(first['message'].get('text')):
+            action = {'type': 'chat/pendingMessageSet', 'kind': 'steering', 'id': first['id'], 'message': first['message']}
+            self.host.emit(live.channel, action)
+            self.queue.publish(live)
+            self.host.spawn(self.queue.steer(live, action, turn))
+        return True
 
     async def follow_projects(self):
         """The app's projects. Connecting and the chats don't wait for them. A reading that failed is tried again, soon at first."""
@@ -995,6 +1056,8 @@ class CodexBridge(Bridge):
         state=self.host.states[live.channel]
         held={"error":"failed","cancelled":"stopped"}.get((state.get("turns") or [{}])[-1].get("state"))
         if held and not resumed:self.queue.publish(live,reason=held)
+        first=next(iter(state.get('queuedMessages') or []),None)
+        if not (first and self.commands.waits(first['message'].get('text')) and not self.queue.paused(live)) and self.next_by_itself(live):return
         if not self.queue.paused(live):super()._next_queued(live)
     def asked(self,live,request):
         """Codex asks the user something and no turn of the chat reads it: the one that begins does, or one of its own."""
@@ -1010,7 +1073,7 @@ class CodexBridge(Bridge):
         try:await super()._follow(live,turn_id,message,events)
         finally:
             if not self.host.states[live.channel].get('activeTurn'):self.queue.keep(live)  # stopped: _next_queued did not run
-            self.pick_up(live)
+            self.next_by_itself(live);self.pick_up(live)
             self.persist(live)
     async def on_dispatch(self,conn,channel,action,seq):
         """A change to a chat whose thread isn't open yet waits for it, and what the user does there next waits behind the
@@ -1062,6 +1125,7 @@ class CodexBridge(Bridge):
                 part=next(p for p in self.host.states[channel]['activeTurn']['responseParts'] if p.get('kind')=='inputRequest' and p['request']['id']==action['requestId'])
                 future.set_result({**action,'answers':part['request'].get('answers') or {}});self.input_waiting.pop(key,None)
             self._status(live);return
+        if live and action.get('type')=='chat/truncated':return await self.go_back(conn,live,action,seq)
         if live and not live.chat.read_only and action.get('type')=='chat/configChanged':
             for k,v in action.get('config',{}).items():
                 if k not in self.app.settings['properties'] or v not in self.app.settings['properties'][k]['enum']:return self.host.reject(conn,channel,action,seq,'Invalid chat setting.')
@@ -1081,6 +1145,33 @@ class CodexBridge(Bridge):
         if live and not live.chat.read_only and action.get("type") in ("chat/pendingMessageSet","chat/pendingMessageRemoved","chat/queuedMessagesReordered"):self.queue.publish(live)
         if live and not live.chat.read_only and action.get("type")=="chat/configChanged":
             self.app.configs[live.chat.id]=dict(self.host.states[channel]["config"]["values"]);self.lifecycle.save_registry();self.persist(live)
+    async def go_back(self,conn,live,action,seq):
+        """Back to an earlier message: Codex takes its turn and the later ones out of the thread (thread/revert); files stay."""
+        cid,channel=live.chat.id,live.channel
+        async with self.journals.setdefault(cid,asyncio.Lock()):
+            state=self.host.states[channel];at=going(state['turns'],action)
+            if at is None or state.get('activeTurn'):return self.host.reject(conn,channel,action,seq,'Codex can\'t go back to that message now.')
+            try:
+                async with self.app.borrowed(cid):
+                    if (turn:=point_of(state['turns'],at,await self.said_by_user(cid,len(state['turns'])-at))) is None:
+                        return self.host.reject(conn,channel,action,seq,'Codex has this chat otherwise.')
+                    thread=(await self.app.on_thread(cid,'thread/revert',beforeTurnId=turn))['thread']
+                if cid in self.app.shared and thread.get('path'):  # it goes on in a new file
+                    path=self.app.paths[cid]=Path(thread['path'])
+                    self.offsets[cid]=await asyncio.to_thread(lambda:journal.before(path)+path.stat().st_size)
+            except Exception as exc:return self.host.reject(conn,channel,action,seq,str(exc))
+            self.host.accept(conn,channel,action,seq)
+        self._status(live);self.persist(live)
+    async def said_by_user(self,cid,least):
+        """The user's messages Codex has in a thread, each with its turn: of the last ``least`` turns and some before them."""
+        out,cursor=[],None
+        while True:
+            r=await self.app.on_thread(cid,'thread/turns/list',cursor=cursor,limit=100,sortDirection='desc',itemsView='summary')
+            for turn in r['data']:
+                said=next((item for item in turn['items'] if item.get('type')=='userMessage'),None)
+                if said:out.insert(0,(reply_words(recorded.message(said['content'])['text']),turn['id']))
+            cursor=r.get('nextCursor')
+            if not cursor or len(out)>=least+20:return out
     async def read_events(self,live):
         """What Codex wrote in the chat's file since the last reading (journal.py), none of it read on the event loop."""
         cid=live.chat.id;path=self.app.paths.get(cid)
@@ -1090,7 +1181,7 @@ class CodexBridge(Bridge):
             if self.live.get(live.channel) is not live:return
             before=self.offsets.get(cid,0)
             with contextlib.suppress(OSError):
-                while self.live.get(live.channel) is live and not await self.read_piece(live,path):pass
+                while self.live.get(live.channel) is live and not await self.read_piece(live,self.app.paths.get(cid,path)):pass
             if self.live.get(live.channel) is not live or self.offsets.get(cid,0)==before:return
         self._status(live)
         s=self.host.states[live.channel]
@@ -1158,6 +1249,7 @@ async def main():
         # and no list: Fire is connected once Codex can take a chat (read_lists, follow_projects, attach_chats)
         registry.clear_stale_live(homes,'codex');token=registry.new_token()
         host=Host(token=token,server_info={'name':'codex-fire-bridge','version':'0.4.0'},profile=CodexBridge.profile(app,'codex'))
+        if await app.goes_back():host.profile['rewind']=1
         bridge=CodexBridge(host,app,'codex');url=await host.serve_unix(registry.socket_path_for(homes,'codex')) if unix_sockets() else await host.serve_tcp()
         registry.write_live(homes,'codex',url=url,token=token,home_version=app.version);del token
         stop=asyncio.Event();app.stop=stop

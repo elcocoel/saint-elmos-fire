@@ -15,10 +15,11 @@ from urllib.parse import unquote
 import uuid
 
 from fire_engine.acp_client import AcpError
-from fire_engine.acp_home import AcpHome, GROUP_PREFIX, Chat
+from fire_engine.acp_home import AcpHome, GROUP_PREFIX, Chat, point_of
 from fire_engine.fire_folder import fire_folder
 from saint_elmo_kit import helper_chats
 from saint_elmo_kit import usage as usage_shape
+from saint_elmo_kit.attached import told_apart, with_paths
 from saint_elmo_kit.chat_list import BATCH
 from saint_elmo_kit.host import CONFLICT, INVALID_PARAMS, NOT_FOUND, PERMISSION_DENIED, RpcError, extension_error
 from saint_elmo_kit.pictures import of_message
@@ -29,7 +30,7 @@ import hermes_usage
 from world import chat_page, helpers, title_taken
 
 #: What a profile on the gateway offers beyond its ACP (features.json).
-ON_THE_GATEWAY = ("questions", "queueEdit", "rename", "closeReopen", "crew", "subagentChats", "live")
+ON_THE_GATEWAY = ("questions", "queueEdit", "rename", "closeReopen", "crew", "subagentChats", "live", "rewind")
 #: How many of one chat's helpers have their chat in the list, the newest.
 HELPERS_LISTED = 20
 #: A helper's open chat is read again this often while it works; while Hermes' store changes, so is its list, and Hermes is looked for.
@@ -315,9 +316,11 @@ class GatewayChats(AcpHome):
                                                                                 message.get("attachments")))
 
     @staticmethod
-    async def prompt_blocks(message, *, images):
+    async def prompt_blocks(message, *, images, folder=None):
         if "admission" in message:
             return [{"type": "admission", "id": message["admission"]}]
+        if folder is not None and "@" in (text := message.get("text") or ""):
+            message = {**message, "text": await asyncio.to_thread(with_paths, text, folder, "@file:{}".format)}
         return await AcpHome.prompt_blocks(message, images=images)
 
     async def prompt(self, chat, turn, message):
@@ -389,7 +392,7 @@ class GatewayChats(AcpHome):
                 if message is None:
                     return
                 self.sending[chat.key].add(message["id"])
-                blocks = await self.prompt_blocks(message["message"], images=True)
+                blocks = await self.prompt_blocks(message["message"], images=True, folder=chat.folder)
                 number = await client.enqueue(chat.vendor_id, blocks, message["id"])
                 if any(other["id"] == message["id"] for other in self.host.states[chat.channel].get("queuedMessages") or []):
                     self.rows.setdefault(chat.key, {})[message["id"]] = number
@@ -431,6 +434,24 @@ class GatewayChats(AcpHome):
         """A message on its way into the queue is there before the stop holds it."""
         await asyncio.wait({queueing})
         await super().stop(chat, lane)
+
+    # ── back to an earlier message ──
+
+    def rewinds(self, lane):
+        return getattr(lane.client, "gateway", False)
+
+    async def app_rewinds(self, chat, lane, at):
+        """Hermes' own ``rewind``, as its /undo: it takes the message and what came after it out of the conversation."""
+        said = await lane.client.said_by_user(chat.vendor_id)
+        which = point_of(self.host.states[chat.channel]["turns"], at, [(told_apart(words)[0], n) for n, (words, _) in enumerate(said)])
+        if which is None:
+            return None
+        await lane.client.back_to(chat.vendor_id, said[which][1])
+        return said[:which]
+
+    async def show_rewound(self, chat, stays):
+        chat.loaded = False
+        await self.show(chat)
 
     async def dispatch(self, conn, channel, action, seq):
         kind = action.get("type")
@@ -475,7 +496,7 @@ class GatewayChats(AcpHome):
                 raise AcpError("A message from another program can only be removed here.")
             again = [changed]
         for ident in again:
-            blocks = await self.prompt_blocks(message if ident == changed else words[ident], images=True)
+            blocks = await self.prompt_blocks(message if ident == changed else words[ident], images=True, folder=chat.folder)
             await client.replace(chat.vendor_id, rows[ident], blocks, f"{ident}~{uuid.uuid4().hex[:8]}")
 
     # ── names, and closing and opening again (Hermes' archive) ──

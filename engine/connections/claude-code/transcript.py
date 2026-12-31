@@ -7,6 +7,7 @@ reads these files; it never writes them.
 
 A reader keeps its place in one file and turns each new complete line into AHP actions for one chat channel:
 - a user line that opens a turn (`turnOrigin` set, or a plain prompt in older files) → chat/turnStarted;
+- words the user added to a running turn (a `queued_command` attachment) → chat/responsePart, as theirs;
 - assistant text / thinking / tool_use blocks → chat/responsePart (markdown, reasoning) and chat/toolCall*;
 - tool_result blocks → chat/toolCallComplete, or the user's no with their words → chat/toolCallConfirmed;
 - "[Request interrupted by user…]" → chat/turnCancelled;
@@ -26,8 +27,9 @@ from typing import Callable, Sequence
 
 from file_changes import done_changes
 from saint_elmo_kit import approval_words
+from saint_elmo_kit.notice import notice_part
 from saint_elmo_kit.pictures import Pictures, of_message, of_result
-from saint_elmo_kit.tool_facts import PLAN, changes_meta, output
+from saint_elmo_kit.tool_facts import PLAN, changes_meta, output, steered_id, steered_part
 
 INTERRUPTED = "[Request interrupted by user"
 #: Claude Code's own mark under a message it was stopped at before it answered, written when the chat goes on. Not a reply.
@@ -80,6 +82,11 @@ def picture_at(path: Path, offset: int, where: tuple[int, ...]) -> str:
     return content[where[-1]]["source"]["data"]
 
 
+def shortened(entry: dict) -> dict:
+    """Claude Code shortened the chat: the words of its own window, which its live stream leaves out."""
+    return notice_part(entry.get("content") or "Conversation compacted", "compaction")
+
+
 #: How the bridge names a message's files in the words it sends (bridge.py ``_prompt``), one line per file.
 ATTACHED = "Attached files:\n"
 ATTACHED_LINE = re.compile(r"- (?P<label>.+?): (?P<path>.+) \(\d+ bytes, (?P<kind>[^()]+)\)")
@@ -122,6 +129,8 @@ class TranscriptReader:
         self.runs: dict[str, str] = {}
         self.runs_own = False  # that line is Fire's own Claude Code's
         self.turn_count = 0
+        self.begun: list[tuple[str, str, str]] = []  # the turns a message began: its words, its uuid, the turn's id
+        self.before: dict[str, int] = {}  # by a message's uuid: how many of those there were before it
         #: a chat Fire also writes (the same session, continued here): its own lines arrive through its live stream,
         #: so they are skipped here (Fire's Claude Code writes them with entrypoint OWN_ENTRYPOINT)
         self.skip_own = False
@@ -225,6 +234,12 @@ class TranscriptReader:
             return self._user(entry, before)
         if kind == "assistant":
             return self._assistant(entry, before)
+        if kind == "attachment":
+            return self._steered(entry)
+        if kind == "system" and entry.get("subtype") == "compact_boundary":
+            return self._shortened(entry)
+        if kind == "last-prompt" and entry.get("rewound"):
+            return self._cut(entry.get("cutUuid"))
         if kind == "system" and entry.get("subtype") == "stop_hook_summary":
             if self.turn is not None and self.turn["pendingEnd"]:
                 return self._end("complete")
@@ -256,7 +271,29 @@ class TranscriptReader:
             if model:
                 self.runs_own = entry.get("entrypoint") == OWN_ENTRYPOINT
 
+    def _shortened(self, entry: dict) -> list[dict]:
+        """Claude Code shortened the chat, in a running turn or on the user's /compact between two of them."""
+        between = self.turn is None
+        actions = self._ensure_turn(entry)
+        if between:
+            actions[0]["message"]["text"] = ""  # the user asked for it, so it didn't go on by itself
+        actions.append({"type": "chat/responsePart", "turnId": self.turn["id"], "part": shortened(entry)})
+        return actions + (self._end("complete") if between else [])
+
+    def _cut(self, uuid: str | None) -> list[dict]:
+        """The user went back to a message: it and what follows it is out of the chat, though it stays in the file.
+        ``before`` is the first turn that goes; the chat this goes to says which stays (bridge.py ``_told``)."""
+        at = self.before.get(uuid)
+        if at is None or at >= len(self.begun):
+            return []
+        turn = self.begun[at][2]
+        del self.begun[at:]
+        self.turn = None
+        return [{"type": "chat/truncated", "before": turn}]
+
     def _user(self, entry: dict, before: float) -> list[dict]:
+        if entry.get("isCompactSummary"):
+            return []  # what Claude Code tells the model of the chat it shortened; its own window doesn't show it either
         message = entry.get("message") or {}
         content = message.get("content")
         actions: list[dict] = []
@@ -267,6 +304,7 @@ class TranscriptReader:
                     actions += self._tool_result({**block, "content": left}, entry.get("toolUseResult"), seen)
             return actions
         sent, content = self._pictures(entry, content)
+        self.before[entry.get("uuid")] = len(self.begun)
         text = text_of(content)
         if text.lstrip().startswith(INTERRUPTED):
             return self._end("cancelled") if self.turn is not None else []
@@ -288,6 +326,7 @@ class TranscriptReader:
         self.turn_count += 1
         body, files = attached(text.strip()) if entry.get("entrypoint") == OWN_ENTRYPOINT else (text.strip(), [])
         files = files or [of_message(path) for path in sent]  # a message sent from Fire names its own
+        self.begun.append((body, entry.get("uuid"), turn_id))
         if len(body) > MAX_PROMPT_TEXT:
             body = body[:MAX_PROMPT_TEXT] + "…"
         msg: dict = {"text": body, **({"attachments": files} if files else {})}
@@ -295,6 +334,19 @@ class TranscriptReader:
             msg["origin"] = {"kind": "systemNotification"}
         actions.append({"type": "chat/turnStarted", "turnId": turn_id, "startedAt": iso(started), "message": msg})
         return actions
+
+    def _steered(self, entry: dict) -> list[dict]:
+        """Words the user added while a turn ran, where Claude Code took them in."""
+        added = entry.get("attachment") or {}
+        if (self.turn is None or added.get("type") != "queued_command" or added.get("commandMode") != "prompt" or added.get("isMeta")
+                or (added.get("origin") or {}).get("kind", "human") != "human"):
+            return []
+        text = text_of(added.get("prompt")).strip()
+        body, files = attached(text) if entry.get("entrypoint") == OWN_ENTRYPOINT else (text, [])
+        if not body and not files:
+            return []
+        return [{"type": "chat/responsePart", "turnId": self.turn["id"],
+                 "part": steered_part(steered_id(added.get("source_uuid") or entry.get("uuid") or ""), body[:MAX_PROMPT_TEXT], files)}]
 
     def _ensure_turn(self, entry: dict) -> list[dict]:
         if self.turn is not None:

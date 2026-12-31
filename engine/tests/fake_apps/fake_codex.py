@@ -12,6 +12,7 @@ A thread is open from thread/start or thread/resume until thread/unsubscribe. Wh
 is answered "thread not found", as by the real one (0.180.0, which waits a minute before it closes it). Closing
 forgets the sandbox and nothing else (the real one some sandboxes). ``wait-approval`` asks to run a command."""
 
+import itertools
 import json
 import os
 import sys
@@ -28,6 +29,7 @@ FOREIGN = {"id": "thread-from-the-app", "name": "A chat in the ChatGPT app", "pr
 PROJECTS: list[dict] = []
 #: What the real one does to a thread nobody has open.
 CLOSED_WILL_DO = ("thread/read", "thread/start", "thread/resume", "thread/unsubscribe", "thread/name/set", "thread/archive", "thread/unarchive")
+SAID: dict[str, list[tuple[str, list]]] = {}  # by thread, its turns and the message each began with
 OPEN: dict[str, dict] = {}  # the open threads: the permissions each has now
 KEPT: dict[str, dict] = {}  # and what stays of them when they close
 
@@ -110,7 +112,16 @@ def answer(method: str, params: dict):
         foreign = {**FOREIGN, **({"path": recording} if recording else {})}
         return {"data": [] if params.get("archived") else [foreign, *mine], "nextCursor": None}
     if method in ("turn/start", "review/start"):
-        return {"turn": {"id": "turn-" + uuid.uuid4().hex[:8]}}
+        turn = "turn-" + uuid.uuid4().hex[:8]
+        SAID.setdefault(params["threadId"], []).append((turn, params.get("input")))
+        return {"turn": {"id": turn}}
+    if method == "thread/turns/list":  # the last one first, as asked
+        return {"data": [{"id": turn, "items": [{"type": "userMessage", "id": "u-" + turn, "content": said}] if said else []}
+                         for turn, said in reversed(SAID.get(params["threadId"], []))], "nextCursor": None}
+    if method == "thread/revert":
+        turns = SAID.get(params["threadId"], [])
+        turns[:] = itertools.takewhile(lambda turn: turn[0] != params.get("beforeTurnId"), turns)
+        return {"thread": {"id": params["threadId"]}}
     if method in ("thread/backgroundTerminals/list", "mcpServerStatus/list"):
         return {"data": [], "nextCursor": None}
     if method == "skills/list":
@@ -119,6 +130,39 @@ def answer(method: str, params: dict):
             {**skill, "name": "count-notes", "path": "/skills/count-notes/SKILL.md", "enabled": True},
             {**skill, "name": "switched-off", "path": "/skills/switched-off/SKILL.md", "enabled": False}]}]}
     return {}
+
+
+GOALS: dict = {}
+
+
+def goal_call(method: str, thread: str, params: dict) -> tuple[dict, list[tuple[str, dict]]]:
+    """What codex-cli 0.180.0 answers about a chat's goal, and what it says of it to everyone."""
+    if method == "thread/goal/get":
+        return {"result": {"goal": GOALS.get(thread)}}, []
+    if method == "thread/goal/clear":
+        gone = GOALS.pop(thread, None)
+        return {"result": {"cleared": gone is not None}}, [("thread/goal/cleared", {"threadId": thread})] if gone else []
+    if thread not in GOALS and not params.get("objective"):
+        return {"error": {"code": -32600, "message": f"cannot update goal for thread {thread}: no goal exists"}}, []
+    goal = GOALS.setdefault(thread, {"threadId": thread, "tokenBudget": None, "tokensUsed": 0, "timeUsedSeconds": 0, "createdAt": 1, "updatedAt": 1})
+    goal.update({key: params[key] for key in ("objective", "status") if params.get(key)})
+    return {"result": {"goal": dict(goal)}}, [("thread/goal/updated", {"threadId": thread, "turnId": None, "goal": dict(goal)})]
+
+
+def goal_turn(thread: str, turn: str, words: str) -> list[tuple[str, dict]]:
+    """One turn Codex begins by itself for the goal, up to its last word."""
+    return [("turn/started", {"threadId": thread, "turn": {"id": turn}}),
+            ("item/agentMessage/delta", {"threadId": thread, "turnId": turn, "itemId": "msg-" + turn, "delta": words})]
+
+
+def goal_reached(thread: str) -> list[tuple[str, dict]]:
+    """Two turns with nothing between them, and the goal is reached in the second."""
+    one, two = "goal-" + uuid.uuid4().hex[:8], "goal-" + uuid.uuid4().hex[:8]
+    over = lambda turn: ("turn/completed", {"threadId": thread, "turn": {"id": turn, "status": "completed"}})  # noqa: E731
+    goal = {**GOALS[thread], "tokensUsed": 1020, "timeUsedSeconds": 64}
+    GOALS[thread] = {**goal, "status": "complete"}
+    said = [("thread/goal/updated", {"threadId": thread, "turnId": one, "goal": now}) for now in (goal, GOALS[thread])]
+    return [*goal_turn(thread, one, "Round one."), said[0], over(one), *goal_turn(thread, two, "Round two."), said[1], over(two)]
 
 
 def by_itself(method: str, thread: str, turn: str) -> list[tuple[str, dict]]:
@@ -203,8 +247,26 @@ def main() -> None:
         if params.get("threadId") and params["threadId"] not in OPEN and method not in CLOSED_WILL_DO:
             send({"id": message["id"], "error": {"code": -32600, "message": f"thread not found: {params['threadId']}"}})
             continue
+        if method == "thread/revert" and "beforeTurnId" not in params:  # codex-cli 0.180.0's own words
+            send({"id": message["id"], "error": {"code": -32600, "message": "Invalid request: missing field `beforeTurnId`"}})
+            continue
         if method == "turn/steer" and waiting.get("word") == "wait-refused":
             send({"id": message["id"], "error": {"code": -32600, "message": "no active turn to steer"}})
+            continue
+        if method.startswith("thread/goal/"):
+            thread, (reply, told) = params["threadId"], goal_call(method, params["threadId"], params)
+            for kind, more in told:
+                send({"method": kind, "params": more})
+            send({"id": message["id"], **reply})
+            if method == "thread/goal/set" and GOALS.get(thread, {}).get("status") == "active" and not waiting:
+                if GOALS[thread]["objective"].startswith("wait"):
+                    waiting = {"thread": thread, "turn": "goal-" + uuid.uuid4().hex[:8], "word": "wait"}
+                    told = goal_turn(thread, waiting["turn"], "Working.")
+                else:
+                    told = goal_reached(thread)
+                for kind, more in told:
+                    send({"method": kind, "params": more})
+                    time.sleep(0.05)
             continue
         result = answer(method, params)
         send({"id": message["id"], "result": result})

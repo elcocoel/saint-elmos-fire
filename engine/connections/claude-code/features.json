@@ -12,12 +12,11 @@
   },
   "behaviours": {
     "yes": ["reply", "order", "reasoning", "toolOutput", "changes", "approvals", "stop", "queue", "effort",
-            "modes", "titles", "resume", "toolsInOldChats", "subagents", "live", "errors", "find", "convertFiles", "commands",
+            "modes", "titles", "resume", "rewind", "toolsInOldChats", "subagents", "live", "errors", "find", "convertFiles", "commands",
             "messageTools", "unheardReplies", "spokenAnswers"],
     "app-cant": {},
     "not-built": {
       "subagentChats": "The rows show; their own chat doesn't open.",
-      "rewind": "Not known.",
       "goal": "Not known."
     }
   },

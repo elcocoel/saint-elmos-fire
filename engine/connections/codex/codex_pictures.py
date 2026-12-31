@@ -104,7 +104,7 @@ def read(file,start,sent_at,index):
 
 def recorded(store,file,start,event):
     """The files the pictures of one recorded event get when they are looked at."""
-    out=[]
+    out=[];file,start=event.get('stands') or (file,start)
     for index,(name,said,path) in enumerate(sources(item_of(event))):
         kind=mimetypes.guess_type(path.name)[0] if path else said[5:].partition(';')[0] if said.startswith('data:') else kind_of(decoded(said[:64]) or b'')
         out.append(store.later(f'{file}:{start}:{index}',kind if kind in ENDINGS else 'image/png',partial(read,file,start,event.get('sent_at'),index),name))

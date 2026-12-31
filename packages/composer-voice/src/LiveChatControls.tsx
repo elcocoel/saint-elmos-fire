@@ -133,7 +133,8 @@ export function LiveComposer({ chat, journal, promptHome, vm, options, render, o
   if (interactionSlashMode(agent, '/default', supportsPlan)) modes.push({ name: 'default', kind: 'command', description: 'Switch to Build mode' });
   const local = LOCAL_COMMANDS.filter((entry) => entry.name === 'goal' ? options?.threadGoal !== undefined
     : options?.conversationCommands?.includes(entry.name as 'clear' | 'compact'));
-  const entries = prefix === undefined || closedFor === value ? [] : [...modes, ...local, ...source]
+  // Another app lists its own /goal, in its own words.
+  const entries = prefix === undefined || closedFor === value ? [] : [...modes, ...(promptHome ? [] : local), ...source]
     .filter((entry, i, rows) => matchesPrompt(entry.name, prefix)
       && rows.findIndex((row) => row.name === entry.name) === i);
   if (prefix) {
@@ -226,6 +227,8 @@ export function LiveComposer({ chat, journal, promptHome, vm, options, render, o
     }
     const command = !attachments?.length ? localCommand(text) : null;
     if (!command || !local.some((entry) => entry.name === command.name)) return send(text, attachments);
+    // Another app takes its own /goal as a message; what changes a goal that runs doesn't wait for the turn to end.
+    if (promptHome && !['pause', 'resume', 'clear'].includes(command.argument?.toLowerCase() ?? '')) return send(text, attachments);
     if (command.name === 'compact' && command.argument && !options?.compactInstructions) {
       setError('/compact takes no words here');
       return false;

@@ -5766,6 +5766,16 @@
     }
    }
   },
+  "_goose/unstable/session/conversation/truncate": {
+   "answers": [],
+   "asked": {
+    "error": {
+     "code": -32602,
+     "message": "Invalid params",
+     "data": "missing field `sessionId`"
+    }
+   }
+  },
   "_goose/unstable/config/extensions/list": {
    "answers": [],
    "asked": {

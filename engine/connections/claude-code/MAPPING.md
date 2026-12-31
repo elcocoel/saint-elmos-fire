@@ -94,7 +94,7 @@ and said: …". The words stay in the chat, also when it is read from Claude Cod
 | | |
 |---|---|
 | Its own queue? | no: the bridge holds the cards (Orca's way) and sends the next one when a turn ends |
-| Steer | `inject`: the words are written into Claude Code's input at once; it takes them in at its next step, or answers them right after, inside the same turn |
+| Steer | `inject`: the words are written into Claude Code's input at once; it takes them in at its next step, or answers them right after, inside the same turn. They stay on their card until it names their message among those it works on (`user_message_uuids`), then show there in the turn. A turn that ends without them leaves them queued |
 | Pause after a Stop | yes (`queuePause`): a Stop with cards waiting pauses the queue until Resume or the next send |
 
 ## Capabilities

@@ -1,6 +1,6 @@
 {
   "capabilities": {
-    "yes": ["start", "handoff", "models", "queuePause", "attachments", "attachmentUpload", "where", "steer", "questions",
+    "yes": ["start", "handoff", "models", "queuePause", "attachments", "attachmentUpload", "search", "where", "steer", "questions",
             "usage", "agentRef", "rename", "accountUsage"],
     "app-cant": {
       "queueEdit": {"reason": "OpenCode's queue takes a waiting message back or into the turn, and can't edit or reorder one.", "interface": "Server API v2", "version": "2.6.7", "checked": "2026-12-23"}
@@ -11,7 +11,6 @@
       "olderHistory": "The whole chat comes at once, not in pages.",
       "outline": "Fire reads the outline from the chat itself.",
       "files": "Not built in the shared bridge.",
-      "search": "Not built in the shared bridge.",
       "git": "Not built in the shared bridge.",
       "backgroundWork": "Not known.",
       "workspaces": "Fire places the chats by their folder.",
@@ -25,13 +24,10 @@
   },
   "behaviours": {
     "yes": ["reply", "order", "reasoning", "toolOutput", "changes", "approvals", "stop", "queue", "effort",
-            "modes", "commands", "titles", "resume", "toolsInOldChats", "subagents", "errors",
-            "subagentChats", "live", "find", "convertFiles", "messageTools", "unheardReplies", "spokenAnswers"],
+            "modes", "commands", "titles", "resume", "rewind", "toolsInOldChats", "subagents", "errors",
+            "subagentChats", "live", "find", "convertFiles", "messageTools", "unheardReplies", "spokenAnswers", "goal"],
     "app-cant": {},
-    "not-built": {
-      "rewind": "The app has it, with the files put back, and a fork from any message; Fire has no shared form for either yet.",
-      "goal": "OpenCode lists a /goal command; nothing shows the goal."
-    }
+    "not-built": {}
   },
   "helperChats": {
     "orca": "ai-vault/scanners/opencode/sqlite/session-scanner-opencode-sqlite-list.ts",

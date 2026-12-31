@@ -14,6 +14,8 @@ import sys
 ANSWER_S = 10.0
 LARGEST = 2_000_000
 PREVIEW = 200
+MOST = 20_000
+SKIPPED = {"node_modules", "venv", "__pycache__", "dist", "build", "DerivedData", "Pods"}
 
 
 class SearchFailed(Exception):
@@ -27,6 +29,18 @@ def inside(folder, path) -> bool:
         return os.path.commonpath([root, real]) == root
     except ValueError:  # another drive
         return False
+
+
+def walk(folder):
+    """The files under a folder, up to ``MOST``, past what is made or kept by tools."""
+    seen = 0
+    for root, folders, names in os.walk(folder):
+        folders[:] = [name for name in folders if name not in SKIPPED and not name.startswith(".")]
+        for name in names:
+            seen += 1
+            if seen > MOST:
+                return
+            yield os.path.join(root, name)
 
 
 def _globs(text) -> list[str]:

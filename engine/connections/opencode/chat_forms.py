@@ -13,6 +13,7 @@ from urllib.parse import unquote, urlsplit
 from urllib.request import url2pathname
 
 from saint_elmo_kit import approval_words
+from saint_elmo_kit.attached import named_at
 from saint_elmo_kit.tool_facts import WORDS
 
 DEFAULT = "default"
@@ -296,7 +297,12 @@ def words_and_files(blocks):
                 files.append({"uri": block["uri"], "name": block.get("name") or path.name})
             else:
                 words.append(f"[{block.get('name')}]({block['uri']})")
-    return "\n".join(words), files
+    text = "\n".join(words)
+    for file in files:
+        if at := named_at(text, file["uri"]):  # its place counts as JavaScript counts letters
+            start, end = (len(text[:place].encode("utf-16-le")) // 2 for place in at)
+            file["mention"] = {"start": start, "end": end, "text": text[at[0]:at[1]]}
+    return text, files
 
 
 def said(item):

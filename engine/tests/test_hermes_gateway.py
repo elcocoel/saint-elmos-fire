@@ -735,6 +735,24 @@ def test_lines_in_one_frame_are_told_apart_also_when_it_comes_in_pieces(monkeypa
     assert [event["payload"]["text"] for event in heard] == [*words, ""]
 
 
+def test_what_fire_cannot_ask_the_user_gets_a_no_at_once(monkeypatch):
+    monkeypatch.syspath_prepend(str(LIBRARY_DIR / "hermes"))
+    import gateway_client
+
+    async def script():
+        async def gateway(socket):
+            await socket.send(json.dumps({"jsonrpc": "2.0", "id": "srq-1", "method": "sudo", "params": {"session_id": "one", "command": "sudo ls"}}))
+            said.append(json.loads(await asyncio.wait_for(socket.recv(), 2)))
+            await socket.close()
+        client, said = gateway_client.HermesClient(), []
+        async with websockets.serve(gateway, "127.0.0.1", 0) as server:
+            async with websockets.connect(f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}", proxy=None) as client.socket:
+                client.closing = True
+                await client.read(client.socket)
+        return said
+    assert [(answer["id"], answer["error"]["code"]) for answer in asyncio.run(script())] == [("srq-1", -32601)]
+
+
 @pytest.mark.parametrize("numbered", [True, False])
 @pytest.mark.parametrize("opens", ["\n\n", ""])
 def test_what_hermes_adds_to_its_reply_at_the_end_keeps_its_own_paragraph(monkeypatch, opens, numbered):

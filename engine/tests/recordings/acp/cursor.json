@@ -7908,6 +7908,16 @@
      "result": {}
     }
    }
+  },
+  "_x.ai/rewind/execute": {
+   "answers": [],
+   "asked": {
+    "error": {
+     "code": -32602,
+     "message": "Invalid params",
+     "data": "invalid params: missing field `session_id` at line 1 column 2"
+    }
+   }
   }
  },
  "says": {

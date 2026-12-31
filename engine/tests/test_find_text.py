@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from saint_elmo_kit import find_text
+from saint_elmo_kit import attached, find_text
 
 
 def _find(folder: Path, query: str, **params) -> list:
@@ -62,3 +62,28 @@ def test_a_pattern_that_never_ends_is_stopped_and_a_broken_one_is_said(tmp_path,
             {"uri": f"file:{tmp_path / 'a.txt'}", "line": 1, "column": 59, "preview": "a" * 60 + "!"}]
 
     asyncio.run(scenario())
+
+
+def test_a_folder_s_files_come_without_what_tools_made(tmp_path):
+    for name in ("a.md", "src/b.md", "node_modules/c.md", ".git/d.md", "src/.cache/e.md"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("x")
+    assert sorted(Path(path).relative_to(tmp_path).as_posix() for path in find_text.walk(tmp_path)) == ["a.md", "src/b.md"]
+
+
+def test_the_files_a_message_names_with_an_at_are_found_in_its_folder(tmp_path):
+    work = tmp_path / "work"
+    for path in (work / "notes/tide.md", work / "tide times.md", tmp_path / "outside.md"):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x")
+    text = 'Read @notes/tide.md, then @"tide times.md". Not @nobody, me@notes/tide.md, @../outside.md or @notes.'
+    assert [(text[start:end], Path(path).name) for start, end, path in attached.named(text, work)] == [
+        ("@notes/tide.md", "tide.md"), ('@"tide times.md"', "tide times.md")]
+    assert attached.with_paths(text, work, "@file:{}".format).startswith('Read @file:notes/tide.md, then @file:"tide times.md". Not @nobody')
+    assert attached.named("/review @notes/tide.md", work) == []  # a command's words are the app's to read
+
+
+def test_a_file_the_words_name_shows_there_and_not_beside_them():
+    there, other = "file:///work/notes/tide.md", "file:///work/other.md"
+    words, files = attached.told_apart(f"Read @notes/tide.md\n[Resource link: {there}]\n[Resource link: {other}]")
+    assert words == "Read @notes/tide.md" and [file["uri"] for file in files] == [other]

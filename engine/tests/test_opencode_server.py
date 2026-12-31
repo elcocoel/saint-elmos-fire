@@ -1063,6 +1063,47 @@ def test_a_message_sent_while_a_frozen_app_is_stopped_waits_and_goes_when_the_us
     run(world, script)
 
 
+def test_a_goal_is_told_as_opencodes_acp_tells_it_and_its_command_changes_it(monkeypatch):
+    """The server says it in an event, and answers for a chat that is opened; /goal pause begins no turn to wait for, and the turn
+    of a goal that is given begins with OpenCode's own words, and ends."""
+    monkeypatch.syspath_prepend(str(LIBRARY_DIR / APP))
+    import server_client
+    asked, told = [], []
+    goal = {"id": "g1", "objective": "Count", "status": "active", "rounds": 0, "maxRounds": 50}
+
+    class Server:
+        async def ask(self, method, path, body=None, timeout=30, **query):
+            asked.append((path, body))
+            return {"output": goal} if path.startswith("/api/rpc/") else None
+
+    async def script():
+        client = server_client.ServerClient("opencode")
+        client.server, client.on_update = Server(), lambda params: told.append(params["update"]["_meta"])
+        client.home = SimpleNamespace(queue_shown=lambda thread: None, stopped=lambda thread: False, first_is_there=lambda thread: None,
+                                      turn_over=lambda thread: asyncio.sleep(0))
+        client.catalog = lambda folder: asyncio.sleep(0, SimpleNamespace(commands=[{"name": "goal"}], skills=[]))
+        thread = client.threads["ses_1"] = server_client.Thread(client, "ses_1", "/")
+        thread.first = {"running": False, "session": {}, "inbox": [], "permission": [], "form": [], "messages": []}
+        thread.follow()
+        await client.tell_goal(thread)
+        client._heard({"type": "rpc.opencode.goal.changed", "data": {"sessionID": "ses_1", "goal": {**goal, "status": "paused"}}})
+        client._heard({"type": "rpc.opencode.goal.changed", "data": {"sessionID": "ses_1", "goal": None}})
+        await client.change_goal(thread, "resume")
+        ended = [await asyncio.wait_for(client._prompt({"sessionId": "ses_1", "prompt": [{"type": "text", "text": "/goal pause"}]}), 5)]
+        given = asyncio.ensure_future(client._prompt({"sessionId": "ses_1", "prompt": [{"type": "text", "text": "/goal Count"}]}))
+        await asyncio.sleep(0.05)
+        for kind, data in (("inbox.enqueued", {"inboxID": "msg_1", "item": {"type": "synthetic", "delivery": "steer", "payload": {"text": "A goal is now active."}}}),
+                           ("inbox.delivered", {"inboxID": "msg_1"}), ("execution.succeeded", {})):
+            client._heard({"id": f"evt_{kind}", "type": f"session.{kind}", "data": {"sessionID": "ses_1", **data}})
+        ended.append(await asyncio.wait_for(given, 5))
+        thread.close()
+        return ended
+    assert asyncio.run(script()) == [{"stopReason": "end_turn"}] * 2
+    assert told == [{"opencode/goal": one} for one in (goal, {**goal, "status": "paused"}, None)]
+    assert [body["input"] for path, body in asked if path.endswith("opencode.goal/get")] == [{"sessionID": "ses_1"}]
+    assert [body["text"] for path, body in asked if path.endswith("/command")] == ["resume", "pause", "Count"]
+
+
 def test_a_queue_resumed_as_the_app_says_what_waits_goes_on(monkeypatch):
     """The user goes on just before Fire hears that the message, told to wait, is there."""
     monkeypatch.syspath_prepend(str(LIBRARY_DIR / APP))
@@ -1291,6 +1332,36 @@ def test_a_command_waits_its_turn_and_words_after_it_wait_too(world):
         page = await until_page(play, through("Last of all"), "the end of the queue")
         assert [row for row in says(page) if row[0] == "user"] == [
             ("user", "WAVE2_A_STEER"), ("user", "First of all"), ("user", "/compact"), ("user", "Last of all")]
+    run(world, script)
+
+
+def test_a_shortened_chat_says_so_once_also_after_a_restart(world):
+    if not opencode_worlds.REAL:  # the recorded summary is one OpenCode refuses: here it takes it
+        recording = json.loads((opencode_worlds.RECORDINGS / f"{world.version}.json").read_text())
+        step = recording["turns"]["/compact"][-1]
+        step["type"], ident = "session.compaction.ended", step["data"]["inputID"]
+        step["data"] = {"sessionID": "{session}", "reason": "manual", "text": "## Objective", "messageID": ident}
+        (world.root / "shortened.json").write_text(json.dumps(recording))
+        world.program.write_text(world.program.read_text().replace(
+            str(opencode_worlds.RECORDINGS / f"{world.version}.json"), str(world.root / "shortened.json")))
+
+    def notices(page):
+        return [item["body"] for item in page["items"] if item["body"]["kind"] == "status"]
+
+    async def script():
+        await world.fire()
+        play = await world.new()
+        await play.turn("Hello")
+        await play.turn("/compact")
+        shown = [{"kind": "status", "type": "text", "text": "Compaction", "presentation": "compaction"}]
+        assert notices(await play.page()) == shown
+        vendor = world.vendor(play.chat)
+        await world.quit()
+        for copy in world.root.glob("state/**/sessions.json"):
+            copy.unlink()  # so the chat comes from the app
+        await world.fire()
+        page = await world.play(await world.listed(vendor)).page()
+        assert notices(page) == shown and "continued" not in json.dumps(page["items"])
     run(world, script)
 
 

@@ -55,6 +55,8 @@ MEDIA = re.compile(r"MEDIA:([^\n\"]+?\.(?:png|jpe?g|gif|webp))(?![\w.])", re.I)
 #: The lines of a stored message that name the images sent with it, as Hermes writes them for one model or another.
 SENT = re.compile(r"@image:(.+)$|\[Image attached at: (.+)\]$")
 RESULT_PICTURES = ("image_path", "screenshot_path")
+#: JSON-RPC's own word for a request nobody here answers. Hermes then asks no longer, unless its own window can answer.
+NO_SUCH_METHOD = -32601
 IMAGES = ("image/png", "image/jpeg", "image/gif", "image/webp")
 
 KINDS = {name: kind for kind, names in {
@@ -530,10 +532,16 @@ class HermesClient:
                             self.event(message.get("params") or {})
                         except Exception:  # one odd event never ends the connection
                             logger.exception("Hermes sent an event Fire could not read")
-                    elif "method" not in message and (answer := self.calls.get(message.get("id"))) and not answer.done():
+                    elif "method" in message:  # what Fire can't ask the user (a password, a secret): Hermes hears so at once
+                        if "id" in message:
+                            await socket.send(json.dumps({"jsonrpc": "2.0", "id": message["id"], "error": {
+                                "code": NO_SUCH_METHOD, "message": f"Fire can't answer {message['method']}."}}))
+                    elif (answer := self.calls.get(message.get("id"))) and not answer.done():
                         if error := message.get("error"):
                             data = error.get("data") if isinstance(error.get("data"), dict) else {}
-                            answer.set_exception(GatewayError(data.get("reason") or error.get("message") or "Hermes refused."))
+                            reason = data.get("reason") or error.get("message") or "Hermes refused."
+                            # ``detail`` is its sentence for the user, beside the code
+                            answer.set_exception(GatewayError(reason, REFUSALS.get(reason) or data.get("detail")))
                         else:
                             answer.set_result(message.get("result") or {})
                         await asyncio.sleep(0)  # who asked goes on first
@@ -1132,7 +1140,7 @@ class HermesClient:
         except GatewayError as exc:
             if exc.reason == "unsupported_command":
                 return [{"type": "text", "text": words}]  # not a command of Hermes': words for the model, as over ACP
-            answer = str(exc)
+            raise  # the turn's error, in Hermes' words
         self.tell(chat, answer)
         return None
 
@@ -1141,8 +1149,7 @@ class HermesClient:
 
     async def rewind(self, chat, name, rest):
         turns = int(rest) if name == "undo" and rest.isdigit() and int(rest) else 1
-        snapshot = await self.rpc("session.resume", session_id=chat.id)
-        users = [message for message in snapshot.get("messages") or [] if message.get("role") == "user" and not message.get("display_kind")]
+        users = await self.users(chat)
         if len(users) < turns:
             self.tell(chat, "There is no message to go back to.")
             return None
@@ -1152,6 +1159,18 @@ class HermesClient:
             return [{"type": "text", "text": words_of(target.get("content"))}]
         self.tell(chat, f"Undid {turns} turn{'s' if turns != 1 else ''} ({result.get('rewound_count') or 0} messages).")
         return None
+
+    async def users(self, chat):
+        """The user's own messages, oldest first."""
+        snapshot = await self.rpc("session.resume", session_id=chat.id)
+        return [message for message in snapshot.get("messages") or [] if message.get("role") == "user" and not message.get("display_kind")]
+
+    async def said_by_user(self, ident):
+        """The user's messages in a chat: their words, and Hermes' own id of each."""
+        return [(words_of(message.get("content")), message["row_id"]) for message in await self.users(self.attached[ident])]
+
+    async def back_to(self, ident, row):
+        await self.mutate(self.attached[ident], "rewind", {"target_message_id": row})
 
     async def steer(self, params):
         chat = self.attached[params["sessionId"]]

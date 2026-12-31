@@ -1,6 +1,6 @@
 {
   "capabilities": {
-    "yes": ["start", "handoff", "models", "queuePause", "attachments", "attachmentUpload", "where", "steer", "usage",
+    "yes": ["start", "handoff", "models", "queuePause", "attachments", "attachmentUpload", "search", "where", "steer", "usage",
             "agentRef", "questions", "queueEdit", "rename", "closeReopen", "crew", "accountUsage"],
     "app-cant": {},
     "not-built": {
@@ -8,7 +8,6 @@
       "olderHistory": "The whole chat comes at once, not in pages.",
       "outline": "Fire reads the outline from the chat itself.",
       "files": "Not built in the shared bridge.",
-      "search": "Not built in the shared bridge.",
       "git": "Not built in the shared bridge.",
       "backgroundWork": "Not known.",
       "workspaces": "Fire places the chats by their folder.",
@@ -21,11 +20,10 @@
   },
   "behaviours": {
     "yes": ["reply", "order", "reasoning", "toolOutput", "changes", "approvals", "stop", "queue", "effort",
-            "modes", "commands", "titles", "resume", "toolsInOldChats", "errors", "subagentChats",
+            "modes", "commands", "titles", "resume", "rewind", "toolsInOldChats", "errors", "subagentChats",
             "live", "subagents", "find", "convertFiles", "messageTools", "unheardReplies", "spokenAnswers"],
     "app-cant": {},
     "not-built": {
-      "rewind": "The app has it; Fire has no shared form for it yet.",
       "goal": "Not known."
     }
   },

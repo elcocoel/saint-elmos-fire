@@ -12,8 +12,9 @@ import asyncio,contextlib,time
 from pathlib import Path
 from fire_engine import acp_dialect
 import notices,permissions
+from notices import elapsed,tokens
 from saint_elmo_kit.host import INVALID_PARAMS,NOT_FOUND,RpcError
-from saint_elmo_kit.notice import notice_part
+from saint_elmo_kit.notice import goal_in,notice_part
 from saint_elmo_kit.tool_facts import OUTPUT_MAX
 
 COMMANDS={
@@ -27,10 +28,12 @@ COMMANDS={
     'ps':'list background terminals',
     'stop':'stop all background terminals',
     'rename':'rename the current thread',
+    'goal':'set or view the goal for a long-running task',
 }
 INIT=Path(__file__).with_name('prompt_for_init_command.md')
 #: What Codex keeps free of a window for its own instructions: its "% left" doesn't count it.
 BASELINE=12000
+GOAL_USAGE='Usage: /goal [<objective>|clear|edit|pause|resume]'
 
 
 def split(text):
@@ -39,14 +42,6 @@ def split(text):
     if not text.startswith('/'):return '',''
     name,_,rest=text[1:].partition(' ') if '\n' not in text.split(' ')[0] else text[1:].partition('\n')
     return name.strip(),rest.strip()
-
-
-def tokens(count):
-    """A count as Codex's status writes it: 950, 1.2K, 258K."""
-    if count<1000:return str(count)
-    scaled,unit=next((count/size,unit) for size,unit in ((1e12,'T'),(1e9,'B'),(1e6,'M'),(1e3,'K')) if count>=size*.9995 or unit=='K')
-    said=f'{scaled:.{2 if scaled<10 else 1 if scaled<100 else 0}f}'
-    return (said.rstrip('0').rstrip('.') if '.' in said else said)+unit
 
 
 def left(context,window):
@@ -64,6 +59,7 @@ class Commands:
     def __init__(self,bridge):
         self.bridge,self.app,self.host=bridge,bridge.app,bridge.host
         self.host.requests['x-saint-elmo/composerPrompts']=self.list
+        self.host.requests['x-saint-elmo/goal']=self.goal
     async def list(self,conn,params):
         target,prefix=str(params.get('target') or ''),self.bridge.home_id+'~'
         live=self.bridge.live.get('ahp-chat:/'+target.removeprefix(prefix)) if target.startswith(prefix) else None
@@ -89,6 +85,9 @@ class Commands:
     def waits(self,text):
         """Whether these words are a command, which can't go into a running turn: Codex would read it as words."""
         return split(text)[0] in COMMANDS
+    def at_once(self,text):
+        """A command about the goal: Codex takes it while it works, and a goal that runs leaves no pause to wait for."""
+        return split(text)[0]=='goal'
     async def begin(self,chat,message,queue):
         """What a message asks of Codex: (how its turn begins, None), or (None, the parts that answer it)."""
         name,rest=split(message.get('text'))
@@ -135,6 +134,42 @@ class Commands:
         if not name:return None,[notice_part('Thread name cannot be empty.','warning')]
         await self.app.on_thread(chat.id,'thread/name/set',name=name)
         self.bridge.retitle(self.bridge.live['ahp-chat:/'+chat.id],name);self.bridge.lifecycle.save_registry()
+        return None,[]
+    async def goal(self,conn,params):
+        live=self.bridge.live.get(str(params.get('channel') or ''));change=params.get('change') or {}
+        if live is None:raise RpcError(NOT_FOUND,'No such chat.')
+        try:
+            await self.app.attached(live.chat.id)
+            if live.chat.read_only:await self.bridge.adopt(live)
+            await self.change_goal(live.chat,change)
+        except (RuntimeError,TimeoutError) as exc:raise RpcError(-32000,str(exc)) from exc
+        return {}
+    async def change_goal(self,chat,change):
+        """What the user does with the goal, by Codex's own calls. Codex's word of it shows in the chat (``goal_is``)."""
+        live=self.bridge.live['ahp-chat:/'+chat.id]
+        if change.get('kind')=='clear':
+            if not (await self.app.on_thread(chat.id,'thread/goal/clear')).get('cleared'):raise RuntimeError('No goal to clear\nThis thread does not currently have a goal.')
+            return self.bridge.goal_is(live,None)
+        if change.get('kind')=='set':
+            if goal_in(self.host.states[live.channel]):await self.app.on_thread(chat.id,'thread/goal/clear')  # another goal, not the same one under another name
+            said=await self.app.on_thread(chat.id,'thread/goal/set',objective=change['objective'],status='active',origin='user')
+        else:
+            try:said=await self.app.on_thread(chat.id,'thread/goal/set',status=change['status'],origin='user')
+            except RuntimeError as exc:
+                if not str(exc).endswith(': no goal exists'):raise
+                raise RuntimeError('No goal is set. Use `/goal <objective>` to create one.') from None
+        self.bridge.goal_is(live,said['goal'])
+    async def do_goal(self,chat,message,rest,queue):
+        word=rest.lower()
+        if word in ('','edit'):
+            goal=(await self.app.on_thread(chat.id,'thread/goal/get')).get('goal')
+            if not goal:return None,[notice_part(GOAL_USAGE+'\nNo goal is currently set.')]
+            rows=[('Status',notices.GOAL.get(goal['status'],goal['status'])),('Objective',goal['objective']),('Time used',elapsed(goal.get('timeUsedSeconds'))),
+                  ('Tokens used',tokens(goal.get('tokensUsed') or 0)),*([('Token budget',tokens(goal['tokenBudget']))] if goal.get('tokenBudget') is not None else [])]
+            return None,[notice_part('Goal\n\n'+columns(rows),'columns')]
+        change={'clear':{'kind':'clear'},'pause':{'kind':'status','status':'paused'},'resume':{'kind':'status','status':'active'}}.get(word)
+        try:await self.change_goal(chat,change or {'kind':'set','objective':rest})
+        except (RuntimeError,TimeoutError) as exc:return None,[notice_part(str(exc),'warning')]
         return None,[]
     async def do_diff(self,chat,message,rest,queue):
         git=lambda *args:self.bridge.files.git(chat,*args)

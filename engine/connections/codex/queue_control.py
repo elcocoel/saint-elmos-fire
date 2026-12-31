@@ -18,7 +18,7 @@ class QueueControl:
   elif kind=='chat/queuedMessagesReordered':
    ids=[m['id']for m in s.get('queuedMessages') or []];order=action.get('order',[])
    if len(order)!=len(set(order)) or set(ids)!=set(order):self.host.reject(conn,l.channel,action,seq,'Reorder must contain each queued card exactly once.');return True
-  elif kind=='chat/pendingMessageSet' and (self.answers(l,action) or action.get('kind')=='steering'):
+  elif kind=='chat/pendingMessageSet' and (self.answers(l,action) or action.get('kind')=='steering' or s.get('activeTurn') and self.b.commands.at_once(action['message'].get('text'))):
    answers=action['kind']!='steering';action={**action,'kind':'steering'}
    if not s.get('activeTurn'):self.host.reject(conn,l.channel,action,seq,'No running turn to steer.');return True
    turn=s['activeTurn']['id'];self.host.accept(conn,l.channel,{**action,'_meta':{'saint-elmo/userItemId':f"{turn}:{steered_id(action['id'])}"}},seq)
@@ -39,6 +39,7 @@ class QueueControl:
  async def steer(self,l,action,ahp_turn,answers=False):
   try:
    end=time.monotonic()+90
+   if self.b.commands.at_once(action['message'].get('text')):return await self.at_once(l,action,ahp_turn)
    if l.chat.id in self.b.app.holding or self.b.commands.waits(action['message'].get('text')):self.keep(l,action['id']);return self.publish(l)  # nothing to steer: it goes next
    while self.host.states[l.channel].get('activeTurn',{}).get('id')==ahp_turn and l.chat.id not in self.b.app.turn_ids:
     if time.monotonic()>end:raise RuntimeError('Codex has not started this turn.')
@@ -50,6 +51,12 @@ class QueueControl:
    self.keep(l,action['id'])
    if not answers:return self.publish(l,reason=str(exc))
    if not self.host.states[l.channel].get('activeTurn'):self.b._next_queued(l)  # the turn it was for is over: the next one's
+ async def at_once(self,l,action,turn):
+  """A command Codex takes while it works: the user's line, and what Codex answers."""
+  self.taken_in(l,turn,action['id'])
+  _,said=await self.b.commands.begin(l.chat,action['message'],None)
+  for part in said:
+   if (self.host.states[l.channel].get('activeTurn') or {}).get('id')==turn:self.host.emit(l.channel,{'type':'chat/responsePart','turnId':turn,'part':part})
  def steering(self,l):return [m for m in self.host.states[l.channel].get('queuedMessages') or [] if m.get('kind')=='steering']
  def taken_in(self,l,turn,ident):
   """Codex took steered words into the turn: the user's line shows here. No id (an older Codex names none): the oldest."""

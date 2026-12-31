@@ -508,6 +508,9 @@ def main() -> None:
         elif method == "thread/turns/list":
             response = {"data": [{"id": turn} for turn in reversed(histories.get(params["threadId"], []))],
                         "nextCursor": None}
+        elif method == "thread/revert" and "beforeTurnId" not in params:  # codex-cli 0.180.0's own words
+            send({"id": request_id, "error": {"code": -32600, "message": "Invalid request: missing field `beforeTurnId`"}})
+            continue
         elif method == "thread/revert":
             thread, before = params["threadId"], params["beforeTurnId"]
             history = histories.get(thread, [])

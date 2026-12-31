@@ -22,7 +22,7 @@ from test_connections import _chats, _log, _until, root  # noqa: F401
 
 THREAD = OLD.partition("~")[2]
 #: Asked of a chat with no input of the user's behind it (reads), or part of taking a chat and of opening Fire's own.
-NO_INPUT = {"thread/list", "thread/read", "thread/search", "thread/backgroundTerminals/list",
+NO_INPUT = {"thread/list", "thread/read", "thread/turns/list", "thread/search", "thread/backgroundTerminals/list",
             "thread/start", "thread/resume", "thread/unsubscribe"}
 
 
@@ -81,6 +81,14 @@ async def _approval(homes, lane):
     await lane.respond_approval(OLD, card["itemId"], card["revision"], "accept")
 
 
+async def _rewind(homes, lane):
+    await _message(homes, lane)
+    mine = [item for item in (await lane.history(OLD))["items"] if item["body"]["kind"] == "message" and item["body"]["role"] == "user"]
+    await lane.rewind(OLD, mine[-1]["itemId"])
+    left = [item for item in (await lane.history(OLD))["items"] if item["itemId"] == mine[-1]["itemId"]]
+    assert not left
+
+
 def _command(words):
     async def idle(lane):
         for _ in range(100):
@@ -118,9 +126,12 @@ async def _reopen(homes, lane):
 INPUTS = {
     "message": (_message, ["turn/start"], True), "steer": (_steer, ["turn/start", "turn/steer"], True),
     "stop": (_stop, ["turn/start", "turn/interrupt"], True), "waiting": (_waiting, ["turn/start", "turn/steer", "turn/start"], True),
+    "rewind": (_rewind, ["turn/start", "thread/revert"], True),
     "approval": (_approval, ["turn/start"], True),
     "/compact": (_command("/compact"), ["thread/compact/start"], True), "/review": (_command("/review"), ["review/start"], True),
     "/stop": (_command("/stop"), ["thread/backgroundTerminals/clean"], True),
+    "/goal": (_command("/goal"), ["thread/goal/get"], True), "/goal pause": (_command("/goal pause"), ["thread/goal/set"], True),
+    "/goal clear": (_command("/goal clear"), ["thread/goal/clear"], True),
     "model": (_set("model", "fake-small"), ["thread/settings/update"], True), "effort": (_set("effort", "high"), ["thread/settings/update"], True),
     "mode": (_set("mode", "plan"), ["thread/settings/update"], True), "speed": (_set("speed", "fast"), ["thread/settings/update"], True),
     "permissions": (_set("permissionMode", "workspace"), ["thread/settings/update"], True),  # last: from here on taking the chat says them again
@@ -134,7 +145,7 @@ def test_the_list_has_every_input():
     asked = {"through": set(re.findall(r"on_thread\([^'\"]*['\"]((?:thread|turn|review)/[\w/]+)", code)) | {"thread/unarchive"},
              "around": set(re.findall(r"rpc\.call\(\s*['\"]((?:thread|turn|review)/[\w/]+)", code))}
     assert asked["through"] - NO_INPUT == {method for _, methods, _ in INPUTS.values() for method in methods}
-    assert asked["around"] == NO_INPUT | {"thread/settings/update"}, "the last only in take(), which says the permissions again"
+    assert asked["around"] | {"thread/turns/list"} == NO_INPUT | {"thread/settings/update"}, "the last only in take(), which says the permissions again"
     assert code.count("rpc.call('thread/settings/update'") == 1
 
 

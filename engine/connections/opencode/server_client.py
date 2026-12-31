@@ -40,6 +40,8 @@ NEEDED = {"/api/event": {"get"}, "/api/session": {"get", "post"}, "/api/session/
           f"{SESSION}/permission/{{requestID}}/reply": {"post"}, "/api/model": {"get"}, "/api/model/default": {"get"},
           "/api/agent": {"get"}, "/api/command": {"get"}, "/api/skill": {"get"}, "/api/provider": {"get"}}
 WATCH_S = 5.0
+#: Going back to an earlier message: what the app sets aside, and that it goes.
+REWIND = {f"{SESSION}/revert/stage": {"post"}, f"{SESSION}/revert/commit": {"post"}}
 CATALOG_WAIT_S = 6.0
 TRIES = 6
 PAGE = 200
@@ -47,6 +49,7 @@ PAGE = 200
 STOP_S = 30
 #: Whose a server's (MCP) question is: OpenCode names the folder it is asked in, and no chat.
 ANY_CHAT = "global"
+GOAL_CHANGED = "rpc.opencode.goal.changed"
 CATALOG_EVENTS = {"model.updated", "agent.updated", "command.updated", "skill.updated", "provider.updated"}
 ENDS = {"execution.succeeded": "succeeded", "execution.failed": "failed", "execution.interrupted": "interrupted"}
 STOPPED = "OpenCode stopped before it finished this turn."
@@ -62,8 +65,8 @@ def new_id():
 new_id.last = 0
 
 
-def offers_chats(routes):
-    return all(methods <= routes.get(path, set()) for path, methods in NEEDED.items())
+def offers_chats(routes, needed=NEEDED):
+    return all(methods <= routes.get(path, set()) for path, methods in needed.items())
 
 
 def path_of(sid, *rest):
@@ -118,6 +121,8 @@ class Thread:
         #: Why what waits is waiting for the user ("cancelled", "failed"); None while the app goes through it.
         self.paused = None
         self.doubted = False
+        #: The app is shortening the chat: the id of its message that says so.
+        self.shortening = None
         #: A waiting message the user is turning into a steer: the bridge's next ``hand_over`` is that one.
         self.promoting = None
         #: What the user does goes to the app one at a time, in the order they did it: nothing overtakes a stop, or is overtaken.
@@ -238,6 +243,11 @@ class Thread:
         elif name == "retry.scheduled":  # it tries its request again: told as its ACP tells it
             told = {"attempt": data.get("attempt"), "error": data.get("error")}
             self.client.update(self.id, "session_info_update", _meta={"opencode/retry": told})
+        elif name == "compaction.started":
+            self.shortening = data.get("inputID") or str(event.get("id") or "").replace("evt_", "msg_", 1)
+        elif name == "compaction.ended":
+            await self._shortened(self.shortening or str(event.get("id") or "").replace("evt_", "msg_", 1), data)
+            self.shortening = None
         elif name == "step.ended":
             await self._usage(data.get("tokens"))
         elif name == "step.failed":
@@ -269,6 +279,8 @@ class Thread:
             await self.client.tell_settings(self)
         elif name == "renamed":
             self.client.update(self.id, "session_info_update", title=data["title"])
+        elif name == GOAL_CHANGED:  # told as its ACP tells it
+            self.client.update(self.id, "session_info_update", _meta={"opencode/goal": data["goal"]})
         elif name in ("permission.asked", "form.created"):
             self.client.ask(self, name.partition(".")[0], data)
         elif name == "fire.message":
@@ -289,10 +301,13 @@ class Thread:
             kind, ident = message["type"], message["id"]
             if kind == "assistant":
                 await self._assistant(message)
+            elif kind == "compaction":
+                if message["status"] == "completed":
+                    await self._shortened(ident, message)
             elif ident not in self.handled:
                 self.handled.add(ident)
-                if kind == "user":
-                    await self._user({"id": ident, "type": "user", "payload": message, "delivery": (before.get(ident) or {}).get("delivery")})
+                if kind == "user" or self.run and self.run.id == ident:
+                    await self._user({"id": ident, "type": kind, "payload": message, "delivery": (before.get(ident) or {}).get("delivery")})
                 elif kind == "idle":
                     await self._over(message["outcome"], message.get("error"))
         await self._still_running(read["running"], read.get("answered"))
@@ -338,8 +353,8 @@ class Thread:
 
     async def _enqueued(self, item):
         run = self.run
-        if item["type"] == "user" and run and run.own and run.id is None and not run.begun and item["delivery"] == "steer":
-            run.id = item["id"]  # a "/" command answers without the id of the message it became
+        if item["type"] in ("user", "synthetic") and run and run.own and run.id is None and not run.begun and item["delivery"] == "steer":
+            run.id = item["id"]  # a "/" command answers without the id of the message it became, a goal's in OpenCode's own words
             self.mine.add(item["id"])
         self.waiting[item["id"]] = item
         self.client.home.queue_shown(self)
@@ -483,6 +498,12 @@ class Thread:
             del self.tools[key]
             self.client.update(self.id, "tool_call_update", **forms.tool_over(ident, tool["name"], tool["input"], state))
 
+    async def _shortened(self, ident, compaction):
+        if (key := ("compaction", ident)) not in self.handled and ident not in self.closed:
+            self.handled.add(key)
+            await self._running()
+            self.client.home.shortened(self, compaction)
+
     async def _running(self):
         """The app says something: with no turn on screen it went on by itself (a sub-agent brought its result)."""
         if self.run is None:
@@ -503,6 +524,8 @@ class ServerClient:
         self.capabilities = {"loadSession": True, "promptCapabilities": {"image": True, "embeddedContext": True}}
         #: Fire's private server (also the lists'), its process, and the one the chats are on: that, or the user's own.
         self.own = self.process = self.server = None
+        #: This version goes back to an earlier message.
+        self.rewinds = False
         self.connected = asyncio.Event()
         #: Ends when no server can be had any more: the bridge ends with it, and the supervisor starts it again.
         self.reader = self.watcher = self.stream = None
@@ -522,8 +545,10 @@ class ServerClient:
         """Raises NativeError when the installed OpenCode's server doesn't carry a chat."""
         try:
             self.own, self.process = await start_server(self.program)
-            if not offers_chats(await self.own.routes()):
+            routes = await self.own.routes()
+            if not offers_chats(routes):
                 raise NativeError("This OpenCode's server doesn't offer everything a chat needs.")
+            self.rewinds = offers_chats(routes, REWIND)
             self.server = await self._service() or self.own
             self.reader = asyncio.create_task(self._keep())
             await asyncio.wait_for(self.connected.wait(), 8)
@@ -581,6 +606,7 @@ class ServerClient:
                         self.connected.set()
                         for thread in self.threads.values():
                             thread.read_again()
+                            self.later(self.tell_goal(thread))
                         if self.home:
                             self.home.lists_changed()
                     else:
@@ -674,6 +700,16 @@ class ServerClient:
         return {"running": running, "session": session["data"], "inbox": inbox["data"], "permission": permission["data"],
                 "form": [*form["data"], *asked], "messages": messages, "known": known}
 
+    async def tell_goal(self, thread):
+        """The chat's goal as it is now, told as its ACP tells it; nothing for a version that keeps none."""
+        with suppress(NativeError):
+            said = await self.server.ask("POST", "/api/rpc/opencode.goal/get", {"input": {"sessionID": thread.id}}, **{"location[directory]": thread.folder})
+            self.update(thread.id, "session_info_update", _meta={"opencode/goal": said["output"]})
+
+    async def change_goal(self, thread, word):
+        """Its own command, taken in the middle of a turn too: it does what it says, and begins the turns it needs itself."""
+        await self.server.ask("POST", path_of(thread.id, "command"), {"name": "goal", "text": word, "files": [], "delivery": "steer"})
+
     async def _servers_forms(self, thread):
         """What the connected servers (MCP) ask in the chat's folder."""
         try:
@@ -745,6 +781,7 @@ class ServerClient:
                 thread.handled |= shown
                 thread.seen = old[-1]["id"] if old else None
             thread.last = thread.seen
+            self.later(self.tell_goal(thread))
             return await self._ready(thread)
         except BaseException:
             self.forget(sid)
@@ -773,6 +810,11 @@ class ServerClient:
                     self.update(thread.id, "user_message_chunk", messageId=ident, content=content, **said)
             elif kind == "idle":
                 opened = False
+            elif kind == "compaction" and message["status"] == "completed":
+                if not opened:
+                    opened = True
+                    self.home.replayed_continuation(thread, message)
+                self.home.shortened(thread, message)
             elif kind == "assistant" and message["content"]:
                 if not opened:
                     opened = True
@@ -824,6 +866,9 @@ class ServerClient:
         if run.stopping and not run.sent and not run.id:  # a "/" command it hung up on
             return self._never_began(thread)
         self.home.first_is_there(thread)
+        if name == "goal" and rest.strip().lower() in ("pause", "clear") and thread.run is run and not run.begun:
+            thread.run, thread.paused = None, paused  # done, with no turn of the app's
+            return {"stopReason": "end_turn"}
         return await run.over
 
     @staticmethod
@@ -888,6 +933,17 @@ class ServerClient:
                         with suppress(NativeError):  # begun already, or the answer was lost: the last one stops it
                             await self.server.ask("DELETE", path_of(thread.id, "inbox", run.id))
                     await self.server.ask("POST", path_of(thread.id, "interrupt"))
+
+    async def rewind(self, sid, ident):
+        """Back to before the user's message ``ident``, for good, as the app's own "undo messages only" does it: the files stay."""
+        thread = self.threads[sid]
+        try:
+            await self._change(thread, "POST", path_of(sid, "revert", "stage"), {"messageID": ident, "files": False})
+            await self._change(thread, "POST", path_of(sid, "revert", "commit"))
+        except NativeHttpError as exc:
+            raise AcpError(exc.said or str(exc)) from exc
+        except NativeError as exc:
+            raise AcpError("OpenCode's server didn't answer.") from exc
 
     async def promote(self, thread, ident):
         """A waiting message goes into the running turn."""

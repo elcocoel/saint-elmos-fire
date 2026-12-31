@@ -9,9 +9,10 @@ import logging
 
 from fire_engine import acp_dialect
 from fire_engine.acp_client import AcpError
-from fire_engine.acp_home import AcpHome
+from fire_engine.acp_home import AcpHome, goal_word, point_of, told_apart
 from fire_engine.fire_folder import fire_folder
 from saint_elmo_kit.host import RpcError
+from saint_elmo_kit.notice import notice_part
 from saint_elmo_kit.plain_error import app_reason
 from saint_elmo_kit.pictures import of_message
 from saint_elmo_kit.tool_facts import steered_id, steered_part
@@ -116,6 +117,32 @@ class ServerChats(AcpHome):
             chat.named = False  # a name the user gave is the app's own name there
         super().app_title(chat, title)
 
+    # ── back to an earlier message ──
+
+    def announced(self):
+        return {**super().announced(), **({"rewind": True} if self.rewinds(self.primary) else {})}
+
+    def rewinds(self, lane):
+        return bool(self.server and self.server.rewinds)
+
+    async def app_rewinds(self, chat, lane, at):
+        """The server names every message: its own id is asked for, and the chat goes on after the last one that stays."""
+        try:
+            messages, _ = await self.server._messages(chat.vendor_id, None)
+        except NativeError as exc:
+            raise AcpError(getattr(exc, "said", None) or "OpenCode's server didn't answer.") from exc
+        which = point_of(self.host.states[chat.channel]["turns"], at,
+                         [(told_apart(forms.said(message))[0], n) for n, message in enumerate(messages) if message["type"] == "user"])
+        if which is None:
+            return None
+        await self.server.rewind(chat.vendor_id, messages[which]["id"])
+        self.server.forget(chat.vendor_id)  # what it followed is gone
+        chat.seen, chat.loaded = messages[which - 1]["id"] if which else None, False
+        return messages[:which]
+
+    async def show_rewound(self, chat, stays):
+        await self.load(chat)
+
     # ── what Fire has shown of a chat, across its restarts ──
 
     def seen(self, sid):
@@ -133,7 +160,15 @@ class ServerChats(AcpHome):
         chat = self.chat_of(thread.id)
         self.end_replayed_turn(chat)
         chat.said_at = acp_dialect.said_at({"_meta": {"saidAt": (message.get("time") or {}).get("created")}})
-        self.emit(chat, "turnStarted", f"history-{len(chat.replayed)}", startedAt=self.replayed_at(chat), message=CONTINUED)
+        self.emit(chat, "turnStarted", f"history-{len(chat.replayed)}", startedAt=self.replayed_at(chat),
+                  message=CONTINUED if message["type"] == "assistant" else {**CONTINUED, "text": ""})  # a /compact is the user's
+
+    def shortened(self, thread, compaction):
+        """OpenCode shortened the chat: the words of its own window."""
+        chat = self.chat_of(thread.id)
+        if turn := self.state_of(chat).get("activeTurn"):
+            words = "Provider compaction" if (compaction.get("native") or {}).get("messages") else "Compaction"
+            self.emit(chat, "responsePart", turn["id"], part=notice_part(words, "compaction"))
 
     # ── the turn's own message goes first ──
 
@@ -210,7 +245,7 @@ class ServerChats(AcpHome):
                 await self.server.promote(thread, ident)
             else:
                 page = next(m["id"] for m in self.steering(chat) if m["message"] == message and m["id"] not in thread.pages.values())
-                await self.server.send_words(thread, await self.prompt_blocks(message, images=True), "steer", page=page)
+                await self.server.send_words(thread, await self.prompt_blocks(message, images=True, folder=chat.folder), "steer", page=page)
         except NativeError:
             return False
         return None
@@ -310,7 +345,7 @@ class ServerChats(AcpHome):
                         if thread.run is None and chat.task is None and not thread.waiting and not thread.paused:
                             super().advance_queue(chat)
                         return
-                    blocks = await self.prompt_blocks(message["message"], images=True)
+                    blocks = await self.prompt_blocks(message["message"], images=True, folder=chat.folder)
                     if thread.coming and not thread.coming.done():
                         return  # they go once the turn's own message is there
                     await self.server.send_words(thread, blocks, "queue", page=message["id"], ident=ident)
@@ -331,6 +366,15 @@ class ServerChats(AcpHome):
                 return {}  # taken up already: it goes on
             raise RpcError(-32000, app_reason(getattr(exc, "said", None), "OpenCode didn't go on with the queue.")) from exc
         return {}
+
+    async def change_goal(self, chat, lane, change):
+        thread = self.thread_of(chat)
+        if thread is None:
+            return await super().change_goal(chat, lane, change)
+        try:
+            await self.server.change_goal(thread, goal_word(change))
+        except NativeError as exc:
+            raise AcpError(app_reason(getattr(exc, "said", None), "OpenCode didn’t change the goal.")) from exc
 
     async def dispatch(self, conn, channel, action, seq):
         kind = action.get("type")

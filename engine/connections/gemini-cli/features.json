@@ -1,6 +1,6 @@
 {
   "capabilities": {
-    "yes": ["start", "handoff", "models", "queuePause", "queueEdit", "attachments", "attachmentUpload", "where", "usage", "agentRef"],
+    "yes": ["start", "handoff", "models", "queuePause", "queueEdit", "attachments", "attachmentUpload", "search", "where", "usage", "agentRef"],
     "app-cant": {
       "steer": {"reason": "A second message stops the running turn.", "interface": "ACP (gemini --acp)", "version": "0.74.1", "checked": "2026-12-23"},
       "questions": {"reason": "Gemini leaves its question tool out over ACP.", "interface": "ACP (gemini --acp)", "version": "0.74.1", "checked": "2026-12-23"}
@@ -11,7 +11,6 @@
       "olderHistory": "The whole chat comes at once, not in pages.",
       "outline": "Fire reads the outline from the chat itself.",
       "files": "Not built in the shared bridge.",
-      "search": "Not built in the shared bridge.",
       "git": "Not built in the shared bridge.",
       "backgroundWork": "Not known.",
       "workspaces": "Fire places the chats by their folder.",
