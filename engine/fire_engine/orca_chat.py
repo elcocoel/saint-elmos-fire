@@ -15,8 +15,10 @@ import json
 import math
 import os
 import re
+import shlex
 import time
 import uuid
+import zlib
 from dataclasses import dataclass
 from typing import Any, Callable, Iterator
 
@@ -32,10 +34,13 @@ from fire_engine.orca_rpc import OrcaRpc, OrcaUnavailable
 from fire_engine.task_lists import is_list_tool
 from fire_engine.visual_images import visual_page
 from saint_elmo_kit.approval_words import orca_words
+from saint_elmo_kit.outcome import outcome
+from saint_elmo_kit.opened_pull_requests import opened
 from fire_engine.home_sections import orca_rail_profile, ssh_port_scope
 from fire_engine.workspace_sidebar import WorkspaceSidebar, workspace_facts
 
 APPROVAL_FINGERPRINT_METHOD = "agentSession.respondTo:approval"
+PAGE_S = 300.0  # a page's own button runs a tool of its app
 WRITE_TIMEOUT_S = 20.0  # the spike's mutate() timeout
 PERSONS_ALONE = "Only the user answers a request or changes what a chat may do. Ask the user to do it in Fire."
 #: Error codes that say a paired window can't make this call on this Orca, so nothing was done: the sidecar's own, an
@@ -178,6 +183,17 @@ def _capped_text(value: Any, limit: int) -> Any:
     return value[:limit] if isinstance(value, str) and len(value) > limit else value
 
 
+def _command(given: Any) -> str | None:
+    """The command of a tool's input, as Orca keeps it (an object, or its JSON)."""
+    if isinstance(given, str) and given.lstrip().startswith("{"):
+        try:
+            given = json.loads(given)
+        except ValueError:
+            return None
+    said = given.get("command") or given.get("cmd") if isinstance(given, dict) else given
+    return shlex.join(said) if isinstance(said, list) and all(isinstance(word, str) for word in said) else said if isinstance(said, str) else None
+
+
 def orca_passthrough(item: dict) -> dict:
     """Orca's own item fields for the page's row classifiers: body (trimmed), turnScope, observedAt, agentId."""
     body = dict(item.get("body") or {})
@@ -187,10 +203,21 @@ def orca_passthrough(item: dict) -> dict:
         if output is not None:
             text = output if isinstance(output, str) else json.dumps(output, ensure_ascii=False, default=str)
             body["outputChars"] = len(text)
+            # Orca keeps an output's beginning: one it cut has lost the summary at its end.
+            whole = output.get("head") if isinstance(output, dict) and output.get("truncated") is not True else output
+            if isinstance(whole, str) and body.get("state") != "running" and (went := outcome(whole)):
+                body["outcome"] = went
+            if body.get("state") != "running" and not body.get("incompletePrEvidence"):
+                printed = output.get("head") if isinstance(output, dict) else text
+                if isinstance(printed, str) and "/pull/" in printed and (made := opened(_command(body.get("input")), printed)):
+                    body["pullRequests"] = made
         raw_input = body.get("input")
         if raw_input is not None:
             text = raw_input if isinstance(raw_input, str) else json.dumps(raw_input, ensure_ascii=False, default=str)
             body["input"] = text[:ORCA_TEXT_MAX if is_list_tool(body) else ORCA_INPUT_MAX]  # a cut list is no list
+        if isinstance(app := body.pop("mcpApp", None), dict):  # a chart or small page; where Orca keeps it stays here
+            kept = zlib.crc32(f"{app.get('snapshotPath')}\n{app.get('documentPath')}".encode())
+            body["page"] = {"id": item.get("itemId"), "version": f"{kept:08x}", "server": str(app.get("server") or "")}
     if kind == "turn":
         body.pop("contextUsage", None)
     blocks = body.get("blocks")
@@ -1818,6 +1845,32 @@ class OrcaChat:
         rows = (await self._result("folderWorkspace.list", {})).get("folderWorkspaces") or []
         return next((row.get("folderPath") for row in rows if isinstance(row, dict) and not row.get("connectionId")
                      and f"folder:{row.get('id')}" == worktree), None)
+
+    async def page(self, session_id: str, page: str, ask: dict) -> dict:
+        """The chart or small page of one row, or what the page asks of its app's server (Orca's mcp-apps), in the form
+        every app's have (saint_elmo_kit/pages.py)."""
+        row = {"sessionId": session_id, "itemId": page}
+
+        async def orca(method: str, params: dict, timeout_s: float = PAGE_S) -> dict:
+            frame = await self.rpc.call(method, params, timeout_s=timeout_s)
+            said = frame.get("result")  # its own no comes in the result, with what to ask the user first
+            return said if frame.get("ok") and isinstance(said, dict) else _frame_result(frame)
+
+        if "read" in ask:
+            said = await orca("agentSession.mcpAppReadResource", {**row, "uri": ask["read"]})
+        elif "call" in ask:
+            said = await orca("agentSession.mcpAppCallTool", {**row, **{key: value for key, value in ask["call"].items() if value is not False}})
+            if isinstance(said.get("confirm"), dict):
+                return {"confirm": {"tool": said["confirm"].get("tool")}}
+        else:
+            said = await orca("agentSession.mcpAppDocument", row, 8.0)
+            kept = said.get("snapshot")
+            if said.get("ok") is True and isinstance(kept, dict) and isinstance(kept.get("html"), str):
+                return {key: kept[key] for key in ("html", "csp", "input", "result") if kept.get(key) is not None}
+            raise OrcaCallError("No such page.")
+        if said.get("ok") is not True:
+            raise OrcaCallError(str(said.get("message") or "That didn’t work"))
+        return {"value": said.get("value")}
 
     async def read_visual(self, session_id: str, file: str) -> dict | None:
         """Orca checks the local session, basename, symlinks, size and UTF-8 before returning HTML.

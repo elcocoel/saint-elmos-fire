@@ -27,7 +27,9 @@
             "modes", "commands", "titles", "resume", "rewind", "toolsInOldChats", "subagents", "errors",
             "subagentChats", "live", "find", "convertFiles", "messageTools", "unheardReplies", "spokenAnswers", "goal"],
     "app-cant": {},
-    "not-built": {}
+    "not-built": {
+      "appPages": "Not known."
+    }
   },
   "helperChats": {
     "orca": "ai-vault/scanners/opencode/sqlite/session-scanner-opencode-sqlite-list.ts",

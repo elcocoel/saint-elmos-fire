@@ -41,6 +41,7 @@ import {
   CheckCircle,
   Clock,
   FlowArrow,
+  GitPullRequest,
   Hourglass,
   ListChecks,
   Wrench,
@@ -79,6 +80,7 @@ const EVENT_ICONS: Record<OrcaEventIcon, Icon> = {
   tool: Wrench,
   item: ListChecks,
   done: CheckCircle,
+  'pull-request': GitPullRequest,
 };
 
 export const BACKGROUND_TASK_KIND_ICONS: Record<OrcaBackgroundTaskKind, Icon> = {
@@ -291,9 +293,7 @@ function NoticeDetails({
     <div className="fm-notice-disclosure">
       <details className="fm-notice-details">
         <summary className="fm-notice-details-summary">
-          <span aria-hidden className="fm-notice-details-chevron">
-            ›
-          </span>
+          <CaretRight aria-hidden className="fm-notice-details-chevron" />
           <span className="fm-notice-details-label">{summary}</span>
         </summary>
         {format === 'message' ? (
@@ -317,7 +317,11 @@ function RequestRow({ request, tone }: { request: OrcaEventLine; tone: OrcaNotic
       <div className="fm-notice-task-head">
         <EventIcon aria-hidden="true" className="fm-notice-task-kind" />
         <span className="fm-notice-request-heading">{request.heading}</span>
-        {request.recipient ? (
+        {request.url ? (
+          <a className="fm-notice-link fm-notice-task-label" href={request.url} title={request.url} target="_blank" rel="noopener noreferrer">
+            {request.recipient}
+          </a>
+        ) : request.recipient ? (
           <span className="fm-notice-task-label fm-notice-request-share" title={request.recipient}>
             {request.recipient}
           </span>

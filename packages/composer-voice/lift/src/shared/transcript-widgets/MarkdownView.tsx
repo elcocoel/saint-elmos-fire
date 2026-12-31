@@ -9,7 +9,8 @@
 //      exactly Fire's.
 //   2. Prices are not math (9 Dec): with single-dollar math on, "$5 and then $10" drew "5 and then" as an italic
 //      formula. An inline formula that starts with a digit is put back as the text it was written as (`pricesAreText`);
-//      `$x^2$` and `$$…$$` are still math.
+//      `$x^2$` and `$$…$$` are still math. A `$` in a command is a character (31 Dec, `dollarsAreText` in
+//      @elmo/composer-voice/markdown-blocks): a formula has no space inside its dollars and no digit after them.
 //   3. Wrap (9 Dec): a code block's header has a Wrap toggle beside Copy, in Copy's look. Off, a long line scrolls
 //      in the block's own box (as before); on, it wraps at the box's edge. Each block keeps its own choice. A phone
 //      (`html[data-phone]`, side-pane's phone.ts) starts wrapped, a wider screen starts scrolling.
@@ -27,12 +28,13 @@
 //      line) is the quote with the word as its label and an icon, not the raw mark.
 //   9. A mermaid block is drawn by the host's `diagram`, where it has one (Fire's transcript, once a reply is complete),
 //      as a picture, without the block's bar. Asked for its source it is the block again, with Source to go back.
+//  10. A numbered list starts at the number the app wrote: after a diagram or a picture it goes on with 3, not 1 again.
 'use client';
 
 import { createContext, Fragment, memo, useContext, useEffect, useMemo, useState, type ComponentType, type ReactNode, type MouseEventHandler } from 'react';
 import { Info, Lightbulb, Star, Warning, WarningCircle, type Icon } from '@phosphor-icons/react';
 import ReactMarkdown, { type Components, type Options, type UrlTransform } from 'react-markdown';
-import { splitMarkdown, type MarkdownBlock, type MarkdownSplit } from '@elmo/composer-voice/markdown-blocks';
+import { dollarsAreText, splitMarkdown, type MarkdownBlock, type MarkdownSplit } from '@elmo/composer-voice/markdown-blocks';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeHighlight from 'rehype-highlight';
@@ -159,8 +161,8 @@ const MD_COMPONENTS: Components = {
       {children}
     </ul>
   ),
-  ol: ({ children }) => (
-    <ol className="mb-3 list-outside list-decimal space-y-1 pl-5 font-body text-body-md leading-relaxed text-[var(--text-primary)] marker:text-[var(--text-tertiary)]">
+  ol: ({ children, start }) => (
+    <ol start={start} className="mb-3 list-outside list-decimal space-y-1 pl-5 font-body text-body-md leading-relaxed text-[var(--text-primary)] marker:text-[var(--text-tertiary)]">
       {children}
     </ol>
   ),
@@ -287,7 +289,7 @@ function notesInQuotes() {
 
 // Fire (modification 4): the plugin lists and components, made once; a host's are added once per host.
 type Plugins = NonNullable<Options['remarkPlugins']>;
-const REMARK_PLUGINS: Plugins = [remarkGfm, remarkMath, pricesAreText, notesInQuotes];
+const REMARK_PLUGINS: Plugins = [remarkGfm, remarkMath, dollarsAreText, pricesAreText, notesInQuotes];
 const REHYPE_PLUGINS: Plugins = [[rehypeHighlight, { ignoreMissing: true }], rehypeKatex];
 
 /** Fire (modification 4): one block of a message (or the whole message), parsed again only when its text changes. */

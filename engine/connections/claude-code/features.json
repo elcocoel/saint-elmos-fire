@@ -16,6 +16,7 @@
             "messageTools", "unheardReplies", "spokenAnswers"],
     "app-cant": {},
     "not-built": {
+      "appPages": "Not built over its own connection; in an Orca chat Fire shows the page Orca keeps.",
       "subagentChats": "The rows show; their own chat doesn't open.",
       "goal": "Not known."
     }

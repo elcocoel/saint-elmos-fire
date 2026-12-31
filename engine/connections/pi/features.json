@@ -30,6 +30,7 @@
       "approvals": {"reason": "Pi runs its tools without asking; what an extension asks shows on the cards.", "interface": "Pi's RPC (pi --mode rpc)", "version": "1.11.0", "checked": "2026-12-23"}
     },
     "not-built": {
+      "appPages": "Not known.",
       "spokenAnswers": "Pi asks before no tool. What an extension asks has buttons with words of its own, and Pi doesn't say which of them allows once.",
       "subagentChats": "The rows show; their own chat doesn't open.",
       "live": "The list is followed; a chat open in Pi itself is read-only.",

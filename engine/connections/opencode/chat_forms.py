@@ -14,7 +14,7 @@ from urllib.request import url2pathname
 
 from saint_elmo_kit import approval_words
 from saint_elmo_kit.attached import named_at
-from saint_elmo_kit.tool_facts import WORDS
+from saint_elmo_kit.tool_facts import FOUND, WORDS
 
 DEFAULT = "default"
 COMPACT = "compact"
@@ -76,8 +76,15 @@ def tool_over(ident, name, given, state):
     """How a call ended: what it printed and changed, or why it failed."""
     if state["status"] == "error":
         return tool_failed(ident, name, given, state.get("content"), state.get("error"))
-    return {"toolCallId": ident, "status": "completed", "title": tool_title(name, given),
+    pages = found(state.get("content")) if tool_name(name) == "websearch" else []
+    return {"toolCallId": ident, "status": "completed", "title": tool_title(name, given), **({"_meta": {FOUND: pages}} if pages else {}),
             "content": [*tool_blocks(state.get("content")), *changes(state.get("metadata"))]}
+
+
+def found(content):
+    """The pages its search found. The app keeps them only as the words it gives the model: a heading for each, with its address."""
+    words = "\n".join(item["text"] for item in content or [] if isinstance(item, dict) and isinstance(item.get("text"), str))
+    return [{"title": title, "url": url} for title, url in re.findall(r"^## \[(.*)\]\((https?://\S+)\)$", words, re.M)]
 
 
 def tool_failed(ident, name, given, content, error):

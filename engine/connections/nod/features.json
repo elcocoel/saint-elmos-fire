@@ -145,6 +145,7 @@
       }
     },
     "not-built": {
+      "appPages": "Not known.",
       "subagentChats": "The rows show; their own chat doesn't open.",
       "goal": "A Nod task has a goal and steps; Fire has no shared form for them yet."
     }

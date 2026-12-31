@@ -20,9 +20,10 @@ import string
 import time
 from urllib.parse import quote
 
+from fire_engine import window_mcp
 from fire_engine.acp_client import AcpError
 from fire_engine.acp_home import over_acp
-from saint_elmo_kit.tool_facts import WORDS
+from saint_elmo_kit.tool_facts import OUTPUT_MAX, WORDS
 
 import chat_forms as forms
 from native import INVENTORY_EVENTS, NativeError, NativeHttpError, service_file, shared_service, start_server, stop_server
@@ -40,6 +41,7 @@ NEEDED = {"/api/event": {"get"}, "/api/session": {"get", "post"}, "/api/session/
           f"{SESSION}/permission/{{requestID}}/reply": {"post"}, "/api/model": {"get"}, "/api/model/default": {"get"},
           "/api/agent": {"get"}, "/api/command": {"get"}, "/api/skill": {"get"}, "/api/provider": {"get"}}
 WATCH_S = 5.0
+PRINTS_S = 0.5
 #: Going back to an earlier message: what the app sets aside, and that it goes.
 REWIND = {f"{SESSION}/revert/stage": {"post"}, f"{SESSION}/revert/commit": {"post"}}
 CATALOG_WAIT_S = 6.0
@@ -115,6 +117,7 @@ class Thread:
         #: The pieces whose every word was heard from their start: the others are read again until they end.
         self.live = set()
         self.tools = {}
+        self.printing = {}  # a running command's call -> what reads its output
         self.done = set()
         #: The last message of a finished turn: what comes after it hasn't been shown.
         self.seen = self.last = None
@@ -158,7 +161,7 @@ class Thread:
             self.queue.put_nowait(event)
 
     def close(self):
-        for task in (self.worker, self.reading, *self.messages.values()):
+        for task in (self.worker, self.reading, *self.messages.values(), *self.printing.values()):
             if task is not None:
                 task.cancel()
 
@@ -233,6 +236,10 @@ class Thread:
             await self._tool(message, data["id"], data["name"])
         elif name == "tool.called":
             await self._tool(message, data["id"], None, {"status": "running", "input": data["input"]})
+        elif name == "tool.progress":  # its server keeps what the command prints while it runs
+            shell, key = (data.get("metadata") or {}).get("shellID"), (message, data["id"])
+            if shell and key in self.tools and key not in self.printing:
+                self.printing[key] = asyncio.create_task(self._prints(data["id"], shell))
         elif name in ("tool.success", "tool.failed"):
             await self._tool(message, data["id"], None, {**data, "status": "completed" if name == "tool.success" else "error"})
         elif name == "step.started":
@@ -496,7 +503,23 @@ class Thread:
         else:
             self.done.add(key)
             del self.tools[key]
+            if key in self.printing:
+                self.printing.pop(key).cancel()
             self.client.update(self.id, "tool_call_update", **forms.tool_over(ident, tool["name"], tool["input"], state))
+
+    async def _prints(self, ident, shell):
+        """What a running command printed so far, read from the app's server until its call is over."""
+        printed, cursor = "", 0
+        with suppress(NativeError, KeyError, TypeError):  # the shell is gone: the call's end says what it printed
+            while True:
+                page = (await self.client.server.ask("GET", f"/api/shell/{quote(shell, safe='')}/output", cursor=cursor,
+                                                     **{"location[directory]": self.folder}))["data"]
+                if page["output"]:
+                    printed = (printed + page["output"])[-OUTPUT_MAX:]
+                    self.client.update(self.id, "tool_call_update", toolCallId=ident, status="in_progress",
+                                       content=forms.tool_blocks([{"type": "text", "text": printed}]))
+                cursor = page["cursor"]
+                await asyncio.sleep(0 if cursor < page["size"] else PRINTS_S)
 
     async def _shortened(self, ident, compaction):
         if (key := ("compaction", ident)) not in self.handled and ident not in self.closed:
@@ -1044,13 +1067,16 @@ class ServerClient:
 
     async def _give_window(self, thread):
         """Fire's window tools for the chat, as over ACP. Only on Fire's own server: the user's has them from the settings
-        (``fire_engine/window_tools.py``), and what it runs is theirs."""
-        if self.server is not self.own or not thread.window or self.windows.get(thread.folder) == thread.window:
+        (``fire_engine/window_tools.py``), and what it runs is theirs. OpenCode keeps them by folder, for every chat in it:
+        so they name the app, and each call its own chat (``window_mcp.CALL_CHAT``)."""
+        if self.server is not self.own or not thread.window or thread.folder in self.windows:
             return
         self.windows[thread.folder] = thread.window
         for server in thread.window:
-            config = {"type": "local", "command": [server["command"], *server["args"]],
-                      "environment": {entry["name"]: entry["value"] for entry in server["env"]}}
+            environment = {entry["name"]: entry["value"] for entry in server["env"]}
+            if chat := environment.pop(window_mcp.CHAT_ENV, None):
+                environment[window_mcp.APP_ENV] = chat.partition("~")[0]
+            config = {"type": "local", "command": [server["command"], *server["args"]], "environment": environment}
             try:
                 await self.own.ask("PUT", f"/api/experimental/mcp/{quote(server['name'], safe='')}", {"config": config},
                                    **{"location[directory]": thread.folder})

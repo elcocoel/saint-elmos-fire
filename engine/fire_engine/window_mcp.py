@@ -43,6 +43,9 @@ MCP_PREFS_ENV = "FIRE_MCP_PREFERENCES"
 #: starts or resumes, with CHAT_ENV set to that chat (the contract's windowTools).
 SPEC_ENV = "FIRE_WINDOW_MCP"
 CHAT_ENV = "FIRE_CHAT"  # the chat this server serves, as Fire's list names it (``<app>~<id>``): "beside you"
+#: The app this server serves, when one server is for all its chats in a folder (OpenCode): each call names its own chat.
+APP_ENV = "FIRE_CHAT_APP"
+CALL_CHAT = "ai.opencode/sessionID"  # the ``_meta`` of a call that names it, by the app's own id
 ORCA_CHAT_ENV = "ORCA_AGENT_SESSION_ID"  # Orca's id for a chat it started; Codex passes it on when told to (window_tools.py)
 #: MCP versions this server speaks (tools only; nothing in them differs for it). It answers the client's own version
 #: when it is one of these, else the newest.
@@ -81,6 +84,11 @@ MORE = (" Each connected app's own commands (its workspaces, a chat's options an
         "phone away from home, follow {where}/TUNNEL.md.")
 
 
+#: What an agent of a server for several chats is told in place of its chat's id.
+NAMED = ("chats_panes_view names this chat (chat) and the pane it is in: \"beside you\" means a pane beside that one "
+         "(panes.split with that pane).")
+
+
 def _guide() -> str:
     folder = (os.environ.get(DIR_ENV) or "").strip()
     if folder and (Path(folder) / "connect" / "COMMANDS.md").is_file():
@@ -90,6 +98,7 @@ def _guide() -> str:
 
 
 _OWN: list = []
+_CALLING: list = []  # the chat the call being answered comes from, as ``<app>~<the app's own id>`` (APP_ENV)
 
 
 def own_chat() -> str:
@@ -131,6 +140,8 @@ def instructions() -> str:
     if chat:
         words += (f" This chat is {chat} in Fire's list; view.read shows the pane it is in, so \"beside "
                   "you\" means a pane beside that one (panes.split with that pane).")
+    elif os.environ.get(APP_ENV):
+        words += f" {NAMED}"
     return words + _door_brief()
 
 
@@ -220,6 +231,8 @@ def _connection() -> tuple[str, dict]:
 def caller() -> str:
     """This chat as the engine may find it on a page: the id Fire gave it, else Orca's session id. Sent with every
     call, so the engine routes it to the door whose page shows this chat (fire_engine/surface.py)."""
+    if _CALLING:
+        return _CALLING[0]
     return (os.environ.get(CHAT_ENV) or "").strip() or (os.environ.get(ORCA_CHAT_ENV) or "").strip()
 
 
@@ -256,7 +269,8 @@ def _signature(action: dict) -> str:
 
 def _self() -> str:
     chat = own_chat()
-    return f"This chat is {chat} in Fire's list (\"beside you\": beside the pane view.read shows it in). " if chat else ""
+    return f"This chat is {chat} in Fire's list (\"beside you\": beside the pane view.read shows it in). " if chat else \
+        f"{NAMED} " if os.environ.get(APP_ENV) else ""
 
 
 def _families(actions: list) -> str:
@@ -401,6 +415,9 @@ def handle(message: dict) -> dict | None:
             result = {"tools": [tool for tool in tools(use_window=TOOLS[1] in allowed) if tool["name"] in allowed]}
         elif method == "tools/call":
             arguments = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
+            meta = params.get("_meta") if isinstance(params.get("_meta"), dict) else {}
+            if (app := os.environ.get(APP_ENV)) and isinstance(meta.get(CALL_CHAT), str):
+                _CALLING[:] = [f"{app}~{meta[CALL_CHAT]}"]
             try:
                 name = str(params.get("name"))
                 if name not in allowed_tools():
@@ -409,6 +426,8 @@ def handle(message: dict) -> dict | None:
             except KeyError:
                 return {"jsonrpc": "2.0", "id": msg_id,
                         "error": {"code": -32602, "message": f"Unknown tool: {params.get('name')}"}}
+            finally:
+                _CALLING.clear()
         elif method in ("resources/list", "prompts/list"):
             result = {method.split("/")[0]: []}
         else:

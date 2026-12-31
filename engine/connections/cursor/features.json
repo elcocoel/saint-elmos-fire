@@ -13,6 +13,7 @@
         "agentRef": "Not built for an app of which only its ACP is known."
       }},
       "behaviours": {"not-built": {
+        "appPages": "Not known.",
         "subagentChats": "Not known.",
         "live": "The list is read again every two minutes; a chat open in the app itself isn't followed.",
         "rewind": "Not known.",
@@ -57,7 +58,9 @@
     "app-cant": {
       "live": {"reason": "A chat open in Grok Build itself is held there (held_by_other_process): Fire shows it, and it goes on in Fire once it is closed there.", "interface": "Grok Build's ACP (grok acp)", "version": "2.0.25", "checked": "2026-12-26"}
     },
-    "not-built": {}
+    "not-built": {
+      "appPages": "Not known."
+    }
   },
   "helperChats": {
     "orca": "ai-vault/scanners has none for Grok Build",

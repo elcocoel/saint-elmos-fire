@@ -11,6 +11,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 
 import type { ItemView } from '@elmo/orca-client/companion-api.ts';
 import {
+  nativeChatToolIconName,
   nativeChatToolLineLabel,
   nativeChatToolRunHeader,
   nativeChatToolRunSentence,
@@ -365,6 +366,15 @@ test('OrcaToolRun: a run of one command reads as the command, with failures coun
   assert.match(texts(header), /npm run lint/);
   assert.match(texts(header), /1 failed/);
   assert.equal(byClass(renderer.root, 'fm-tool-run-check').length, 0);
+});
+
+test('OrcaToolRun: Claude Code’s "Run command" is a command, with how its tests went', () => {
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(<OrcaToolRun items={[tool('Run command', 'pytest test_beds.py', { outcome: '2 passed' })]} />);
+  });
+  assert.match(texts(renderer.root.findByProps({ className: 'fm-tool-run-button' })), /Ran 1 command\s+2 passed/);
+  assert.equal(nativeChatToolIconName('Run command'), 'square-terminal');
 });
 
 test('OrcaToolRun: a live run says what it is doing and names the newest call', () => {

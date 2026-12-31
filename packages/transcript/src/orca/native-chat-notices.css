@@ -154,7 +154,13 @@
   color: var(--type-item-tone);
   font: var(--type-item);
 }
-.fm-notice-line[data-boxed] {
+/* What a chat says in a box (what went wrong, a notice, output, links, details, a helper's result, a request's command):
+   one box. */
+.fm-notice-line[data-boxed],
+.fm-notice-details-body,
+.fm-subagent-body,
+.fm-approval-detail,
+.fm-tool-line-command {
   padding: var(--space-3);
   border: var(--stroke) solid var(--edge);
   border-radius: var(--radius-row);
@@ -227,17 +233,13 @@
 .fm-notice-details-summary::-webkit-details-marker { display: none; }
 .fm-notice-details-summary:hover { background: var(--tint); }
 .fm-notice-details-summary:focus-visible { outline: 0; box-shadow: inset 0 0 0 var(--stroke-heavy) var(--border-focus); }
-.fm-notice-details-chevron { transition: rotate var(--touch-duration) var(--touch-ease-color); }
+.fm-notice-details-chevron { width: var(--icon-menu); height: var(--icon-menu); flex: none; color: var(--text-tertiary); transition: rotate var(--touch-duration) var(--touch-ease-color); }
 .fm-notice-details[open] .fm-notice-details-chevron { rotate: 90deg; }
 .fm-notice-details-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fm-notice-details-body {
   max-height: calc(var(--space-8) * 8);
   margin: var(--space-1) 0 0;
   overflow: auto;
-  padding: var(--space-2);
-  border: var(--stroke) solid var(--edge);
-  border-radius: var(--radius-row);
-  background: var(--tint);
   color: var(--type-item-tone);
   font: var(--type-item);
   font-family: var(--font-mono);
@@ -311,13 +313,12 @@
 }
 
 /* Subagents (Orca v1.4.301 NativeChatSubagentRun): the task row, opening to what the subagent is doing or its
-   result, then its role and model (a quiet box like Orca's event details, rounded, the muted fill, about eight
+   result, then its role and model (the one box, about eight
    lines before it scrolls). A roster's rows sit under its summary, indented as its details. */
 .fm-subagent > summary { list-style: none; cursor: pointer; border-radius: var(--radius-row); }
 .fm-subagent > summary::-webkit-details-marker { display: none; }
 .fm-subagent > summary:hover { background: var(--tint); }
 .fm-subagent > summary:focus-visible { outline: 0; box-shadow: inset 0 0 0 var(--stroke-heavy) var(--border-focus); }
-.fm-subagent > summary .fm-notice-details-chevron { flex: none; transition: rotate var(--touch-duration) var(--touch-ease-color); }
 .fm-subagent[open] > summary .fm-notice-details-chevron { rotate: 90deg; }
 .fm-subagent-rows { display: flex; flex-direction: column; padding-left: calc(var(--space-6) + var(--space-1)); }
 .fm-subagent-body {
@@ -327,9 +328,6 @@
   gap: var(--space-1);
   margin: calc(var(--space-1) / 2) 0 var(--space-1) calc(var(--space-6) + var(--space-1));
   overflow: auto;
-  padding: var(--space-1) var(--space-2) var(--space-2);
-  border-radius: var(--radius-control);
-  background: var(--tint);
   color: var(--type-item-tone);
   font: var(--type-item);
   overflow-wrap: anywhere;
@@ -511,10 +509,6 @@
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  border: var(--stroke) solid var(--edge);
-  border-radius: var(--radius-row);
-  background: var(--tint);
-  padding: var(--space-2);
   font: var(--font-weight-normal) var(--font-size-sm)/var(--line-height-snug) var(--font-mono);
   color: var(--type-item-tone);
   user-select: text;

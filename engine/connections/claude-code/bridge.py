@@ -77,8 +77,9 @@ from saint_elmo_kit.plain_error import app_reason  # noqa: E402
 from saint_elmo_kit.extension import reduce_any  # noqa: E402
 from saint_elmo_kit.retry import retry_part  # noqa: E402
 from saint_elmo_kit.usage_days import UsageDays  # noqa: E402
-from saint_elmo_kit.tool_facts import GIVEN, PLAN, WORDS, changes_meta, output, steered_id, steered_part  # noqa: E402
-from file_changes import done_changes, planned_changes  # noqa: E402
+from saint_elmo_kit.opened_pull_requests import opened_meta  # noqa: E402
+from saint_elmo_kit.tool_facts import GIVEN, PLAN, REFUSED, WORDS, changes_meta, found_meta, output, steered_id, steered_part  # noqa: E402
+from file_changes import done_changes, found_pages, planned_changes  # noqa: E402
 from transcript import TranscriptReader, epoch, iso, shortened, text_of  # noqa: E402
 from saint_elmo_kit.host import (  # noqa: E402
     ALREADY_EXISTS, CONFLICT, INVALID_PARAMS, NOT_FOUND, PERMISSION_DENIED, ROOT, SESSION_EXISTS, Conn, Host, RpcError,
@@ -251,6 +252,12 @@ def describe_tool(name: str, tool_input: dict | None) -> tuple[str, str, str]:
     what = str(what)
     short = what if len(what) <= 300 else what[:297] + "…"
     return display, short or display, f"{past} {short}".strip() if short else past
+
+
+def refused_by_rule(meta, call: str) -> bool:
+    """Did a rule of the user's own settings turn this call away? Claude Code says so beside its result."""
+    return any(isinstance(one, dict) and one.get("id") == call and one.get("refused_by") == "rule"
+               for one in (meta if isinstance(meta, list) else []))
 
 
 def retry_of(data: dict) -> dict:
@@ -2089,7 +2096,7 @@ class ClaudeCodeHome:
                     turn = chat.turn
                     tc = turn.tools.get(block.tool_use_id) if turn else None
                     if tc is not None:
-                        self._tool_done(chat, turn, tc, block, msg.tool_use_result)
+                        self._tool_done(chat, turn, tc, block, msg.tool_use_result, refused_by_rule(msg.tool_result_meta, block.tool_use_id))
 
     def _on_stream(self, chat: Chat, turn: Turn, ev: dict) -> None:
         kind = ev.get("type")
@@ -2149,7 +2156,7 @@ class ClaudeCodeHome:
         self._emit(chat, {"type": "chat/toolCallReady", "turnId": turn.id, "toolCallId": tc.id,
                           "invocationMessage": invocation, "toolInput": invocation, "confirmed": "not-needed"})
 
-    def _tool_done(self, chat: Chat, turn: Turn, tc: ToolCall, block: ToolResultBlock, detail=None) -> None:
+    def _tool_done(self, chat: Chat, turn: Turn, tc: ToolCall, block: ToolResultBlock, detail=None, refused=False) -> None:
         if tc.done or tc.hidden:
             tc.done = True
             return
@@ -2172,7 +2179,8 @@ class ClaudeCodeHome:
             result["error"] = {"message": text[:2000] or "The tool failed."}
         # Claude Code's own record of the edit, else what the user was shown for their yes, else the call's own words.
         changes = (done_changes(tc.name, tc.input, detail) or tc.changes) if ok else []
-        meta = {**changes_meta(changes), **cut}
+        meta = {**changes_meta(changes), **found_meta(found_pages(tc.name, detail)), **opened_meta(tc.input.get("command"), text),
+                **({REFUSED: True} if refused and not ok else {}), **cut}
         self._emit(chat, {"type": "chat/toolCallComplete", "turnId": turn.id, "toolCallId": tc.id, "result": result,
                           **({"_meta": meta} if meta else {})})
 

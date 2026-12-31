@@ -85,6 +85,8 @@ class SurfaceRelay:
         #: The chats a door's page shows now (its selected chat and its watched panes), by door name: set by the
         #: engine (fire_engine/doors.py), so a call that names its chat reaches the door that shows it.
         self.shows: Callable[[str], Iterable[str]] | None = None
+        #: A chat by its id in Fire's list, from its app's own id: set by the engine too (``named``).
+        self.names: Callable[[str], str | None] | None = None
         #: Commands a door's module runs in the engine, page open or not, by name: (what discover lists, run(arguments,
         #: the caller's chat id) -> answer). The module adds them in ``mount`` (``offer``); the engine forgets them when the door closes.
         self.commands: dict[str, tuple[dict, Callable[[dict, str | None], Awaitable[dict]]]] = {}
@@ -165,6 +167,10 @@ class SurfaceRelay:
         if holder is not None and holder.door in self.doors:
             return holder.door
         return arrived
+
+    def named(self, chat: str | None) -> str | None:
+        """The caller's chat as Fire's list names it: a tool that serves several chats of an app sends the app's own id."""
+        return (self.names(chat) or chat) if chat and self.names is not None else chat
 
     def route(self, door: str | None, *, arrived: str, chat: str | None = None) -> tuple[str, str | None]:
         """The door a call reaches, and a note when the call named a chat that no open door shows."""
@@ -305,7 +311,7 @@ def mount(app, relay: SurfaceRelay, lane, *, door: str) -> None:
         if (opening is not None and door == opening.door and opening.holding() and "authorization" not in request.headers
                 and "sec-fetch-site" not in request.headers):  # the shell's own question: not an agent's, nor a page's
             return JSONResponse({"opening": opening.app}, status_code=503)
-        current, note = relay.route(None, arrived=door, chat=_chat(chat))
+        current, note = relay.route(None, arrived=door, chat=relay.named(_chat(chat)))
         return {"doors": relay.open_doors(), "current": current, "known": relay.doors, "origins": relay.origins,
                 **({"note": note} if note else {})}
 
@@ -340,15 +346,19 @@ def mount(app, relay: SurfaceRelay, lane, *, door: str) -> None:
             return _bad(f"{target!r} is not a door here (doors: {known}).", status=404, code="door_unknown")
         if operation == "invoke" and (mine := relay.commands.get(command["action"])) is not None:
             try:
-                return JSONResponse(await mine[1](command["arguments"], _chat(body.get("chat"))))
+                return JSONResponse(await mine[1](command["arguments"], relay.named(_chat(body.get("chat")))))
             except Exception:  # noqa: BLE001 - the agent gets the usual answer, the log says why
                 logger.exception("surface: %s failed", command["action"])
                 return JSONResponse({"ok": False, "code": "command_failed",
                                      "message": f"{command['action']} failed, so whether it changed anything is unknown. "
                                                 "Read before you try again."})
         # The door this call reaches, once: the named one, else the one showing the caller's chat, else the current one.
-        target, note = relay.route(target, arrived=door, chat=_chat(body.get("chat")))
-        noted = (lambda answer: {**answer, "note": note}) if note else (lambda answer: answer)
+        chat = relay.named(asked := _chat(body.get("chat")))
+        target, note = relay.route(target, arrived=door, chat=chat)
+        said = {**({"note": note} if note else {}), **({"chat": chat} if chat != asked else {})}
+
+        def noted(answer):
+            return {**answer, **said}
         world = body.get("world") is True or isinstance(body.get("family"), str)
         if operation == "invoke":
             entry = next((e for e in await world_relay.catalog(request.app, request) if e["name"] == command["action"]), None)

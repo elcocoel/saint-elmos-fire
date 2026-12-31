@@ -32,6 +32,7 @@ from fire_engine.cli_launch import launch
 from fire_engine.desktop_platform import path_from_uri
 from fire_engine.fire_folder import fire_folder
 from saint_elmo_kit import approval_words
+from saint_elmo_kit.tool_facts import FOUND
 
 logger = logging.getLogger(__name__)
 
@@ -189,6 +190,16 @@ def pictures(name, args, result):
     return [block for address in found if isinstance(address, str) and (block := picture(address))]
 
 
+def found(name, result):
+    """The pages its search found."""
+    if name != "web_search" or not isinstance(result, (str, dict)):
+        return []
+    with contextlib.suppress(ValueError, AttributeError):
+        data = (json.loads(result) if isinstance(result, str) else result).get("data")
+        return data.get("web") or []
+    return []
+
+
 def tool_end(tool, name, args, result, *, failed=False, diff=None):
     edit = KINDS.get(name) == "edit"
     words = said(result, diff)
@@ -196,7 +207,9 @@ def tool_end(tool, name, args, result, *, failed=False, diff=None):
         words = ""  # the change itself is shown
     content = [{"type": "text", "text": words}] if words else []
     content += [] if failed else pictures(name, args, result)
+    pages = found(name, result)
     return {"sessionUpdate": "tool_call_update", "toolCallId": tool, "status": "failed" if failed else "completed",
+            **({"_meta": {FOUND: pages}} if pages else {}),
             **({"content": [{"type": "content", "content": block} for block in content]} if content else {})}
 
 
@@ -766,6 +779,8 @@ class HermesClient:
                                 diff=said.get("inline_diff")))
         elif kind == "todo.updated":
             update(todo_list(said))
+        elif kind == "preview.open":
+            self.open_page(chat, said.get("url"), update)
         elif kind in ("approval.request", "clarify.request"):
             if not again:
                 self.ask(chat, {**said, "kind": kind.partition(".")[0]})
@@ -796,6 +811,15 @@ class HermesClient:
             if ended & chat.awaited:
                 chat.awaited -= ended
                 chat.paused = True
+
+    @staticmethod
+    def open_page(chat, url, update):
+        """Hermes opens a page beside the chat (only in a chat made in its own desktop app: it gives no other its
+        ``desktop_preview``). The one place for it: here the browser beside the chat opens it, once Fire has one, and
+        ``preview.close`` closes it. Until then its address is a link in the chat. A file's path isn't one."""
+        if isinstance(url, str) and re.match(r"https?://[^\s<>]+$", url) and url not in chat.done:  # once a turn
+            chat.done.add(url)
+            update(text_update("agent_message_chunk", f"<{url}>", f"page:{uuid.uuid4().hex}"))
 
     @staticmethod
     def usage(update, used, size):

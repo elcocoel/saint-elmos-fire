@@ -25,11 +25,12 @@ from functools import partial
 from pathlib import Path
 from typing import Callable, Sequence
 
-from file_changes import done_changes
+from file_changes import done_changes, found_pages
 from saint_elmo_kit import approval_words
 from saint_elmo_kit.notice import notice_part
 from saint_elmo_kit.pictures import Pictures, of_message, of_result
-from saint_elmo_kit.tool_facts import PLAN, changes_meta, output, steered_id, steered_part
+from saint_elmo_kit.opened_pull_requests import opened_meta
+from saint_elmo_kit.tool_facts import PLAN, REFUSED, changes_meta, found_meta, output, steered_id, steered_part
 
 INTERRUPTED = "[Request interrupted by user"
 #: Claude Code's own mark under a message it was stopped at before it answered, written when the chat goes on. Not a reply.
@@ -38,6 +39,8 @@ UNANSWERED = "No response requested."
 #: Code's own menu does. The words are all that is kept of it.
 DENIED_WITH = re.compile(r"(?:The user said no: |The user asked you to keep planning and said: |The user denied this action and said: "
                          r"|The user doesn't want to .{0,400}?the user said:\n)(.+?)(?:\n\nNote: The user's next message .*)?", re.DOTALL)
+#: A call a rule of the user's settings turned away: of its reason the file keeps only these words.
+BY_RULE = re.compile(r"Permission to .+ has been denied\.", re.DOTALL)
 MAX_PROMPT_TEXT = 20000
 SETTLE_AFTER_END_S = 3.0  # an end_turn with nothing after it for this long is the turn's end
 
@@ -420,7 +423,9 @@ class TranscriptReader:
                      "selectedOptionId": "deny", "reasonMessage": said[1].strip()}]
         content, cut = output(text)
         result: dict = {"success": ok, "pastTenseMessage": past if ok else f"Failed: {past}", "content": [*content, *of_result(seen)]}
-        meta = {**(changes_meta(done_changes(name, tool_input, detail)) if ok else {}), **cut}
+        meta = {**(changes_meta(done_changes(name, tool_input, detail)) if ok else {}), **found_meta(found_pages(name, detail)),
+                **opened_meta(tool_input.get("command"), text),
+                **({REFUSED: True} if not ok and BY_RULE.fullmatch(text) else {}), **cut}
         if not ok:
             result["error"] = {"message": text[:2000] or "The tool failed."}
         return [{"type": "chat/toolCallComplete", "turnId": turn["id"], "toolCallId": call, "result": result,

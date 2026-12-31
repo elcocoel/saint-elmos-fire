@@ -308,6 +308,20 @@ def test_a_chat_shown_in_one_door_takes_its_calls_there():
     assert relay.route(None, arrived="fire", chat=None) == ("fire", None)
 
 
+def test_a_chat_named_by_its_apps_own_id_is_found_in_fires_list():
+    from types import SimpleNamespace
+
+    from fire_engine.homes.supervisor import Homes
+    link = SimpleNamespace(sessions={"ahp-session:/me-1": {"_meta": {"saint-elmo/agentRef": {"id": "ses_a"}}}, "ahp-session:/ses_b": {}})
+    homes = SimpleNamespace(homes={"opencode": SimpleNamespace(id="opencode", link=link)}, _find=Homes._find)
+    relay = SurfaceRelay(MicLease(), doors=["fire"])
+    assert relay.named("opencode~ses_a") == "opencode~ses_a"  # an engine with no apps
+    relay.names = lambda chat: Homes.chat_named(homes, chat)
+    assert [relay.named(f"opencode~{it}") for it in ("ses_a", "me-1", "ses_b", "gone")] == [
+        "opencode~me-1", "opencode~me-1", "opencode~ses_b", "opencode~gone"]
+    assert relay.named("codex_1") == "codex_1" and relay.named(None) is None
+
+
 def test_a_chat_shown_in_two_doors_goes_where_the_user_is():
     lease = MicLease()
     relay = SurfaceRelay(lease, doors=["fire", "desk"])

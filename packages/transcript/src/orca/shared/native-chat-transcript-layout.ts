@@ -29,13 +29,19 @@ import { selectTurnBars, type TurnBar } from './native-chat-turn-status';
 import { isProviderRetryItem, isUsageLimitItem, turnOutcomeNotices } from './native-chat-notice';
 import { isImageOperationItem, isSubagentOwnItem, renderKeyOf } from '../../orca-transcript';
 import { isQuietBotResult, isQuietTurn, quietBotAnswer } from './bot-quiet-result';
+import { pageOfItem } from './native-chat-tool-run';
 import { hostDrawingOf } from './host-message-kind';
+import { pullRequestsOf } from './native-chat-notice';
 
 export type ToolSegment = { kind: 'run'; items: ItemView[] } | { kind: 'item'; item: ItemView };
 
+/** What a settled turn did that Fire knows of: its file edits, and from when to when it ran (ms; null: not said). */
+export type TurnMade = Readonly<{ edits: readonly ItemView[]; from: number | null; to: number | null }>;
+
 export type LayoutEntry =
-  /** `lead`: subagent rows drawn inside this reply, under its header and above its words. */
-  | { kind: 'row'; key: string; turn: Turn; lead?: SubagentsEntry[] }
+  /** `lead`: subagent rows drawn inside this reply, under its header and above its words. `answers`: this reply is its
+   *  settled turn's answer, with the turn's edits and when it ran (the files it made are drawn under it). */
+  | { kind: 'row'; key: string; turn: Turn; lead?: SubagentsEntry[]; answers?: TurnMade }
   | { kind: 'agent-card'; key: string; turn?: Turn; item: ItemView }
   | { kind: 'turn-bar'; key: string; bar: TurnBar; foldable: boolean; expanded: boolean }
   | { kind: 'reasoning'; key: string; item: ItemView; live: boolean }
@@ -46,6 +52,8 @@ export type LayoutEntry =
   | SubagentsEntry
   /** Under a turn's last drawn row: the edits its runs made (Orca's turn diffs card). */
   | { kind: 'turn-diffs'; key: string; turnId: string; items: ItemView[] }
+  /** There as well: the pull requests its commands opened (Orca's card). */
+  | { kind: 'pull-requests'; key: string; turnId: string; items: ItemView[] }
   /** An activity row with no Orca item to read: Fire's own row. */
   | { kind: 'work'; key: string; turn: Turn }
   /** A bot's answer that was only the quiet marker and ends its settled turn: "Nothing to report". */
@@ -130,7 +138,8 @@ export function orcaTranscriptLayout(
         continue;
       }
       const run = segment.kind === 'run' ? segment.items : [segment.item];
-      placed.push({ entry: { kind: 'tool-run', key: `tools:${run[0]!.itemId}`, items: run, live, trailing: false }, turnId: tools.turnId, fold: 'work' });
+      placed.push({ entry: { kind: 'tool-run', key: `tools:${run[0]!.itemId}`, items: run, live, trailing: false }, turnId: tools.turnId,
+        fold: run.some(pageOfItem) ? 'keep' : 'work' }); // a page on screen is the result the user works in (Orca's fold too)
     }
     tools = null;
   };
@@ -254,24 +263,37 @@ export function orcaTranscriptLayout(
     }
   }
 
+  const opened = new Map<string, ItemView[]>();
+  for (const p of placed) {
+    if (p.entry.kind !== 'tool-run' || !p.turnId) continue;
+    const made = p.entry.items.filter((item) => pullRequestsOf(item).length > 0);
+    if (made.length) opened.set(p.turnId, [...(opened.get(p.turnId) ?? []), ...made]);
+  }
+  const hasCard = (turnId: string) => edits.has(turnId) || opened.has(turnId);
+
   const out: LayoutEntry[] = [];
   const lastDrawn = new Map<string, number>();
   placed.forEach((p, index) => {
     if (p.entry.kind === 'tool-run') p.entry = { ...p.entry, trailing: !p.turnId || lastRun.get(p.turnId) === index };
     if (p.entry.kind === 'turn-bar') {
       const id = p.entry.bar.turnItemId;
-      if (edits.has(id)) lastDrawn.set(id, out.length);
+      if (hasCard(id)) lastDrawn.set(id, out.length);
       out.push({ ...p.entry, foldable: foldable.has(id), expanded: expanded.has(id) });
       return;
     }
     if (p.turnId && foldable.has(p.turnId) && !expanded.has(p.turnId) && folds(p, index)) return;
-    if (p.turnId && edits.has(p.turnId)) lastDrawn.set(p.turnId, out.length);
-    out.push(p.entry);
+    if (p.turnId && hasCard(p.turnId)) lastDrawn.set(p.turnId, out.length);
+    const bar = p.turnId && answers.get(p.turnId) === index ? bars.get(p.turnId) : undefined;
+    if (bar?.workedSeconds == null || p.entry.kind !== 'row') { out.push(p.entry); return; }
+    const from = bar.startedAt;
+    const to = bar.clockAt ?? (from === null ? null : from + (bar.workedSeconds + 1) * 1000);
+    out.push({ ...p.entry, answers: { edits: edits.get(p.turnId!) ?? [], from, to } });
   });
   // The card goes under the turn's last drawn row (its reply, once settled), as Orca draws it.
   const cards = [...lastDrawn].sort((a, b) => b[1] - a[1]);
   for (const [turnId, at] of cards) {
-    out.splice(at + 1, 0, { kind: 'turn-diffs', key: `turn-diffs:${turnId}`, turnId, items: edits.get(turnId)! });
+    if (opened.has(turnId)) out.splice(at + 1, 0, { kind: 'pull-requests', key: `pull-requests:${turnId}`, turnId, items: opened.get(turnId)! });
+    if (edits.has(turnId)) out.splice(at + 1, 0, { kind: 'turn-diffs', key: `turn-diffs:${turnId}`, turnId, items: edits.get(turnId)! });
   }
   return leadIntoReplies(out, byId);
 }
@@ -301,7 +323,7 @@ function quietBotTurns(placed: Placed[], bars: ReadonlyMap<string, TurnBar>, cla
         f.markerEnds = false;
         f.prose = true;
       }
-    } else if (entry.kind === 'image-op' || (entry.kind === 'tool-run' && classify.isEdit && entry.items.some(classify.isEdit))) {
+    } else if (entry.kind === 'image-op' || (entry.kind === 'tool-run' && (entry.items.some(pageOfItem) || (classify.isEdit && entry.items.some(classify.isEdit))))) {
       f.keeps = true;
     }
   });

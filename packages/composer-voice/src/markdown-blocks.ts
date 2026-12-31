@@ -19,13 +19,88 @@ import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import type { Nodes, Root } from 'mdast';
+import type { Construct, State, Tokenizer } from 'micromark-util-types';
 
 export type MarkdownBlock = Readonly<{ start: number; text: string }>;
 export type MarkdownSplit = Readonly<{ source: string; blocks: readonly MarkdownBlock[]; whole: boolean }>;
 
+const isBreak = (code: number | null) => code !== null && code < -2;
+const isSpace = (code: number | null) => code !== null && (code < 0 || code === 32);
+
+/** Reads ahead from a `$`: does it open a formula? By the usual rule (Pandoc's): no space after it, and the `$` that
+ *  closes it has no space before it and no digit after it. */
+const opensFormula: Construct = {
+  partial: true,
+  tokenize(effects, ok, nok) {
+    let markers = 0;
+    let before: number | null = null;
+    const open: State = (code) => {
+      if (code === 36) {
+        markers += 1;
+        effects.consume(code);
+        return open;
+      }
+      if (markers > 1) return done(code); // $$…$$ is always a formula
+      if (code === null || isSpace(code)) return nok(code);
+      return inside(code);
+    };
+    const inside: State = (code) => {
+      if (code === null) return nok(code);
+      if (code === 36) {
+        markers = 0;
+        return close(code);
+      }
+      before = code;
+      if (isBreak(code)) {
+        effects.exit('data');
+        effects.enter('lineEnding');
+        effects.consume(code);
+        effects.exit('lineEnding');
+        effects.enter('data');
+      } else {
+        effects.consume(code);
+      }
+      return inside;
+    };
+    const close: State = (code) => {
+      if (code === 36) {
+        markers += 1;
+        effects.consume(code);
+        return close;
+      }
+      if (markers > 1) {
+        before = 36;
+        return inside(code);
+      }
+      return isSpace(before) || (code !== null && code >= 48 && code <= 57) ? nok(code) : done(code);
+    };
+    const done: State = (code) => {
+      effects.exit('data');
+      return ok(code);
+    };
+    return (code) => {
+      effects.enter('data');
+      return open(code);
+    };
+  },
+};
+
+/** After remark-math: a `$` that opens no formula stays a character, so `echo $a; echo $b` is what was written. */
+export function dollarsAreText(this: { data(): unknown }): void {
+  const { micromarkExtensions = [] } = this.data() as { micromarkExtensions?: { text?: Record<number, Construct> }[] };
+  for (const { text } of micromarkExtensions) {
+    const math = text?.[36];
+    if (math?.name !== 'mathText') continue;
+    const tokenize: Tokenizer = function (effects, ok, nok) {
+      return effects.check(opensFormula, math.tokenize.call(this, effects, ok, nok), nok);
+    };
+    text![36] = { ...math, tokenize };
+  }
+}
+
 /** The block syntax MarkdownView draws with (remark-parse, GFM, math); its other plugins only transform the tree. */
-const blockParser = unified().use(remarkParse).use(remarkGfm).use(remarkMath).freeze();
-const parseBlocks = (text: string): Root => blockParser.parse(text);
+const blockParser = unified().use(remarkParse).use(remarkGfm).use(remarkMath).use(dollarsAreText).freeze();
+export const parseBlocks = (text: string): Root => blockParser.parse(text);
 
 /** How many blocks are parsed again when the text grows (Orca's `mo`). */
 const REPARSED = 2;

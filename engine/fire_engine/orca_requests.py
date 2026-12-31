@@ -1,6 +1,7 @@
 """Revision-scoped prompt actions and explicit Orca chat recovery."""
 from __future__ import annotations
 
+import asyncio
 import re
 from typing import Annotated, Literal
 
@@ -15,6 +16,7 @@ from fire_engine.homes.supervisor import split_chat_id
 from fire_engine.lane import ChatLane, ChatNotAllowed
 from fire_engine.orca_chat import STALE_REQUEST, OrcaCallError, RequestMoved, _answer_result, _frame_result
 from fire_engine.orca_rpc import OrcaUnavailable
+from saint_elmo_kit import approval_words
 
 
 Identifier = Annotated[str, StringConstraints(min_length=1, max_length=1024)]
@@ -41,6 +43,21 @@ class Answer(Revision):
 
 class Task(Body):
     taskId: Identifier
+
+
+class PageCall(Body):
+    name: str = Field(min_length=1, max_length=512)
+    arguments: dict
+    confirmed: bool = False
+
+
+class PageAsk(Body):
+    """What a chart or small page asks of its app's server. ``server``: as the page's own answer named it, for the words."""
+    id: str = Field(min_length=1, max_length=4096)
+    server: str = Field(default="", max_length=1024)
+    call: PageCall | None = None
+    read: str | None = Field(default=None, min_length=1, max_length=4096)
+    say: str | None = Field(default=None, min_length=1, max_length=64000)
 
 
 class ConversationCommand(Body):
@@ -299,6 +316,43 @@ def mount(app: FastAPI, lane: ChatLane, *, orca: bool = True) -> None:
             except (OrcaUnavailable, TimeoutError):
                 return refusal(502, "The app didn’t answer")
         return await write(chat, "agentSession.threadGoal", body.model_dump())
+
+    async def ask_page(chat: str, request: Request, page: str, ask: dict):
+        denied = access(request, chat, home=split_chat_id(chat) is not None)
+        if denied is not None:
+            return denied
+        try:
+            return await lane._chat.page(chat, page, ask)
+        except OrcaCallError as exc:
+            return refusal(409, str(exc))
+        except (OrcaUnavailable, TimeoutError, ConnectionError):
+            return refusal(502, "The app didn’t answer")
+
+    @app.get("/api/chats/{chat}/page")
+    async def page(chat: str, id: str, request: Request):
+        """The chart or small page a call brought: its HTML, the addresses it may reach, and its call."""
+        found = await ask_page(chat, request, id, {})
+        return found if isinstance(found, JSONResponse) else await asyncio.to_thread(JSONResponse, found, headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/chats/{chat}/page")
+    async def page_asks(chat: str, body: PageAsk, request: Request):
+        """A page's own button, or what it reads: its own server's tool or resource, or a message the user said yes to. A tool
+        the app would run without asking anybody comes back as the question for the user."""
+        if sum(one is not None for one in (body.call, body.read, body.say)) != 1:
+            return refusal(400, "Ask for one thing.")
+        if body.say is not None:
+            denied = access(request, chat, home=split_chat_id(chat) is not None)
+            if denied is not None:
+                return denied
+            receipt = await lane.submit_to(chat, body.say, origin="typed", queue=await lane.queues_follow_ups())
+            return {"ok": True, "value": {}} if receipt.ok else refusal(409, str(receipt.error or "Not sent"))
+        found = await ask_page(chat, request, body.id, {"read": body.read} if body.call is None else {"call": body.call.model_dump()})
+        if isinstance(found, JSONResponse):
+            return found
+        if isinstance(asked := found.get("confirm"), dict):
+            return {"ok": True, "confirm": {"question": approval_words.use(body.server, str(asked.get("tool") or "")),
+                                            "detail": approval_words.arguments(body.call.arguments), "label": approval_words.ALLOW}}
+        return {"ok": True, "value": found.get("value")}
 
     if not orca:
         return

@@ -24,7 +24,7 @@ from fire_engine import acp_agents
 from saint_elmo_kit import approval_words
 from saint_elmo_kit.attached import own_words
 from saint_elmo_kit.pictures import ENDINGS
-from saint_elmo_kit.tool_facts import ACP_KIND, WORDS, changes_meta, output, patch_change, text_change
+from saint_elmo_kit.tool_facts import ACP_KIND, FOUND, WORDS, changes_meta, found_meta, output, patch_change, text_change
 
 logger = logging.getLogger("fire.acp")
 
@@ -534,6 +534,27 @@ def tool_text(facts: dict, dialect: dict) -> str:
     return text
 
 
+#: The key of a running call's facts that gathers what it printed, for an app that sends only the new part.
+PRINTED = "printed"
+
+
+def printed_so_far(facts: dict, update: dict, dialect: dict) -> str:
+    """What a call that still runs printed until now: in ``content``, as a finished one says it, or where the app's
+    ``prints`` says: whole in its raw output, piece by piece in ``_meta``, or in an update that names no status."""
+    where, status = dialect.get("prints") or {}, update.get("status")
+    if status != "in_progress" and not (status is None and where.get("unsaid") and update.get("content")):
+        return ""
+    if where.get("pieces"):
+        news = (update.get("_meta") or {}).get("toolNotification") or {}
+        pieces = (news.get("params") or {}).get("chunks") if news.get("type") == where["pieces"] else None
+        facts[PRINTED] = facts.get(PRINTED, "") + "".join(str(one.get("output") or "") for one in pieces or [])
+        return facts[PRINTED] if pieces else ""
+    if where.get("raw"):
+        said = (facts.get("rawOutput") or {}).get(where["raw"]) if isinstance(facts.get("rawOutput"), dict) else None
+        return said if isinstance(said, str) else ""
+    return tool_text(facts, dialect)
+
+
 #: Where an app leaves a call's pictures in ``rawOutput`` when its ``content`` has none (Copilot: a server's own answer, else
 #: what the model got).
 RAW_PICTURES = ("contents", "binaryResultsForLlm")
@@ -556,8 +577,15 @@ def tool_pictures(facts: dict) -> list[tuple]:
     return [(data, name if isinstance(name, str) else None) for data, name in found if data or name]
 
 
+#: What Grok Build calls the ``rawOutput`` of a picture it made, which has its file.
+MADE = "ImageGen"
+
+
 def looked_at(facts: dict) -> str | None:
-    """The picture's file, for a call that read one and says only which."""
+    """The picture's file, for a call that read or made one and says only which."""
+    raw = facts.get("rawOutput")
+    if isinstance(raw, dict) and raw.get("type") == MADE and isinstance(raw.get("path"), str):
+        return raw["path"] if mimetypes.guess_type(raw["path"])[0] in ENDINGS else None
     places = [place["path"] for place in facts.get("locations") or [] if isinstance(place, dict) and isinstance(place.get("path"), str)]
     return places[0] if facts.get("kind") == "read" and len(places) == 1 and mimetypes.guess_type(places[0])[0] in ENDINGS else None
 
@@ -565,7 +593,7 @@ def looked_at(facts: dict) -> str | None:
 def tool_end(facts: dict, done: bool, dialect: dict) -> tuple[dict, list]:
     """A finished call's ``_meta`` and its output, in the shared form."""
     content, cut = output(tool_text(facts, dialect))
-    return {**(changes_meta(tool_changes(facts)) if done else {}), **cut}, content
+    return {**(changes_meta(tool_changes(facts)) if done else {}), **found_meta(facts.get(FOUND)), **cut}, content
 
 
 def call_of_approval(call: dict, running: dict, dialect: dict) -> str | None:

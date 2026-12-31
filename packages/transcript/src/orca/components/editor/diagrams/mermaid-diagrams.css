@@ -2,13 +2,11 @@
  * MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
  * Changes: Fire's tokens; the diagram is a picture in the words (.fm-md-image, native-chat-media.css): its own width up
  * to the words', no taller than a picture, the picture's corners and hairline. */
-.fm-mermaid { width: min(var(--diagram-width), calc(var(--s12) * 8 * var(--diagram-shape))); }
+.fm-mermaid { overflow: hidden; width: min(var(--diagram-width), calc(var(--s12) * 8 * var(--diagram-shape))); }
 .fm-mermaid > svg {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: var(--radius-row);
-  outline: var(--stroke) solid var(--edge);
 }
 
 /* The diagram reads its colours through these, so a theme switch recolours it without drawing it again. */

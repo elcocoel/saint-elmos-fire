@@ -40,8 +40,9 @@ _find_kit()
 
 from saint_elmo_kit import registry  # noqa: E402
 from saint_elmo_kit.host import ROOT, Conn, Host  # noqa: E402
-from saint_elmo_kit.pictures import of_result  # noqa: E402
-from saint_elmo_kit.tool_facts import ASKED_BECAUSE, GIVEN, changes_meta, output  # noqa: E402
+from saint_elmo_kit.live_output import LiveOutput  # noqa: E402
+from app_pages import of_result  # noqa: E402
+from saint_elmo_kit.tool_facts import ASKED_BECAUSE, GIVEN, changes_meta, found_meta, output  # noqa: E402
 
 logger = logging.getLogger("bridge")
 
@@ -244,6 +245,7 @@ class Bridge:
         emit = lambda action: self.host.emit(live.channel, {**action, "turnId": turn_id})  # noqa: E731
         part = None
         ended = "chat/turnComplete"
+        live_output = LiveOutput(emit)
         thinking = set()  # the reasoning parts already shown: their next words are added to them
         started = time.monotonic()
 
@@ -307,6 +309,8 @@ class Bridge:
                               **({"_meta": {"saint-elmo/delivery": "async"}} if event.get("delivery") == "async" else {})}})
                     else:
                         emit({"type": "chat/delta", "partId": part, "content": event["text"]})
+                elif "printed" in event:
+                    live_output.add(event["tool"], event["printed"])
                 elif event.get("state") == "running":
                     part = None  # text after a tool call is a new part
                     emit({"type": "chat/toolCallStart", "toolCallId": event["tool"], "toolName": event["name"],
@@ -317,8 +321,9 @@ class Bridge:
                               "toolInput": event["input"], "confirmed": "not-needed"})
                 else:
                     done = event["state"] == "done"
+                    live_output.done(event["tool"])
                     content, cut = output(event.get("result") or "")
-                    meta = {**changes_meta(event.get("changes") or [] if done else []), **cut}
+                    meta = {**changes_meta(event.get("changes") or [] if done else []), **found_meta(event.get("found")), **cut}
                     emit({"type": "chat/toolCallComplete", "toolCallId": event["tool"], **({"_meta": meta} if meta else {}),
                           "result": {"success": done, "pastTenseMessage": (event.get("result") or "")[:300],
                                      "content": [*content, *of_result(event.get("pictures") or [])]}})
@@ -328,6 +333,8 @@ class Bridge:
         except Exception as exc:  # noqa: BLE001 - the app failed: say so in the chat
             logger.exception("the turn failed")
             emit({"type":"chat/error","duration":int((time.monotonic()-started)*1000),"part":{"kind":"error","id":turn_id+"-error","error":{"errorType":"home","message":str(exc)}}})
+        finally:
+            live_output.close()
         live.task = None
         self._status(live)
         self._next_queued(live)

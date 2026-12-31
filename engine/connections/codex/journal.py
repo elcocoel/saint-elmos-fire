@@ -8,8 +8,8 @@ from pathlib import Path
 import codex_pictures,notices,permissions,recorded
 from asks import file_changes,reply_words,tool_words
 from saint_elmo_kit.ahp_reducers import IS_ARCHIVED,reduce
-from saint_elmo_kit.pictures import of_result
-from saint_elmo_kit.tool_facts import changes_meta,output,steered_id,steered_part
+from app_pages import of_result
+from saint_elmo_kit.tool_facts import changes_meta,found_meta,output,steered_id,steered_part
 
 #: How much of a file is read at a time, and how many of its events are told before others have their turn.
 PIECE,TOLD=32*1024*1024,20
@@ -149,7 +149,7 @@ def shown(start,event,active,item,words,seen=()):
     if item and ((now:=recorded.live(item))['type'] in recorded.CALLS or seen):
         call={'turnId':active,'toolCallId':item['id']};given=tool_words(now);gave=printed(now);content,cut=output(gave)
         done=item.get('status') not in ('failed','declined')
-        meta={**(changes_meta(file_changes(now)) if done and now['type']=='fileChange' and isinstance(now.get('changes'),list) else {}),**cut}
+        meta={**(changes_meta(file_changes(now)) if done and now['type']=='fileChange' and isinstance(now.get('changes'),list) else {}),**(found_meta(now.get('results')) if now['type']=='webSearch' else {}),**cut}
         return [{'type':'chat/toolCallStart',**call,'toolName':now['type'],'displayName':label(now),
                  **({'_meta':{'mcpServer':now['server']}} if now['type']=='mcpToolCall' and isinstance(now.get('server'),str) else {})},
                 {'type':'chat/toolCallReady',**call,'invocationMessage':given,'toolInput':given,'confirmed':'not-needed'},

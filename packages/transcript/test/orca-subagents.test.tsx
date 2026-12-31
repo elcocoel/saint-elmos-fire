@@ -141,7 +141,7 @@ test('the row draws the subagent, never its frozen sentence, and opens to what i
   const row = renderer.root.find((n) => n.props['data-subagent-row'] === '' && typeof n.type === 'string');
   assert.equal(row.type, 'details');
   assert.equal(row.props['data-state'], 'working');
-  assert.equal(flat(row.find((n) => n.type === 'summary')), 'Parser audit' + 'working' + '›');
+  assert.equal(flat(row.find((n) => n.type === 'summary')), 'Parser audit' + 'working');
   assert.equal(flat(row.find((n) => n.props.className === 'fm-subagent-step')), 'Bash: ls src');
   assert.equal(flat(row.find((n) => n.props.className === 'fm-subagent-facts')), 'General purpose · Opus 5.5');
   assert.equal(row.find((n) => n.props.className === 'fm-dot').props['data-s'], 'working', 'the sidebar\'s light');
@@ -153,7 +153,7 @@ test('siblings draw as one roster row that opens to one row each; a settled one 
   const rows = renderer.root.findAll((n) => n.props['data-subagent-row'] === '' && typeof n.type === 'string');
   assert.equal(rows.length, 3, 'the roster and its two subagents');
   assert.equal(rows[0]!.props['data-subagent-group'], '');
-  assert.equal(flat(rows[0]!.findAll((n) => n.type === 'summary')[0]!), 'Kicked off 2 subagents' + '1 working +1 failed' + '›');
+  assert.equal(flat(rows[0]!.findAll((n) => n.type === 'summary')[0]!), 'Kicked off 2 subagents' + '1 working +1 failed');
   assert.equal(flat(rows[2]!.find((n) => n.props.className === 'fm-subagent-result')), 'Findings\nThe schema holds; see schema.json.');
   renderer.unmount();
 });

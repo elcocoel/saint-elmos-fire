@@ -140,7 +140,7 @@ async function output({ textsOf }, row) {
   const line = row.locator('xpath=ancestor::div[contains(concat(" ", @class, " "), " fm-tool-line ")][1]');
   const more = line.getByRole('button', { name: 'Show full output' });
   if (await waitFor(async () => (await more.count()) > 0, 2000)) await more.click();
-  const said = await waitFor(async () => (await textsOf(line.locator('.fm-tool-output')))[0], 5000);
+  const said = await waitFor(async () => (await textsOf(line.locator('.fm-tool-line-command')))[0], 5000);
   // `ls` prints columns in an app that runs it in a terminal, and Copilot's journal has the command above what it printed.
   return said ? said.replace(/^ls notes\s+/, '').split(/\s+/) : null;
 }

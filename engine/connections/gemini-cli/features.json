@@ -32,6 +32,7 @@
       "effort": {"reason": "A new chat's answer has models and modes, no effort setting.", "interface": "ACP (gemini --acp)", "version": "0.74.1", "checked": "2026-12-23"}
     },
     "not-built": {
+      "appPages": "Not known.",
       "subagentChats": "The rows show; their own chat doesn't open.",
       "live": "The list is read from Gemini's own files; what its terminal writes in a chat shows when the file has it, not word by word.",
       "rewind": "Not known.",

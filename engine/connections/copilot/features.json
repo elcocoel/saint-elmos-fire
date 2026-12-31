@@ -27,6 +27,7 @@
             "unheardReplies", "spokenAnswers"],
     "app-cant": {},
     "not-built": {
+      "appPages": "Not known.",
       "subagentChats": "The rows show; their own chat doesn't open.",
       "live": "The list is read again every two minutes; a chat open in the app itself isn't followed.",
       "rewind": "Copilot lists the points; fire has no shared form for it yet.",

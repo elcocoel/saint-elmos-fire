@@ -94,7 +94,9 @@ class AcpClient:
         info = await self.call("initialize", {
             "protocolVersion": 1, "clientInfo": {"name": "fire", "version": "0.1.0"},
             "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False},
-                                   "terminal": False, "auth": {"terminal": True}, "elicitation": {"form": {}, "url": {}}},
+                                   "terminal": False, "auth": {"terminal": True}, "elicitation": {"form": {}, "url": {}},
+                                   # an app that hands its tools' pages over only to a client that says it draws them
+                                   **({"_meta": told} if (told := (self.dialect.get("pages") or {}).get("told")) else {})},
         }, timeout=wait)
         if info.get("protocolVersion") != 1:
             raise AcpError("Unsupported ACP version.")

@@ -1286,6 +1286,12 @@ class Homes:
                 return resource
         return None
 
+    def chat_named(self, chat: str) -> str | None:
+        """A connected app's chat (``<app>~<id>``, the app's own id too) by its id in Fire's list."""
+        home = self.homes.get(chat.partition("~")[0])
+        found = self._find(home, chat.partition("~")[2]) if home is not None else None
+        return chat_id(home.id, found) if found else None
+
     async def setup_chat(self, home_id: str, limit: int = 8) -> dict | None:
         """The agent's own chat (entry ``setup.chat``, when it names one), read-only on the card: its title and its newest
         messages, as Fire's transcript has them (who, words). None until the bridge lists it."""

@@ -5,6 +5,7 @@
 
 import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { OrcaNoticeRow } from '@elmo/transcript/orca/components/native-chat/OrcaNoticeRow';
+import { copyError } from '@elmo/ui/copy-error';
 import { shortOf, type Failure } from './downloads';
 
 /** What Copy puts on the clipboard: the whole sentence, then the machine's text (Fire's version last). */
@@ -20,15 +21,7 @@ export function FailedLine({ failure, press, card, quiet, className, id }: {
   const notify = useChatLifecycle()?.notify;
   const named = (words: string) => (press ? words.replace(/\b([Pp]ress) Retry\b/g, `$1 ${press}`) : words);
   const sentence = named(failure.error);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(copyText(sentence, failure.errorDetails));
-      notify?.('Error copied');
-    } catch {
-      notify?.('Couldn’t copy');
-    }
-  };
   return <div id={id} className={['fr-failed-line', quiet && 'fr-failed-line--quiet', className].filter(Boolean).join(' ')} role="status">
-    <OrcaNoticeRow notice={{ look: 'line', tone: null, text: card ? named(shortOf(failure)) : sentence }} onCopy={() => void copy()} />
+    <OrcaNoticeRow notice={{ look: 'line', tone: null, text: card ? named(shortOf(failure)) : sentence }} onCopy={() => void copyError(copyText(sentence, failure.errorDetails), notify)} />
   </div>;
 }

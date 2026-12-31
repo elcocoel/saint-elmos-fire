@@ -112,6 +112,27 @@ def test_a_chat_in_a_worktree_an_app_keeps_there_opens_its_own_files(home, tmp_p
     assert reads(one, home / folder / "out") is None
 
 
+@pytest.mark.parametrize("moved", [False, True])
+def test_of_grok_builds_folder_only_the_pictures_it_made_open(home, tmp_path, monkeypatch, moved):
+    root = home / ("work/grok" if moved else ".grok")
+    if moved:
+        monkeypatch.setenv("GROK_HOME", str(root))
+    projects = root / "agent-host/projects"
+    made = keep(projects / "one/assets/a.png")
+    keys, chat = keep(root / "auth.json"), keep(projects / "one/agent-transcripts/c.jsonl")
+    shut = [keys, chat, keep(projects / "assets"), keep(projects / "one/assets.json"), keep(projects / "one/deep/assets/a.png"),
+            keep(root / "sessions/x/assets/a.png"), projects / "one/assets", projects / "one/assets/../agent-transcripts/c.jsonl"]
+    (made.parent / "file.png").symlink_to(keys)
+    (made.parent / "folder").symlink_to(chat.parent)
+    (projects / "two").mkdir()
+    (projects / "two/assets").symlink_to(root)                                      # the assets folder itself is a link
+    shut += [made.parent / "file.png", made.parent / "folder/c.jsonl", projects / "two/assets/auth.json"]
+    one = bridge(tmp_path, home)
+    one.chats["chat"].folder = str(root)
+    assert reads(one, made) == SECRET
+    assert [str(path) for path in shut if not key_folders.closed(path) or reads(one, path) is not None] == []
+
+
 @pytest.mark.parametrize("app", every_connection.shown())
 def test_every_app_users_see_says_its_folder(app):
     places = key_folders.said()[app]

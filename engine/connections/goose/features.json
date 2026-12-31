@@ -23,7 +23,7 @@
   "behaviours": {
     "yes": ["reply", "order", "reasoning", "toolOutput", "changes", "approvals", "stop", "queue", "effort", "modes",
             "commands", "titles", "resume", "rewind", "toolsInOldChats", "subagents", "subagentChats", "errors", "find", "convertFiles", "messageTools",
-            "unheardReplies", "spokenAnswers"],
+            "unheardReplies", "spokenAnswers", "appPages"],
     "app-cant": {
       "live": {"reason": "Each running Goose tells only of its own turns; a chat that went on in another one shows in Fire once its list is read again, every two minutes.", "interface": "Goose's ACP (goose acp)", "version": "1.64.0", "checked": "2026-12-26"}
     },

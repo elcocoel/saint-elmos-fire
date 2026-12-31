@@ -25,19 +25,19 @@
 //   - A finished edit (a Codex Diff, Claude Code's Edit, MultiEdit or Write) reads
 //     "Edited greet.py +2 −2" and opens to its diff in Fire's own DiffView (OrcaEditDiff.tsx); the turn's
 //     "N changed files" card is the host's (OrcaTurnDiffCard).
-//   - The output never reaches the page, so a line opens only to a command its row shortened. Not carried:
-//     tool output and "Show full output", task lists, the browser page button, web
-//     search hits, file links, command highlighting, reveal/scroll memory.
+//   - A line opens to what the call printed, read when it is open (ToolOutput). Not carried:
+//     task lists, the browser page button, file links, command highlighting, reveal/scroll memory.
 //   - The images the run's reads showed the agent (../../shared/native-chat-tool-viewed-
 //     images.ts), under the header where Orca draws them, so they show without opening the run; the host draws
 //     them (`renderViewedImages`: Orca's image strip, read through the engine).
 //   - A thought among the calls is a small port of Orca's reasoning row; the host passes the markdown its words
 //     are drawn with (`renderMarkdown`, plain text otherwise), and `renderThought` lets it draw its own.
+//   - A test run's row ends with how it went, in its output's own words (" · 48 passed").
 //   - A call's file is Orca's NativeChatToolFileTarget, a link with the file link's ways
 //     (links/NativeChatToolFileTarget.tsx): a plain click opens it on the Mac, ⌘-click beside the chat in Fire.
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ToolOutput, ToolOutputText } from './MessageActions';
 import { NativeChatToolFileTarget } from './links/NativeChatToolFileTarget';
 import { OrcaDiffCounts, OrcaEditDiffView } from './OrcaEditDiff';
@@ -74,6 +74,7 @@ import {
   nativeChatReasoningHeadline,
   nativeChatReasoningHeadlineText,
   nativeChatToolIconName,
+  nativeChatToolLineLabel,
   nativeChatToolLineView,
   nativeChatToolRowVerb,
   nativeChatToolRunHeader,
@@ -81,8 +82,10 @@ import {
   toolCallFromItem,
   type NativeChatAskRowSubject,
   type NativeChatToolIconName,
+  type OrcaCallPage,
   type OrcaMcpIdentity,
   type OrcaToolCall,
+  type OrcaWebSearchResult,
 } from '../../shared/native-chat-tool-run';
 import { nativeChatToolRunViewedImages } from '../../shared/native-chat-tool-viewed-images';
 import type { NativeChatImageRefBlock } from './media/images/native-chat-image-label';
@@ -130,6 +133,22 @@ function OrcaToolName({ name, mcpIdentity }: { name: string; mcpIdentity?: OrcaM
   );
 }
 
+/** What a web search found: Orca's list of links, in the look of the code box. */
+function OrcaSearchResults({ results }: { results: readonly OrcaWebSearchResult[] }) {
+  return (
+    <ul className="fm-tool-line-command fm-tool-found" data-words="">
+      {results.map((hit) => (
+        <li key={hit.url}>
+          <a href={hit.url} target="_blank" rel="noopener noreferrer" title={hit.url}>
+            {hit.title}
+            {hit.title !== hit.url ? <span>{hit.url}</span> : null}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Exit code (red when nonzero) and duration, on the line's right. */
 function OrcaToolCommandMetadata({ call }: { call: OrcaToolCall }) {
   const duration = formatToolDuration(call.durationMs);
@@ -153,12 +172,13 @@ function OrcaToolCommandMetadata({ call }: { call: OrcaToolCall }) {
 export function OrcaToolLine({ call, composerChat, hostedChat }: {
   call: OrcaToolCall; composerChat?: string | null; hostedChat?: string | null;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [opened, setExpanded] = useState<boolean | null>(null);
+  const expanded = opened ?? call.refused === true;
   const view = useMemo(() => nativeChatToolLineView(call), [call]);
   const edit = useMemo(() => editDiffOfCall(call), [call]);
   const { label: sharedLabel, failed } = view;
-  const outputChat = edit ? null : call.detailAvailable ? hostedChat : call.outputChars ? composerChat : null;
-  const hasDetail = !!(edit || view.hasDetail || outputChat || call.recordedInput || call.recordedOutput);
+  const outputChat = edit || call.refused ? null : call.detailAvailable ? hostedChat : call.outputChars ? composerChat : null;
+  const hasDetail = !!(edit || view.hasDetail || outputChat || call.webSearchResults || call.recordedInput || call.recordedOutput);
   const name = call.name;
   const verb = sharedLabel.verb === null ? null : nativeChatToolRowVerb(sharedLabel.verb);
   const label = { ...sharedLabel, verb };
@@ -192,6 +212,7 @@ export function OrcaToolLine({ call, composerChat, hostedChat }: {
             {label.target}
           </span>
         ) : null}
+        {label.command && call.outcome ? <span className="fm-tool-run-counts">· {call.outcome}</span> : null}
         <span className="fm-tool-line-end">
           {edit?.diff.files.length ? <OrcaDiffCounts added={edit.diff.adds} removed={edit.diff.dels} /> : null}
           <OrcaToolCommandMetadata call={call} />
@@ -206,9 +227,10 @@ export function OrcaToolLine({ call, composerChat, hostedChat }: {
         </div>
       ) : hasDetail && expanded ? (
         <div className="fm-tool-line-detail" data-fm-tool-detail>
+          {call.webSearchResults ? <OrcaSearchResults results={call.webSearchResults} /> : null}
           {view.hasDetail || call.recordedInput ? <pre className="fm-tool-line-command">{call.recordedInput ?? fullCommand}</pre> : null}
-          {call.recordedOutput ? <ToolOutputText {...call.recordedOutput} /> : null}
-          {outputChat ? <ToolOutput key={call.itemId} chat={outputChat} item={call.itemId} /> : null}
+          {call.recordedOutput ? <ToolOutputText {...call.recordedOutput} words={call.refused} /> : null}
+          {outputChat ? <ToolOutput key={call.itemId} chat={outputChat} item={call.itemId} printed={call.printed} /> : null}
         </div>
       ) : null}
     </div>
@@ -241,6 +263,18 @@ function OrcaToolRunCallCounts({ failed, interrupted }: { failed: number; interr
       <span aria-label={marks.map((mark) => mark.label).join(', ')} className="fm-tool-run-counts">
         <span aria-hidden> · </span>
         {marks.map((mark) => mark.text).join(', ')}
+      </span>
+    </span>
+  );
+}
+
+/** How a lone command's test run went (" · 48 passed"), in the counts' place: its row is the command itself. */
+function OrcaToolRunOutcome({ outcome }: { outcome: string }) {
+  return (
+    <span className="fm-tool-run-mark">
+      <span className="fm-tool-run-counts">
+        <span aria-hidden> · </span>
+        {outcome}
       </span>
     </span>
   );
@@ -403,6 +437,11 @@ function OrcaAskRow({ subject, pending }: { subject: NativeChatAskRowSubject | n
   );
 }
 
+/** What a run shows shows itself: nothing is written above it, the run's line stands under it. */
+function RunShown({ children }: { children: ReactNode }) {
+  return <div className="fm-tool-run-shown">{children}</div>;
+}
+
 type RunEntry = { kind: 'call'; item: ItemView; call: OrcaToolCall } | { kind: 'thought'; item: ItemView };
 
 /**
@@ -418,6 +457,7 @@ export function OrcaToolRun({
   renderThought,
   renderMarkdown,
   renderViewedImages,
+  renderPage,
   composerChat,
   hostedChat,
 }: {
@@ -436,6 +476,8 @@ export function OrcaToolRun({
   renderMarkdown?: (markdown: string) => ReactNode;
   /** Draw the images the run's reads showed the agent; without it they aren't drawn. */
   renderViewedImages?: (images: readonly NativeChatImageRefBlock[]) => ReactNode;
+  /** Draw the chart or small page a call brought; without it none is drawn. */
+  renderPage?: (page: OrcaCallPage) => ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const entries = useMemo<RunEntry[]>(
@@ -459,6 +501,7 @@ export function OrcaToolRun({
     header;
   const hasAskCall = asks.length > 0;
   const showsHeader = !hasAskCall || callCount > 0;
+  const outcome = !live && calls.length === 1 && nativeChatToolLineLabel(calls[0]!).command ? calls[0]!.outcome : undefined;
   const viewedImages = useMemo(() => nativeChatToolRunViewedImages(calls), [calls]);
 
   if (calls.length === 0) {
@@ -467,6 +510,11 @@ export function OrcaToolRun({
 
   return (
     <div className="fm-tool-run" data-state={live ? 'live' : 'settled'}>
+      {/* Without opening the run: the charts and small pages its calls brought, and the images the agent saw. */}
+      <RunShown>
+        {renderPage ? calls.map((call) => call.page && <Fragment key={call.itemId}>{renderPage(call.page)}</Fragment>) : null}
+        {renderViewedImages && viewedImages.length > 0 ? renderViewedImages(viewedImages) : null}
+      </RunShown>
       {hasAskCall ? <OrcaAskRow subject={nativeChatAskRunSubject(asks)} pending={header.askIsActive} /> : null}
       {!showsHeader ? null : (
         <div className="fm-tool-run-head">
@@ -488,7 +536,7 @@ export function OrcaToolRun({
             <span className="fm-tool-run-sentence" data-live={live || undefined}>
               {sentence}
             </span>
-            <OrcaToolRunCallCounts failed={failedCallCount} interrupted={interruptedCallCount} />
+            {outcome ? <OrcaToolRunOutcome outcome={outcome} /> : <OrcaToolRunCallCounts failed={failedCallCount} interrupted={interruptedCallCount} />}
             {/* Mark only stated success after settlement; idle gaps between live calls are not completion. */}
             {!live && succeeded ? (
               <span className="fm-tool-run-mark">
@@ -506,8 +554,6 @@ export function OrcaToolRun({
           </button>
         </div>
       )}
-      {/* A read's result is the image the agent saw, so it shows without opening the run. */}
-      {renderViewedImages && viewedImages.length > 0 ? renderViewedImages(viewedImages) : null}
       {open && showsHeader ? (
         <OrcaToolRunMembers followKey={entries.length} startsAtEnd={live}>
           {entries.map((entry) => {
@@ -532,8 +578,8 @@ export function OrcaToolRun({
 
 /**
  * An image operation (Orca v1.4.301's `image-operation` message: Codex's "Viewed image", or a generation status):
- * work the agent did, drawn as a line in the run's header look with the eye glyph, and the image under it as a
- * run's viewed images are. Nothing opens, so it is not a button.
+ * work the agent did, drawn as a line in the run's header look with the eye glyph, under the image as a
+ * run's viewed images have it. Nothing opens, so it is not a button.
  */
 export function OrcaImageOperationRow({
   text,
@@ -546,6 +592,7 @@ export function OrcaImageOperationRow({
 }) {
   return (
     <div className="fm-tool-run" data-state="settled" data-image-operation="">
+      <RunShown>{renderViewedImages && images.length > 0 ? renderViewedImages(images) : null}</RunShown>
       <div className="fm-tool-run-head">
         <div className="fm-tool-run-button" data-static="">
           <span className="fm-tool-run-mark">
@@ -554,7 +601,6 @@ export function OrcaImageOperationRow({
           <span className="fm-tool-run-sentence">{text}</span>
         </div>
       </div>
-      {renderViewedImages && images.length > 0 ? renderViewedImages(images) : null}
     </div>
   );
 }

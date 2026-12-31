@@ -264,7 +264,8 @@ RPC_ARGUMENT = re.compile(
 
 #: Orca methods newer than the pinned catalog, each read in Orca's own source (1.4.309, orca_chat_history.py). The next
 #: catalog has them: then they go from here into a family.
-NEWER = {"workspaceCleanup.deleteOldOrcaChats", "workspaceCleanup.oldOrcaChats", "workspaceCleanup.orcaChatHistoryDiskUsage"}
+NEWER = {"agentSession.mcpAppCallTool", "agentSession.mcpAppDocument", "agentSession.mcpAppReadResource",
+         "workspaceCleanup.deleteOldOrcaChats", "workspaceCleanup.oldOrcaChats", "workspaceCleanup.orcaChatHistoryDiskUsage"}
 #: A quoted name that ends like this is a file's.
 FILES = (".js", ".json", ".jsonl", ".lock", ".txt")
 

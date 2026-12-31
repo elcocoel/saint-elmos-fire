@@ -32,6 +32,7 @@
 //   - English only: Orca's i18n fallbacks, which are its shared English records.
 //   - Another app's call carries the pictures it gave back (`images`), for the run's strip.
 //   - A Codex Diff carries its patch (`patch`), for the line's diff view.
+//   - A command is also known by the label Fire's own connection gives it (COMMAND_TOOL_NAMES, 'run command').
 //   - Not carried: lead rows (prose heading a run: journal prose and calls are separate items), subagent
 //     rosters, background tasks, task lists, viewed images, browser page buttons, web search hits,
 //     command languages (highlighting).
@@ -61,15 +62,28 @@ export type OrcaToolCall = Readonly<{
   inputTruncated: boolean;
   /** The output's size; the output itself never reaches the page. Null when the call had none. */
   detailAvailable?: boolean;
+  /** The app's own rules turned it away: its words, already here as the recorded output, show at once. */
+  refused?: boolean;
+  /** A running call that prints: changes with what it printed so far (engine homes/chat.py `_call_items`). */
+  printed?: number;
   recordedInput?: string;
   recordedOutput?: { text: string; partial: boolean };
   outputChars: number | null;
+  /** How a finished test run went, in its output's own words: "48 passed" (engine saint_elmo_kit/outcome.py). */
+  outcome?: string;
   mcpIdentity?: OrcaMcpIdentity;
+  /** The pages a web search found, as its app sent them (Orca's field; engine homes/chat.py `_call_items`). */
+  webSearchResults?: readonly OrcaWebSearchResult[];
   /** A Codex Diff's unified patch as the page holds it (the engine may keep only its head). */
   patch?: Readonly<{ head: string; truncated: boolean }>;
   /** The pictures the call gave back, as its app sent them (engine homes/chat.py `_call_pictures`). */
   images?: readonly NativeChatImageRefBlock[];
+  /** The chart or small page the call brought. */
+  page?: OrcaCallPage;
 }>;
+
+/** A call's page, by the engine's name for it; `version` changes when Orca keeps a newer one for the same row. */
+export type OrcaCallPage = Readonly<{ id: string; version?: string; server?: string }>;
 
 type Body = Readonly<Record<string, unknown>>;
 
@@ -211,6 +225,27 @@ function readMcpIdentity(value: unknown): OrcaMcpIdentity | undefined {
   return typeof server === 'string' && typeof tool === 'string' ? { server, tool } : undefined;
 }
 
+/** Orca's toolWebSearchResults: a bounded list, only addresses that are safe to open. */
+export type OrcaWebSearchResult = Readonly<{ title: string; url: string }>;
+export function toolWebSearchResults(value: unknown): OrcaWebSearchResult[] {
+  const results: OrcaWebSearchResult[] = [];
+  const seen = new Set<string>();
+  for (const entry of Array.isArray(value) ? value.slice(0, 100) : []) {
+    const url = str(entry?.url)?.trim();
+    if (!url || url.length > 2048 || !/^https?:\/\//i.test(url)) continue;
+    try {
+      const parsed = new URL(url);
+      if (!parsed.hostname || parsed.username || parsed.password || seen.has(parsed.href)) continue;
+      seen.add(parsed.href);
+    } catch {
+      continue;
+    }
+    results.push({ title: (str(entry.title) ?? '').trim().slice(0, 200) || url, url });
+    if (results.length === 5) break;
+  }
+  return results;
+}
+
 /** The pictures of an app's call: `image-ref` blocks beside its input. Orca's own calls have none. */
 function readImages(body: Body): { images?: readonly NativeChatImageRefBlock[] } {
   const images = (Array.isArray(body.blocks) ? body.blocks : []).flatMap((block): NativeChatImageRefBlock[] => {
@@ -220,12 +255,19 @@ function readImages(body: Body): { images?: readonly NativeChatImageRefBlock[] }
   return images.length > 0 ? { images } : {};
 }
 
+/** The chart or small page of a call (engine: homes/chat.py `_call_items`, orca_chat.py `orca_passthrough`). */
+export function pageOfItem(item: ItemView): OrcaCallPage | undefined {
+  const page = bodyOf(item)?.page as OrcaCallPage | undefined;
+  return typeof page?.id === 'string' ? page : undefined;
+}
+
 /** One tool call from one ItemView (Orca's tool-call or diff item), or null for any other row. */
 export function toolCallFromItem(item: ItemView): OrcaToolCall | null {
   const body = bodyOf(item);
   if (body?.kind === 'tool-call') {
     const { input, truncated } = readOrcaToolInput(body.input);
     const mcpIdentity = readMcpIdentity(body.mcpIdentity);
+    const found = toolWebSearchResults(body.webSearchResults);
     return {
       itemId: item.itemId,
       name: str(body.name) ?? '',
@@ -237,8 +279,13 @@ export function toolCallFromItem(item: ItemView): OrcaToolCall | null {
       inputTruncated: truncated,
       outputChars: nonNegative(body.outputChars),
       ...(body.detailAvailable === true ? { detailAvailable: true } : {}),
+      ...(typeof body.outcome === 'string' ? { outcome: body.outcome } : {}),
+      ...(found.length > 0 ? { webSearchResults: found } : {}),
+      ...(str(body.refused) ? { refused: true, recordedOutput: { text: str(body.refused)!, partial: false } } : {}),
+      ...(typeof body.printed === 'number' ? { printed: body.printed } : {}),
       ...(mcpIdentity ? { mcpIdentity } : {}),
       ...readImages(body),
+      ...(pageOfItem(item) ? { page: pageOfItem(item) } : {}),
     };
   }
   if (body?.kind === 'diff') {
@@ -258,6 +305,7 @@ export function toolCallFromItem(item: ItemView): OrcaToolCall | null {
       outputChars: nonNegative(patch?.byteLength) ?? (head === null ? 0 : head.length),
       ...(head !== null ? { patch: { head, truncated: patch?.truncated === true } } : {}),
       ...readImages(body),
+      ...(pageOfItem(item) ? { page: pageOfItem(item) } : {}),
     };
   }
   if (!body && item.kind === 'tool-call' && item.tool) {
@@ -679,6 +727,7 @@ export const COMMAND_TOOL_NAMES: ReadonlySet<string> = new Set([
   'exec_command',
   'run_terminal_cmd',
   'run_terminal_command',
+  'run command', // Fire: Claude Code's label for Bash over its own connection (its bridge's TOOL_LABELS)
 ]);
 
 export function isCommandToolName(name: string): boolean {

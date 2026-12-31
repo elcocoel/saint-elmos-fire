@@ -83,4 +83,11 @@ def done_changes(name: str, tool_input: dict, detail) -> list[dict]:
     return _from_words(path, name, tool_input)
 
 
-__all__ = ["done_changes", "planned_changes"]
+def found_pages(name: str, detail) -> list[dict]:
+    """The pages a finished search found, by Claude Code's own record of it (words of its own stand between them)."""
+    results = detail.get("results") if name == "WebSearch" and isinstance(detail, dict) else None
+    return [page for one in (results if isinstance(results, list) else []) if isinstance(one, dict) and isinstance(one.get("content"), list)
+            for page in one["content"]]
+
+
+__all__ = ["done_changes", "found_pages", "planned_changes"]

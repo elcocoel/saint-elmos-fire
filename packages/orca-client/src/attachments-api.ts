@@ -44,6 +44,34 @@ export async function readChatVisual(sessionId: string, file: string, signal: Ab
   }
 }
 
+/** A chart or small page an app's tool sent, as the engine hands every app's over (saint_elmo_kit/pages.py `answer`). */
+export type ChatAppPage = Readonly<{ html: string; csp?: object; server?: string; input?: unknown; result?: unknown }>;
+
+/** Null when the app can't give it any more: its tool's row stays as it is. */
+export async function readChatAppPage(sessionId: string, id: string, signal: AbortSignal): Promise<ChatAppPage | null> {
+  try {
+    const response = await fetch(`/api/chats/${encodeURIComponent(sessionId)}/page?id=${encodeURIComponent(id)}`, { signal, redirect: 'error' });
+    const page = response.ok ? await response.json() : null;
+    return typeof page?.html === 'string' ? page : null;
+  } catch {
+    return null;
+  }
+}
+
+export type AppPageAnswer = Readonly<{ value?: unknown; confirm?: Readonly<{ question: string; detail: string; label: string }> }>;
+
+/** What a page asks of its app's own server, or the message the user let it send (`say`); `confirm`: the user says yes first, then it is asked again. */
+export async function askChatAppPage(sessionId: string, ask: Readonly<{
+  id: string; server: string; read?: string; say?: string; call?: Readonly<{ name: string; arguments: object; confirmed: boolean }>;
+}>): Promise<AppPageAnswer> {
+  const response = await fetch(`/api/chats/${encodeURIComponent(sessionId)}/page`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ask),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok || body?.ok !== true) throw new Error(typeof body?.error === 'string' ? body.error : 'Request failed.');
+  return body;
+}
+
 /** The chat an Orca runtime door names (`<origin>/runtime-doors/<sessionId>`, useSwitchBoardVM's orcaChatEndpoint). */
 export function chatIdOfEndpoint(endpoint: string | null | undefined): string | null {
   if (!endpoint) return null;

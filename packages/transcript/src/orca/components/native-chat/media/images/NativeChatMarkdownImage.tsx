@@ -137,7 +137,7 @@ function NativeChatMarkdownImagePreview({
           <img
             src={displaySrc}
             alt={alt ?? ''}
-            className="fm-md-image-img"
+            className="fm-md-image-img fm-shown"
             onError={() => setFailedSrc(imageSrc)}
             onLoad={() => {
               const bounds = triggerRef.current?.getBoundingClientRect();
@@ -195,7 +195,8 @@ function NativeChatMarkdownVideo({ src, href, name }: { src: string; href: strin
   const words = <NativeChatMarkdownLink href={href}>{name}</NativeChatMarkdownLink>;
   return (
     <span ref={ref} className="fm-md-video">
-      {near ? <MediaViewer key={src} src={src} audio={false} name={name} playbackKey={src} unplayable={words} /> : words}
+      {/* A moment in, or WebKit draws nothing until it plays (as VideoPreview in ResultFiles). */}
+      {near ? <MediaViewer key={src} src={src.includes('#') ? src : `${src}#t=0.001`} audio={false} name={name} playbackKey={src} unplayable={words} /> : words}
     </span>
   );
 }

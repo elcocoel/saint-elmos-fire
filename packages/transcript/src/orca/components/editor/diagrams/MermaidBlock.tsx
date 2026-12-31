@@ -69,7 +69,7 @@ function Diagram({ drawn, onSource }: { drawn: Drawn; onSource: () => void }): R
   }, [drawn]);
   return (
     <>
-      <button ref={ref} type="button" className="fm-md-image fm-mermaid" aria-label="View image: Image"
+      <button ref={ref} type="button" className="fm-md-image fm-mermaid fm-shown" aria-label="View image: Image"
         style={{ '--diagram-width': `${drawn.width}px`, '--diagram-shape': drawn.width / drawn.height } as CSSProperties}
         dangerouslySetInnerHTML={{ __html: drawn.svg }}
         onClick={() => {

@@ -80,23 +80,27 @@
 .fm-media-thumb-image { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 /* Agent-side media, ported from Orca @ ccd4592 the same way:
- * - Images a run's tools read (NativeChatToolRun.tsx: the strip under the run's header, mb-0 mt-1).
+ * - Images a run's tools read (NativeChatToolRun.tsx: the strip; Fire: over the run's line, .fm-tool-run-shown).
  * - A markdown image (MarkdownImageLightbox.tsx's trigger: my-3 block max-w-full cursor-zoom-in border-0
  *   bg-transparent p-0 text-left focus-visible:ring-2; NativeChatMarkdownImage.tsx's image: max-h-96 max-w-full
  *   rounded-md object-contain outline-1 outline-border/70; its title while it has no picture: text-sm
  *   text-muted-foreground). 384 px is --s12 times 8; the outline is the strip's --edge hairline. */
-.fm-media-strip.fm-media-strip-run {
-  margin-top: var(--space-1);
-  margin-bottom: 0;
-}
+.fm-media-strip.fm-media-strip-run { margin-block: 0; }
 
 /* An image strip is one group. Keep the horizontal arrangement and the
    contents of expanded cards intact; wrapped rows share the queue gutter. */
 .compact-transcript-content .fm-media-strip:not(.fm-agent-card *) { row-gap: calc(2 * var(--fm-transcript-box-inset)); }
 /* Inside a row; as a row of its own the transcript's rhythm spaces it. */
-.compact-transcript-content * .fm-media-strip:not(.fm-agent-card *) {
+.compact-transcript-content * .fm-media-strip:not(.fm-agent-card *, .fm-tool-run-shown *) {
   margin-block: 0;
   padding-block: var(--fm-transcript-box-inset);
+}
+
+/* What shows itself in a chat (a picture, a video, a diagram, a chart, an app's page, a result's preview): one frame. */
+.fm-shown,
+.fm-md-video video {
+  border-radius: var(--radius-row);
+  outline: var(--stroke) solid var(--edge);
 }
 
 .fm-md-image {
@@ -115,19 +119,15 @@
   display: block;
   max-width: 100%;
   max-height: calc(var(--s12) * 8);
-  border-radius: var(--radius-row);
   object-fit: contain;
-  outline: var(--stroke) solid var(--edge);
 }
 .fm-md-image-label { color: var(--type-item-secondary-tone); font: var(--type-item); }
 
-/* A video in the words (Fire's player, @elmo/files' MediaViewer): the picture's size, corners and hairline. */
+/* A video in the words (Fire's player, @elmo/files' MediaViewer): the picture's size and frame. */
 .fm-md-video { display: block; margin: var(--space-3) 0; }
 .fm-md-video .fm-file-media { display: block; padding: 0; }
 .fm-md-video video {
   display: block;
   max-width: 100%;
   max-height: calc(var(--s12) * 8);
-  border-radius: var(--radius-row);
-  outline: var(--stroke) solid var(--edge);
 }

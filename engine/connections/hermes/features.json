@@ -24,6 +24,7 @@
             "live", "subagents", "find", "convertFiles", "messageTools", "unheardReplies", "spokenAnswers"],
     "app-cant": {},
     "not-built": {
+      "appPages": "Hermes sends no such page. A web page it opens beside a chat of its desktop app is a link in the chat.",
       "goal": "Not known."
     }
   },

@@ -77,17 +77,43 @@ export function UserMessageFold({ text, children }: { text: string; children: Re
   );
 }
 
-export function ToolOutputText({ text, partial }: { text: string; partial: boolean }) {
+export function ToolOutputText({ text, partial, follow = false, words = false }: {
+  text: string; partial: boolean; follow?: boolean; /** A sentence, not output. */ words?: boolean;
+}) {
+  const box = useRef<HTMLPreElement>(null);
+  const atEnd = useRef(true);
+  // Before paint: a reader at the end stays there while more is printed; one who scrolled back stays where they are.
+  useLayoutEffect(() => {
+    if (follow && atEnd.current && box.current) box.current.scrollTop = box.current.scrollHeight;
+  }, [follow, text]);
+  const onScroll = follow ? () => {
+    const at = box.current;
+    if (at) atEnd.current = at.scrollHeight - at.clientHeight - at.scrollTop <= 4;
+  } : undefined;
   return <>
-    <pre className="fm-tool-line-command fm-tool-output">{text}</pre>
+    <pre ref={box} onScroll={onScroll} className="fm-tool-line-command" data-words={words ? '' : undefined}>{text}</pre>
     {partial ? <span role="status">Partial output</span> : null}
   </>;
 }
 
-export function ToolOutput({ chat, item }: { chat: string; item: string }) {
+/** What a call printed. While it runs (`printed` changes with it) it is read as it comes, and once more when it is over. */
+export function ToolOutput({ chat, item, printed }: { chat: string; item: string; printed?: number }) {
   const [value, setValue] = useState<{ text: string; partial: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [follows, setFollows] = useState(printed !== undefined);
+  if (printed !== undefined && !follows) setFollows(true);
+  const asked = useRef(0);
+  const shown = useRef(0);
+  useEffect(() => {
+    if (!follows) return;
+    const at = ++asked.current;
+    readComposerItem(chat, item).then((detail) => {
+      if (at <= shown.current) return;
+      shown.current = at;
+      setValue(detail);
+    }, () => {}); // what is there stays; a call that is over has its button
+  }, [chat, item, printed, follows]);
   const load = async () => {
     setBusy(true);
     setFailed(false);
@@ -101,8 +127,8 @@ export function ToolOutput({ chat, item }: { chat: string; item: string }) {
   };
 
   return value ? (
-    <ToolOutputText {...value} />
-  ) : (
+    <ToolOutputText {...value} follow={follows} />
+  ) : printed !== undefined ? null : (
     <>
       <button className="fm-picker-trigger" type="button" disabled={busy} onClick={() => void load()}>Show full output</button>
       {failed ? <span role="status">Couldn’t load the full output.</span> : null}

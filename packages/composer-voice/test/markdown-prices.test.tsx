@@ -14,6 +14,7 @@ register(
     ),
 );
 const { MarkdownView } = await import('../lift/src/shared/transcript-widgets/MarkdownView.tsx');
+const { parseBlocks } = await import('../src/markdown-blocks.ts');
 
 const draw = (markdown: string) => renderToStaticMarkup(<MarkdownView>{markdown}</MarkdownView>);
 const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'");
@@ -37,4 +38,28 @@ test('a formula is still math', () => {
 
 test('a price in code stays as written', () => {
   assert.equal(text(draw('Run `echo $5 and $10`.')), 'Run echo $5 and $10.');
+});
+
+test('a command between two dollar signs is text', () => {
+  for (const said of [
+    'RUN for i in $(seq 1 30); do echo "Building part $i"; sleep 0.4; done',
+    'Set $HOME and then $PATH.',
+    'It is $a$5 long.',
+  ]) {
+    const html = draw(said);
+    assert.ok(!html.includes('katex'), said);
+    assert.equal(text(html).replace(/&quot;/g, '"'), said);
+  }
+});
+
+test('a formula beside a command or a price is still math', () => {
+  for (const said of ['Set $HOME, then $x^2$ grows.', 'For $5 you get $x + y$.', 'It is $x^2$, $a + b$ and $$c$$.', 'Over $a +\nb$ lines.']) {
+    assert.ok(draw(said).includes('katex'), said);
+  }
+  assert.equal(draw('It is $x^2$, $a + b$ and $$c$$.').split('class="katex"').length - 1, 3);
+});
+
+test('a growing message reads dollars the same way', () => {
+  const { children } = parseBlocks('echo $a; echo $b and $x^2$');
+  assert.deepEqual((children[0] as { children: { type: string }[] }).children.map((node) => node.type), ['text', 'inlineMath']);
 });

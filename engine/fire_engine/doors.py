@@ -508,6 +508,7 @@ class Engine:
             heard=self.heard, allowed=allowed,
         )
         self.surface.shows = self.shows
+        self.surface.names = (lambda chat: self.homes.chat_named(chat)) if self.homes else None
         self.by_port: dict[int, MountedDoor] = {}
         self.by_name: dict[str, MountedDoor] = {}
         self._lane_chat, self._allowed = lane_chat, allowed

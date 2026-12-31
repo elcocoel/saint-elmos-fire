@@ -5,7 +5,8 @@ Two facts of a call go beside AHP's own fields:
 - the files it changes: ``_meta["saint-elmo/changes"]`` on the call (``chat/toolCallReady`` for an approval that shows
   the change before the person answers, ``chat/toolCallComplete`` for what was changed), a list of
   ``{path, kind: add|update|delete, patch, truncated?}`` with ``patch`` a unified diff;
-- what it printed: ``result.content`` text, bounded here. A cut one says so with ``_meta["saint-elmo/outputCut"]``.
+- what it printed: ``result.content`` text, bounded here. A cut one says so with ``_meta["saint-elmo/outputCut"]``, and
+  how its test run went with ``_meta["saint-elmo/outcome"]``: a summary stands at the end, which the cut takes.
 
 An app that hands over a ready patch uses ``patch_change``; one that hands over old and new text, ``text_change``.
 
@@ -15,6 +16,9 @@ Words the user adds to a running turn are a part of it as well, beside its calls
 from __future__ import annotations
 
 import difflib
+from urllib.parse import urlsplit
+
+from saint_elmo_kit.outcome import OUTCOME, outcome
 
 CHANGES = "saint-elmo/changes"
 #: On a choice of an approval (its ``_meta``): what the app itself says it is, in ACP's words (allow_once, allow_always,
@@ -96,7 +100,10 @@ def output(text: str) -> tuple[list[dict], dict]:
     """What a call printed as its ``result.content``, and the call's ``_meta`` entry when it had to be cut."""
     if not text:
         return [], {}
-    return [{"type": "text", "text": text[:OUTPUT_MAX]}], {OUTPUT_CUT: True} if len(text) > OUTPUT_MAX else {}
+    if len(text) <= OUTPUT_MAX:
+        return [{"type": "text", "text": text}], {}
+    went = outcome(text)
+    return [{"type": "text", "text": text[:OUTPUT_MAX]}], {OUTPUT_CUT: True, **({OUTCOME: went} if went else {})}
 
 
 #: Beside a call that waits for the user's yes: why the app asks, in its own words. The card shows it over the call.
@@ -153,3 +160,32 @@ def steered_id(message: str) -> str:
 
 
 __all__ = ["ASKED_BECAUSE", "ASKS", "CHANGES", "GIVEN", "OUTPUT_CUT", "OUTPUT_MAX", "PLAN", "asks_meta", "changes_meta", "output", "patch_change", "steered_id", "steered_part", "text_change"]
+
+#: On a finished search of the web: the pages it found, as the app sends them, a list of ``{title, url}``. The row opens to them.
+FOUND = "saint-elmo/found"
+#: As many as Orca's row shows, and how long one may be.
+FOUND_MAX, FOUND_URL_MAX, FOUND_TITLE_MAX = 5, 2048, 200
+
+
+def found_meta(results) -> dict:
+    """The call's ``_meta`` entry for the pages a search found: those with an address the user can open; {} for none."""
+    kept = {}
+    for one in results if isinstance(results, list) else []:
+        url = one.get("url") if isinstance(one, dict) else None
+        if not isinstance(url, str) or len(url := url.strip()) > FOUND_URL_MAX or url in kept:
+            continue
+        try:
+            at = urlsplit(url)
+            good = at.scheme.lower() in ("http", "https") and at.hostname and at.username is None and at.password is None
+        except ValueError:
+            continue
+        if good:
+            title = one.get("title")
+            kept[url] = {"title": (title.strip() if isinstance(title, str) else "")[:FOUND_TITLE_MAX] or url, "url": url}
+        if len(kept) == FOUND_MAX:
+            break
+    return {FOUND: list(kept.values())} if kept else {}
+
+#: On a failed call its app's own rules turned away, with nobody asked: what it printed is why, in the app's words, and the row
+#: shows them at once.
+REFUSED = "saint-elmo/refused"

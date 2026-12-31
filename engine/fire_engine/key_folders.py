@@ -4,7 +4,8 @@ Each app says its own: a row of the ACP table in ``keyFolders`` (engine/connecti
 its own in ``Shipped.key_folders`` (connections.py). A folder is written as that app's makers do: ``~`` is the home folder and
 ``%NAME%`` a variable, which counts only while it is set to a whole path. The usual place stays closed when a variable moves the
 folder: what was kept there before is still there. ``open`` names what the app keeps in it that is the user's work and not its
-own (OpenCode's and Codex's worktrees): a chat may run there. ``test_app_places.py`` fails for an app users see that says none.
+own (OpenCode's and Codex's worktrees): a chat may run there. A ``*`` in it stands for one folder of any name (the pictures
+Grok Build made, a folder in each project). ``test_app_places.py`` fails for an app users see that says none.
 """
 from __future__ import annotations
 
@@ -69,8 +70,19 @@ def _held(_values, _period) -> dict[str, list[tuple[Path, tuple[Path, ...]]]]:
     out: dict[str, list] = {}
     for folder, exceptions in folders().items():
         real = Path(os.path.realpath(folder))
-        out.setdefault(_name(real), []).append((real, tuple(Path(os.path.realpath(inner)) for inner in exceptions)))
+        out.setdefault(_name(real), []).append((real, tuple(_open(folder, real, inner) for inner in exceptions)))
     return out
+
+
+def _open(folder: Path, real: Path, inner: Path) -> Path:
+    """An open folder where it really is. One with a ``*`` is taken as written: a link on its way opens nothing."""
+    return real / inner.relative_to(folder) if "*" in inner.parts else Path(os.path.realpath(inner))
+
+
+def _opens(path: Path, inner: Path) -> bool:
+    if "*" not in inner.parts:
+        return _is(path, inner)
+    return len(path.parts) == len(inner.parts) and all(said in ("*", part) for part, said in zip(path.parts, inner.parts))
 
 
 def _is(path: Path, folder: Path) -> bool:
@@ -91,7 +103,7 @@ def closed(path) -> bool:
     for part in above:
         for folder, exceptions in held.get(_name(part), ()):
             # An open folder holds only what is inside it, never itself.
-            if _is(part, folder) and not any(_is(inside, inner) for inside in above[1:] for inner in exceptions):
+            if _is(part, folder) and not any(_opens(inside, inner) for inside in above[1:] for inner in exceptions):
                 return True
     return False
 

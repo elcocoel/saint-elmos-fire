@@ -27,18 +27,20 @@ from websockets.exceptions import ConnectionClosed
 from fire_engine import desktop_platform
 from fire_engine.homes.client import HomeRpcError
 from fire_engine.homes.supervisor import Homes, chat_id, short_title, split_chat_id, tree_state, _folder, _ms
-from fire_engine.orca_chat import ChatInfo, OptionRefused, OrcaCallError, SendReceipt, _context_view, payload_fingerprint
+from fire_engine.orca_chat import ChatInfo, OptionRefused, OrcaCallError, PAGE_S, SendReceipt, _context_view, payload_fingerprint
 from fire_engine.orca_rpc import OrcaUnavailable
 from fire_engine.task_lists import with_list
-from saint_elmo_kit import approval_words, pictures
+from saint_elmo_kit import approval_words, pages, pictures
 from saint_elmo_kit.extension import PAGE_FINISHED
 from saint_elmo_kit.helper_chats import is_helper
 from saint_elmo_kit.host import FOR_ROW, NO_ANSWER, OWN_MODELS
+from saint_elmo_kit.opened_pull_requests import OPENED, opened
 from saint_elmo_kit.plain_error import NO_REASON, plain_error
 from saint_elmo_kit.notice import NOTICE, goal_in
 from saint_elmo_kit.task_list import TASKS
 from saint_elmo_kit.retry import RETRY
-from saint_elmo_kit.tool_facts import ACP_KIND, ASKED_BECAUSE, ASKS, CHANGES, FILES_MAX, GIVEN, OUTPUT_CUT, PLAN, WORDS
+from saint_elmo_kit.outcome import OUTCOME, outcome
+from saint_elmo_kit.tool_facts import ACP_KIND, ASKED_BECAUSE, ASKS, CHANGES, FILES_MAX, FOUND, GIVEN, OUTPUT_CUT, PLAN, REFUSED, WORDS
 
 logger = logging.getLogger(__name__)
 
@@ -166,9 +168,16 @@ def _patch(change: dict) -> dict:
 
 
 def _call_output(call: dict) -> str:
-    """What a finished call printed, as far as the chat holds it."""
+    """What a call printed, as far as the chat holds it: a running one, so far."""
     return "\n".join(str(block.get("text") or "") for block in call.get("content") or []
                      if isinstance(block, dict) and block.get("type") == "text").strip("\n")
+
+
+def _call_outcome(call: dict, output: str) -> dict:
+    """How a finished call's test run went, in its output's own words (saint_elmo_kit/outcome.py)."""
+    meta = call.get("_meta") or {}
+    went = meta.get(OUTCOME) if meta.get(OUTPUT_CUT) is True else outcome(output)
+    return {"outcome": went} if isinstance(went, str) else {}
 
 
 def _call_pictures(call: dict) -> list[dict]:
@@ -218,9 +227,21 @@ def _call_items(call: dict, item_id: str, *, tool_details: bool) -> list[dict]:
         rows = [{"kind": "tool-call", "name": name, "state": state, "input": said}]
     output = _call_output(call) if status == "completed" else ""
     if rows[0]["kind"] == "tool-call" and status == "completed" and (output or tool_details):
-        rows[0].update({"detailAvailable": True}, **({"outputChars": len(output)} if output else {}))
+        rows[0].update({"detailAvailable": True}, **({"outputChars": len(output)} if output else {}),
+                       **_call_outcome(call, output))
+    elif rows[0]["kind"] == "tool-call" and status == "running" and (printed := _call_output(call)):
+        # What it prints while it runs is read when the row is open (home_tool_detail); the mark says there is more.
+        rows[0].update({"detailAvailable": True, "printed": zlib.crc32(printed.encode())})
+    if failed and output and rows[0]["kind"] == "tool-call" and (call.get("_meta") or {}).get(REFUSED):
+        rows[0]["refused"] = output
+    if status == "completed" and (made := (call.get("_meta") or {}).get(OPENED) or opened(call.get("toolInput") or _text(call.get("invocationMessage")), output)):
+        rows[0]["pullRequests"] = made
+    if status == "completed" and rows[0]["kind"] == "tool-call" and (found := (call.get("_meta") or {}).get(FOUND)):
+        rows[0]["webSearchResults"] = found  # Orca's own name for them
     if status == "completed" and (seen := _call_pictures(call)):
         rows[0]["blocks"] = seen
+    if status == "completed" and (shown := desktop_platform.path_from_uri(pages.in_result(call.get("content")))):
+        rows[0]["page"] = {"id": shown}
     return [{"itemId": item_id if n == 0 else f"{item_id}:{n}", "body": row} for n, row in enumerate(rows)]
 
 
@@ -505,6 +526,9 @@ class HomesChat:
         if file is not None:
             change = _call_changes(call)[file]
             return {"text": change["patch"], "partial": change.get("truncated") is True}
+        if call.get("status") == "running":  # what it printed so far: only the chat has that
+            printed = _call_output(call)
+            return {"text": printed, "partial": False} if printed else None
         if self._tool_details(home):
             try:
                 detail = await home.link.client.request("x-saint-elmo/toolDetail", {"session": session, "toolCallId": call["toolCallId"]})
@@ -889,6 +913,20 @@ class HomesChat:
         except HomeRpcError as exc:
             raise OrcaCallError(str(exc.message or exc)) from exc
         return {"ok": True}
+
+    async def page(self, session_id: str, page: str, ask: dict) -> dict:
+        """The chart or small page of a call, or what the page asks of its app's server (saint_elmo_kit/pages.py)."""
+        home_id, home, session = self._home(session_id)
+        if home is None:
+            return await self._orca.page(session_id, page, ask)
+        if "call" in ask and (refusal := self._refuse(home_id, "drive")):
+            raise OrcaCallError(refusal)
+        channel, _ = await self._chat_state(home, session)
+        try:
+            return await asyncio.wait_for(home.link.client.request(
+                pages.METHOD, {"channel": channel, "uri": desktop_platform.file_uri(page), **ask}, timeout_s=PAGE_S), PAGE_S)
+        except HomeRpcError as exc:
+            raise OrcaCallError(str(exc.message or exc)) from exc
 
     async def respond_approval(self, session_id: str, item_id: str, expected_revision: int, option_id: str, *, words: str = "") -> dict:
         home_id, home, session = self._home(session_id)

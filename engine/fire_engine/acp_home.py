@@ -43,14 +43,16 @@ from saint_elmo_kit.chat_list import ANSWER_S, ChatList, Lists, Row, first_words
 from saint_elmo_kit.cut_off import last_said, lasted
 from saint_elmo_kit.host import (CONFLICT, FOR_ROW, NO_ANSWER, OWN_MODELS, Host, ROOT, RpcError, INVALID_PARAMS, NOT_FOUND, PERMISSION_DENIED, SESSION_EXISTS, extension_error,
                                  reduce_any)
+from saint_elmo_kit.live_output import LiveOutput
 from saint_elmo_kit.notice import say_goal
+from saint_elmo_kit.pages import METHOD as PAGE, Pages, address, of_result as page_of_result
 from saint_elmo_kit.pictures import LARGEST, Pictures, of_result
 from saint_elmo_kit.plain_error import NO_REASON, plain_error
 from saint_elmo_kit.retry import retry_part
 from saint_elmo_kit.task_list import tasks_part
 from saint_elmo_kit.start_reason import say_start_failed, start_reason
 from saint_elmo_kit import approval_words
-from saint_elmo_kit.tool_facts import ASKED_BECAUSE, ASKS, GIVEN as ALL_GIVEN, PLAN, WORDS, asks_meta, changes_meta, steered_id, steered_part
+from saint_elmo_kit.tool_facts import ASKED_BECAUSE, ASKS, FOUND, GIVEN as ALL_GIVEN, PLAN, WORDS, asks_meta, changes_meta, steered_id, steered_part
 
 
 def stamp(at):
@@ -182,6 +184,8 @@ def folder_settled(turn) -> bool:
 
 #: How long an app may take to say what became of words added to a turn that is over, and to say them itself.
 SETTLES_S = 10.0
+#: How long an app has for what a page asks of its tool.
+PAGE_S = 280.0
 #: The words a running call is shown with (``titleLater``).
 SHOWN = "fire/shown"
 #: What a question about a folder ends with once the user has said yes for that folder in another chat.
@@ -283,6 +287,7 @@ class Chat:
     pages: dict = field(default_factory=dict)  # a page a server asked for, by the app's id of it -> its AHP request id
     tools: set = field(default_factory=set)
     tool_facts: dict = field(default_factory=dict)  # a running call's content and output, as its updates bring them
+    live_output: LiveOutput | None = None  # what the turn's running calls print
     #: An approval the app asks under an id of its own -> the call it is for (``acp_dialect.call_of_approval``).
     approvals: dict = field(default_factory=dict)
     #: The app's message each part of the running turn belongs to (ACP ``messageId``): part id -> message id.
@@ -468,6 +473,7 @@ class AcpHome:
         self.primary = self.add_lane(client, group)
         self.store = state_file.with_name("attachments")
         self.pictures = Pictures(self.store)
+        self.app_pages = Pages(self.store, self.page_read, self.page_call)
         self.mcp_lock = asyncio.Lock()
         host.bridge = self
         host.on_dispatch = self.dispatch
@@ -493,6 +499,8 @@ class AcpHome:
         if self.dialect.get("goal"):
             host.requests["x-saint-elmo/goal"] = self.goal
             host.profile["goal"] = 1
+        if self.dialect.get("pages"):
+            host.requests[PAGE] = self.page
         host.add_channel(ROOT, {"agents": self.root_agents(), "activeSessions": 0})
 
     # ── lanes: one ACP process each (the app's only one, one per group, or one for the chats of the program it was before) ──
@@ -1638,6 +1646,9 @@ class AcpHome:
     def forget_turn(chat):
         for kept in (chat.tools, chat.tool_facts, chat.approvals, chat.messages, chat.theirs):
             kept.clear()
+        if chat.live_output is not None:
+            chat.live_output.close()
+            chat.live_output = None
 
     @staticmethod
     def said_elsewhere(update, text) -> bool:
@@ -1899,7 +1910,14 @@ class AcpHome:
             facts.update(asks)
             self.emit(chat, "toolCallReady", turn, toolCallId=tool, invocationMessage=facts.get("title") or title, _meta=asks,
                       confirmed="not-needed")
-        if status in ("completed", "failed"):
+        if found := (update.get("_meta") or {}).get(FOUND):
+            facts[FOUND] = found
+        if status not in ("completed", "failed"):
+            if chat.history is None and (printed := acp_dialect.printed_so_far(facts, update, dialect)):
+                self.prints(chat, turn, tool, facts.get("title") or title, printed)
+        else:
+            if chat.live_output is not None:
+                chat.live_output.done(tool)
             chat.tool_facts.pop(tool, None)
             chat.theirs.pop(tool, None)
             self.agent_started(chat, update, facts)
@@ -1912,11 +1930,23 @@ class AcpHome:
                 return
             meta, content = acp_dialect.tool_end(facts, status == "completed", dialect)
             content = [*content, *of_result(self.call_pictures(chat, tool, facts) if status == "completed" else [])]
+            if status == "completed":
+                content += page_of_result(self.call_page(chat, facts, update))
             meta = {**asks, **meta}
             self.emit(chat, "toolCallReady", turn, toolCallId=tool, invocationMessage=title, confirmed="not-needed")
             self.emit(chat, "toolCallComplete", turn, toolCallId=tool, **({"_meta": meta} if meta else {}),
                       result={"success": status == "completed", "pastTenseMessage": title,
                               **({"content": content} if content else {})})
+
+    def prints(self, chat, turn, tool, title, printed):
+        """What a call printed so far, while it runs."""
+        if chat.live_output is None:
+            chat.live_output = LiveOutput(lambda action: self.emit(chat, action.pop("type").removeprefix("chat/"), turn, **action))
+        call = next((part["toolCall"] for part in (self.host.states[chat.channel].get("activeTurn") or {}).get("responseParts") or []
+                     if part.get("kind") == "toolCall" and part["toolCall"]["toolCallId"] == tool), None)
+        if call is not None and call.get("status") == "streaming":  # it runs, and nobody has to say yes first
+            self.emit(chat, "toolCallReady", turn, toolCallId=tool, invocationMessage=title, confirmed="not-needed")
+        chat.live_output.so_far(tool, printed)
 
     def call_pictures(self, chat, tool, facts):
         """The pictures a finished call gave its agent, as files of the store."""
@@ -1937,6 +1967,37 @@ class AcpHome:
         if kept is not None and chat.history is None:
             self.pictures.fetch(kept)
         return kept
+
+    def call_page(self, chat, facts, update):
+        """The chart or small page a finished call brought, as a file of the store."""
+        spec = self.dialect_for(chat).get("pages")
+        shown = acp_dialect.at(update.get("_meta"), spec["at"]) if spec else None
+        if not isinstance(shown, dict) or address(shown.get(spec["uri"])) is None:
+            return None
+        gave = {"content": [block.get("content") for block in facts.get("content") or [] if isinstance(block, dict) and block.get("type") == "content"],
+                "structuredContent": facts.get("rawOutput"), "_meta": acp_dialect.at(update.get("_meta"), spec["resultMeta"])}
+        return self.app_pages.keep(chat.vendor_id, shown.get(spec["server"]), shown.get(spec["tool"]), shown[spec["uri"]],
+                               facts.get("rawInput"), gave, shown.get(spec["page"]))
+
+    async def page(self, _conn, params):
+        return await self.app_pages.answer(self._chat_param(params).vendor_id, _uri_path(params.get("uri")), params)
+
+    async def page_asks(self, record, own, /, **params):
+        """What a page asks of its app's server, by the app's own method; the app says no to what it doesn't allow."""
+        chat = next((one for one in self.chats.values() if one.vendor_id == record["chat"]), None)
+        if chat is None:
+            raise RpcError(NOT_FOUND, "No such chat.")
+        chat, lane, method = self.with_method({"channel": chat.channel}, own)
+        try:
+            return await lane.client.call(method, {"sessionId": chat.vendor_id, self.dialect_for(chat)["pages"]["server"]: record["server"], **params}, timeout=PAGE_S)
+        except (AcpError, OSError, TimeoutError) as exc:
+            raise RpcError(INVALID_PARAMS, why(exc, "That didn’t work")) from None
+
+    async def page_read(self, record, uri):
+        return (await self.page_asks(record, "pageRead", uri=uri) or {}).get("result")
+
+    async def page_call(self, record, tool, arguments, _confirmed):
+        return await self.page_asks(record, "pageCall", name=f"{record['server']}__{tool}", arguments=arguments)
 
     def keeps_closed(self, path):
         """A file that is never shown, whoever names it."""

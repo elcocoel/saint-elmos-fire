@@ -36,6 +36,7 @@ from saint_elmo_kit.attached import with_paths
 from saint_elmo_kit.chat_files import Disk, NewestFiles
 from saint_elmo_kit.chat_list import Row
 from saint_elmo_kit.kit_platform import unix_sockets
+from saint_elmo_kit.live_output import LiveOutput
 from saint_elmo_kit.host import INVALID_PARAMS, RpcError
 from saint_elmo_kit.plain_error import app_reason
 from saint_elmo_kit.retry import retry_part
@@ -46,7 +47,7 @@ from connections.pi import mcp as pi_mcp
 from pi_rpc import PiRpc
 from pi_native import composer_prompts, read_inventory
 from pi_world import (LEVEL_LABELS, LEVELS, answers, context_usage, default_model_reading, dialog_options, last_compaction,
-                      model_catalog_reading, model_patterns, model_preference_changes, nearest_level, records, session_branch,
+                      message_text, model_catalog_reading, model_patterns, model_preference_changes, nearest_level, records, session_branch,
                       session_catalog, session_files, session_measurements, session_record, session_replay, session_tree,
                       shortened, subagent_details, subagent_rows, thinking_levels, tool_result, tool_words, turns_missing,
                       usage_by_model, user_settings, workspace_rows)
@@ -762,6 +763,7 @@ class PiHome(AcpHome):
 
     async def turn_events(self, chat, turn, rpc, *, slash=False):
         dialogs = set()
+        printed = LiveOutput(lambda action: self.host.emit(chat.channel, {**action, "turnId": turn}))
         tools = {}  # a running call's id -> its arguments: Pi sends them only when it starts
         prompted = False
         error = None
@@ -818,7 +820,10 @@ class PiHome(AcpHome):
                     self.emit(chat, "toolCallReady", turn, toolCallId=tool, invocationMessage=words or name,
                               **({"toolInput": words} if words else {}), **({"_meta": asks} if (asks := asks_meta(args)) else {}),
                               confirmed="not-needed")
+                elif kind == "tool_execution_update":
+                    printed.so_far(f"pi-tool:{event['toolCallId']}", message_text(event.get("partialResult") or {}))
                 elif kind == "tool_execution_end":
+                    printed.done(f"pi-tool:{event['toolCallId']}")
                     result, meta = tool_result(event["toolName"], tools.pop(event["toolCallId"], None), event.get("result"),
                                                event["isError"], lambda _, block: self.pictures.keep(block.get("data")))
                     self.emit(chat, "toolCallComplete", turn, toolCallId=f"pi-tool:{event['toolCallId']}",
@@ -835,6 +840,7 @@ class PiHome(AcpHome):
                         return settled, error
             raise AcpError("Pi stopped before it finished this turn.")
         finally:
+            printed.close()
             for task in dialogs:
                 if not task.done():
                     task.cancel()

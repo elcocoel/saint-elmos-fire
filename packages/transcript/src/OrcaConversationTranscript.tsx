@@ -17,7 +17,7 @@
 // through the engine for this chat. Paths as text are ugly, so the row shows its words without
 // those `@path`s (Orca leaves them in); the row's own words are unchanged, only what SpeakerTurn draws.
 // Agent-side media, Orca's way. The images a tool run's reads showed the agent are Orca's strip
-// under the run's header; a markdown image in any of the pane's markdown (prose, reasoning, notices, cards) is Orca's
+// over the run's line; a markdown image in any of the pane's markdown (prose, reasoning, notices, cards) is Orca's
 // inline image with the viewer, through Fire's MarkdownView host hook (MarkdownViewHostContext). Both read through the
 // engine's image route for this chat, which serves only what the chat names.
 // Replay per message. Every reply row carries its own message's speech control (the engine
@@ -73,7 +73,7 @@ import { isBotChat, subscribeBotRegistry } from '@elmo/orca-client/bot-space-fac
 import { reasoningFacts } from './orca/shared/native-chat-turn-status';
 import { chatAction } from '@elmo/orca-client/chat-requests';
 import { ArrowCounterClockwise, ArrowUp, Play, Stop, X } from '@phosphor-icons/react';
-import { liveBackgroundTaskNotice, noticeOfItem, usageLimitSentence, type OrcaBackgroundTaskRun } from './orca/shared/native-chat-notice';
+import { liveBackgroundTaskNotice, noticeOfItem, pullRequestsNotice, usageLimitSentence, type OrcaBackgroundTaskRun } from './orca/shared/native-chat-notice';
 import { structuredAgentLabel, switchingAccountsLabel, usageLimitSwitchHold } from '@elmo/orca-chat/generated/chat.js';
 import { MessageCopy, UserMessageFold } from './orca/components/native-chat/MessageActions';
 import { heardOf, imagesOfItem, speechTurnIdByReplyRow, type HeardState, type OrcaTurn, type RowImage } from './orca-transcript';
@@ -91,12 +91,13 @@ import type { LiveCrews } from '@elmo/orca-client/crew';
 import { chatIdOfEndpoint, chatImageUrl } from '@elmo/orca-client/attachments-api';
 import { homeOfId } from '@elmo/orca-client/offers';
 import { stripAgentMarkers } from '@/shared/transcript-widgets/types';
-import { ChatVisuals } from './orca/components/native-chat/media/visuals/ChatVisuals';
+import { ChatAppPage, ChatVisuals } from './orca/components/native-chat/media/visuals/ChatVisuals';
+import { ResultFiles } from './orca/components/native-chat/media/results/ResultFiles';
 import { useChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { cutTurnIds, keptScrollTop } from './keep-place';
 import { agentMessageOfItem } from './orca/shared/agent-message-presentation';
 import { fileUriToFilesystemPath } from './orca/shared/native-chat-href-routing';
-import { workRunSegments } from './orca/shared/native-chat-tool-run';
+import { workRunSegments, type OrcaCallPage } from './orca/shared/native-chat-tool-run';
 import { OrcaReasoningRow, OrcaTurnBar } from './orca/components/native-chat/OrcaTurnRows';
 import { OrcaImageOperationRow, OrcaToolRun } from './orca/components/native-chat/OrcaToolRun';
 import { OrcaTurnDiffCard } from './orca/components/native-chat/OrcaEditDiff';
@@ -109,6 +110,7 @@ import { OrcaNoticeRow, OrcaSwitchingAccountsLine } from './orca/components/nati
 import { OrcaSubagentRun } from './orca/components/native-chat/OrcaSubagentRow';
 import { subagentFoldKeyOfItem } from './orca/shared/native-chat-subagents';
 import { TranscriptBox } from './orca/components/native-chat/TranscriptBox';
+import { copyError } from '@elmo/ui/copy-error';
 import { NoticeBox } from '@elmo/ui/NoticeLine';
 import { OrcaAgentMessageCard } from './orca/components/native-chat/OrcaAgentMessageCard';
 import { useNativeChatOlderHistoryAutoload } from './orca/components/native-chat/viewport/history/use-native-chat-older-history-autoload';
@@ -654,6 +656,7 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
   const viewedImagesFor = (images: readonly RowImage[]) => (
     <NativeChatImageAttachments blocks={images} imageSrc={imageSrc} onNotice={notify} className="fm-media-strip-run" />
   );
+  const pageFor = (page: OrcaCallPage) => chatId ? <ChatAppPage key={page.version} chat={chatId} page={page} /> : null;
   const markdownImageOwner = useMemo<NativeChatMarkdownImageOwner>(
     () => ({ localImageSrc: chatId ? (path) => chatImageUrl(chatId, path) : null,
       localVideoSrc: chatId ? (path) => fileRawUrl(chatId, path) : null, onNotice: notify }),
@@ -707,7 +710,7 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
           </NativeChatFilePathLinks>
         );
       case 'tool-run':
-        return <OrcaToolRun key={entry.key} items={entry.items} activeTurnIsWorking={entry.live} trailing={entry.trailing} renderMarkdown={renderMarkdown} renderViewedImages={viewedImagesFor} composerChat={composerChat} hostedChat={chatId} />;
+        return <OrcaToolRun key={entry.key} items={entry.items} activeTurnIsWorking={entry.live} trailing={entry.trailing} renderMarkdown={renderMarkdown} renderViewedImages={viewedImagesFor} renderPage={pageFor} composerChat={composerChat} hostedChat={chatId} />;
       case 'notice': {
         const event = noticeOfItem(entry.item, { childWork });
         const source = lifecycle?.liveTabs && event?.forkedFrom?.sourceName;
@@ -734,14 +737,7 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
           <NativeChatFilePathLinks key={entry.key}>
             <OrcaNoticeRow notice={notice} renderBody={renderMarkdown} actions={continueAction} stopTask={stopTask}
               onDismiss={toolsChat && notice.look === 'line' && notice.tone && !canContinue ? () => setDismissed((before) => new Set([...before, noticeKey])) : undefined}
-              onCopy={toolsChat && notice.look === 'line' && notice.tone === 'error' ? async () => {
-                try {
-                  await navigator.clipboard.writeText([notice.text, notice.detail].filter(Boolean).join('\n'));
-                  notify?.('Error copied');
-                } catch {
-                  notify?.('Couldn’t copy');
-                }
-              } : undefined} />
+              onCopy={toolsChat && notice.look === 'line' && notice.tone === 'error' ? () => copyError([notice.text, notice.detail].filter(Boolean).join('\n'), notify) : undefined} />
           </NativeChatFilePathLinks>
         );
       }
@@ -763,6 +759,10 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
       case 'turn-diffs': {
         const diff = orcaTurnDiff(entry.items);
         return diff ? <OrcaTurnDiffCard key={entry.key} diff={diff} chat={composerChat ?? (homeOfId(chatId) ? chatId : null)} /> : null;
+      }
+      case 'pull-requests': {
+        const opened = pullRequestsNotice(entry.items);
+        return opened ? <OrcaNoticeRow key={entry.key} notice={opened} /> : null;
       }
       case 'work':
         return <SpeakerTurn key={entry.key} turn={entry.turn} labelFor={labelFor} />;
@@ -799,6 +799,9 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
         // A spoken row's life (heard, sending, answered, not sent) in its eyebrow and its words'
         // tone; Orca's row that settles it has none and keeps its key (the same element: no remount).
         const heard = endpoint === null ? heardOf(turn) : undefined;
+        // The files a settled answer hands over, under its words (the window's; the HUD has no viewer beside it).
+        const results = endpoint && chatId && lifecycle && entry.answers
+          ? <ResultFiles words={turn.content} made={entry.answers} /> : null;
         const visuals = endpoint && chatId && !homeOfId(chatId) && (turn.content.includes('::orca-') ||
           (!turn.complete && /^ {0,3}:/m.test(turn.content))) ? () => (
             <ChatVisuals chat={chatId} text={stripAgentMarkers(turn.content)} streaming={!turn.complete} prose={renderMarkdown} />
@@ -819,7 +822,7 @@ const TranscriptPaneBody = memo(function TranscriptPaneBody({
               <HeardTail tail={heard?.state === 'listening' ? heard.tentative : undefined}>
                 {toolsChat ? <UserMessageFold text={withoutStoreAttachmentRefs(turn.content)}>{markdown}</UserMessageFold> : markdown}
               </HeardTail>
-            ) : visuals}
+            ) : (markdown) => <>{visuals ? visuals() : markdown}{results}</>}
             status={heard ? HEARD_STATUS[heard.state] : null}
           />
         );
@@ -949,19 +952,11 @@ function SessionHint({ notices: all, progress }: { notices: readonly SessionNoti
   const wrong = all.filter((notice) => wentWrong(notice) && !closed.has(notice));
   const notices = all.filter((notice) => !wentWrong(notice));
   if (notices.length === 0 && wrong.length === 0 && !progress) return null;
-  const copy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      lifecycle?.notify?.('Error copied');
-    } catch {
-      lifecycle?.notify?.('Couldn’t copy');
-    }
-  };
   return (
     <>
       {wrong.map((notice, index) => (
         <TranscriptBox key={`wrong:${index}`}>
-          <NoticeBox tone="error" role="alert" onCopy={lifecycle ? () => void copy(notice.text) : undefined}
+          <NoticeBox tone="error" role="alert" onCopy={lifecycle ? () => void copyError(notice.text, lifecycle.notify) : undefined}
             onClose={lifecycle ? () => setClosed((before) => new Set([...before, notice])) : undefined}>{notice.text}</NoticeBox>
         </TranscriptBox>
       ))}

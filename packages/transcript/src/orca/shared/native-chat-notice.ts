@@ -204,9 +204,24 @@ export type BotMemoryUpdatedNote = Readonly<{
 }>;
 
 /** The mark an event row wears: a sent request, or one of the cards Orca writes when a bot acts through it. */
-export type OrcaEventIcon = 'refused' | 'sent' | 'automation' | 'wait' | 'failed' | 'tool' | 'item' | 'done';
+export type OrcaEventIcon = 'refused' | 'sent' | 'automation' | 'wait' | 'failed' | 'tool' | 'item' | 'done' | 'pull-request';
 
-export type OrcaEventLine = Readonly<{ heading: string; recipient: string; subject: string; icon?: OrcaEventIcon }>;
+export type OrcaEventLine = Readonly<{ heading: string; recipient: string; subject: string; icon?: OrcaEventIcon;
+  /** What the recipient opens: a page. */
+  url?: string }>;
+
+/** The pull requests a tool call opened (engine opened_pull_requests.py). */
+export function pullRequestsOf(item: ItemView): readonly Readonly<{ name: string; url: string }>[] {
+  const made = item.orca?.body.pullRequests;
+  return Array.isArray(made) ? made.filter((one) => typeof one?.name === 'string' && /^https?:\/\//.test(one?.url)) : [];
+}
+
+/** Orca's "Opened orca#3", a line for each; null when these opened none. */
+export function pullRequestsNotice(items: readonly ItemView[]): OrcaNotice | null {
+  const made = [...new Map(items.flatMap((item) => pullRequestsOf(item)).map((one) => [one.url, one])).values()];
+  const [request, ...moreRequests] = made.map(({ name, url }): OrcaEventLine => ({ heading: 'Opened', recipient: name, subject: '', icon: 'pull-request', url }));
+  return request ? { look: 'request', tone: null, text: '', request, moreRequests } : null;
+}
 
 export type OrcaNoticeContext = Readonly<{
   /** The chat's agent, for sentences that name it ("Claude hit its usage limit."). */

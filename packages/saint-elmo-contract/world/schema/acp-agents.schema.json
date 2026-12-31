@@ -55,7 +55,7 @@
           "type": "array",
           "minItems": 1,
           "items": {"oneOf": [{"$ref": "#/$defs/text"}, {"type": "object", "additionalProperties": false, "required": ["path"], "properties": {"path": {"$ref": "#/$defs/text"}, "os": {"enum": ["win32", "darwin", "linux"]}, "open": {"$ref": "#/$defs/words"}}}]},
-          "description": "Every folder it keeps keys and settings in, on every system: ~ is the home folder, %NAME% a variable that moves it. File links in chats never open them (key_folders.py). open: folders inside it that hold the user's work, as the app's worktrees do."
+          "description": "Every folder it keeps keys and settings in, on every system: ~ is the home folder, %NAME% a variable that moves it. File links in chats never open them (key_folders.py). open: folders inside it that hold the user's work, as the app's worktrees do; * is one folder of any name."
         },
         "signIn": {
           "type": "object",
@@ -179,7 +179,7 @@
           "type": "object",
           "additionalProperties": false,
           "required": [],
-          "properties": {"steer": {"$ref": "#/$defs/text"}, "rename": {"$ref": "#/$defs/text"}, "close": {"$ref": "#/$defs/text"}, "reopen": {"$ref": "#/$defs/text"}, "info": {"$ref": "#/$defs/text"}, "context": {"$ref": "#/$defs/text"}, "rewind": {"$ref": "#/$defs/text"}, "goalPause": {"$ref": "#/$defs/text"}, "goalResume": {"$ref": "#/$defs/text"}},
+          "properties": {"pageRead": {"$ref": "#/$defs/text"}, "pageCall": {"$ref": "#/$defs/text"}, "steer": {"$ref": "#/$defs/text"}, "rename": {"$ref": "#/$defs/text"}, "close": {"$ref": "#/$defs/text"}, "reopen": {"$ref": "#/$defs/text"}, "info": {"$ref": "#/$defs/text"}, "context": {"$ref": "#/$defs/text"}, "rewind": {"$ref": "#/$defs/text"}, "goalPause": {"$ref": "#/$defs/text"}, "goalResume": {"$ref": "#/$defs/text"}},
           "minProperties": 1,
           "description": "What the app does by a method of its own because ACP has no word for it. Each is asked of the app itself, once for each version of it."
         },
@@ -189,6 +189,13 @@
           "required": ["at", "as"],
           "properties": {"at": {"$ref": "#/$defs/words"}, "as": {"$ref": "#/$defs/text"}, "with": {"type": "object"}, "done": {"$ref": "#/$defs/text"}},
           "description": "How it goes back to before a message of the user's (methods.rewind): where in _meta its replay says which message it is, the parameter that goes in, what else its call takes, and the word of its answer that is true when it did."
+        },
+        "pages": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["at", "uri", "server", "tool"],
+          "properties": {"at": {"$ref": "#/$defs/words"}, "uri": {"$ref": "#/$defs/text"}, "server": {"$ref": "#/$defs/text"}, "tool": {"$ref": "#/$defs/text"}, "page": {"$ref": "#/$defs/text"}, "resultMeta": {"$ref": "#/$defs/words"}, "told": {"type": "object"}},
+          "description": "The chart or small page a call brings (MCP Apps): where in the call's _meta it is, the names there of its address, its server, its tool and the page itself, where the result's own _meta is, and what Fire says of itself in clientCapabilities._meta so that the app sends one. methods.pageRead and pageCall ask the page's server."
         },
         "steerRun": {
           "type": "object",
@@ -278,6 +285,18 @@
           "description": "Where the answer of its context (methods) says how full a chat's context is, for an app that sends no usage_update."
         },
         "modelCarries": {"const": true, "description": "While it runs, a new chat starts on the model and effort last set in any chat, and its own default comes back only when it starts again: Fire gives a new chat the default."},
+        "prints": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "maxProperties": 1,
+          "properties": {
+            "raw": {"$ref": "#/$defs/text", "description": "The key of rawOutput that holds all of it so far."},
+            "pieces": {"$ref": "#/$defs/text", "description": "The type of the _meta.toolNotification that brings only what is new."},
+            "unsaid": {"const": true, "description": "It is in content, of an update that names no status."}
+          },
+          "description": "Where a call that still runs says what it printed, for an app that doesn't put it in the content of an in_progress update."
+        },
         "titleLater": {"const": true, "description": "A call begins with the tool's name, and what it does comes in the next message."},
         "saidBeside": {"$ref": "#/$defs/text", "description": "The word in _meta beside the update that says when a message of an old chat was said, in milliseconds."},
         "messageAt": {"$ref": "#/$defs/words", "description": "Where in _meta a message says which one it is, for an app that leaves out messageId."},

@@ -48,6 +48,8 @@ BACKGROUND="""Background shell work must stay managed by Codex. For a requested 
 #: Fire shows a server's form in a chat of the user's (``threadSource``) whatever its approvals are. Codex goes by both:
 #: without them it answers every form in a Full access chat itself, with a no (codex-rs/codex-mcp/src/elicitation.rs).
 FORMS={'openai/standard-form-input':{}}
+#: Fire draws a server's small pages (MCP Apps); some servers offer them only to a client that says so.
+PAGES={'io.modelcontextprotocol/ui':{'mimeTypes':['text/html;profile=mcp-app']}}
 #: Every call still open when Codex's app-server ends.
 GONE='Codex app-server disconnected'
 
@@ -65,7 +67,7 @@ class RPC:
   argv,env=launch([codex,'app-server','--listen','stdio://'],env,app='codex')
   self.proc=await asyncio.create_subprocess_exec(*argv,stdin=-1,stdout=-1,stderr=self.err or asyncio.subprocess.DEVNULL,env=env,limit=32*1024*1024)
   self.reader=asyncio.create_task(self.read())
-  try:self.info=await self.call('initialize',{'clientInfo':{'name':'fire','title':'Fire','version':'0.1.0'},'capabilities':{'experimentalApi':True,'extensions':FORMS}},wait)
+  try:self.info=await self.call('initialize',{'clientInfo':{'name':'fire','title':'Fire','version':'0.1.0'},'capabilities':{'experimentalApi':True,'extensions':{**FORMS,**PAGES}}},wait)
   except Exception:
    if not quiet:say_start_failed((STATE/'native.log').read_bytes()[before:].decode('utf-8','replace'))
    raise

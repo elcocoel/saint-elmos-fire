@@ -64,7 +64,7 @@ const subscribeToNothing = (): (() => void) => () => {};
 const getNoSnapshot = (): null => null;
 
 /** Undefined when this chat cannot open files, so nothing is underlined. */
-function useNativeChatFileLinkExistsFrom(existence: NativeChatFileLinkExistence | null, enabled: boolean, streaming: boolean): FileLinkExists | undefined {
+export function useNativeChatFileLinkExistsFrom(existence: NativeChatFileLinkExistence | null, enabled: boolean, streaming: boolean): FileLinkExists | undefined {
   const watcher = useMemo(() => (enabled && existence ? existence.watch() : null), [enabled, existence]);
   const getSnapshot = watcher?.getSnapshot ?? getNoSnapshot;
   const snapshot: NativeChatFileLinkSnapshot | null = useSyncExternalStore(watcher?.subscribe ?? subscribeToNothing, getSnapshot, getSnapshot);

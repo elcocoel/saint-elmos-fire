@@ -69,6 +69,7 @@ class UserMessage:
     uuid: str | None = None
     parent_tool_use_id: str | None = None
     tool_use_result: Any = None
+    tool_result_meta: Any = None
     origin: dict | None = None
 
 
@@ -316,7 +317,8 @@ def parse_message(data: dict) -> Any | None:
         content = message.get("content")
         return UserMessage(content=_blocks(content) if isinstance(content, list) else content, uuid=data.get("uuid"),
                            parent_tool_use_id=data.get("parent_tool_use_id"),
-                           tool_use_result=data.get("tool_use_result"), origin=data.get("origin"))
+                           tool_use_result=data.get("tool_use_result"),
+                           tool_result_meta=data.get("tool_result_meta"), origin=data.get("origin"))
     if kind == "assistant":
         message = data.get("message") or {}
         return AssistantMessage(

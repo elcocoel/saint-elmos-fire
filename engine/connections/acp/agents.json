@@ -41,6 +41,7 @@
       "dialect": {
         "titleTidy": [["\\A(\\w+) `(.*)`\\Z", "\\1 \\2"]],
         "commandIn": "command",
+        "prints": {"raw": "output_for_prompt"},
         "tools": {"name": ["x.ai/tool", "kind"], "kinds": {"execute": "execute", "write": "edit", "edit": "edit"}},
         "titleLater": true,
         "withheldCommands": ["always-approve", "context"],
@@ -87,7 +88,7 @@
       "find": [
         {"kind": "folders", "names": ["grok", "grok.exe"], "folders": [{"path": "~/.grok/bin"}, {"path": "~/.local/bin"}]}
       ],
-      "keyFolders": [{"path": "~/.grok", "open": ["worktrees", "worktree_pool"]}, {"path": "%GROK_HOME%", "open": ["worktrees", "worktree_pool"]}, {"path": "~/.cursor", "open": ["worktrees"]}, "~/.config/cursor", "%CURSOR_CONFIG_DIR%", {"path": "%CURSOR_DATA_DIR%", "open": ["worktrees"]}, "%XDG_CONFIG_HOME%/cursor", {"path": "%APPDATA%/Cursor", "os": "win32"}, {"path": "~/Library/Application Support/Cursor", "os": "darwin"}],
+      "keyFolders": [{"path": "~/.grok", "open": ["worktrees", "worktree_pool", "agent-host/projects/*/assets"]}, {"path": "%GROK_HOME%", "open": ["worktrees", "worktree_pool", "agent-host/projects/*/assets"]}, {"path": "~/.cursor", "open": ["worktrees"]}, "~/.config/cursor", "%CURSOR_CONFIG_DIR%", {"path": "%CURSOR_DATA_DIR%", "open": ["worktrees"]}, "%XDG_CONFIG_HOME%/cursor", {"path": "%APPDATA%/Cursor", "os": "win32"}, {"path": "~/Library/Application Support/Cursor", "os": "darwin"}],
       "signIn": {"check": {"args": ["status"], "exitMeansSignedOut": false}, "probe": "session",
                  "login": {"args": ["login"], "how": "background"}},
       "links": {"setup": "https://docs.grok.com/build/overview", "access": "https://grok.com/dashboard/usage"},
@@ -146,7 +147,7 @@
     {
       "id": "copilot",
       "name": "GitHub Copilot",
-      "dialect": {"typedChoices": true, "withheldCommands": ["allow-all", "permissions", "autopilot"],
+      "dialect": {"typedChoices": true, "withheldCommands": ["allow-all", "permissions", "autopilot"], "prints": {"unsaid": true},
                   "outputTidy": [["\\n?<shellId: [^>\\n]+ completed with exit code 0>\\s*\\Z", ""]]},
       "programs": ["copilot"],
       "launch": ["--acp"],
@@ -189,7 +190,7 @@
       "name": "Goose",
       "bridge": "goose",
       "dialect": {"tools": {"name": ["goose", "toolCall", "toolName"], "kinds": {"write": "edit", "edit": "edit", "shell": "execute"}},
-                  "titleTidy": [["\\Ashell · ", ""]], "commandIn": "command", "placeholderTitle": "New Chat\\Z",
+                  "titleTidy": [["\\Ashell · ", ""]], "commandIn": "command", "prints": {"pieces": "live_output"}, "placeholderTitle": "New Chat\\Z",
                   "saidAt": ["goose", "created"], "errorData": true, "providerSetting": "provider",
                   "errorNames": [["Configuration value not found: GOOSE_(?:PROVIDER|MODEL)", "Choose a provider in Goose."],
                                  ["\\AAuthentication required\\Z", "Check your provider in Goose."]],
@@ -198,7 +199,11 @@
                   "withheldCommands": ["clear"],
                   "methods": {"steer": "_goose/unstable/session/steer", "rename": "_goose/unstable/session/rename",
                               "close": "_goose/unstable/session/archive", "reopen": "_goose/unstable/session/unarchive",
-                              "info": "_goose/unstable/session/info", "rewind": "_goose/unstable/session/conversation/truncate"},
+                              "info": "_goose/unstable/session/info", "rewind": "_goose/unstable/session/conversation/truncate",
+                              "pageRead": "_goose/unstable/resources/read", "pageCall": "_goose/unstable/tools/call"},
+                  "pages": {"at": ["goose", "mcpApp"], "uri": "resourceUri", "server": "extensionName", "tool": "toolName", "page": "resourceResult",
+                            "resultMeta": ["goose", "toolResultMeta"],
+                            "told": {"goose": {"mcpHostCapabilities": {"extensions": {"io.modelcontextprotocol/ui": {"mimeTypes": ["text/html;profile=mcp-app"]}}}}}},
                   "rewind": {"at": ["goose", "created"], "as": "truncateFrom"},
                   "steerRun": {"at": ["goose", "activeRunId"], "as": "expectedRunId"},
                   "subagents": {"at": ["goose", "subagentSessionId"], "task": "instructions"},

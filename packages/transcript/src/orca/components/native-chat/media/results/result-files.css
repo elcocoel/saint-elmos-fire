@@ -1,0 +1,85 @@
+/* Fire's own: the files an answer hands over (ResultFiles.tsx). Each preview stands in the frame of everything a chat
+ * shows (.fm-shown, native-chat-media.css), all of one shape, as wide as Fire's menus at least and two to a row in a wide
+ * chat; its name and its fact stand under it, as a tool's line stands under what it brought. The words' row has one line's
+ * height, so neither the preview nor the fact moves anything. */
+.fm-result-files {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--overlay-width-menu)), 1fr));
+  gap: var(--space-3);
+  padding-block-start: var(--space-3);
+}
+
+.fm-result-card {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--type-item-tone);
+  font: var(--type-item);
+}
+/* The whole card is the button; what it shows lets the press through. */
+.fm-result-open {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  cursor: pointer;
+}
+.fm-result-open:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
+
+.fm-result-preview {
+  position: relative;
+  display: grid;
+  aspect-ratio: 16 / 10;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  background: var(--surface-muted);
+  pointer-events: none;
+}
+.fm-result-icon { width: var(--icon-lg); height: var(--icon-lg); color: var(--text-secondary); }
+.fm-result-picture { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.fm-result-film { object-fit: cover; }
+.fm-result-sheet { position: absolute; inset-block-start: 0; width: 100%; height: auto; }
+
+/* A page is laid out at a page's width; ResultFiles.tsx (useFit) scales it to the card's. */
+.fm-result-page,
+.fm-result-web {
+  --page: calc(var(--overlay-width-window) * 1.25);
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  width: var(--page);
+  height: calc(var(--page) * 10 / 16);
+  overflow: hidden;
+  transform-origin: 0 0;
+}
+.fm-result-page { padding: var(--space-8); background: var(--surface-card); color: var(--text-primary); }
+.fm-result-text { font: var(--type-meta); white-space: pre; }
+.fm-result-web { --page: calc(var(--overlay-width-window) * 2); border: 0; }
+
+/* Fire's round button (SpeechButton) as a mark: the card is what is pressed. */
+.fm-result-play {
+  position: relative;
+  display: grid;
+  width: var(--space-8);
+  height: var(--space-8);
+  place-items: center;
+  border: var(--stroke) solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--surface-card);
+  color: var(--text-secondary);
+}
+
+.fm-result-words {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+.fm-result-name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-result-fact { flex: none; color: var(--type-item-secondary-tone); font: var(--type-item-secondary); white-space: nowrap; }

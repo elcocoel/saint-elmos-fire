@@ -13,7 +13,7 @@
   "behaviours": {
     "yes": ["reply", "order", "reasoning", "toolOutput", "changes", "approvals", "stop", "queue", "effort", "modes", "titles",
             "resume", "rewind", "toolsInOldChats", "subagents", "live", "errors", "find", "convertFiles", "messageTools", "unheardReplies",
-            "spokenAnswers", "commands", "goal"],
+            "spokenAnswers", "commands", "goal", "appPages"],
     "app-cant": {},
     "not-built": {
       "subagentChats": "The rows show; their own chat doesn't open."

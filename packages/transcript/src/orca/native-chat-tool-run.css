@@ -13,7 +13,8 @@
  *     chat-code-border -> --edge, chat-code-surface -> --tint, destructive -> --status-error, ring -> --border-focus.
  *   - Orca's sizes, in tokens: header min-h-6 (24px) py-0.5 gap-1.5; line min-h-6.5 (26px) gap-2; 16px glyph slot
  *     with a 14px glyph; the members box ml-1.75 pl-3.25 with its left rule, at most min(50dvh, 18rem + what is
- *     open in it), fading 1.5rem at a scrolled edge; detail ml-6, command box max-h-64 p-2.
+ *     open in it), fading 1.5rem at a scrolled edge; detail ml-6, command box max-h-64, the one box of what a
+ *     chat says (native-chat-notices.css).
  *   - Not imported anywhere yet; the host imports it.
  */
 
@@ -72,6 +73,10 @@
 }
 .fm-tool-glyph-slot[data-failed] { color: color-mix(in srgb, var(--status-error) 70%, transparent); }
 .fm-tool-glyph { width: var(--icon-menu); height: var(--icon-menu); }
+
+/* What the run shows, over its line (native-chat-media.css .fm-shown); nothing while there is none. */
+.fm-tool-run-shown { display: flex; flex-direction: column; gap: var(--space-2); padding-block-end: var(--space-2); }
+.fm-tool-run-shown:empty { display: none; }
 
 /* ── the run's header (NativeChatToolRun) ── */
 .fm-tool-run-head {
@@ -264,13 +269,24 @@
   scrollbar-width: thin;
   white-space: pre-wrap;
   overflow-wrap: break-word;
-  border: var(--stroke) solid var(--edge);
-  border-radius: var(--radius-row);
-  background: var(--tint);
-  padding: var(--space-2);
   font: var(--font-weight-normal) var(--font-size-sm)/var(--line-height-snug) var(--font-mono);
   color: var(--type-item-tone);
 }
+/* Words, not code: links a search found, an app's sentence. */
+.fm-tool-line-command[data-words] { font: var(--type-item); }
+
+/* What a web search found (Orca's NativeChatSearchResults): the box above, a link on each line. */
+.fm-tool-found { list-style: none; }
+.fm-tool-found a {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: inherit;
+  text-decoration: underline;
+}
+.fm-tool-found a:hover { color: var(--text-primary); }
+.fm-tool-found span { margin-left: var(--space-2); color: var(--type-item-secondary-tone); }
 
 /* An MCP tool's "Server / tool" (NativeChatToolName). */
 .fm-tool-name {

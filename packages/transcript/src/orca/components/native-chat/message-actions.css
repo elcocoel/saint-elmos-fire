@@ -45,7 +45,3 @@
   display: flex;
   justify-content: flex-end;
 }
-.fm-tool-output {
-  max-height: var(--space-64, 256px);
-  overflow: auto;
-}

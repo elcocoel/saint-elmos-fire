@@ -3,13 +3,13 @@ import asyncio,contextlib,json,logging,os,re,signal,sqlite3,time,uuid
 from pathlib import Path
 from contextlib import aclosing
 from functools import partial
-import base,codex_pictures,journal,notices,recorded
+import base,app_pages,codex_pictures,journal,notices,recorded
 from asks import REPLY_TO,RESOLVED,Asks,file_changes,later_questions,refusal,reply_words,tool_words
 from fire_engine import connection_features
 from fire_engine.acp_home import going,point_of
 from fire_engine.store_watch import REPAIR_S, OpenFileChanges, store_changes
 from native import GONE,RPC,BACKGROUND,HOME,STATE,window
-from files import PICTURES,Files,uri_path
+from files import ATTACHMENTS,PICTURES,Files,uri_path
 from lifecycle import Lifecycle,NOT_NAMED
 from navigation import Navigation
 from queue_control import QueueControl
@@ -435,11 +435,13 @@ class CodexApp:
                         yield {'tool':item['id'],'name':it,'label':tool_label(item),'input':tool_words(item),
                                'state':'running',
                                **({'mcpServer':item['server']} if it == 'mcpToolCall' and isinstance(item.get('server'), str) else {})}
+                elif m=='item/commandExecution/outputDelta':
+                    if p.get('itemId') in tools:yield {'tool':p['itemId'],'printed':p.get('delta')}
                 elif m=='item/completed' and item.get('id') in tools:
                     if calls.pop(item['id'],None):
                         for event in asks.server_done(item.get('server')):yield event
                     yield {'tool':item['id'],'state':'done' if item.get('status') not in ('failed','declined') else 'denied','result':tool_output(item),
-                           'changes':edits.get(item['id']),'pictures':await asyncio.to_thread(codex_pictures.kept,PICTURES,item)}
+                           'changes':edits.get(item['id']),'found':item.get('results'),'pictures':await asyncio.to_thread(app_pages.seen,PICTURES,self.pages,chat.id,item)}
                 elif m=='item/completed' and it!='userMessage' and (seen:=await asyncio.to_thread(codex_pictures.kept,PICTURES,item)):
                     # One that was never said to begin, and brings a picture.
                     yield {'tool':item['id'],'name':it,'label':tool_label(item),'input':tool_words(item),'state':'running'}
@@ -579,6 +581,7 @@ class CodexBridge(Bridge):
         self.app.on_taken=lambda cid,runs:self.runs_with(self.live['ahp-chat:/'+cid],runs)
         self.app.on_reply=lambda chat,message:self.queue.say(self.live['ahp-chat:/'+chat.id],message)
         self.files=Files(self)
+        self.pages=app_pages.AppPages(self,ATTACHMENTS);self.app.pages=self.pages.store
         self.app.files=self.files
         self.navigation=Navigation(self)
         self.section_settings = SectionSettings(self)
@@ -1193,7 +1196,7 @@ class CodexBridge(Bridge):
         book=journal.Book(self.host.states[channel]) if alone() else None;words=(tool_label,tool_output,reasoning_text)
         since=self.app.closed.get(cid,'')
         offset,inode,before=self.offsets.get(cid,0),self.rollout_inodes.get(cid) if live.chat.read_only else None,journal.place(live.chat)
-        pictures=partial(codex_pictures.recorded,PICTURES,path)
+        pictures=partial(app_pages.recorded_seen,PICTURES,self.pages.store,cid,path)
         def read():
             events,end,last,file,anew=journal.piece(path,offset,inode)
             runs={} if since is None else journal.runs_with(events,since)

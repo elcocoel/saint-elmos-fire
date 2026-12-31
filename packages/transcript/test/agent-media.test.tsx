@@ -1,5 +1,5 @@
 // Agent-side media, Orca's way (stablyai/orca @ ccd4592). The images a tool run's reads showed the agent
-// draw as Orca's strip under the run's header (native-chat-tool-viewed-images.ts, NativeChatToolRun.tsx); a markdown
+// draw as Orca's strip over the run's line (native-chat-tool-viewed-images.ts, NativeChatToolRun.tsx); a markdown
 // image in the transcript's markdown is Orca's inline image with the viewer (NativeChatMarkdownImage.tsx), through Fire's
 // MarkdownView host hook, read through the engine's image route for this chat. Without the hook, MarkdownView is Fire's.
 import assert from 'node:assert/strict';
@@ -107,7 +107,7 @@ test('the pictures an app’s call gave back are images the agent saw, in place 
   ]);
 });
 
-test('OrcaToolRun draws the images under its header while collapsed, through the host; without the host, none', () => {
+test('OrcaToolRun draws the images over its header while collapsed, through the host; without the host, none', () => {
   const items = [tool('Read', { file_path: '/tmp/a8/square.png' }), tool('Read', { file_path: '/tmp/a8/notes.txt' })];
   let seenImages: unknown = null;
   const run = render(
@@ -116,7 +116,9 @@ test('OrcaToolRun draws the images under its header while collapsed, through the
   assert.deepEqual(seenImages, [{ type: 'image-ref', path: '/tmp/a8/square.png' }]);
   const box = run.toJSON() as TestRenderer.ReactTestRendererJSON;
   const order = (box.children ?? []).map((child) => (typeof child === 'string' ? child : child.props['data-run-images'] !== undefined ? 'images' : child.props.className));
-  assert.deepEqual(order, ['fm-tool-run-head', 'images']); // collapsed: the header, then the images; no members
+  assert.deepEqual(order, ['fm-tool-run-shown', 'fm-tool-run-head']); // collapsed: what it shows, then its line; no members
+  const shown = run.root.find((n) => n.type === 'div' && n.props.className === 'fm-tool-run-shown');
+  assert.equal(shown.findAll((n) => n.type === 'div' && n.props['data-run-images'] !== undefined).length, 1);
   let called = false;
   render(<OrcaToolRun items={[tool('Read', { file_path: '/tmp/a8/notes.txt' })]} renderViewedImages={() => { called = true; return null; }} />);
   assert.equal(called, false);
@@ -136,6 +138,14 @@ test('Orca’s routing: query and fragment off, %XX decoded; file: URLs read; we
   assert.deepEqual(routeNativeChatHref('data:image/png;base64,AAAA'), { kind: 'none' });
   assert.deepEqual(routeNativeChatHref('#top'), { kind: 'none' });
   assert.deepEqual(routeNativeChatHref('  '), { kind: 'none' });
+});
+
+test('a numbered list goes on with the number the app wrote, whole or while it grows', () => {
+  const words = '1. One\n2. Two\n\n```\ncode\n```\n\n3. Three\n4. Four';
+  for (const growing of [false, true]) {
+    const view = render(<MarkdownView growing={growing}>{words}</MarkdownView>);
+    assert.deepEqual(view.root.findAllByType('ol').map((list) => list.props.start), [undefined, 3]);
+  }
 });
 
 // ── the MarkdownView hook ──────────────────────────────────────────────────
@@ -178,7 +188,7 @@ test('with the transcript’s host, each markdown image is Orca’s: a "View ima
   assert.deepEqual(view.root.findAllByType('a').map((a) => [a.props.href, a.children.join('')]), [['https://example.com/x.png', 'web']]);
   const button = view.root.find((n) => n.type === 'button' && n.props['aria-label'] === 'View image: square');
   assert.equal(button.props.className, 'fm-md-image');
-  assert.equal(button.findByType('img').props.className, 'fm-md-image-img');
+  assert.equal(button.findByType('img').props.className, 'fm-md-image-img fm-shown');
   // A modified click is the file link's: it leaves the viewer closed.
   let prevented = false;
   act(() => button.props.onClick({ metaKey: true, ctrlKey: false, shiftKey: false, altKey: false, stopPropagation() {}, preventDefault() { prevented = true; } }));
@@ -218,7 +228,7 @@ test('a video in the words plays in Fire’s player, read through the chat; one 
   );
   const players = () => view.root.findAllByType('video').map((n) => [n.props.src, n.props['aria-label']]);
   const links = () => view.root.findAllByType('a').map((n) => n.children.join(''));
-  assert.deepEqual(players(), [['/raw?path=/tmp/a8/walk.MP4', 'Walk'], ['http://localhost:3000/b.webm?v=1', 'b.webm']]);
+  assert.deepEqual(players(), [['/raw?path=/tmp/a8/walk.MP4#t=0.001', 'Walk'], ['http://localhost:3000/b.webm?v=1#t=0.001', 'b.webm']]);
   assert.deepEqual(links(), ['web', 'file']);
   act(() => view.root.findAllByType('video')[0].props.onError());
   assert.equal(players().length, 1);

@@ -17,7 +17,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Robot } from '@phosphor-icons/react';
+import { CaretRight, Robot } from '@phosphor-icons/react';
 
 import type { ItemView } from '@elmo/orca-client/companion-api';
 import {
@@ -74,7 +74,7 @@ function SubagentGroupRow({ group }: { group: OrcaSubagentGroup }) {
     <details className="fm-notice-task fm-subagent" data-subagent-row="" data-subagent-group="" data-state={state}>
       <summary className="fm-notice-task-head">
         <WorkRow icon={KIND} state={subagentWorkState(state)} name={header.headline} status={subagentGroupStatus(header)} more={header.tokens}>
-          <span aria-hidden="true" className="fm-notice-details-chevron">›</span>
+          <CaretRight aria-hidden="true" className="fm-notice-details-chevron" />
         </WorkRow>
       </summary>
       <div className="fm-subagent-rows">
@@ -103,7 +103,7 @@ function SubagentEntryRow({ agent }: { agent: OrcaSubagentEntry }) {
   return (
     <details className="fm-notice-task fm-subagent" data-subagent-row="" data-state={state}>
       <summary className="fm-notice-task-head">
-        <WorkRow {...row}><span aria-hidden="true" className="fm-notice-details-chevron">›</span></WorkRow>
+        <WorkRow {...row}><CaretRight aria-hidden="true" className="fm-notice-details-chevron" /></WorkRow>
       </summary>
       <div className="fm-subagent-body">
         {step ? <p className="fm-subagent-step">{step}</p> : null}

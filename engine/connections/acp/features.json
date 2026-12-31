@@ -31,6 +31,7 @@
             "unheardReplies", "spokenAnswers"],
     "app-cant": {},
     "not-built": {
+      "appPages": "The shared bridge draws it once the app's dialect says where its pages come (pages in agents.json); of the apps that speak ACP only Goose's is known.",
       "subagentChats": "Not known.",
       "live": "The list is read again every two minutes; a chat open in the app itself isn't followed.",
       "rewind": "Not known.",

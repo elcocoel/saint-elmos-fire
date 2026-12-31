@@ -72,7 +72,7 @@ def test_every_command_tool_the_page_knows_is_one_here():
     """The page reads a command out of a call by the tool's name; the title goes by the same names."""
     source = (HERE.parents[1] / "packages/transcript/src/orca/shared/native-chat-tool-run.ts").read_text(encoding="utf-8")
     names = re.search(r"COMMAND_TOOL_NAMES.*?\[(.*?)\]", source, re.S)[1]
-    assert [name for name in re.findall(r"'(\w+)'", names) if words.DOES.get(name) != "run"] == []
+    assert [name for name in re.findall(r"'([\w ]+)'", names) if words.DOES.get(name) != "run"] == []
 
 
 def _card(call: dict) -> dict:

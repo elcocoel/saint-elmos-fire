@@ -101,7 +101,7 @@ def labels(choices) -> list[str]:
 #: What a tool does, by the names apps give it (their own and ACP's kinds), in lower case.
 DOES = {
     **dict.fromkeys(("bash", "shell", "powershell", "terminal", "execute", "exec", "command", "commandexecution", "run_command", "run_commands",
-                     "run_shell_command", "shell_command", "exec_command", "run_terminal_cmd", "run_terminal_command"), "run"),
+                     "run_shell_command", "shell_command", "exec_command", "run_terminal_cmd", "run_terminal_command", "run command"), "run"),
     **dict.fromkeys(("write", "edit", "multiedit", "notebookedit", "patch", "apply_patch", "filechange"), "change"),
     **dict.fromkeys(("read", "ls"), "read"),
     **dict.fromkeys(("delete",), "delete"), **dict.fromkeys(("move",), "move"),

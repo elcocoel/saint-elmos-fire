@@ -124,6 +124,26 @@ def test_a_chat_orca_started_is_named_by_the_variable_codexs_entry_passes_on(tmp
     assert ListRelay.seen[-1]["action"] == "board.add" and ListRelay.seen[-1]["chat"] == "codex_1"
 
 
+def test_a_server_for_several_chats_says_which_one_calls():
+    """OpenCode keeps one server for all chats in a folder, and names the chat in each call."""
+    server = ThreadingHTTPServer(("127.0.0.1", 0), ListRelay)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    act = {"name": "chats_panes_act", "arguments": {"action": "view.read"}}
+    lines = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
+             *({"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": {**act, "_meta": {"ai.opencode/sessionID": sid}}}
+               for i, sid in ((2, "ses_a"), (3, "ses_b"))),
+             {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": act}]
+    ListRelay.seen.clear()
+    try:
+        out = subprocess.run([sys.executable, str(Path(window_mcp.__file__))], input="\n".join(map(json.dumps, lines)),
+                             capture_output=True, text=True, timeout=30,
+                             env={"FIRE_SURFACE_URL": f"http://127.0.0.1:{server.server_address[1]}", "FIRE_CHAT_APP": "opencode"})
+    finally:
+        server.shutdown()
+    assert "names this chat (chat)" in json.loads(out.stdout.splitlines()[0])["result"]["instructions"]
+    assert [call.get("chat") for call in ListRelay.seen if call["operation"] == "invoke"] == ["opencode~ses_a", "opencode~ses_b", None]
+
+
 def test_the_window_is_reached_past_a_web_proxy(monkeypatch, tmp_path):
     """A company machine's proxy can't reach this machine's own Fire, and the call carries the agent token."""
     asked: list[str] = []

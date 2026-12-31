@@ -273,6 +273,8 @@ def test_acp_a_picture_read_is_shown_when_the_app_only_says_which(tmp_path):
     facts = {"kind": "read", "content": [], "locations": [{"path": str(tmp_path / "a b.png")}]}
     [live] = home.call_pictures(chat, "t", facts)
     assert live.read_bytes() == PNG and live.name == "a b.png" and live.is_relative_to(home.store)
+    made = {"kind": "other", "rawOutput": {"type": "ImageGen", "path": str(tmp_path / "a b.png")}}
+    assert [path.read_bytes() for path in home.call_pictures(chat, "m", made)] == [PNG]
     chat.history = {"turns": []}
     [old] = home.call_pictures(chat, "u", facts)
     assert not old.exists(), "an old chat's pictures are written when somebody looks"
