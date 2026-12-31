@@ -168,7 +168,8 @@ try {
 
   await sleep(3500); // a few more polls of the rail, the trees and the meter
 
-  const unexpected = (line) => !expected.some((url) => line.includes(`409`) && line.includes(url));
+  // An older answer names a file no_orca_e2e.mjs has deleted since: the engine says it is gone, and the answer has no card.
+  const unexpected = (line) => !expected.some((url) => line.includes(`409`) && line.includes(url)) && !(line.includes('404') && /\/files\/stat\?path=\S*plain-click\.md/.test(line));
   const errorsLeft = errors.filter(unexpected);
   const failedLeft = failed.filter(unexpected);
   check('no console errors', errorsLeft.length === 0, errorsLeft.slice(0, 4).join(' | '));
