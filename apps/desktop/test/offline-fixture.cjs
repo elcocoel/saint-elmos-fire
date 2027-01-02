@@ -35,7 +35,7 @@ class BrowserWindow extends EventEmitter {
     super();
     this.webContents = contents();
     this.contentView = Object.assign(new EventEmitter(), {getBounds: () => options, addChildView() {}, removeChildView() {}});
-    return new Proxy(this, {get: (it, name) => name in it ? it[name] : /^(is|set|show|hide|focus|max|min|restore|remove)/.test(String(name)) ? () => false : undefined});
+    return new Proxy(this, {get: (it, name) => name in it ? it[name] : /^(is|set|hook|show|hide|focus|max|min|restore|remove)/.test(String(name)) ? () => false : undefined});
   }
   getBounds() { return {x: 0, y: 0, width: 1040, height: 740}; }
   loadFile() { setTimeout(() => { this.emit('ready-to-show'); this.webContents.emit('did-finish-load'); }); }

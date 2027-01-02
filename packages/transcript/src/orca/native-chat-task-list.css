@@ -19,28 +19,43 @@ html[data-chat-width='wide'] .fm-tasks { max-width: var(--size-chat-wide); }
 html[data-chat-width='full'] .fm-tasks { max-width: none; }
 .fm-rail-host:has(+ .fm-worker-float) .fm-tasks { padding-bottom: calc(var(--space-6) + var(--space-4)); }
 
+/* The card's columns: the logo, the lights, the words, and at the right the number beside the caret. The top line is the
+ * same open and closed: everything on it stands on the logo's first line, so a step that wraps grows downwards. */
+.fm-agent-card[data-heading='tasks'] {
+  --fm-tasks-lead: calc((var(--space-6) - 1lh) / 2);
+  --fm-tasks-gap: calc(var(--space-1) * 1.5);
+}
+.fm-agent-card[data-heading='tasks'] > .fm-agent-card-head { align-items: flex-start; }
+.fm-agent-card[data-heading='tasks'] :is(.fm-agent-card-heading, .fm-agent-card-caret) { height: var(--space-6); order: 1; line-height: var(--space-6); }
 /* The font has no figures of one width: the number keeps the room of its widest, so the words beside it stand still. */
-.fm-tasks-count { display: block; min-width: calc((var(--fm-tasks-digits) * 2 + 1) * 1ch); } /* ui-gate-ok: the width of a figure in the font itself */
-/* The tasks' lights in a row, in the card's quiet words (whole: a light has its halo). */
-.fm-agent-card-heading:has(> .fm-tasks-light) { display: flex; max-width: none; gap: var(--space-2); overflow: visible; }
-.fm-tasks-light { display: flex; height: 1lh; flex: none; align-items: center; justify-content: center; }
+.fm-tasks-count { display: block; min-width: calc((var(--fm-tasks-digits) * 2 + 1) * 1ch); text-align: end; } /* ui-gate-ok: the width of a figure in the font itself */
 
-/* The tasks: each light under the logo, each task's words under the head's. A long list scrolls in the card. */
+/* A step, on the top line and under it: its light, its words; a finished one is only quieter. */
+.fm-tasks-step { display: flex; min-width: 0; align-items: flex-start; gap: var(--fm-tasks-gap); }
+.fm-tasks-step[data-over] { color: var(--type-item-secondary-tone); }
+.fm-tasks-light { display: flex; width: var(--space-4); height: 1lh; flex: none; align-items: center; justify-content: center; }
+.fm-tasks-words { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.fm-agent-card-head > .fm-tasks-step { padding-block: var(--fm-tasks-lead); }
+.fm-agent-card[data-state='closed'] .fm-tasks-words { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Under the top line, as far from it as the steps are from each other. A long list scrolls; the top line stands still. */
+.fm-agent-card[data-heading='tasks'][data-state='open'] > .fm-agent-card-head:has(+ .fm-agent-card-body > *) { padding-bottom: calc(var(--fm-tasks-gap) - var(--fm-tasks-lead)); }
+.fm-agent-card[data-heading='tasks'] > .fm-agent-card-body { padding-left: calc(var(--space-3) + var(--space-6) + var(--space-2)); }
+.fm-agent-card[data-heading='tasks'] > .fm-agent-card-body:empty { padding: 0; }
 .fm-tasks-list {
   display: flex;
   max-height: calc(var(--space-8) * 7);
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--fm-tasks-gap);
   margin: 0;
   padding: 0;
   overflow-y: auto;
   list-style: none;
   scrollbar-width: thin;
 }
-.fm-tasks-list > li { display: flex; min-width: 0; flex: none; align-items: flex-start; gap: var(--space-2); }
-.fm-tasks-list .fm-tasks-light { width: var(--space-6); }
-.fm-tasks-words { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-/* A finished one is only quieter, in the list and in the head. */
-.fm-tasks-list > li:is([data-status='completed'], [data-status='skipped']),
-.fm-agent-card-senders:is([data-status='completed'], [data-status='skipped']) { color: var(--type-item-secondary-tone); }
-.fm-tasks-why { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.fm-tasks-list > li { flex: none; }
+/* The line over the finished steps, from the lights' left side to the caret's right. */
+.fm-tasks-line { padding-left: calc((var(--space-4) - var(--size-dot)) / 2); }
+.fm-tasks-line::before { display: block; border-top: var(--stroke) solid var(--edge); content: ''; }
+/* The app's sentence, under the words. */
+.fm-tasks-why { margin: 0; padding-left: calc(var(--space-4) + var(--fm-tasks-gap)); overflow-wrap: anywhere; white-space: pre-wrap; }

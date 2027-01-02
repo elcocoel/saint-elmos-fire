@@ -15,6 +15,12 @@ function outside(link, origin) {
   } catch { return false; }
 }
 
+/** The name of a picture whose address has none (data:, blob:): the one Fire shows with it, when that is a file's. */
+function pictureName({srcURL, altText}) {
+  const name = (altText ?? '').trim();
+  return /^(data|blob):/.test(srcURL) && /^[^\\/:*?"<>|\x00-\x1f]+\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(name) ? name : '';
+}
+
 /** The rows for one right-click (Electron's `context-menu` params); none where there is nothing to do. */
 function contextRows(params, contents, {origin, copyText, savePicture}) {
   const {editFlags: can, isEditable, misspelledWord} = params, groups = [];
@@ -27,7 +33,7 @@ function contextRows(params, contents, {origin, copyText, savePicture}) {
   if (outside(params.linkURL, origin)) groups.push([{label: 'Copy Link', click: () => copyText(params.linkURL)}]);
   if (params.mediaType === 'image' && params.hasImageContents) groups.push([
     {label: 'Copy Image', click: () => contents.copyImageAt(params.x, params.y)},
-    {label: 'Save Image As…', click: () => savePicture(params.srcURL)}]);
+    {label: 'Save Image As…', click: () => savePicture(params.srcURL, pictureName(params))}]);
   if (isEditable) groups.push(
     [{role: 'undo', enabled: can.canUndo}, {role: 'redo', enabled: can.canRedo}],
     [{role: 'cut', enabled: can.canCut}, {role: 'copy', enabled: can.canCopy}, {role: 'paste', enabled: can.canPaste}],

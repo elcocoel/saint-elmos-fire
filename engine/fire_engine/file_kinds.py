@@ -54,6 +54,22 @@ MEDIA_MIME_TYPES: dict[str, str] = {
 
 MARKDOWN_EXTENSIONS = frozenset({".md", ".mdx", ".markdown"})  # Orca's isMobileMarkdownPath
 
+#: Plain text, and the code the viewer colours (EXT_TO_LANGUAGE in packages/files' editor-language-detect.ts), without
+#: what it can only show as raw text: web pages, tables, notebooks, drawings.
+TEXT_EXTENSIONS = frozenset("." + name for name in """
+abap apex astro bash bat c cc cfg cjs clj cls cmd conf cpp cs css cts cu cuh cxx dart dockerfile env erl ex exs fish
+gjs go gql gradle graphql groovy gsh gts gvy gy h hcl hpp hrl hs ini java jenkinsfile js json jsonc jsonl jsp jspf jsx
+just kt kts lean less liquid log lua make mermaid mjs mmd mts nim nimble nims php prisma proto ps1 py qmd r rb
+rmarkdown rmd rs scala scss sh sol sql sv svelte svh swift tf toml trigger ts tsx twig txt typ v vh vue xml yaml yml
+zig zsh
+""".split())
+
+#: The files Fire offers to open from Finder, Explorer and Linux' file managers ("Open with"). The Mac's part is in
+#: apps/mac/Info.plist, Windows' in apps/desktop/packaging/windows/installer.nsh, Linux' types in apps/desktop/builder.cjs;
+#: engine/tests/test_open_with.py holds all three against this one.
+OPEN_WITH_EXTENSIONS = (frozenset(IMAGE_AND_PDF_MIME_TYPES) | frozenset(MEDIA_MIME_TYPES) | MARKDOWN_EXTENSIONS
+                        | TEXT_EXTENSIONS)
+
 #: binary-buffer.ts BINARY_PROBE_BYTES
 BINARY_PROBE_BYTES = 8192
 

@@ -26,6 +26,9 @@ export type PopoverPlace =
 export type PopoverAlign = 'start' | 'center' | 'end';
 export type PopoverSide = 'top' | 'bottom' | 'right';
 
+/** Less room than this shows a list's title and hardly a choice. */
+const LEAST_LIST = 160;
+
 /**
  * Where a popover of `width` goes above (or, with side 'bottom', under) a trigger at `rect`, inside a window of
  * `viewport`. Exported for tests.
@@ -50,9 +53,11 @@ export function popoverPlace(
   const w = Math.min(width, viewport.width - 2 * gap);
   const wanted = align === 'start' ? rect.left : align === 'end' ? rect.right - w : (rect.left + rect.right) / 2 - w / 2;
   const left = Math.max(gap, Math.min(wanted, viewport.width - w - gap));
-  if (side === 'bottom') {
-    const below = rect.bottom ?? rect.top;
-    return { left, top: below + offset, width: w, maxHeight: Math.max(160, viewport.height - below - 2 * gap) };
+  const below = rect.bottom ?? rect.top;
+  // As Orca's Radix flips it: no room for a list above the trigger, and more under it (the small window's bar at its top).
+  const flipped = side === 'top' && rect.top - 2 * gap < LEAST_LIST && viewport.height - below > rect.top;
+  if (side === 'bottom' || flipped) {
+    return { left, top: below + offset, width: w, maxHeight: flipped ? Math.max(0, viewport.height - below - 2 * gap) : Math.max(LEAST_LIST, viewport.height - below - 2 * gap) };
   }
   return {
     left,

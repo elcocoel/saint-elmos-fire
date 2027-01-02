@@ -8,8 +8,9 @@
 //      a browser reads that percentage as 0 while sizing it and as 144px after, and the last tab was cut (v0.2.83).
 //   3. The open tab's line is one stroke (--stroke), as thin as the line beside an agent's reply (SpeakerTurn's
 //      border-l); Orca's is 2px.
+//   4. The open tab always has its line, also when it is the pane's only tab; Orca hides it then.
 export const ACTIVE_TAB_INDICATOR_CLASSES =
-  'pointer-events-none absolute inset-x-0 bottom-0 h-[var(--stroke)] bg-tab-active-indicator z-20 group-data-[single-tab]/tab-strip:hidden'
+  'pointer-events-none absolute inset-x-0 bottom-0 h-[var(--stroke)] bg-tab-active-indicator z-20'
 
 export function getTabRootStateClasses(isActive: boolean): string {
   return isActive

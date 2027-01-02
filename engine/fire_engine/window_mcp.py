@@ -46,6 +46,8 @@ CHAT_ENV = "FIRE_CHAT"  # the chat this server serves, as Fire's list names it (
 #: The app this server serves, when one server is for all its chats in a folder (OpenCode): each call names its own chat.
 APP_ENV = "FIRE_CHAT_APP"
 CALL_CHAT = "ai.opencode/sessionID"  # the ``_meta`` of a call that names it, by the app's own id
+#: Orca doesn't tell a server which Codex chat started it; Codex names its thread in each call, and Orca knows whose it is.
+THREADS_ENV, CALL_THREAD, THREAD = "FIRE_BROWSER_ORCA", "threadId", "thread:"
 ORCA_CHAT_ENV = "ORCA_AGENT_SESSION_ID"  # Orca's id for a chat it started; Codex passes it on when told to (window_tools.py)
 #: MCP versions this server speaks (tools only; nothing in them differs for it). It answers the client's own version
 #: when it is one of these, else the newest.
@@ -103,7 +105,10 @@ _CALLING: list = []  # the chat the call being answered comes from, as ``<app>~<
 
 def own_chat() -> str:
     """This chat's id in Fire's list: the one Fire gave (a chat Fire started), else, for a chat Orca started, Orca's
-    session id when the window lists that chat (Fire names Orca's chats by it). Empty when neither is known."""
+    session id when the window lists that chat (Fire names Orca's chats by it). Empty when neither is known. While a call
+    names its own chat (``APP_ENV``), that one."""
+    if _CALLING:
+        return _CALLING[0]
     if _OWN:
         return _OWN[0]
     chat = (os.environ.get(CHAT_ENV) or "").strip()
@@ -175,37 +180,42 @@ def spec(env: dict | None = None, *, chat: str | None = None) -> dict | None:
     return {"name": NAME, "command": command, "args": args, "env": child}
 
 
+def servers(env: dict | None = None, *, chat: str | None = None) -> list[dict]:
+    """Every server a chat of Fire's gets: its window, and the page beside it (fire_engine/browser_mcp.py)."""
+    from fire_engine import browser_mcp
+
+    return [server for server in (spec(env, chat=chat), browser_mcp.spec(env, chat=chat)) if server is not None]
+
+
 def claude_args(env: dict | None = None, *, chat: str | None = None) -> list[str]:
-    """Claude Code: the server for this session only (--mcp-config, the user's own servers stay), its two tools allowed
-    without a prompt (--allowedTools)."""
-    server = spec(env, chat=chat)
-    if server is None:
+    """Claude Code: the servers for this session only (--mcp-config, the user's own servers stay), the window's two tools
+    allowed without a prompt (--allowedTools)."""
+    given = servers(env, chat=chat)
+    if not given:
         return []
     config = {"mcpServers": {server["name"]: {"type": "stdio", "command": server["command"], "args": server["args"],
-                                               "env": server["env"]}}}
-    allowed = ",".join(f"mcp__{server['name']}__{tool}" for tool in TOOLS)
+                                               "env": server["env"]} for server in given}}
+    allowed = ",".join(f"mcp__{NAME}__{tool}" for tool in TOOLS)
     return [f"--mcp-config={json.dumps(config)}", f"--allowedTools={allowed}"]
 
 
 def codex_config(env: dict | None = None, *, chat: str | None = None) -> dict:
     """Codex: the ``config`` overrides of app-server's thread/start and thread/resume, for that thread only (the
-    user's config.toml is untouched). Both tools run without an approval question, and a long action isn't cut off
+    user's config.toml is untouched). The window's tools run without an approval question, and a long action isn't cut off
     at Codex's 60 s tool default."""
-    server = spec(env, chat=chat)
-    if server is None:
-        return {}
-    key = f"mcp_servers.{server['name']}"
-    return {f"{key}.command": server["command"], f"{key}.args": server["args"], f"{key}.env": server["env"],
-            f"{key}.tool_timeout_sec": int(CALL_TIMEOUT_S), f"{key}.default_tools_approval_mode": "approve"}
+    config = {}
+    for server in servers(env, chat=chat):
+        key = f"mcp_servers.{server['name']}"
+        config |= {f"{key}.command": server["command"], f"{key}.args": server["args"], f"{key}.env": server["env"],
+                   f"{key}.tool_timeout_sec": int(CALL_TIMEOUT_S),
+                   **({f"{key}.default_tools_approval_mode": "approve"} if server["name"] == NAME else {})}
+    return config
 
 
 def acp_servers(env: dict | None = None, *, chat: str | None = None) -> list[dict]:
     """ACP: ``session/new``'s mcpServers (stdio, which every ACP agent must support)."""
-    server = spec(env, chat=chat)
-    if server is None:
-        return []
     return [{"name": server["name"], "command": server["command"], "args": server["args"],
-             "env": [{"name": k, "value": v} for k, v in server["env"].items()]}]
+             "env": [{"name": k, "value": v} for k, v in server["env"].items()]} for server in servers(env, chat=chat)]
 
 
 # ── the relay ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -244,8 +254,12 @@ def surface(body: dict, timeout: float = CALL_TIMEOUT_S) -> dict:
         return {"ok": False, "code": "surface_unavailable", "message": str(exc)}
     if chat := caller():
         body = {**body, "chat": chat}
-    request = urllib.request.Request(f"{url}/api/surface", data=json.dumps(body).encode(), headers=headers,
-                                     method="POST")
+    return post(f"{url}/api/surface", body, headers, timeout)
+
+
+def post(address: str, body: dict, headers: dict, timeout: float) -> dict:
+    """The engine's answer to one question, an error answer too, or a local one when it isn't there."""
+    request = urllib.request.Request(address, data=json.dumps(body).encode(), headers=headers, method="POST")
     ask = urllib.request.build_opener(urllib.request.ProxyHandler({})).open  # this machine: never through a proxy
     try:
         with ask(request, timeout=timeout) as response:
@@ -396,7 +410,23 @@ def allowed_tools() -> tuple[str, ...]:
         return ()
 
 
+def _shown() -> list[dict]:
+    allowed = allowed_tools()
+    return [tool for tool in tools(use_window=TOOLS[1] in allowed) if tool["name"] in allowed]
+
+
+def _allowed_call(name: str, arguments: dict) -> dict:
+    if name not in allowed_tools():
+        raise KeyError(name)
+    return call_tool(name, arguments)
+
+
 def handle(message: dict) -> dict | None:
+    return serve(message, name=NAME, title="Fire window", instructions=instructions, tools=_shown, call=_allowed_call)
+
+
+def serve(message: dict, *, name: str, title: str, instructions, tools, call) -> dict | None:
+    """One message of the protocol, for a server of these tools."""
     method, msg_id = message.get("method"), message.get("id")
     if msg_id is None:
         return None  # a notification (initialized, cancelled): nothing to answer
@@ -406,23 +436,21 @@ def handle(message: dict) -> dict | None:
             asked = params.get("protocolVersion")
             result = {"protocolVersion": asked if asked in VERSIONS else VERSIONS[0],
                       "capabilities": {"tools": {"listChanged": False}},
-                      "serverInfo": {"name": NAME, "title": "Fire window", "version": "0.1.0"},
+                      "serverInfo": {"name": name, "title": title, "version": "0.1.0"},
                       "instructions": instructions()}
         elif method == "ping":
             result = {}
         elif method == "tools/list":
-            allowed = allowed_tools()
-            result = {"tools": [tool for tool in tools(use_window=TOOLS[1] in allowed) if tool["name"] in allowed]}
+            result = {"tools": tools()}
         elif method == "tools/call":
             arguments = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
             meta = params.get("_meta") if isinstance(params.get("_meta"), dict) else {}
             if (app := os.environ.get(APP_ENV)) and isinstance(meta.get(CALL_CHAT), str):
                 _CALLING[:] = [f"{app}~{meta[CALL_CHAT]}"]
+            elif os.environ.get(THREADS_ENV) and not os.environ.get(ORCA_CHAT_ENV) and isinstance(meta.get(CALL_THREAD), str):
+                _CALLING[:] = [f"{THREAD}{meta[CALL_THREAD]}"]
             try:
-                name = str(params.get("name"))
-                if name not in allowed_tools():
-                    raise KeyError(name)
-                result = call_tool(name, arguments)
+                result = call(str(params.get("name")), arguments)
             except KeyError:
                 return {"jsonrpc": "2.0", "id": msg_id,
                         "error": {"code": -32602, "message": f"Unknown tool: {params.get('name')}"}}
@@ -437,7 +465,7 @@ def handle(message: dict) -> dict | None:
     return {"jsonrpc": "2.0", "id": msg_id, "result": result}
 
 
-def main() -> int:
+def main(answer=None) -> int:
     """JSON-RPC lines, read and written as UTF-8 bytes by this code, whatever the interpreter's locale: the agent app
     starts this server with its own environment, and a piped Python on Windows would otherwise read and write the ANSI
     code page (cp1252: "Ação" reached Fire as "AÃ§Ã£o", and "Á", "→" or an emoji ended the server)."""
@@ -452,7 +480,7 @@ def main() -> int:
             continue
         if not isinstance(message, dict):
             continue
-        reply = handle(message)
+        reply = (answer or handle)(message)
         if reply is not None:
             writer.write(json.dumps(reply, ensure_ascii=False).encode("utf-8") + b"\n")
             writer.flush()

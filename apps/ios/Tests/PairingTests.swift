@@ -1,4 +1,5 @@
 import Security
+import SwiftUI
 import XCTest
 
 @testable import Fire
@@ -102,6 +103,68 @@ final class PairingTests: XCTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(began), 20)
         XCTAssertFalse(phone.pairingInFlight)
         XCTAssertEqual(phone.pairLine, "Can't reach your computer. Same Wi-Fi?")
+    }
+
+    /// Any page can send a pairing link: the computer paired is given up only after a yes.
+    @MainActor func testAnotherComputersCodeAsksBeforeItReplacesTheOnePaired() async throws {
+        let paired = Pairing(host: "h", port: 1, fingerprint: "f_-", token: "t", deviceID: "d", name: "Studio")
+        // Nothing answers on port 1 of this machine.
+        let other = URL(string: "firephone://pair?v=1&h=127.0.0.1&p=1&fp=x&t=y&n=Laptop")!
+        let same = URL(string: "firephone://pair?v=1&h=127.0.0.1&p=1&fp=f/%2B=&t=y&n=Laptop")!
+        func began(_ phone: Phone) async throws -> Bool {
+            try await Task.sleep(nanoseconds: 200_000_000)
+            return phone.pairingInFlight
+        }
+
+        let phone = Phone(pairing: paired, noteSeconds: 0.1)
+        phone.open(other)
+        var tried = try await began(phone)
+        XCTAssertFalse(tried, "it pairs without a word")
+        XCTAssertTrue(phone.askingToReplace)
+
+        // Cancel: iOS puts the question away, and nothing else happens.
+        phone.askingToReplace = false
+        tried = try await began(phone)
+        XCTAssertFalse(tried)
+        XCTAssertNil(phone.pairLine)
+        XCTAssertEqual(phone.pairing, paired)
+
+        // The camera's way, and Replace.
+        phone.take(try XCTUnwrap(PairingLink(other)))
+        XCTAssertTrue(phone.askingToReplace)
+        phone.askingToReplace = false
+        phone.replace()
+        tried = try await began(phone)
+        XCTAssertTrue(tried)
+        XCTAssertEqual(phone.codeBeingTried, PairingLink(other))
+
+        // The computer already paired, and a phone with none (the demo's too): no question.
+        for (pairing, url, demo) in [(paired, same, false), (nil, other, false), (nil, other, true)] {
+            let phone = Phone(pairing: pairing, noteSeconds: 0.1)
+            phone.demo = demo
+            phone.open(url)
+            tried = try await began(phone)
+            XCTAssertTrue(tried)
+            XCTAssertFalse(phone.askingToReplace)
+        }
+    }
+
+    /// The question as iOS shows it: the name, Replace and Cancel, and no sentence.
+    @MainActor func testTheQuestionSaysOnlyWhatIsReplaced() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first)
+        let phone = Phone(pairing: Pairing(host: "127.0.0.1", port: 1, fingerprint: "f", token: "t", deviceID: "d", name: "Studio"))
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: Root().environmentObject(phone))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        try await Task.sleep(nanoseconds: 500_000_000)
+        phone.open(URL(string: "firephone://pair?v=1&h=127.0.0.1&p=1&fp=x&t=y&n=Laptop")!)
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        let question = try XCTUnwrap(window.rootViewController?.presentedViewController as? UIAlertController)
+        XCTAssertEqual(question.title, "Replace Studio?")
+        XCTAssertNil(question.message)
+        XCTAssertEqual(question.actions.map(\.title), ["Replace", "Cancel"])
+        XCTAssertEqual(question.actions.map(\.style), [.destructive, .cancel])
     }
 
     /// What iOS says of the camera, and the way on for each.

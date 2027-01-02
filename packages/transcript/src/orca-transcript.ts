@@ -26,6 +26,8 @@
 import type { AgentEndpoint, Turn } from '@/lib/domain/types';
 import type { ItemView } from '@elmo/orca-client/companion-api';
 import { hostDrawingOf, readHostDrawings } from './orca/shared/host-message-kind';
+import { withoutPointedNotes } from './orca/shared/native-chat-text-attachment-references';
+import { isTaskListProviderFrame } from '@elmo/orca-chat/generated/chat.js';
 
 /** First-seen times, for items Orca does not timestamp. */
 export type SeenAt = ReadonlyMap<string, string>;
@@ -136,7 +138,7 @@ export function orcaTranscript(
       rows.push({
         ...base,
         speaker: 'operator',
-        content: shown,
+        content: images.length ? withoutPointedNotes(shown) : shown,
         source: item.origin === 'voice' ? 'voice' : 'text',
         complete: true,
         ...withImages,
@@ -215,6 +217,8 @@ export function orcaTranscript(
     }
 
     if (item.kind === 'status') {
+      // The to-do list is read from it, above the message box (@elmo/orca-chat, src/task-list.ts); Orca draws no words of it.
+      if (isTaskListProviderFrame(item.orca?.body.providerFrame as Parameters<typeof isTaskListProviderFrame>[0])) return;
       rows.push({
         ...base,
         speaker,
@@ -286,7 +290,7 @@ const ATTACHMENT_REFS = /^(?:@(?:"(?:[^"\\]|\\.)*"|'[^']*'|\S+)\s*)+$/;
  * file chip never matched its row, which then stayed as if unsent.
  */
 export function sameMessage(orcaText: string, spoken: string): boolean {
-  const orca = words(orcaText);
+  const orca = words(withoutPointedNotes(orcaText));
   const said = words(spoken);
   if (orca === said) return true;
   if (!said || !orca.startsWith(`${said} @`)) return false;

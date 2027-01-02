@@ -20,13 +20,13 @@ const located = {};  // export name -> the file it came from, for --check-bundle
 
 function lookup(resources) {
   const out = path.join(resources, 'app.asar.unpacked/out');
-  const { find, missing, found } = bundleExports(out);
+  const { find, inChunks, missing, found } = bundleExports(out);
   const done = value => {
     if (missing.length) throw new Missing([...missing]);
     Object.assign(located, found);
     return value;
   };
-  return { out, find, missing, done };
+  return { out, find, inChunks, missing, done };
 }
 
 function bundle(resources) {
@@ -96,17 +96,34 @@ function mergeRetiredNames(base, incoming) {
     names: [...new Set([...base.names, ...incoming.names])] };
 }
 
-// updateSettings uses these pure functions. Orca publishes them by name under out/shared.
+// updateSettings uses these pure functions. Orca publishes them by name under out/shared; 1.4.329 has five of them only
+// in the chunk its profile reader loads too, under shortened names. Each is known there by its own text and its answer.
+const CHUNKED = {
+  normalizeSourceControlAiSettings: [/^function [\w$]+\([\w$]+,[\w$]+\)\{[^]*instructionsByOperation[^]*launchActionDefaults/,
+    call => call(undefined, undefined).actions.fixChecks.commandInputTemplate === '{basePrompt}'],
+  legacyPromptFromCommandTemplate: [/^function [\w$]+\([\w$]+,[\w$]+\)\{[^{}]*\{basePrompt\}[^{}]*\.startsWith\([^{}]*\{basePrompt\}[^{}]*\}$/,
+    call => call('{basePrompt}\n\nShort', 'old') === 'Short' && call('{basePrompt}', 'old') === 'old'],
+  hasActionAgentRecipe: [/^function [\w$]+\(([\w$]+)\)\{return Object\.hasOwn\(\1,[`'"]agentId[`'"]\)\}$/,
+    call => call({ agentId: null }) && !call({})],
+  listCommitMessageAgentCapabilities: [/^function [\w$]+\([\w$]+\)\{return [^;{}]*[`'"]conversationName[`'"][^;{}]*\.map\([^;{}]*\}$/,
+    call => call('commitMessage').every(agent => agent.id && agent.defaultModelId && Array.isArray(agent.models))],
+  getCommitMessageAgentSpec: [/^function [\w$]+\(([\w$]+)\)\{return [\w$]+\[\1\]\}$/,
+    call => call('claude').id === 'claude' && Array.isArray(call('claude').modelFlag)],
+};
+
 function recipeCodec(resources) {
-  const { find, missing, done } = lookup(resources);
+  const { find, inChunks, missing, done } = lookup(resources);
+  let chunk;
+  const chunked = name => (chunk ??= inChunks(['instructionsByOperation', '{basePrompt}', 'modelFlag']))(name, ...CHUNKED[name]);
+  const shared = (name, place) => find(name, [place], undefined, chunked);
   const recipes = 'shared/source-control/ai/recipes/source-control-ai-command-template';
   const specs = 'shared/source-control/ai/generation/commit-message-agent-spec';
   const codec = {
-    normalize: find('normalizeSourceControlAiSettings', ['shared/source-control/ai/settings/source-control-ai-settings']),
-    legacyPrompt: find('legacyPromptFromCommandTemplate', [recipes]),
-    hasAgent: find('hasActionAgentRecipe', [recipes]),
-    catalog: find('listCommitMessageAgentCapabilities', [specs]),
-    agentSpec: find('getCommitMessageAgentSpec', [specs]),
+    normalize: shared('normalizeSourceControlAiSettings', 'shared/source-control/ai/settings/source-control-ai-settings'),
+    legacyPrompt: shared('legacyPromptFromCommandTemplate', recipes),
+    hasAgent: shared('hasActionAgentRecipe', recipes),
+    catalog: shared('listCommitMessageAgentCapabilities', specs),
+    agentSpec: shared('getCommitMessageAgentSpec', specs),
     tokenize: find('tokenizeCustomCommandTemplate', ['shared/source-control/ai/generation/commit-message-prompt']),
     occurrence: find('findOptionOccurrence', ['shared/cli/command-option-occurrence', 'shared/command-option-occurrence']),
     terminator: find('agentArgTerminatorIndex', ['shared/agent-session/options/launch/agent-session-option-agent-args',

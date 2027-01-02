@@ -37,6 +37,7 @@ ALLOWED = {
     "orca_bot_settings.py": "only looked into, never shown",
     "stacks/newest_asr.py": "only compared, never shown",
     "window_mcp.py": "an agent's tool answer, not the window",
+    "browser_mcp.py": "an agent's tool answer, not the window",
 }
 
 

@@ -1,7 +1,8 @@
 import { askedByFinger, fingerTap } from '@elmo/ui/finger-hold';
 import { keyboardWaits } from '@elmo/ui/finger-focus';
+import { paste } from '@elmo/ui/paste';
 import { middleClickPasteEnabled, readPrimarySelection, recordPrimarySelection } from '@elmo/ui/primary-selection';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useContext, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { CaretDown, CaretUp, Copy, MagnifyingGlass, X } from '@phosphor-icons/react';
 import { FitAddon } from '@xterm/addon-fit';
 import { ImageAddon } from '@xterm/addon-image';
@@ -33,6 +34,7 @@ import { TERMINAL_OPEN_FILE_EVENT, type TerminalOpenFile } from './terminal-open
 import { invokeViewCommand } from './view-command';
 import { readField } from './list-with-details';
 import type { TerminalLive } from './terminal-tabs';
+import { FIRE_BROWSER, PageOpenContext } from '@elmo/transcript/page-open-context';
 import { fileUriToFilesystemPath } from '@elmo/transcript/orca/shared/native-chat-href-routing';
 import type { PopupMenuItem } from '@elmo/ui/PopupMenu';
 import { workspaceAgentChoices } from '@elmo/orca-client/chat-lifecycle-api';
@@ -170,8 +172,9 @@ export function TerminalEmulator({ home, handle, title, focused, hidden, findReq
   const contextPoint = useRef<{ x: number; y: number }>();
   const platform = shortcutPlatform();
   const [preferences, setPreferences] = useState(() => loadTerminalPreferences(platform));
-  const callbacks = useRef({ onFocus, onStopped, title, workspace, onLive });
-  callbacks.current = { onFocus, onStopped, title, workspace, onLive };
+  const inFire = useContext(PageOpenContext);
+  const callbacks = useRef({ onFocus, onStopped, title, workspace, onLive, inFire });
+  callbacks.current = { onFocus, onStopped, title, workspace, onLive, inFire };
   const say = (text: string) => { setNotice(text); window.setTimeout(() => setNotice(current => current === text ? '' : current), 2400); };
   const selectionText = () => terminalClipboardSelection(emulator.current?.getSelection() ?? '', preferences.copyTrimsGutter);
 
@@ -259,7 +262,8 @@ export function TerminalEmulator({ home, handle, title, focused, hidden, findReq
       case 'copy': await copy(selectionText()).catch(() => {}); focusBack(); return;
       case 'selectAll': term?.selectAll(); focusBack(); return;
       case 'paste':
-        void navigator.clipboard?.readText().then(value => emulator.current?.paste(value)).catch(() => {});
+        focusBack();
+        if (document.activeElement instanceof HTMLElement) void paste(document.activeElement, value => emulator.current?.paste(value)).catch(() => {});
         return;
       case 'copyContext': {
         const transcript = term ? terminalContextTranscript(term) : null;
@@ -434,7 +438,8 @@ export function TerminalEmulator({ home, handle, title, focused, hidden, findReq
       } }));
     }
     function activateLink(event: MouseEvent | undefined, link: TerminalFoundLink) {
-      const took = activateTerminalLink(event, link, linkContext(), { url: openUrl, file: openFile });
+      const took = activateTerminalLink(event, link, linkContext(), { url: openUrl, file: openFile,
+        fire: callbacks.current.inFire && { label: FIRE_BROWSER, open: callbacks.current.inFire } });
       if (took && event?.button === 1) linkTookMiddle = true;
       if (took) term.clearSelection();
       return took;

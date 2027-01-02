@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import WebKit
 
-/// The iPad's top band: the space the status bar (and, in a window, the window controls) takes above the page. The page
+/// The tablet layout's top band on an iPad: the space the status bar (and, in a window, the window controls) takes above the page. The page
 /// stays below it, so nothing of Fire's ever enters it; the band is the theme's bar colour with the theme's hairline
 /// along its bottom, where the app starts. Both come from the page's own tokens (--surface-card, the bar colour of
 /// the rail, panel and tab bar; --hairline; --stroke) and follow the theme and its mode. The page runs on under the home indicator and lays its usage
@@ -21,6 +21,7 @@ struct PadTopBand: View {
             }
             .ignoresSafeArea(.container, edges: .top)
         }
+        .ignoresSafeArea(.container, edges: .horizontal)  // over a strip along one side too
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         // A window resized, maximised or brought back to full screen: its corners and its safe areas change with it.
@@ -62,8 +63,11 @@ final class PadEdges: NSObject, ObservableObject, WKScriptMessageHandler {
     /// safe area. Full Screen Apps reads the screen's own radius (18 on a 12.9-inch, 30 on a 13-inch, as
     /// screen-corners.json has it); a window reads the window's (32), which also clears the grip. Told to the page as
     /// --fm-screen-corner, the inset the usage line keeps from the bottom corners (shell.css, "the iPad's foot").
+    /// A phone whose screen is not in that file is read too, again for each of its screens (a folding phone has two): the
+    /// ones in it keep what it says.
     func measureCorner() {
-        guard #available(iOS 26.0, *), let window = webView?.window else { return }
+        guard #available(iOS 26.0, *), let window = webView?.window,
+              FireLayout.device == .pad || ScreenCorner.radius(size: window.screen.fixedCoordinateSpace.bounds.size) == nil else { return }
         let radius = Self.cornerRadius(of: window)
         guard radius > 0, radius != corner else { return }
         corner = radius
@@ -136,7 +140,9 @@ final class PadEdges: NSObject, ObservableObject, WKScriptMessageHandler {
 /// contents clear of the rounded corners. The radius is data (Resources/screen-corners.json: each device family's
 /// reading, keyed by its portrait size in points); a screen not listed tells the page nothing, and the page falls back
 /// to the band's own height. The iPhone keeps it; on iOS 26 the iPad replaces it with its window's own reading
-/// (PadEdges.measureCorner) as soon as the window is laid out.
+/// (PadEdges.measureCorner) as soon as the window is laid out, and so does a phone that is not listed. The list decides
+/// nothing about the layout; it stays for iOS 17 to 25, where nothing tells the corner, and so that the iPhones in it look as
+/// they did.
 @MainActor
 enum ScreenCorner {
     static func script() -> WKUserScript? {
@@ -146,10 +152,16 @@ enum ScreenCorner {
             injectionTime: .atDocumentStart, forMainFrameOnly: true)
     }
 
-    static func radius(size: CGSize = UIScreen.main.fixedCoordinateSpace.bounds.size, bundle: Bundle = .main) -> Double? {
+    /// The screen the app's window is on.
+    static var screen: CGSize {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        return (scene?.screen ?? UIScreen.main).fixedCoordinateSpace.bounds.size
+    }
+
+    static func radius(size: CGSize? = nil, bundle: Bundle = .main) -> Double? {
         guard let url = bundle.url(forResource: "screen-corners", withExtension: "json"),
               let data = try? Data(contentsOf: url) else { return nil }
-        return radius(size: size, table: data)
+        return radius(size: size ?? screen, table: data)
     }
 
     static func radius(size: CGSize, table: Data) -> Double? {

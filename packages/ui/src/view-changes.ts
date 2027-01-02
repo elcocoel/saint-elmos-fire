@@ -24,6 +24,13 @@ function repair() {
   (fallback as unknown as { unref?: () => void }).unref?.();
 }
 
+/** The engine ends a removed phone's lines with this (phone_door.py); the app then asks the Mac at once (BoxBridge.swift). */
+function tellRemoved(event?: CloseEvent) {
+  if (event?.code !== 1008 || event.reason !== 'removed') return;
+  (window as { webkit?: { messageHandlers?: { fireBox?: { postMessage(word: object): void } } } })
+    .webkit?.messageHandlers?.fireBox?.postMessage({ word: 'removed' });
+}
+
 function connect() {
   if (socket || !subscriptions.size || typeof window === 'undefined' || !window.WebSocket || !window.location?.href) return;
   const url = new URL('/ws/view-changes', window.location.href);
@@ -45,8 +52,9 @@ function connect() {
       if (frame.reset || sub.topic === frame.topic) sub.change(frame.value);
     }
   };
-  current.onclose = () => {
+  current.onclose = (event) => {
     if (socket !== current) return;
+    tellRemoved(event);
     socket = undefined;
     ready = false;
     if (!failures) {

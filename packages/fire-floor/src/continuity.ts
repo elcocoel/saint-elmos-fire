@@ -1,7 +1,7 @@
 // One latest state for every app (engine: fire_engine/continuity.py). Fire's page sends where the user is when Fire
 // is left (its window loses focus or hides, the page goes to the background or closes), and asks what changed in the
 // other apps when Fire is back in front. Nothing on a timer, a render, a pointer move or a stream frame.
-import { isFileTab, leafIds, type SplitState } from '@elmo/transcript/orca/store/split-model';
+import { isBrowserTab, isFileTab, leafIds, type SplitState } from '@elmo/transcript/orca/store/split-model';
 import type { PlacedChat } from '@elmo/orca-client/orca-tree';
 
 export type ContinuityChat = Readonly<{
@@ -21,9 +21,9 @@ export function continuityRecord(state: SplitState, chats: ReadonlyMap<string, P
     return { app, chat, workspace: placed?.workspace.id ?? null, folder: placed?.workspace.path ?? null, ...(pane ? { pane } : {}) };
   };
   const focusedGroup = state.focusedGroupId ? state.groups[state.focusedGroupId] : undefined;
-  const focused = focusedGroup?.activeTabId && !isFileTab(focusedGroup.activeTabId) ? entry(focusedGroup.activeTabId) : null;
+  const focused = focusedGroup?.activeTabId && !isFileTab(focusedGroup.activeTabId) && !isBrowserTab(focusedGroup.activeTabId) ? entry(focusedGroup.activeTabId) : null;
   const open = leafIds(state.layout).flatMap(pane =>
-    (state.groups[pane]?.tabOrder ?? []).filter(tab => !isFileTab(tab)).map(tab => entry(tab, pane)));
+    (state.groups[pane]?.tabOrder ?? []).filter(tab => !isFileTab(tab) && !isBrowserTab(tab)).map(tab => entry(tab, pane)));
   return { focused, open, panes: { groups: state.groups, layout: state.layout, focusedGroupId: state.focusedGroupId } };
 }
 

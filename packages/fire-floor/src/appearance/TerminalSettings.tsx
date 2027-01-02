@@ -5,7 +5,7 @@ import { SettingsGroups, type SettingRow } from '@elmo/ui/settings/described';
 // Group and control order from Orca ccd4592, MIT, Copyright (c) 2026 Lovecast Inc.
 import { useEffect, useState, type ReactNode } from 'react';
 import { touchLayout } from '@elmo/ui/client-platform';
-import { shortcutPlatform } from '@elmo/ui/shortcuts';
+import { clickKey, shortcutPlatform } from '@elmo/ui/shortcuts';
 import {
   DEFAULT_TERMINAL_PREFERENCES, loadTerminalPreferences, setTerminalPreferences, watchTerminalPreferences,
   TERMINAL_SCROLLBACK_LIMITS, TERMINAL_SCROLLBACK_PRESETS, TERMINAL_SPEED_LIMITS, type TerminalPreferences,
@@ -95,7 +95,7 @@ export default function TerminalSettings({ workspace, area, closeSettings }: { w
       on: prefs.osc52, set: osc52 => update({ osc52 }) },
     { kind: 'switch', name: 'Scroll to bottom on input',
       on: prefs.scrollOnUserInput, set: scrollOnUserInput => update({ scrollOnUserInput }) },
-    { kind: 'choice', name: 'Plain click on a link', help: mouse ? 'Cmd/Ctrl-click always opens it.' : undefined, options: linkClicks, value: prefs.linkClickBehavior,
+    { kind: 'choice', name: 'Plain click on a link', help: mouse ? `${clickKey()}-click always opens it.` : undefined, options: linkClicks, value: prefs.linkClickBehavior,
       set: value => update({ linkClickBehavior: value as TerminalPreferences['linkClickBehavior'] }) },
     mouse && { kind: 'choice', name: 'Middle click on a URL', options: linkClicks, value: prefs.urlMiddleClickBehavior,
       set: value => update({ urlMiddleClickBehavior: value as TerminalPreferences['urlMiddleClickBehavior'] }) },

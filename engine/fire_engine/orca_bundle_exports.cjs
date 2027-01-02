@@ -38,8 +38,8 @@ function bundleExports(out) {
     }
   }
   // places: paths under out/ without ".js", e.g. 'main/persistence/profile-state/profile-state-access'.
-  // standIn: Fire's own, asked only when this Orca provides no such export (1.4.291 bundles some into the app);
-  // `found` then says so. A stand-in that answers undefined leaves the name missing.
+  // standIn: asked only when this Orca provides no such export: Orca's own from a chunk (inChunks), or Fire's own
+  // (1.4.291 bundles some into the app); `found` then says which. A stand-in that answers undefined leaves the name missing.
   function find(name, places, accepts = isFunction, standIn) {
     for (const place of places) {
       const value = read(path.join(out, place + '.js'), name, accepts);
@@ -53,15 +53,37 @@ function bundleExports(out) {
         if (value !== undefined) return value;
       }
     }
-    const own = standIn?.();
+    const own = standIn?.(name);
     if (own !== undefined && accepts(own)) {
-      found[name] = FIRE_STAND_IN;
+      found[name] ??= FIRE_STAND_IN;
       return own;
     }
     missing.push(name);
     return undefined;
   }
-  return { find, missing, found };
+  // The same code where Orca builds it into a chunk under a shortened name (1.4.329), for find's `standIn`. The chunk is
+  // the one whose text has every word in `words`; the export, the one function whose own text is `made` like this and
+  // that answers as Orca's does (`answers`). Only what `made` lets through is called. Two that fit are none.
+  function inChunks(words) {
+    const exported = new Map();
+    for (const entry of filesUnder('main/chunks')) {
+      const file = path.join(entry.parentPath ?? entry.path, entry.name);
+      try {
+        const text = fs.readFileSync(file, 'utf8');
+        if (!words.every(word => text.includes(word))) continue;
+        for (const value of Object.values(require(file))) if (isFunction(value)) exported.set(value, file);
+      } catch {}
+    }
+    return (name, made, answers) => {
+      const fits = [...exported.keys()].filter(value => {
+        try { return made.test(Function.prototype.toString.call(value)) && answers(value); } catch { return false; }
+      });
+      if (fits.length !== 1) return undefined;
+      found[name] = path.relative(out, exported.get(fits[0]));
+      return fits[0];
+    };
+  }
+  return { find, inChunks, missing, found };
 }
 
 module.exports = { bundleExports, FIRE_STAND_IN };

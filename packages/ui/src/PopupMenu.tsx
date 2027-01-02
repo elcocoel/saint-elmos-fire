@@ -12,7 +12,9 @@ export type PopupMenuItem = { key?: string; label: string; icon?: ReactNode; act
   /** One line on what the choice means, shown on hover. */
   title?: string;
   /** A quiet second line under the label, whole (a long one wraps). */
-  detail?: string };
+  detail?: string;
+  /** The user's alone: no agent presses it. */
+  userOnly?: boolean };
 
 export function PopupMenu({ anchor, point, label, items, singleChoice, searchLabel, close, portal }: {
   anchor: HTMLElement;
@@ -63,9 +65,9 @@ export function PopupMenu({ anchor, point, label, items, singleChoice, searchLab
   useLayoutEffect(() => { placeAgain.current?.(); }, [items.length]);
   const terms = query.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
   const options = items.filter(item => terms.every(term => item.label.toLocaleLowerCase().includes(term)));
-  const rows = options.map(({ key, label, icon, action, checked, disabled, mark, separatorBefore, title, detail }, index) => [
+  const rows = options.map(({ key, label, icon, action, checked, disabled, mark, separatorBefore, title, detail, userOnly }, index) => [
     separatorBefore && index > 0 && !terms.length && <div key={`separator-${key ?? label}`} className="fm-popup-menu-separator" role="separator" />,
-    <button type="button" key={key ?? label} disabled={disabled} title={title}
+    <button type="button" key={key ?? label} disabled={disabled} title={title} data-surface-human-only={userOnly ? '' : undefined}
     className="fm-overlay-item" role={checked === undefined ? 'menuitem' : singleChoice ? 'menuitemradio' : 'menuitemcheckbox'}
     aria-checked={checked} onClick={() => { close(); action(); }}>
     {icon}{detail ? <span className="fm-overlay-item-body">

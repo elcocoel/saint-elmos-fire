@@ -17,6 +17,8 @@ Copied byte for byte, each folder with Orca's licence in `lift/LICENSE`, the pin
 
 The same way: `packages/orca-windows/lift/` (1.4.310; window ownership: which window holds a workspace or a bot).
 
+The same way: `packages/orca-browser/lift/` (1.4.329; the browser's element picker, the note it writes for an agent, and the agent's cursor). The picker and the note are built into `engine/fire_engine/browser/orca_pick.js`, which the engine runs in a page.
+
 The files the page runs from those folders are built into `packages/orca-*/src/generated/`. The small stand-ins each `ORCA-PIN.json` lists under `shims` are Fire's own.
 
 Also ported from Orca: `engine/saint_elmo_kit/helper_chats.py`, `engine/fire_engine/agent_pick.py`, `bot_quiet_result.py`, `orca_bot_page.py`, `boxes/download.py` and `boxes/runner.py`. Orca's method catalogue is in `packages/saint-elmo-contract/world/orca-1.4.301/`, and many labels in `packages/saint-elmo-contract/world/homes/orca/` are Orca's own words.

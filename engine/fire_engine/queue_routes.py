@@ -137,7 +137,13 @@ def mount(app: FastAPI, lane: ChatLane) -> None:
         text, expected = body.get("text"), body.get("expectedBodyFingerprint")
         if not isinstance(text, str) or not isinstance(expected, str) or len(expected) != 64:
             return JSONResponse({"ok": False, "error": BAD_REQUEST}, status_code=400)
-        return await write(chat, message_id, "update", {"expectedBodyFingerprint": expected, "text": text})
+        try:
+            queue = await lane.chat_queue(chat)
+        except (ChatNotAllowed, OrcaUnavailable, OrcaCallError) as exc:
+            return refused(exc)
+        card = next((m for m in queue["queuedMessages"] if m.get("messageId") == message_id), None) or {}
+        pictures = [block.get("path") for block in (card.get("body") or {}).get("blocks") or [] if block.get("type") == "image-ref"]
+        return await write(chat, message_id, "update", {"expectedBodyFingerprint": expected, "text": lane.told(text, pictures)})
 
     @app.post("/api/chats/{chat}/queue/resume")
     async def queue_resume(chat: str):

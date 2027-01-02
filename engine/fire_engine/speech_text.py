@@ -177,7 +177,7 @@ def prepare(text: str, language: str | None = None) -> str:
 #   blocks.
 # * Inside a block, a phrase ends at a sentence end: . ! or ? (plus closing quotes, brackets
 #   or emphasis) followed by a space and a word that does not start in lower case. Not after
-#   an abbreviation (Mr., e.g.) or a list number ("1.").
+#   an abbreviation (Mr., e.g.), a list number ("1.") or the day of a German date ("23. November").
 # * A short sentence (under SHORT_CHARS, or under three words) joins the next one in its
 #   block, while the two fit in MAX_CHARS.
 # * A sentence longer than MAX_CHARS is cut at its last clause mark (; : , —) before the cap,
@@ -198,6 +198,11 @@ _HEADING_LINE = re.compile(r"[ \t]{0,3}#{1,6}(?:[ \t]|$)")
 _FENCE_LINE = re.compile(r"[ \t]{0,3}(```|~~~)")
 _COLON_END = re.compile(r":[*_`\s]*$")
 _LIST_NUMBER = re.compile(r"[ \t]*\d{1,9}\.")
+#: A day before a German month ("am 23. November"). Danish, Finnish and Norwegian write the month in lower case, which
+#: already ends no sentence; German writes it with a capital.
+_DAY = re.compile(r"(?:0?[1-9]|[12]\d|3[01])\.")
+_GERMAN_MONTHS = ("Januar", "Jänner", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September",
+                  "Oktober", "November", "Dezember")
 _CLAUSE = re.compile(r"(?:[;:,]|\s[—–-])[\"'’”)\]*_]*(?=\s)|—(?=\S)")
 
 
@@ -286,6 +291,12 @@ def _sentence_end(text: str, block: int, start: int, limit: int, closed: bool):
             continue
         if text[word].islower():
             continue
+        if _DAY.fullmatch(token):
+            month = re.match(r"\w*", text[word:limit])[0]
+            if month and word + len(month) == limit and not closed and any(m.startswith(month) for m in _GERMAN_MONTHS):
+                return None  # "23. Nov" may still become a month, and "1. Mai" another word
+            if month in _GERMAN_MONTHS:
+                continue
         return end
     if limit - start > MAX_CHARS:
         return "long"

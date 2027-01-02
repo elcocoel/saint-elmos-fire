@@ -35,6 +35,7 @@ test engine started from there used that hub and began the first run's voice-box
 - No app's other program is looked for: ``FIRE_OTHER_PROGRAM`` is "0" unless the caller set it. An app that was another
   program before (Grok Build, Cursor Agent) is otherwise tried in both, and a test with a stand-in for the one started the
   user's own copy of the other, signed in as the user.
+- No notification leaves for a phone: ``FIRE_NOTIFY_URL`` is "" (no server) unless the caller names its own.
 
 ``engine/tests/test_engine_env_fence.py`` (in the gate) holds this, and fails when a file starts an engine without this
 module.
@@ -59,7 +60,8 @@ CHOSEN = "FIRE_FENCE_CHOSEN"       # the FIRE_* (and HF_HOME) names a fence pass
 DOWNLOADS = "FIRE_BOXES_ADOPT"      # "0": no first launch's voice-box downloads, no adoption (fire_engine/boxes/routes.py)
 CONNECTED = "FIRE_ORCA_CONNECTED"   # "1": Orca is connected in Fire from the start (fire_engine/earlier_install.py)
 OTHER_PROGRAM = "FIRE_OTHER_PROGRAM"  # "0": an app that was another program before is only the one it is given (fire_engine/connections.py)
-OWN = (LIVE, LIVE_APP, APPS, RUNTIME, CHOSEN, DOWNLOADS, CONNECTED, OTHER_PROGRAM)  # what the fence sets itself
+NOTIFY_SERVER = "FIRE_NOTIFY_URL"   # "": no server for a phone's notifications (fire_engine/phone_notify.py)
+OWN = (LIVE, LIVE_APP, APPS, RUNTIME, CHOSEN, DOWNLOADS, CONNECTED, OTHER_PROGRAM, NOTIFY_SERVER)  # what the fence sets itself
 #: What only the installed app gives that is not a place: its shells' (apps/mac Contract.swift, apps/desktop main.cjs,
 #: engine/start), and its engine's for the agents it starts (the ones engine/tests/conftest.py drops for the same reason).
 INSTALLED = ("FIRE_SHELL_VERSION", "FIRE_PAYLOAD_VERSION", "FIRE_SESSION_SECRET", "FIRE_PARENT_PID", "FIRE_INHERITED_SOCKET",
@@ -129,6 +131,7 @@ def fence(env: MutableMapping[str, str] | None = None, *, world: bool = True) ->
             env.pop(name)
     env.setdefault(DOWNLOADS, "0")
     env.setdefault(OTHER_PROGRAM, "0")
+    env.setdefault(NOTIFY_SERVER, "")
     env.setdefault(CONNECTED, "1")
     env.setdefault(RUNTIME, NO_RUNTIME)
     if not (world and scratch_world(env)):

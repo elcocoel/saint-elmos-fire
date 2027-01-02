@@ -21,7 +21,7 @@ from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from fire_engine import connection_features, mcp_registration
+from fire_engine import connection_features, mcp_registration, window_mcp
 from fire_engine.acp_client import AcpError
 from fire_engine.acp_dialect import EFFORT, Question, given
 from fire_engine.acp_home import AcpHome, AcpHost, Chat, _uri_path, read_settings
@@ -54,6 +54,7 @@ from pi_world import (LEVEL_LABELS, LEVELS, answers, context_usage, default_mode
 
 logger = logging.getLogger("pi-bridge")
 
+CHAT_SERVERS = Path(__file__).with_name("chat_servers.mjs")
 #: Pi opened only to write to one of its sessions: none of the user's extensions, servers or context files run.
 BARE = ("--no-extensions", "--no-mcp", "--no-skills", "--no-context-files", "--no-prompt-templates")
 
@@ -100,12 +101,17 @@ class PiHome(AcpHome):
     async def register_mcp(self, conn, params):
         return await pi_mcp.change(self.program, self.profile_dir, params)
 
-    def _runtime(self, folder, native_id=None, *flags):
+    def chat_servers(self, chat):
+        """The environment of a run of this chat, with the tools Fire gives it (chat_servers.mjs)."""
+        given = window_mcp.servers(chat=chat_id(os.environ["SAINT_ELMO_HOME_ID"], chat.key)) if os.environ.get("SAINT_ELMO_HOME_ID") else []
+        return {**os.environ, "FIRE_CHAT_SERVERS": json.dumps(given)}
+
+    def _runtime(self, folder, native_id=None, *flags, env=None):
         if native_id is None:
             return PiRpc.open(self.program, folder, "--no-session")
         directory = self.native_store / native_id
         registry.ensure_private_dir(directory)
-        return PiRpc.open(self.program, folder, "--session-dir", str(directory), "--session-id", native_id, *flags)
+        return PiRpc.open(self.program, folder, "--session-dir", str(directory), "--session-id", native_id, *flags, env=env)
 
     async def follow_models(self):
         lane = self.primary
@@ -881,7 +887,7 @@ class PiHome(AcpHome):
         started = time.monotonic()
         kind, error = "turnComplete", None
         try:
-            async with self._runtime(chat.folder, chat.vendor_id) as rpc:
+            async with self._runtime(chat.folder, chat.vendor_id, "--extension", str(CHAT_SERVERS), env=self.chat_servers(chat)) as rpc:
                 state = await rpc.call("get_state")
                 if state["sessionId"] != chat.vendor_id:
                     raise AcpError("Pi opened a different session.")

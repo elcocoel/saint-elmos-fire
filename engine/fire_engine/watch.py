@@ -33,6 +33,7 @@ logger = logging.getLogger(__name__)
 WATCH_POLL_S = 1.0
 WATCH_LIMIT = 50  # the lane's BASELINE_LIMIT: the same window a selected chat starts from
 MAX_WATCHED = 6
+FIRST_READ_S = 2.0  # a pane waits this long for its chat; then it hears that the app hasn't given it yet
 
 History = Callable[[str, int], Awaitable[dict]]
 
@@ -57,6 +58,7 @@ class ChatWatch:
         self.telling: int | None = None  # an app's chat: which telling its items are from (homes/chat.py)
         self._wake = asyncio.Event()
         self.subscribers: list[asyncio.Queue] = []
+        self.first: asyncio.Task | None = None  # the first read, shared by every page that waits for it
         self.task: asyncio.Task | None = None
 
     def snapshot(self) -> dict:
@@ -159,7 +161,15 @@ class ChatWatch:
             for frame in frames:
                 queue.put_nowait(frame)
 
-    async def run(self, sleep: Callable[[float], Awaitable[None]] = asyncio.sleep) -> None:
+    def stop(self) -> None:
+        for task in (self.first, self.task):
+            if task is not None:
+                task.cancel()
+
+    async def run(self, sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+                  first: asyncio.Task | None = None) -> None:
+        if first is not None:
+            self.publish(await first)  # the snapshot went out without it
         while True:
             self._wake.clear()
             if not self.live:
@@ -197,11 +207,18 @@ class WatchHub:
         return watch, queue
 
     async def ready(self, watch: ChatWatch) -> None:
-        """Read the chat once before its first snapshot, then keep it live."""
+        """Read the chat once before its first snapshot, then keep it live. An app that is slow to answer (it is still
+        starting) doesn't hold the snapshot: that says the chat isn't read yet, and the chat follows by itself."""
+        late = None
         if not watch.polled:
-            await watch.poll_once()  # a new watch: the snapshot that follows carries it all
+            if watch.first is None:
+                watch.first = asyncio.create_task(watch.poll_once(), name=f"fire-watch-first-{watch.session_id}")
+            if (await asyncio.wait({watch.first}, timeout=FIRST_READ_S))[0]:
+                watch.first.result()  # the snapshot that follows carries it all
+            else:
+                late = watch.first
         if watch.task is None or watch.task.done():
-            watch.task = asyncio.create_task(watch.run(), name=f"fire-watch-{watch.session_id}")
+            watch.task = asyncio.create_task(watch.run(first=late), name=f"fire-watch-{watch.session_id}")
 
     def unsubscribe(self, session_id: str, queue: asyncio.Queue) -> None:
         watch = self.watches.get(session_id)
@@ -210,8 +227,7 @@ class WatchHub:
         if queue in watch.subscribers:
             watch.subscribers.remove(queue)
         if not watch.subscribers:
-            if watch.task is not None:
-                watch.task.cancel()
+            watch.stop()
             self.watches.pop(session_id, None)
             self._sync_live()
 
@@ -241,7 +257,6 @@ class WatchHub:
 
     async def close(self) -> None:
         for watch in list(self.watches.values()):
-            if watch.task is not None:
-                watch.task.cancel()
+            watch.stop()
         self.watches.clear()
         self._sync_live()

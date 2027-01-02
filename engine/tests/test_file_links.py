@@ -358,7 +358,8 @@ def test_a_file_saves_under_its_own_name(served):
     kept = client.get(url, params={"path": f"{ws}/tide times é.txt", "save": "1"})
     assert kept.content == b"high\n"
     assert kept.headers["content-disposition"] == "attachment; filename*=UTF-8''tide%20times%20%C3%A9.txt"
-    assert "content-disposition" not in client.get(url, params={"path": f"{ws}/tide times é.txt"}).headers
+    shown = client.get(url, params={"path": f"{ws}/tide times é.txt"}).headers["content-disposition"]
+    assert shown == "inline; filename*=UTF-8''tide%20times%20%C3%A9.txt", "shown in place, and saved under its own name"
 
 
 def test_any_file_on_the_machine_reads(served, tmp_path):

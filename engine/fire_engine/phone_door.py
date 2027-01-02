@@ -14,6 +14,9 @@ The pairing contract (Mac door and phone app build to it):
   ``fire_phone=<token>`` (Secure, HttpOnly, SameSite=Strict) for the page inside the app's web view and answers the
   Mac's routes: ``{"ok": true, "device_id", "name", "fp", "port", "lan": [current LAN listener addresses]}``, plus
   ``relay`` when the door offers a relay.
+- While its person has notifications on, the phone says its Apple address with each ``/phone/session``
+  (``X-Fire-Notify``). It is kept with the device; a session without it, Remove and Forget all end it
+  (fire_engine/phone_notify.py).
 - The ``h:p`` a phone paired at is its page's origin label and stays its Host for good. Every listener accepts a label
   that is a numeric private, link-local or loopback address with the door's port, for requests with a valid token
   (and an Origin, when sent, of ``https://<that Host>``). Pairing needs an address the door listens on now.
@@ -23,10 +26,15 @@ The pairing contract (Mac door and phone app build to it):
   or paired again) is 401 ``revoked``.
 - Devices are listed and removed on the Mac (loopback door only: ``GET /api/phone/devices``,
   ``POST /api/phone/devices/<id>/revoke``). Removing a device kills its token and drops its open connections.
+- A removed phone hears it when it next calls: 401 ``revoked``. It lets go of its pairing and answers with
+  ``POST /phone/forget`` (bearer), the same call that takes it off the Mac's list when it is forgotten on the phone.
+  After the last phone is removed the door stays on, also over a restart, until each removed phone has heard it, 30 days
+  at most: it only refuses then, as no token is good and no ticket is out.
   Tokens are kept as SHA-256 hashes in ``<state>/phone/devices.json`` (0600) and survive restarts.
 - The door listens on specific LAN addresses and, when configured for relay, on a separate loopback TLS origin.
   It follows LAN changes while on: from "Pair a phone" in Fire's window (the press is the consent) until that
-  window closes with no device paired. With a paired device it stays on and starts again with the engine.
+  window closes with no device paired. With a paired device, or one removed that hasn't heard it, it stays on and starts
+  again with the engine.
 - While a Wi-Fi or Ethernet listener is up, the door is advertised as ``_firephone._tcp`` on that interface
   (fire_engine/phone_bonjour.py): an address only, so a phone finds this machine after its address moved and checks the
   pinned key before sending anything.
@@ -74,6 +82,7 @@ from fire_engine import qr
 from fire_engine.paired_device import PairedDevice, is_iphone, paired_device
 from fire_engine.phone_bonjour import Advertiser
 from fire_engine.phone_cert import DoorCert, write_private
+from fire_engine.phone_notify import ADDRESS, server as notify_server
 from fire_engine.streams import GUARD
 
 logger = logging.getLogger(__name__)
@@ -83,12 +92,19 @@ RELAY_ORIGIN = "127.0.0.1"
 LAN_REFRESH_S = 2.0
 OFFLINE_INTERFACE_SCAN_S = 15.0
 TICKET_S = 300.0
+# How long the door stays on for a removed phone that hasn't heard it yet.
+REMOVED_S = 30 * 86400.0
+# A device with no line open for this long is no longer connected.
+GONE_S = 3.0
 # Fire for iPhone and iPad's web view names itself and its build (apps/ios FireScreen.swift).
 _PHONE_AGENT = re.compile(r"\bFirePhone/\d")
 _BUILD_AGENT = re.compile(r"\bFireBuild/(\d{1,9})\b")
 COOKIE = "fire_phone"
 PAIR_PATH = "/phone/pair"
 SESSION_PATH = "/phone/session"
+FORGET_PATH = "/phone/forget"
+# The phone's Apple address, with every session while its person has notifications on (fire_engine/phone_notify.py).
+NOTIFY_HEADER = "x-fire-notify"
 MAX_BODY = 4096
 
 
@@ -361,6 +377,7 @@ class PhoneDoor:
                  removed: Callable[[str], None] = lambda device_id: None) -> None:
         self.changed = changed
         self.removed = removed
+        self.notify: Any = None  # fire_engine/phone_notify.py, told when an address comes or goes
         self.folder = Path(folder)
         self.build_app = build_app
         self.settings = settings or PhoneSettings()
@@ -371,10 +388,14 @@ class PhoneDoor:
         self.door_path = self.folder / "door.json"
         self.qr_path = self.folder / "pair-qr.png"
         self.relay_setting = self.folder / "relay-url"
+        # Removed phones that haven't heard it yet: sha256(token) -> {"id", "removed_at"}. The door stays on for them.
+        self._untold: dict[str, dict] = {}
+        self._removed_one = False  # a phone was removed while the door was on: it goes off once nobody needs it
         self.devices: dict[str, dict] = self._load_devices()
         self._tickets: dict[str, float] = {}  # sha256(ticket) -> expiry
         self._used: dict[str, float] = {}  # sha256(ticket) -> when it expired anyway (kept to say "used")
         self._live: dict[str, set[asyncio.Event]] = {}
+        self._connected: set[str] = set()  # the devices with a line open, or GONE_S since the last one closed
         self.app: Any = None  # the door's FastAPI app, made on first start
         self._app_stack: AsyncExitStack | None = None
         self._lan: dict[str, _Listener] = {}
@@ -409,11 +430,31 @@ class PhoneDoor:
             if isinstance(entry, dict) and isinstance(entry.get("id"), str) and isinstance(entry.get("token_sha256"), str):
                 out[entry["id"]] = {"id": entry["id"], "name": str(entry.get("name") or "Phone"),
                                     "token_sha256": entry["token_sha256"], "paired_at": entry.get("paired_at")}
+                if ADDRESS.fullmatch(str(entry.get("notify") or "")):
+                    out[entry["id"]]["notify"] = entry["notify"]
+        removed = raw.get("removed") if isinstance(raw, dict) else None
+        for entry in removed if isinstance(removed, list) else []:
+            if (isinstance(entry, dict) and isinstance(entry.get("token_sha256"), str)
+                    and isinstance(entry.get("removed_at"), (int, float))):
+                self._untold[entry["token_sha256"]] = {"id": entry.get("id"), "removed_at": entry["removed_at"]}
+        if removed is None and not out:
+            # Every phone was removed before this file said which: they haven't heard it either.
+            self._untold[""] = {"id": None, "removed_at": self.devices_path.stat().st_mtime}
         return out
 
     def _save_devices(self) -> None:
-        write_private(self.devices_path, json.dumps({"devices": list(self.devices.values())}, indent=1) + "\n")
+        removed = [{"token_sha256": key, **entry} for key, entry in self._untold.items()]
+        write_private(self.devices_path,
+                      json.dumps({"devices": list(self.devices.values()), "removed": removed}, indent=1) + "\n")
+        if self.notify is not None:
+            self.notify.changed()
         self.changed()
+
+    def _needed(self) -> bool:
+        """Whether a phone may still call: one is paired, or one was removed and hasn't heard it."""
+        oldest = self.clock() - REMOVED_S
+        self._untold = {key: entry for key, entry in self._untold.items() if entry["removed_at"] > oldest}
+        return bool(self.devices or self._untold)
 
     def device_for(self, token: str | None) -> dict | None:
         if not token:
@@ -425,8 +466,8 @@ class PhoneDoor:
         return None
 
     def listed(self) -> list[dict]:
-        return [{"id": d["id"], "name": d["name"], "paired_at": d.get("paired_at"), "build": d.get("build")}
-                for d in self.devices.values()]
+        return [{"id": d["id"], "name": d["name"], "paired_at": d.get("paired_at"), "build": d.get("build"),
+                 "connected": d["id"] in self._connected} for d in self.devices.values()]
 
     def saw_agent(self, device: dict, agent: str) -> None:
         """Which build of Fire for iPhone and iPad a paired device runs, from its web view's user agent
@@ -442,17 +483,43 @@ class PhoneDoor:
         device["build"] = build
         self._save_devices()
 
-    def revoke(self, device_id: str) -> bool:
+    def connected(self) -> set[str]:
+        return set(self._connected)
+
+    def set_notify(self, device_id: str, address: str | None, *, only: str | None = None) -> None:
+        """The phone's Apple address, or None: notifications are off there. ``only``: when it is still this one."""
+        device = self.devices.get(device_id)
+        if device is None or device.get("notify") == address or only is not None and device.get("notify") != only:
+            return
+        device.pop("notify", None)
+        if address is not None:
+            device["notify"] = address
+        self._save_devices()
+
+    def revoke(self, device_id: str, *, told: bool = False) -> bool:
         device = self.devices.pop(device_id, None)
         if device is None:
             return False
+        if not told:
+            self._untold[device["token_sha256"]] = {"id": device_id, "removed_at": self.clock()}
+        self._removed_one = True
         self._save_devices()
         self._drop(device_id)
         self.removed(device_id)
         logger.info("phone: removed %s", device["name"])
         return True
 
+    def forgotten(self, token: str) -> bool:
+        """The phone has let go of its pairing, by itself or because it was removed here: nothing of it stays."""
+        if device := self.device_for(token):
+            return self.revoke(device["id"], told=True)
+        if self._untold.pop(_hash(token), None) is None:
+            return False
+        self._save_devices()
+        return True
+
     def _drop(self, device_id: str) -> None:
+        self._connected.discard(device_id)
         for event in self._live.pop(device_id, set()):
             event.set()
 
@@ -516,6 +583,7 @@ class PhoneDoor:
         if device_id in self.devices:  # the same phone again: its old token stops working
             self._drop(device_id)
         self.devices[device_id] = {"id": device_id, "name": name, "token_sha256": _hash(token), "paired_at": int(now)}
+        self._untold = {key: entry for key, entry in self._untold.items() if entry["id"] != device_id}
         self._save_devices()
         logger.info("phone: paired %s", name)
         return 200, {"ok": True, "token": token, "device_id": device_id, "fp": self.fp}
@@ -525,6 +593,9 @@ class PhoneDoor:
     def watch(self, device_id: str) -> asyncio.Event:
         event = asyncio.Event()
         self._live.setdefault(device_id, set()).add(event)
+        if device_id not in self._connected:
+            self._connected.add(device_id)
+            self.changed()
         return event
 
     def unwatch(self, device_id: str, event: asyncio.Event) -> None:
@@ -533,6 +604,13 @@ class PhoneDoor:
             live.discard(event)
             if not live:
                 self._live.pop(device_id, None)
+                asyncio.get_running_loop().call_later(GONE_S, self._gone, device_id)
+
+    def _gone(self, device_id: str) -> None:
+        """Said only once no line came back: the page opens its own again within a moment when it changes its route."""
+        if device_id in self._connected and not self._live.get(device_id):
+            self._connected.discard(device_id)
+            self.changed()
 
     # ── listener ────────────────────────────────────────────────────────────
 
@@ -790,6 +868,11 @@ class PhoneDoor:
         while True:
             await asyncio.sleep(LAN_REFRESH_S)
             async with self._lock:
+                self._forget(self.clock())
+                if self._removed_one and not (self._needed() or self._tickets or self.settings.at_boot):
+                    self._monitor = None
+                    await self._stop()
+                    return
                 try:
                     await self._refresh()
                 except PhoneDoorError as exc:
@@ -801,36 +884,45 @@ class PhoneDoor:
                 self._monitor.cancel()
                 await asyncio.gather(self._monitor, return_exceptions=True)
                 self._monitor = None
-            self._tickets.clear()
-            for device_id in list(self._live):
-                self._drop(device_id)
-            listeners, self._lan = list(self._lan.values()), {}
-            if self._origin is not None:
-                listeners.append(self._origin)
-                self._origin = None
-            if self._relay is not None:
-                self._relay.close()
-            self.hosts = []
-            await self._advertise()
-            self._set_error(None)
-            await asyncio.gather(*(listener.close() for listener in listeners))
-            if self._relay is not None:
-                await self._relay.wait_closed()
-                self._relay = None
-            self.changed()
-            return self.status()
+            return await self._stop()
+
+    async def _stop(self) -> dict:
+        self._removed_one = False
+        self._tickets.clear()
+        for device_id in list(self._live):
+            self._drop(device_id)
+        listeners, self._lan = list(self._lan.values()), {}
+        if self._origin is not None:
+            listeners.append(self._origin)
+            self._origin = None
+        if self._relay is not None:
+            self._relay.close()
+        self.hosts = []
+        await self._advertise()
+        self._set_error(None)
+        await asyncio.gather(*(listener.close() for listener in listeners))
+        if self._relay is not None:
+            await self._relay.wait_closed()
+            self._relay = None
+        self.changed()
+        return self.status()
 
     async def close_window(self) -> dict:
-        """Fire's window closed: off unless a device is paired (then the door stays on for it)."""
-        if not self.devices:
+        """Fire's window closed: off unless a device is paired, or was removed and hasn't heard it (then the door stays
+        on for it)."""
+        if not self._needed():
             return await self.stop()
+        if not self.devices:
+            self._tickets.clear()  # on only to refuse
         return self.status()
 
     async def boot(self) -> None:
-        """At engine start: on when asked (FIRE_PHONE=1) or when a phone is paired."""
-        if not self.settings.enabled or not (self.settings.at_boot or self.devices):
+        """At engine start: on when asked (FIRE_PHONE=1), when a phone is paired, or for a removed one that hasn't
+        heard it."""
+        if not self.settings.enabled or not (self.settings.at_boot or self._needed()):
             return
         self._saved_lan = self._saved_hosts()
+        self._removed_one = bool(self._untold)
         try:
             await self.start()
         except PhoneDoorError as exc:
@@ -940,6 +1032,15 @@ class PhoneGuard:
             return await _json(send, status, payload)
         if not once(b"cookie", b"authorization"):
             return await self._refuse(scope, receive, send, "token")
+        if scope["type"] == "http" and path == FORGET_PATH:
+            token = _token_from({"authorization": headers.get("authorization", "")})  # the app, never its page
+            if scope.get("method") != "POST":
+                return await _json(send, 405, {"ok": False, "code": "method"})
+            if token is None:
+                return await self._refuse(scope, receive, send, "token")
+            if not self.door.forgotten(token):
+                return await self._refuse(scope, receive, send, "revoked", code="revoked")
+            return await _json(send, 200, {"ok": True})
         token = _token_from(headers)
         device = self.door.device_for(token)
         if device is None:
@@ -951,6 +1052,8 @@ class PhoneGuard:
             token = _token_from({"authorization": headers.get("authorization", "")})
             if token is None:  # the cookie is set from the bearer header only
                 return await self._refuse(scope, receive, send, "token")
+            address = headers.get(NOTIFY_HEADER, "")
+            self.door.set_notify(device["id"], address if ADDRESS.fullmatch(address) and notify_server() else None)
             cookie = f"{COOKIE}={token}; Path=/; Secure; HttpOnly; SameSite=Strict".encode("latin-1")
             return await _json(send, 200, self._session(device), [(b"set-cookie", cookie)])
         if path == "/api/phone" or path.startswith("/api/phone/") or self.door.app is None:

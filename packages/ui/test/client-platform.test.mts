@@ -98,8 +98,7 @@ const MAC_ALONE: Record<string, string> = {
   'packages/fire-floor/src/appearance/FireSettings.tsx: macOS permissions microphone camera screen recording accessibility full disk automation local network usb bluetooth':
     'what finds that page, where there is one',
   'packages/fire-floor/src/appearance/settings-organization.ts: macOS permissions': 'that page’s name',
-  'packages/fire-floor/src/notifications/NotificationSettings.tsx': 'only where the Mac app asks for permission',
-  'packages/fire-floor/src/notifications/SetupNotificationPermission.tsx': 'the same',
+  'packages/fire-floor/src/notifications/NotificationSettings.tsx: Allow it in System Settings → Notifications': 'only where the Mac app says it is refused',
   'packages/first-run/src/FirstRunPreview.tsx': 'the maintainers’ preview of setup',
   'packages/first-run/src/fixtures.ts': 'the same',
   'packages/side-pane/src/orca/shared/rate-limit-types.ts': 'a state’s name, no words',
@@ -107,7 +106,6 @@ const MAC_ALONE: Record<string, string> = {
   'engine/connections/gemini-cli/gemini_settings.py: System Settings': 'Gemini’s own name for its system-wide settings file',
   'engine/fire_engine/computer_facts.py: macOS': 'the system’s name in a report from a Mac',
   'engine/fire_engine/orca_owned_settings.py: Local Mac': 'one of three, by the system Orca says',
-  'engine/fire_engine/pane_layout.py': 'an answer to a program; the page never shows it',
 };
 
 /** The strings of a TypeScript or JavaScript file that stand without another system. */

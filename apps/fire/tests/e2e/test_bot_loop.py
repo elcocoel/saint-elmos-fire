@@ -554,6 +554,53 @@ def main(shots: Path) -> int:
         if only:  # a kept world: its bots as Orca has them
             made.update(bots())
 
+        # ── side chat: for each agent of the bot's + menu, a side chat closed while empty (its ×: Fire hides it, Orca keeps
+        #    it open) and asked for again. Orca hands the same empty chat out, and it comes in front in the pane, empty,
+        #    with its message box, and stays: asked for once more, and after a reload ──
+        def side_chat():
+            bot = made["Seller"]
+            group = f"[data-window-group]:has({panel(bot['id'])})"
+            menu = f"[data-bot-menu='{bot['id']}']"
+            alone(bot["id"])
+
+            def front() -> str | None:
+                return page("attr", sel=f"{group} [data-tab-id][aria-selected=true]", name="data-tab-id")
+
+            def ask(agent: str, same: str | None = None) -> str:
+                """New <agent> Chat in the bot's + menu: another chat comes in front, or the `same` one, and is there to stay."""
+                others = {bot["chatSessionId"], front()}
+                page("click", sel=f"{group} [data-tab-new-button]")
+                page("click", sel=f"{menu} [role=menuitem][data-agent='{agent}']")
+                chat = until(lambda: (lambda id: id if id and (id == same if same else id not in others) else None)(front()),
+                             f"the new {agent} chat is in front", 40)
+                stays(chat, f"the new {agent} chat")
+                return chat
+
+            def stays(chat: str, what: str):
+                for _ in range(8):  # longer than a read of the tree, which is what took it away
+                    time.sleep(0.5)
+                    assert front() == chat, f"{what} stays in front, not {front()}"
+                page("wait", sel=f"{group} .se-composer-textarea")
+                assert not page("value", sel=f"{group} .se-composer-textarea"), f"{what} is empty"
+
+            page("click", sel=f"{group} [data-tab-new-button]")
+            offered = [choice["agent"] for choice in orca("bots.agentChoices", {"botId": bot["id"]})["newChatAgents"]]
+            until(lambda: page("count", sel=f"{menu} [role=menuitem][data-agent]") == len(offered), f"the menu lists {offered}", 30)
+            page("press", key="Escape")
+            agents = [agent for agent in ("claude", "codex") if agent in offered]
+            print(f"side chat: {', '.join(agents)}", flush=True)
+            for agent in agents:
+                first = ask(agent)
+                page("click", sel=f"[data-tab-id='{first}'] [data-tab-close-button]")
+                page("gone", sel=f"[data-tab-id='{first}']")
+                ask(agent, same=first)  # Orca hands its open, empty chat out again
+                page("shot", name=f"8b-side-chat-{agent}.png")
+                ask(agent, same=first)
+                page("goto", url="/")
+                until(lambda: front() == first, f"after a reload the {agent} chat is in front", 30)
+                stays(first, f"after a reload the {agent} chat")
+        check("side chat: one closed while empty and asked for again comes back in front and stays", side_chat)
+
         # ── item: the rest of Orca's item view (BotItemView and its pieces). The bot asks two questions in one comment that
         #    carries a picture and a file, the first pick-several (--multi), and links a file and a wait. In Fire: the
         #    comment's picture and file card; keys 1–n check the rows and ⌘↓ steps the focus; Next folds the line; a

@@ -4,9 +4,10 @@
 //   src/shared/agent-session/agent-session-attachments.ts (AGENT_SESSION_ATTACHMENTS_DIR_NAME)
 // MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)
 // Changes: the three shared pieces in one file, and, as paths shown as text are ugly,
-// two host additions Orca doesn't have: `isCommittedChatAttachmentPath` (Orca's store-path rule without its
+// three host additions Orca doesn't have: `isCommittedChatAttachmentPath` (Orca's store-path rule without its
 // binary-extension filter, so every stored file the words name gets its button, a PDF or a HEIC photo too) and
-// `withoutStoreAttachmentRefs` (the words as shown, with those `@path`s taken out; Orca leaves them in the bubble).
+// `withoutStoreAttachmentRefs` (the words as shown, with those `@path`s taken out; Orca leaves them in the bubble), and
+// `withoutPointedNotes` (the same for what the agent reads about a thing the person pointed at on a page).
 
 const AGENT_SESSION_ATTACHMENTS_DIR_NAME = 'agent-session-attachments';
 
@@ -118,6 +119,17 @@ export function nativeChatTextAttachmentPaths(
   acceptPath: (path: string) => boolean = isCommittedChatAttachmentCandidate,
 ): string[] {
   return [...new Set(nativeChatTextAttachmentParts(text, true, acceptPath).flatMap((part) => (part.path ? [part.path] : [])))];
+}
+
+/**
+ * Host: a message's words as the person gave them. What they pointed at is the picture the message carries; Orca's note of
+ * it (orca-browser, `formatSingleGrabPayloadAsText`) follows the words for the agent (fire_engine/browser/pointed.py).
+ */
+export function withoutPointedNotes(text: string): string {
+  const at = /(?:^|\n\n)Attached browser context from [^\n]*\n/.exec(text);
+  if (!at) return text;
+  const files = /(?:\s@(?:"(?:[^"\\]|\\.)*"|\S+))+$/.exec(text); // for an agent that takes no pictures
+  return text.slice(0, at.index) + (files?.[0] ?? '');
 }
 
 /**

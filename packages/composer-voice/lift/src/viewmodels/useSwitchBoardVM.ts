@@ -159,11 +159,17 @@
 //      the browser's own words, which stay behind the line's Copy.
 //  33. A chat whose app hasn't answered yet (27 Dec). `selectOrcaChat` answers true for it, so whoever asked can ask again
 //      (Fire: lane-follows-pane.ts). An app's refusal is still shown and never retried.
+//      No answer yet is said over the chat (its pane's "Not live"), not a second time in the message box's place.
 //  34. A chat is labelled with its app's name (26 Dec): an app's id can differ from its name ("cursor" is Grok Build).
 //  35. No program words over the composer (27 Dec). The read of what a chat has said (src/missed-speech.ts) is asked again
 //      while the chat's app is still starting, says one plain line only after that, and takes it back once a read gets
 //      through; any other failure that is only the browser's name for it shows its plain line (src/failure-details.ts).
 //  36. Its lines are two to five words (27 Dec).
+//  37. Play under an answer to typed words (1 Jan). With no voice session in the chat nothing read its speech again after
+//      it was opened, so an answer that came while it stayed open had no Play. It is read once more as the answer ends.
+//  38. The voice at work (30 Dec): `voiceWorking` is true from the engine's `speech_end` until its next state frame (it
+//      sends none while it hears the last words out), and while a spoken answer waits for its voice to load
+//      (`voice_loading`). The pane shows its working light for it.
 'use client';
 
 import type { DraftCompositionTarget } from '../../../src/draft-composition-target';
@@ -721,8 +727,9 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
     if (!sessionId) return false;
     const result = await selectChat(sessionId);
     if (!result.ok) {
-      setCompanionError(result.error);
-      return result.status === 504;
+      const unanswered = result.status === 504;
+      setCompanionError(unanswered ? null : result.error);
+      return unanswered;
     }
     setCompanionError(null);
     setChosen(true);
@@ -828,6 +835,9 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
   // The preference can move ahead of the session during this interval.
   const [voiceMode, setAppliedVoiceMode] = useState(selectedVoiceMode);
   const [finalizingSession, setFinalizingSession] = useState<AudioSession | null>(null);
+  // Modification 38: the sessions whose last words are being heard out, and whose answer waits for its voice.
+  const [hearingOut, setHearingOut] = useState<AudioSession | null>(null);
+  const [voiceLoading, setVoiceLoading] = useState<AudioSession | null>(null);
   type ReleasedHold = { session: AudioSession; flushId?: string; settle: (committed: boolean) => void };
   const releasedHold = useRef<ReleasedHold | null>(null);
   const finishCapture = useCallback((session: AudioSession, committed = false) => {
@@ -1198,6 +1208,16 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
     readMissedSpeech(selectedEndpoint, sessionKey);
     return () => missedSpeechRef.current?.stop(conversationKey);
   }, [activeSessionByEndpoint, selectedEndpoint, readMissedSpeech]);
+  // Modification 37: the same read as an answer ends here with no voice session, whose own end of output reads it.
+  const answeringRef = useRef<string | null>(null);
+  useEffect(() => {
+    const sessionKey = lane.chat?.sessionId ?? null;
+    const ended = !lane.working && sessionKey !== null && answeringRef.current === sessionKey;
+    answeringRef.current = lane.working ? sessionKey : null;
+    if (!ended || selectedEndpoint !== orcaChatEndpoint(sessionKey)) return;
+    if (sessionsRef.current.has(voiceSessionKey(selectedEndpoint, sessionKey))) return;
+    readMissedSpeech(selectedEndpoint, sessionKey);
+  }, [lane.chat, lane.working, readMissedSpeech, selectedEndpoint]);
 
   // ── control facets and their acknowledgement ──────────────
   const stopConversationOutput = useCallback(
@@ -1660,6 +1680,7 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
         },
         onTransportRestored: () => {
           if (voiceRecoveryRef.current?.session === session) voiceRecoveryRef.current = null; // modification 19
+          setVoiceLoading((current) => current === session ? null : current); // modification 38: a new line tells it again
           setVoiceTransportNotice(endpoint, sessionRef.current, null);
           if (sessionRef.current.startsWith('new:')) return;
           readMissedSpeech(endpoint, sessionRef.current);
@@ -1757,6 +1778,13 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
             },
             decodeInbound: (payload) => {
               socketOpen = true;
+              // Modification 38: the engine is at work on the words, or on the voice of the answer.
+              const marks = (on: boolean) => (current: AudioSession | null) => on ? session : current === session ? null : current;
+              if (payload.event === 'speech_end' || payload.event === 'speech_start' || payload.event === 'state') {
+                setHearingOut(marks(payload.event === 'speech_end' && voiceControls.voiceMode() !== 'push-to-talk'));
+              }
+              if (payload.event === 'voice_loading' || payload.event === 'stop') setVoiceLoading(marks(payload.on === true));
+              if (payload.event === 'voice_loading') return null;
               // Modification 22: the stall clock of a row still listening runs only once the engine says speech ended.
               if (payload.event === 'speech_end' || payload.event === 'speech_start') {
                 noteSpeechFor(endpoint, sessionRef.current, payload.event === 'speech_end');
@@ -2815,6 +2843,10 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
   const working = !draftTarget && !!selectedChat && lane.working;
   const noop = useCallback(() => {}, []);
 
+  // Modification 38. A hold (Push to Talk) shows its sending on the ring already.
+  const voiceInFront = speakTarget === selectedEndpoint ? activeSession() : undefined;
+  const voiceAtWork = !!voiceInFront && (hearingOut === voiceInFront || (voiceLoading === voiceInFront && !outputMuted));
+
   return {
     // ── companion: the Orca chat picker ──
     orcaChats: allChats,
@@ -2913,6 +2945,8 @@ export function useSwitchBoardWindow({ audioFocused = true, visible = true, crea
     isListening,
     speakTarget,
     agentLiveState,
+    /** Modification 38: the voice of the chat in front is at work on words said, or on loading the answer's voice. */
+    voiceWorking: voiceAtWork,
     startListening,
     stopListening,
     micMuted,

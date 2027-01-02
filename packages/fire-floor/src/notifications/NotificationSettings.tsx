@@ -87,7 +87,7 @@ export default function NotificationSettings({ notifications, homes }: {
   }
 
   type SwitchKey = { [K in keyof Settings]-?: Exclude<Settings[K], undefined> extends boolean ? K : never }[keyof Settings];
-  const toggle = (key: SwitchKey, name: string, help?: string): SettingRow => ({ kind: 'switch', name, help, on: settings?.[key] === true,
+  const toggle = (key: SwitchKey, name: string, help?: string): Extract<SettingRow, { kind: 'switch' }> => ({ kind: 'switch', name, help, on: settings?.[key] === true,
     off: busy || (key !== 'enabled' && !settings?.enabled), set: on => void run(() => update({ [key]: on })) });
 
   const feed = [...new Map([...backfill, ...recent].map(notice => [notice.id, notice])).values()].map(address)
@@ -118,6 +118,8 @@ export default function NotificationSettings({ notifications, homes }: {
     <SettingsNote live>{loadError ? 'Settings didn’t load' : 'Loading notifications…'}</SettingsNote>
   </SettingsPage>;
   const custom = settings.customSound;
+  const system = toggle('system', 'System notifications', permission === 'denied' ? 'Allow it in System Settings → Notifications'
+    : 'A banner in the system’s notification center.');
   // Three sections, each one card: what Fire tells you about, how it tells you, and which apps may.
   return <>
     <SettingsGroups groups={[
@@ -140,9 +142,15 @@ export default function NotificationSettings({ notifications, homes }: {
           : [{ kind: 'own', id: 'none', piece: <SettingsNote>No notifications</SettingsNote> }] },
       ] },
       { title: 'How you’re notified', userOnly: true, rows: [
-        canRequestNotifications() && toggle('system', 'macOS notifications', permission === 'denied' ? 'Allow it in System Settings → Notifications'
-          : permission === 'notDetermined' ? 'Allow it in Setup'
-          : 'A banner in the system’s notification center.'),
+        // On only once the system may show them: until then the switch is what asks, as setup's button does.
+        canRequestNotifications() && { ...system, on: system.on && permission === 'allowed', set: (on: boolean, event: MouseEvent<HTMLButtonElement>) => {
+          if (on && permission !== 'allowed') {
+            if (!event.nativeEvent.isTrusted) return;
+            void notificationPermission(true).then(state => setPermission(state?.permission)).catch(() => {});
+            if (settings.system) return;
+          }
+          system.set(on, event);
+        } },
         toggle('voice', 'Fire’s voice', 'Fire says what happened.'),
         toggle('marks', 'Rail and tab marks', 'A mark on the chat’s tab and in the rail.'),
         toggle('sound', 'Play notification sound'),

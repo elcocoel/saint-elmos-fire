@@ -379,13 +379,15 @@ export function collapsedToolInputPrefix(input: string): string {
 /** Strip login-shell wrappers only when the entire remainder is one quoted shell word. Pipelines/unpaired
  *  quotes stay literal. Run before clipping: the closing quote proves the wrapper. */
 const LOGIN_SHELL_PREFIX = /^\s*(?:[^'"]*[\\/])?(?:ba|z|k|da|fi)?sh(?:\.exe)?\s+-[a-zA-Z]*c\s+(?=['"])/;
+/** The same on Windows, where Codex starts PowerShell by its whole path, in quotes (its own flags: shell-command/src/powershell.rs). */
+const POWERSHELL_PREFIX = /^\s*"?(?:[^'"]*[\\/])?(?:powershell|pwsh)(?:\.exe)?"?(?:\s+-no(?:logo|profile))*\s+-c(?:ommand)?\s+(?=['"])/i;
 const DOUBLE_QUOTED_RUN = /[^"\\]+/y;
 const DOUBLE_QUOTE_ESCAPABLE = '$`"\\\n';
 // Characters a POSIX argv join leaves bare; anything else bare is shell syntax, not a word.
 const PLAIN_WORD_CHAR = /[\w@%+=:,./\]-]/;
 
 export function unwrapLoginShellCommand(command: string): string {
-  const prefix = LOGIN_SHELL_PREFIX.exec(command);
+  const prefix = LOGIN_SHELL_PREFIX.exec(command) ?? POWERSHELL_PREFIX.exec(command);
   const words = prefix ? posixShellWords(command.slice(prefix[0].length).trimEnd()) : null;
   return words?.length === 1 ? words[0]! : command;
 }

@@ -258,7 +258,7 @@ def test_the_shipped_codex_bridge_starts_against_a_fake_codex_and_answers(root):
     assert mission_start["config"]["sandbox_workspace_write.writable_roots"] == [
         str((root / "store" / "a-mission").resolve()), str((root / "attached").resolve())], "its folders, nowhere else"
     assert "sandbox_workspace_write.exclude_slash_tmp" not in mission_start["config"], "Codex's own /tmp, writable"
-    assert "sandbox" not in plain and "config" not in plain, "any other new chat: the user's own settings"
+    assert "sandbox" not in plain and plain["config"] == {"tools.update_plan.enabled": True}, "any other new chat: the user's own settings, and Codex's to-do list on"
     turn = next(m["params"] for m in calls if m.get("method") == "turn/start")
     assert turn["input"][0]["text"] == "hello there" and turn["model"] == "fake-big"
     assert (root / "state" / "codex" / "hosted.json").exists(), "its state in the Fire folder"

@@ -12,7 +12,7 @@ npm run build                    # rebuild the page after changing it
 
 Fire does nothing outside its own folder until you press. Two things a press does:
 
-- **Setup's button downloads speech models**: turn detection, a listener and a small voice first. `FIRE_BOXES_ADOPT=0` keeps Fire from downloading anything but what you ask for.
+- **Setup's button downloads speech models**: turn detection, a listener and a small voice first. Fire's browser (Chromium, about 200 MB) follows by itself once they are here. `FIRE_BOXES_ADOPT=0` keeps Fire from downloading anything but what you ask for.
 - **Connecting Orca starts Orca's own server**, on a Mac with its app closed. That server outlives Fire by design, so the chats in Orca keep working. `FIRE_ORCA_LIVE=0` never starts it. To stop a running one, with Fire and Orca's app closed:
 
 ```sh

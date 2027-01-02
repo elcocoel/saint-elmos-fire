@@ -42,6 +42,9 @@
 //      about it navigates. Any other link whose target the URL rule dropped (an `orca://` or any other scheme that isn't
 //      the web's or a file's) gets no href either, as Orca's anchor does (`href || undefined`): an empty href took the
 //      page to its own address, which reloaded the window.
+//   8. A web link's other way is Fire's own browser beside the chat (native-chat-web-link-actions.ts, "Orca Browser"):
+//      ⇧⌘-click, or its row in the same right-click popover ("System Browser", "Fire Browser", Copy link). The plain click
+//      and ⌘-click stay the system's browser. Orca asks on a plain click, and gives ⇧ the other browser by a setting.
 'use client';
 
 import { FINGER_HOLD } from '@elmo/ui/finger-hold';
@@ -51,8 +54,10 @@ import { systemWord } from '@elmo/ui/client-platform';
 import { clickKey } from '@elmo/ui/shortcuts';
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowSquareOut, Check, Copy, FileText } from '@phosphor-icons/react';
+import { ArrowSquareOut, Check, Copy, FileText, Globe } from '@phosphor-icons/react';
 import { FileOpenContext, type FileOpener } from '../../../../file-open-context';
+import { FIRE_BROWSER, PageOpenContext, SYSTEM_BROWSER } from '../../../../page-open-context';
+import { openLink } from '@elmo/ui/open-link';
 import { BotItemLinkContext, botItemReferenceNumber, type BotItemLinkOpener } from '../../../../item-link-context';
 import { NativeChatScopeContext, NativeChatTextAttachmentOpener } from '../media/text/NativeChatTextAttachments';
 import { isPicturePath } from '../../../shared/native-chat-text-attachment-references';
@@ -237,11 +242,7 @@ export function NativeChatMarkdownLink({ href, children }: { href?: string; chil
     const route = routeNativeChatHref(href);
     const url = route.kind === 'web' ? route.url : href;
     const external = typeof url === 'string' && /^https?:\/\//i.test(url);
-    return (
-      <a href={url || undefined} target={external ? '_blank' : undefined} rel={external ? 'noopener noreferrer' : undefined} className={FIRE_LINK}>
-        {children}
-      </a>
-    );
+    return external ? <WebLink url={url}>{children}</WebLink> : <a href={url || undefined} className={FIRE_LINK}>{children}</a>;
   }
   return (
     <>
@@ -264,6 +265,41 @@ export function NativeChatMarkdownLink({ href, children }: { href?: string; chil
   );
 }
 
+/** A web link: the system's browser, and Fire's own beside the chat where there is one (change 8). */
+function WebLink({ url, children }: { url: string; children?: ReactNode }) {
+  const inFire = useContext(PageOpenContext);
+  const scope = useContext(NativeChatScopeContext);
+  const [at, setAt] = useState<{ x: number; y: number; anchor: HTMLElement } | null>(null);
+  return (
+    <>
+      <a href={url} target="_blank" rel="noopener noreferrer" className={FIRE_LINK}
+        {...(inFire ? {
+          onClick: (event: MouseEvent<HTMLElement>) => {
+            if (!event.shiftKey || !(event.metaKey || event.ctrlKey)) return;
+            event.preventDefault();
+            inFire(url);
+          },
+          ...FINGER_HOLD,
+          onContextMenu: (event: MouseEvent<HTMLElement>) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const anchor = event.currentTarget;
+            const bounds = anchor.getBoundingClientRect();
+            const keyboard = event.clientX === 0 && event.clientY === 0;
+            setAt({ x: keyboard ? bounds.left : event.clientX, y: keyboard ? bounds.top : event.clientY, anchor });
+          },
+        } : {})}>
+        {children}
+      </a>
+      {at && inFire ? <LinkActions at={at} icon={<Globe aria-hidden="true" />} text={url} copyLabel="Copy link" copiedNotice={null} failedNotice="Failed to copy link"
+        onNotice={(text) => scope?.onNotice?.(text)} onClose={() => setAt(null)} rows={[
+          { label: SYSTEM_BROWSER, external: true, keys: `${clickKey()} Click`, run: () => openLink(url) },
+          { label: FIRE_BROWSER, external: false, keys: `⇧${clickKey()} Click`, run: () => inFire(url) },
+        ]} /> : null}
+    </>
+  );
+}
+
 function NativeChatLinkActionPopover({
   request,
   viewer,
@@ -277,10 +313,26 @@ function NativeChatLinkActionPopover({
   onNotice: (text: string) => void;
   onClose: () => void;
 }) {
+  return <LinkActions at={request} icon={<FileText aria-hidden="true" />} text={request.resolved.path} copyLabel="Copy file path"
+    copiedNotice="Copied file path" failedNotice="Failed to copy file path" onNotice={onNotice} onClose={onClose}
+    rows={nativeChatFileLinkRows(request.resolved, viewer).map((row) => ({ label: row.label, external: row.external,
+      keys: row.shortcut && (row.shortcut === 'click' ? 'Click' : `${clickKey()} Click`), run: () => onRun(row.how) }))} />;
+}
+
+function LinkActions({ at: request, icon, text, copyLabel, copiedNotice, failedNotice, rows, onNotice, onClose }: {
+  at: { x: number; y: number; anchor: HTMLElement };
+  icon: ReactNode;
+  text: string;
+  copyLabel: string;
+  copiedNotice: string | null;
+  failedNotice: string;
+  rows: readonly { label: string; external?: boolean; keys?: string; run: () => void }[];
+  onNotice: (text: string) => void;
+  onClose: () => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
-  const rows = nativeChatFileLinkRows(request.resolved, viewer);
   const close = useCallback((restore: boolean) => {
     onClose();
     if (restore && request.anchor.isConnected) request.anchor.focus({ preventScroll: true });
@@ -300,11 +352,11 @@ function NativeChatLinkActionPopover({
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(request.resolved.path);
+      await navigator.clipboard.writeText(text);
       setCopied(true);
-      onNotice('Copied file path');
+      if (copiedNotice) onNotice(copiedNotice);
     } catch {
-      onNotice('Failed to copy file path');
+      onNotice(failedNotice);
     }
   };
 
@@ -319,8 +371,8 @@ function NativeChatLinkActionPopover({
       data-link-action-popover=""
       style={place ? { left: place.left, top: place.top } : { left: request.x, top: request.y, visibility: 'hidden' }}
     >
-      <SurfaceHead icon={<FileText aria-hidden="true" />} title={<span className="fm-link-actions-path" title={request.resolved.path}>{request.resolved.path}</span>} onClose={() => close(true)}>
-        <button type="button" className="fm-close fm-link-actions-copy" aria-label={copied ? 'Copied' : 'Copy file path'} title={copied ? 'Copied' : 'Copy file path'} onClick={() => void copy()}>
+      <SurfaceHead icon={icon} title={<span className="fm-link-actions-path" title={text}>{text}</span>} onClose={() => close(true)}>
+        <button type="button" className="fm-close fm-link-actions-copy" aria-label={copied ? 'Copied' : copyLabel} title={copied ? 'Copied' : copyLabel} onClick={() => void copy()}>
           {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
         </button>
       </SurfaceHead>
@@ -331,12 +383,12 @@ function NativeChatLinkActionPopover({
           className="fm-overlay-item fm-link-actions-row"
           onClick={() => {
             close(true);
-            onRun(row.how);
+            row.run();
           }}
         >
-          {row.external ? <ArrowSquareOut aria-hidden /> : null}
+          {row.external ? <ArrowSquareOut aria-hidden /> : row.external === false ? <Globe aria-hidden /> : null}
           <span className="fm-overlay-item-name">{row.label}</span>
-          {row.shortcut ? <kbd className="fm-link-actions-keys" data-key-hint="">{row.shortcut === 'click' ? 'Click' : `${clickKey()} Click`}</kbd> : null}
+          {row.keys ? <kbd className="fm-link-actions-keys" data-key-hint="">{row.keys}</kbd> : null}
         </button>
       ))}
     </div>,

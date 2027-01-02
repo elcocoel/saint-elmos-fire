@@ -1,0 +1,79 @@
+{
+ "versions": {
+  "chromium": "159.0.8154.112",
+  "helper": "0.45.1"
+ },
+ "platforms": {
+  "mac-arm64": {
+   "chromium": {
+    "from": "https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/mac-arm64/chrome-mac-arm64.zip",
+    "size": 201509367,
+    "digest": "md5:63d55f11cdebbaa5068d774411095bb3",
+    "program": "Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
+   },
+   "helper": {
+    "from": "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+    "size": 10561263,
+    "digest": "sha512:69767a590c74bd37febe7c72b66d41ef2729ae4709f36340f0fcc25e3f578acbe14de0f43aa94918c78ac605d7b44759598d7f088d281146cca2d717e29da67e",
+    "program": "agent-browser"
+   }
+  },
+  "win-x64": {
+   "chromium": {
+    "from": "https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/win64/chrome-win64.zip",
+    "size": 218390088,
+    "digest": "md5:9fcd394d2e4147afc71af13152cd37a9",
+    "program": "chrome.exe"
+   },
+   "helper": {
+    "from": "https://registry.npmjs.org/@agent-browser/cli-win32-x64-msvc/-/cli-win32-x64-msvc-0.45.1.tgz",
+    "size": 11216284,
+    "digest": "sha512:f6c6ab433b015ea63946a322d6e6fef0874f7babc740c1fd59a2c4af72d0b7686775db0857cd4428bb57921ae2007f4d6c0dfa39693891bed5813bbdcecd9877",
+    "program": "agent-browser.exe"
+   }
+  },
+  "win-arm64": {
+   "note": "Neither maker has one for ARM: Windows runs the Intel ones.",
+   "chromium": {
+    "from": "https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/win64/chrome-win64.zip",
+    "size": 218390088,
+    "digest": "md5:9fcd394d2e4147afc71af13152cd37a9",
+    "program": "chrome.exe"
+   },
+   "helper": {
+    "from": "https://registry.npmjs.org/@agent-browser/cli-win32-x64-msvc/-/cli-win32-x64-msvc-0.45.1.tgz",
+    "size": 11216284,
+    "digest": "sha512:f6c6ab433b015ea63946a322d6e6fef0874f7babc740c1fd59a2c4af72d0b7686775db0857cd4428bb57921ae2007f4d6c0dfa39693891bed5813bbdcecd9877",
+    "program": "agent-browser.exe"
+   }
+  },
+  "linux-x64": {
+   "chromium": {
+    "from": "https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/linux64/chrome-linux64.zip",
+    "size": 209036698,
+    "digest": "md5:7048c2f8a68e3bf5c932645ac42e530e",
+    "program": "chrome"
+   },
+   "helper": {
+    "from": "https://registry.npmjs.org/@agent-browser/cli-linux-x64-gnu/-/cli-linux-x64-gnu-0.45.1.tgz",
+    "size": 11366414,
+    "digest": "sha512:431f10b6f37fb7cf772f92253823e1339377ea4d3af3b111fbe1dafb3ffcd22ee4f568856c4c1833fb8f6c1b892119edba873a9872394d2c5e04d166e11690bc",
+    "program": "agent-browser"
+   }
+  },
+  "linux-arm64": {
+   "chromium": {
+    "from": "https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/linux-arm64/chrome-linux-arm64.zip",
+    "size": 207265436,
+    "digest": "md5:7b5be675ec76a6901311c04fc91a8a19",
+    "program": "chrome"
+   },
+   "helper": {
+    "from": "https://registry.npmjs.org/@agent-browser/cli-linux-arm64-gnu/-/cli-linux-arm64-gnu-0.45.1.tgz",
+    "size": 10742232,
+    "digest": "sha512:f6f5f46e443f1db909e5f92dfe2d9889edb033cb8a64b1368cc9fc3e1850c21fc9f214dd489bbac829a69a16b62891476de7c6b407d3bbf01893ef1e3784f9e8",
+    "program": "agent-browser"
+   }
+  }
+ }
+}

@@ -37,6 +37,8 @@
 //   9. A phone shows one pane, the focused one (side-pane's shell.css), so it has no beside: a file opens in that pane
 //      (openFileInView), and a view of it in a pane out of sight comes over. Before, a file link's file opened in a pane
 //      a phone never shows, and the tap showed nothing. Focus stays, as with every file.
+//  10. Browser tabs: a tab can be a chat's browser page (`browser:<sessionId>`, one a chat). It opens beside its chat as
+//      a file does, goes when the chat goes, and never takes focus or the voice.
 import type { TabGroup, TabGroupLayoutNode } from '../shared/tab-types'
 import {
   buildSplitNode,
@@ -87,6 +89,22 @@ export function isTerminalTab(tabId: string | null | undefined): boolean {
   return typeof tabId === 'string' && tabId.startsWith(TERMINAL_TAB)
 }
 
+const BROWSER_TAB = 'browser:'
+
+/** The tab of a chat's browser page. */
+export function browserTabId(sessionId: string): string {
+  return `${BROWSER_TAB}${sessionId}`
+}
+
+/** The chat whose browser page a tab shows, or null for any other tab. */
+export function chatOfBrowserTab(tabId: string | null | undefined): string | null {
+  return typeof tabId === 'string' && tabId.startsWith(BROWSER_TAB) ? tabId.slice(BROWSER_TAB.length) : null
+}
+
+export function isBrowserTab(tabId: string | null | undefined): boolean {
+  return chatOfBrowserTab(tabId) !== null
+}
+
 const AGENT_TAB = 'agent:'
 
 /** A terminal agent's tab id: its app (home) and the app's handle for the agent's terminal. */
@@ -106,10 +124,10 @@ export function isAgentTab(tabId: string | null | undefined): tabId is string {
   return typeof tabId === 'string' && tabId.startsWith(AGENT_TAB)
 }
 
-/** A tab that is a chat (its sessionId, or a terminal agent's), not a file or a terminal: the only kind voice and
+/** A tab that is a chat (its sessionId, or a terminal agent's), not a file, a terminal or a browser page: the only kind voice and
  *  typing follow. */
 export function isChatTab(tabId: string | null | undefined): tabId is string {
-  return typeof tabId === 'string' && !isFileTab(tabId) && !isTerminalTab(tabId)
+  return typeof tabId === 'string' && !isFileTab(tabId) && !isTerminalTab(tabId) && !isBrowserTab(tabId)
 }
 
 export type SplitState = Readonly<{
@@ -468,8 +486,8 @@ export function prune(state: SplitState, known: ReadonlySet<string>, owners: Rea
   for (const group of Object.values(state.groups)) {
     for (const tabId of group.tabOrder) {
       if (isTerminalTab(tabId)) continue
-      const file = parseFileTab(tabId)
-      if (file ? !owners.has(file.sessionId) && !known.has(file.sessionId) : !known.has(tabId)) next = removeTab(next, tabId)
+      const owner = parseFileTab(tabId)?.sessionId ?? chatOfBrowserTab(tabId)
+      if (owner !== null ? !owners.has(owner) && !known.has(owner) : !known.has(tabId)) next = removeTab(next, tabId)
     }
   }
   return keepEmptied(state, next)

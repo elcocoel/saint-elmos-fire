@@ -1,0 +1,17 @@
+{
+  // One Worker on Cloudflare's free plan. Nothing here stores anything, and its logs are off.
+  "name": "fire-notify",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false,
+  "logpush": false,
+  "observability": { "enabled": false, "logs": { "enabled": false, "invocation_logs": false }, "traces": { "enabled": false } },
+  // Counted for a minute in each of Cloudflare's places, so "about" this many.
+  "ratelimits": [
+    { "name": "PER_SENDER", "namespace_id": "8801", "simple": { "limit": 30, "period": 60 } },
+    { "name": "PER_PHONE", "namespace_id": "8802", "simple": { "limit": 6, "period": 60 } }
+  ]
+  // Secrets, set once in Cloudflare and never in a file here: APNS_KEY_P8, APNS_KEY_ID, APNS_TEAM_ID.
+}

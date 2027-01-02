@@ -2,7 +2,7 @@
 // bounds, focus, what it was sent, its key handler), the engine reports its port and answers at once, and a scenario
 // drives the windows through the shell's own handlers (the page's bridge, New Window's keys, the tray, closing,
 // quitting) and prints what it saw. windows.test.mts runs it in a scratch folder:
-//   WINDOWS_SCENARIO=first|relaunch|restart|permissions|forward|folders|menu WINDOWS_ROOT=<scratch folder> node apps/desktop/test/windows-fixture.cjs
+//   WINDOWS_SCENARIO=first|relaunch|restart|permissions|forward|behind|folders|files|menu WINDOWS_ROOT=<scratch folder> node apps/desktop/test/windows-fixture.cjs
 const {EventEmitter} = require('node:events');
 const fs = require('node:fs');
 const Module = require('node:module');
@@ -28,7 +28,7 @@ const all = [];
 let awake = false, mayCheck = null, mayRequest = null; // the shell's two permission handlers
 let spelling = null, download = null, popped = null; // the dictionaries it asked for, its download handler, the menu it opened
 let focused = null, ids = 0, command = null, identify = null, tray = null, broker = null;
-const appEvents = {}, paths = {};
+const appEvents = {}, paths = {downloads: '/downloads'};
 
 class WebContents extends EventEmitter {
   constructor() { super(); this.id = ++ids; this.mainFrame = {url: ''}; this.sent = []; this.reloads = 0; this.asked = []; }
@@ -83,6 +83,7 @@ class BrowserWindow extends EventEmitter {
   setOpacity(value) { this.steps.push('opacity ' + value); }
   showInactive() { this.visible = true; }
   focus() { if (focused && focused !== this) focused.emit('blur'); focused = this; this.emit('focus'); }
+  hookWindowMessage(code, heard) { (this.heard ??= {})[code] = heard; }
   setMenu(menu) { this.menu = menu; } setMenuBarVisibility(shown) { this.bar = shown; }
   setTitleBarOverlay() {} setBackgroundColor() {} maximize() { this.maximized = this.visible = true; this.steps.push('maximized'); } setFullScreen(on) { this.fullScreen = on; }
   isFocused() { return focused === this; } isVisible() { return this.visible; } isMinimized() { return !!this.minimized; }
@@ -108,7 +109,7 @@ class BrowserWindow extends EventEmitter {
   }
 }
 const app = {
-  commandLine: {appendSwitch() {}, getSwitchValue: name => name === 'ozone-platform' ? process.env.WINDOWS_DESKTOP || '' : ''}, getVersion: () => '0.2.3', getPreferredSystemLanguages: () => ['nl-NL', 'en-US'], requestSingleInstanceLock: () => true,
+  commandLine: {appendSwitch() {}, getSwitchValue: name => name === 'ozone-platform' ? process.env.WINDOWS_DESKTOP || '' : ''}, getVersion: () => '0.2.3', getPreferredSystemLanguages: () => ['nl-NL', 'en-US'], isPackaged: true, requestSingleInstanceLock: more => { first.lock = more; return true; },
   setPath: (name, value) => { paths[name] = value; }, getPath: name => paths[name],
   setAppUserModelId() {}, whenReady: () => Promise.resolve(),
   on: (name, handler) => (appEvents[name] ??= []).push(handler),
@@ -126,7 +127,7 @@ const electron = {
   nativeImage: {createFromPath: () => ({resize: () => ({})})},
   nativeTheme: {shouldUseDarkColors: false, on() {}, off() {}},
   net: {isOnline: () => true},
-  Notification: class { static isSupported() { return true; } show() {} },
+  Notification: class extends EventEmitter { static isSupported() { return true; } show() { this.emit('show'); } },
   powerMonitor: {on() {}}, powerSaveBlocker: {start: () => { awake = true; return 1; }, stop() { awake = false; }},
   screen: Object.assign(new EventEmitter(), {getPrimaryDisplay: () => screens[0], getDisplayMatching: () => screens[0], getAllDisplays: () => screens}),
   session: {fromPartition: () => ({availableSpellCheckerLanguages: ['en-US', 'nl'], setSpellCheckerLanguages: codes => { spelling = codes; }, webRequest: {onBeforeRequest() {}}, setPermissionCheckHandler(handler) { mayCheck = handler; },
@@ -192,6 +193,8 @@ async function first() {
   await until(() => open().length === 3);
   const [, second, third] = open();
   seen.windows = open().map(describe);
+  const notice = {type: 'notify', title: 'x'}, permission = {type: 'notify.permission'};
+  seen.notices = [await ask(m, permission), await ask(m, notice), await ask(m, {...permission, request: true}), await ask(m, notice)];
   seen.secondNotify = await ask(second, {type: 'notify', title: 'x'});
   seen.secondState = await ask(second, {type: 'window.state'});
   seen.list = await ask(third, {type: 'window.list'});
@@ -239,9 +242,11 @@ async function menu() {
       dictionarySuggestions: [], isEditable: false, editFlags: {}, menuSourceType: 'mouse', ...more});
     return popped;
   };
+  const offered = [];
   const refused = url => {
     let stopped = false;
-    download({preventDefault() { stopped = true; }}, {getURL: () => url, getFilename: () => 'a.png', setSaveDialogOptions() {}}, contents);
+    download({preventDefault() { stopped = true; }}, {getURL: () => url, getFilename: () => 'a.png', getSavePath: () => '/pictures/b.png',
+      setSaveDialogOptions: options => offered.push(options.defaultPath), once: (_done, ended) => ended({}, 'completed')}, contents);
     return stopped;
   };
   const picture = 'data:image/png;base64,AAAA', seen = {spelling, bar: w.bar, keys: w.menu[0].submenu.map(row => row.role)};
@@ -252,6 +257,7 @@ async function menu() {
   click({mediaType: 'image', hasImageContents: true, srcURL: picture}).items.at(-1).click();
   seen.asked = contents.saved === picture;
   seen.saves = [refused(picture), refused(picture), refused('blob:' + ORIGIN + '/1'), refused('https://example.com/a.png')];
+  seen.offered = offered;
   return seen;
 }
 
@@ -320,6 +326,38 @@ async function forward() {
   return seen;
 }
 
+// Files opened with Fire: the one it was started with, then two from a second start, with a second window open.
+async function files() {
+  const seen = {held: first.lock.files.length};
+  await until(() => mainPage()?.visible && tray.find(i => i.label === 'New Window').enabled);
+  const m = mainPage(), take = async w => (await ask(w, {type: 'files.opened'}));
+  const told = () => m.webContents.sent.filter(([name]) => name === 'files.opened').length;
+  seen.told = told();
+  seen.first = await take(m); seen.again = await take(m);
+  await ask(m, {type: 'window.open'});
+  await until(() => open().length === 2);
+  m.minimized = true;
+  appEvents['second-instance'].forEach(h => h({}, [], '', {files: ['/x/b.md', '/x/c d.pdf']}));
+  seen.forward = [m.minimized, m.isFocused()];
+  seen.toldAgain = told() - seen.told;
+  seen.second = await take(open()[1]);
+  seen.more = await take(m);
+  return seen;
+}
+
+// Windows opened Fire behind the window the user works in: Electron says it has the focus, WM_NCACTIVATE that it does not.
+async function behind() {
+  await until(() => mainPage()?.visible && !splashes().length);
+  const m = mainPage(), seen = {electron: m.isFocused()};
+  const told = () => m.webContents.sent.filter(([name]) => name === 'window.state').at(-1)?.[1].focused;
+  for (const [name, active] of [['behind', 0], ['front', 1], ['left', 0]]) {
+    m.heard[0x86](Buffer.from([active, 0, 0, 0, 0, 0, 0, 0]));
+    await settle();
+    seen[name] = [told(), (await ask(m, {type: 'window.state'})).value.focused];
+  }
+  return seen;
+}
+
 async function folders() {
   await until(() => mainPage()?.visible);
   return {target: programs.target, payload: path.relative(root, programs.payload), uv: path.relative(root, programs.uv), python: programs.python};
@@ -351,7 +389,7 @@ if (process.env.WINDOWS_SAVED) {
   fs.mkdirSync(folder, {recursive: true}); fs.writeFileSync(path.join(folder, 'windows.json'), process.env.WINDOWS_SAVED);
 }
 require(main);
-({first, opening, unplugged, relaunch, restart, permissions, forward, folders, menu})[scenario]().then(seen => {
+({first, opening, unplugged, relaunch, restart, permissions, forward, behind, folders, files, menu})[scenario]().then(seen => {
   process.stdout.write(JSON.stringify(seen) + '\n');
   process.exit(0);
 }, error => {

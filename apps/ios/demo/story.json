@@ -1,0 +1,961 @@
+{
+ "note": "The story on Fire's own page (apps/fire/tests/stage/words.ts), for the demo in Fire for iPhone and iPad: every line is said there. steps: what an agent does, one after the other, `every` so many seconds; shown: how many are there when the demo opens; goesOn: no last word, the steps come round again.",
+ "computer": "Demo",
+ "project": "Demo",
+ "opens": "post",
+ "panes": [
+  "post",
+  "i18n",
+  "press",
+  "download",
+  "brush"
+ ],
+ "runs": [
+  "phone",
+  "release",
+  "post",
+  "i18n",
+  "press",
+  "download",
+  "brush",
+  "landing"
+ ],
+ "typed": "This is a demo, so your message stayed here. Pair your computer, and your own agent answers.",
+ "apps": [
+  {
+   "id": "claude-code",
+   "name": "Claude Code",
+   "agent": "claude",
+   "folder": "fire"
+  },
+  {
+   "id": "codex",
+   "name": "Codex",
+   "agent": "codex",
+   "folder": "engine"
+  },
+  {
+   "id": "cursor",
+   "name": "Grok Build",
+   "agent": "cursor",
+   "folder": "site"
+  },
+  {
+   "id": "goose",
+   "name": "Goose",
+   "agent": "goose",
+   "folder": "notes"
+  },
+  {
+   "id": "hermes",
+   "name": "Hermes",
+   "agent": "hermes",
+   "folder": "site"
+  },
+  {
+   "id": "opencode",
+   "name": "OpenCode",
+   "agent": "opencode",
+   "folder": "brush"
+  },
+  {
+   "id": "pi",
+   "name": "Pi",
+   "agent": "pi",
+   "folder": "pricing"
+  }
+ ],
+ "models": {
+  "claude": [
+   {
+    "id": "claude-opus-5-6",
+    "label": "Opus 5.6",
+    "isDefault": true,
+    "description": "For complex work and everyday tasks",
+    "efforts": [
+     {
+      "value": "low",
+      "label": "Low"
+     },
+     {
+      "value": "medium",
+      "label": "Medium"
+     },
+     {
+      "value": "high",
+      "label": "High"
+     },
+     {
+      "value": "xhigh",
+      "label": "Extra high"
+     },
+     {
+      "value": "max",
+      "label": "Max"
+     }
+    ]
+   },
+   {
+    "id": "claude-fable-5-2",
+    "label": "Fable 5.2",
+    "description": "For your toughest challenges",
+    "efforts": [
+     {
+      "value": "low",
+      "label": "Low"
+     },
+     {
+      "value": "medium",
+      "label": "Medium"
+     },
+     {
+      "value": "high",
+      "label": "High"
+     },
+     {
+      "value": "xhigh",
+      "label": "Extra high"
+     },
+     {
+      "value": "max",
+      "label": "Max"
+     }
+    ]
+   },
+   {
+    "id": "claude-sonnet-5-6",
+    "label": "Sonnet 5.6",
+    "description": "Most efficient for simpler tasks",
+    "efforts": [
+     {
+      "value": "low",
+      "label": "Low"
+     },
+     {
+      "value": "medium",
+      "label": "Medium"
+     },
+     {
+      "value": "high",
+      "label": "High"
+     },
+     {
+      "value": "xhigh",
+      "label": "Extra high"
+     },
+     {
+      "value": "max",
+      "label": "Max"
+     }
+    ]
+   },
+   {
+    "id": "claude-haiku-5-5",
+    "label": "Haiku 5.5",
+    "description": "Fastest for quick answers",
+    "efforts": [
+     {
+      "value": "low",
+      "label": "Low"
+     },
+     {
+      "value": "medium",
+      "label": "Medium"
+     },
+     {
+      "value": "high",
+      "label": "High"
+     },
+     {
+      "value": "xhigh",
+      "label": "Extra high"
+     },
+     {
+      "value": "max",
+      "label": "Max"
+     }
+    ]
+   }
+  ],
+  "codex": [
+   {
+    "id": "gpt-6.3-astra",
+    "label": "GPT-6.3-Astra",
+    "isDefault": true,
+    "defaultEffort": "medium",
+    "description": "Our most capable and intuitive model.",
+    "efforts": [
+     {
+      "value": "low",
+      "label": "Low"
+     },
+     {
+      "value": "medium",
+      "label": "Medium"
+     },
+     {
+      "value": "high",
+      "label": "High"
+     },
+     {
+      "value": "xhigh",
+      "label": "Extra high"
+     },
+     {
+      "value": "max",
+      "label": "Max"
+     },
+     {
+      "value": "ultra",
+      "label": "Ultra"
+     },
+     {
+      "value": "persistent",
+      "label": "Persistent"
+     }
+    ]
+   },
+   {
+    "id": "gpt-6.2-astra",
+    "label": "GPT-6.2-Astra",
+    "isDefault": false,
+    "defaultEffort": "low",
+    "description": "Previous generation model for complex coding and professional work.",
+    "efforts": [
+     {
+      "value": "low",
+      "label": "Low"
+     },
+     {
+      "value": "medium",
+      "label": "Medium"
+     },
+     {
+      "value": "high",
+      "label": "High"
+     },
+     {
+      "value": "xhigh",
+      "label": "Extra high"
+     },
+     {
+      "value": "max",
+      "label": "Max"
+     },
+     {
+      "value": "ultra",
+      "label": "Ultra"
+     }
+    ]
+   },
+   {
+    "id": "gpt-6.2-sol",
+    "label": "GPT-6.2-Sol",
+    "isDefault": false,
+    "defaultEffort": "low",
+    "description": "Fast, go-to model for coding and everyday work.",
+    "efforts": [
+     {
+      "value": "low",
+      "label": "Low"
+     },
+     {
+      "value": "medium",
+      "label": "Medium"
+     },
+     {
+      "value": "high",
+      "label": "High"
+     },
+     {
+      "value": "xhigh",
+      "label": "Extra high"
+     },
+     {
+      "value": "max",
+      "label": "Max"
+     },
+     {
+      "value": "ultra",
+      "label": "Ultra"
+     }
+    ]
+   }
+  ],
+  "grok": [
+   {
+    "id": "grok-4.7",
+    "label": "Grok 4.7",
+    "isDefault": true
+   }
+  ],
+  "opencode": [
+   {
+    "id": "opencode/big-pickle",
+    "label": "OpenCode / Big Pickle",
+    "isDefault": true
+   }
+  ]
+ },
+ "runsOn": {
+  "cursor": "grok",
+  "goose": "claude",
+  "hermes": "claude",
+  "pi": "claude"
+ },
+ "newChat": [
+  "claude",
+  "codex",
+  "grok",
+  "opencode",
+  "goose",
+  "hermes",
+  "pi"
+ ],
+ "chats": [
+  {
+   "id": "lead",
+   "app": "orca",
+   "title": "Coordinator",
+   "agent": "claude",
+   "mins": 1,
+   "before": [
+    {
+     "you": "Okay, I’m back. What moved?",
+     "says": "The release is out, all checks green. And Codex finished the Windows build. It’s on the VM if you want to test it.",
+     "mins": 5,
+     "secs": 4
+    },
+    {
+     "you": "No, please don’t make me touch that.",
+     "says": "Fair. I’ll get someone on it.",
+     "mins": 4,
+     "secs": 4
+    },
+    {
+     "you": "I’m going out for tea. I’ll keep an eye on you from my phone. You go make Fire world famous. Get everybody to download it. Make no mistakes.",
+     "says": "No mistakes. Enjoy your tea.",
+     "mins": 1,
+     "secs": 3
+    }
+   ],
+   "when": {
+    "done": [
+     "post",
+     "i18n",
+     "press",
+     "download"
+    ],
+    "mail": "Done.",
+    "says": "Fire is trending. Your tea’s getting cold."
+   }
+  },
+  {
+   "id": "phone",
+   "app": "orca",
+   "title": "Phone fix",
+   "agent": "claude",
+   "mins": 2,
+   "every": 30,
+   "you": "The theme button on the phone does nothing. Find why and fix it.",
+   "steps": [
+    {
+     "name": "Read",
+     "input": {
+      "file_path": "packages/side-pane/src/phone.ts"
+     }
+    },
+    {
+     "name": "Grep",
+     "input": {
+      "pattern": "data-appearance-trigger",
+      "path": "packages/side-pane"
+     }
+    }
+   ],
+   "shown": 2,
+   "says": null,
+   "asks": {
+    "question": "Appearance menu or the plus card?",
+    "options": [
+     {
+      "label": "Appearance menu",
+      "steps": [
+       {
+        "name": "Edit",
+        "input": {
+         "file_path": "packages/side-pane/src/shell.css"
+        }
+       },
+       {
+        "name": "Bash",
+        "input": {
+         "command": "npm test -- side-pane",
+         "description": "Run the side pane tests"
+        }
+       }
+      ],
+      "says": "Done."
+     },
+     {
+      "label": "The plus card.",
+      "steps": [
+       {
+        "name": "Edit",
+        "input": {
+         "file_path": "packages/side-pane/src/shell.css"
+        }
+       },
+       {
+        "name": "Bash",
+        "input": {
+         "command": "npm test -- side-pane",
+         "description": "Run the side pane tests"
+        }
+       }
+      ],
+      "says": "Fixed: the rail now sits one above the panel in the sheet."
+     }
+    ]
+   }
+  },
+  {
+   "id": "release",
+   "app": "orca",
+   "title": "Release",
+   "agent": "codex",
+   "mins": 7,
+   "every": 30,
+   "you": "Cut 0.1.30 when the phone fix lands. Run the three checks first.",
+   "steps": [
+    {
+     "name": "Read",
+     "input": {
+      "file_path": "RELEASES.md"
+     }
+    },
+    {
+     "name": "Bash",
+     "input": {
+      "command": "tools/check.sh",
+      "description": "Run the three checks"
+     }
+    }
+   ],
+   "shown": 2,
+   "says": null,
+   "wants": {
+    "step": {
+     "name": "Bash",
+     "input": {
+      "command": "tools/release.sh 0.1.30",
+      "description": "Build and sign 0.1.30"
+     }
+    },
+    "says": "Version 0.1.30 is out. All three checks passed."
+   }
+  },
+  {
+   "id": "post",
+   "app": "orca",
+   "title": "Launch post",
+   "agent": "claude",
+   "mins": 1,
+   "every": 35,
+   "you": "Write the launch post: what Fire is, on one screen. Make no mistakes.",
+   "steps": [
+    {
+     "name": "Read",
+     "input": {
+      "file_path": "README.md"
+     }
+    },
+    {
+     "name": "Write",
+     "input": {
+      "file_path": "launch/post.md"
+     }
+    },
+    {
+     "name": "Bash",
+     "input": {
+      "command": "vale launch/post.md",
+      "description": "Check the prose"
+     }
+    }
+   ],
+   "shown": 1,
+   "says": "Done."
+  },
+  {
+   "id": "i18n",
+   "app": "orca",
+   "title": "Translations",
+   "agent": "codex",
+   "mins": 2,
+   "every": 50,
+   "you": "Put the site and the post into every language Fire speaks.",
+   "steps": [
+    {
+     "name": "Bash",
+     "input": {
+      "command": "fire-i18n extract sites/fire",
+      "description": "Collect every string"
+     }
+    },
+    {
+     "name": "Edit",
+     "input": {
+      "file_path": "sites/fire/src/i18n/pt.json"
+     }
+    },
+    {
+     "name": "Edit",
+     "input": {
+      "file_path": "sites/fire/src/i18n/ja.json"
+     }
+    }
+   ],
+   "shown": 1,
+   "says": "Done."
+  },
+  {
+   "id": "press",
+   "app": "orca",
+   "title": "Press kit",
+   "agent": "hermes",
+   "mins": 3,
+   "every": 30,
+   "you": "Make the press kit: screenshots, the logo, one paragraph.",
+   "steps": [
+    {
+     "name": "Bash",
+     "input": {
+      "command": "fire stage --shots press/",
+      "description": "Take the screenshots"
+     }
+    },
+    {
+     "name": "Write",
+     "input": {
+      "file_path": "press/README.md"
+     }
+    }
+   ],
+   "shown": 1,
+   "says": "![splash.png](press/splash.png)",
+   "images": [
+    "screenshot.png"
+   ]
+  },
+  {
+   "id": "download",
+   "app": "orca",
+   "title": "Download page",
+   "agent": "opencode",
+   "mins": 4,
+   "every": 70,
+   "you": "Make the download page fast. One button per platform.",
+   "steps": [
+    {
+     "name": "Read",
+     "input": {
+      "file_path": "sites/fire/src/pages/download.astro"
+     }
+    },
+    {
+     "name": "Edit",
+     "input": {
+      "file_path": "sites/fire/src/pages/download.astro"
+     }
+    },
+    {
+     "name": "Bash",
+     "input": {
+      "command": "npx lighthouse /download --quiet",
+      "description": "Measure the page"
+     }
+    }
+   ],
+   "shown": 1,
+   "says": "Done."
+  },
+  {
+   "id": "brush",
+   "app": "orca",
+   "title": "Brush mission",
+   "agent": "grok",
+   "mins": 5,
+   "every": 95,
+   "you": "Carry on with the Brush mission from where it stopped.",
+   "steps": [
+    {
+     "name": "Read",
+     "input": {
+      "file_path": "BRUSH-STATE.md"
+     }
+    },
+    {
+     "name": "Edit",
+     "input": {
+      "file_path": "apps/brush/src/canvas/stroke.ts"
+     }
+    },
+    {
+     "name": "Bash",
+     "input": {
+      "command": "npm test -- brush",
+      "description": "Run the Brush tests"
+     }
+    }
+   ],
+   "shown": 1,
+   "says": "Done."
+  },
+  {
+   "id": "tokens",
+   "app": "orca",
+   "title": "Theme tokens",
+   "agent": "grok",
+   "mins": 1,
+   "before": [
+    {
+     "you": "Make a theme for my cat.",
+     "images": [
+      "cat.png"
+     ],
+     "says": "Done.",
+     "mins": 6,
+     "secs": 21
+    }
+   ]
+  },
+  {
+   "id": "landing",
+   "app": "orca",
+   "title": "Landing page",
+   "agent": "hermes",
+   "mins": 6,
+   "every": 40,
+   "you": "Landing page",
+   "steps": [
+    {
+     "name": "Bash",
+     "input": {
+      "command": "npm run build",
+      "description": "Build the site"
+     }
+    }
+   ],
+   "shown": 1,
+   "goesOn": true
+  },
+  {
+   "id": "docs",
+   "app": "orca",
+   "title": "Docs site",
+   "agent": "goose",
+   "mins": 7,
+   "every": 40,
+   "you": "Docs site",
+   "steps": [
+    {
+     "name": "Read",
+     "input": {
+      "file_path": "README.md"
+     }
+    },
+    {
+     "name": "Bash",
+     "input": {
+      "command": "npm run build",
+      "description": "Build the site"
+     }
+    }
+   ],
+   "shown": 2,
+   "goesOn": true
+  },
+  {
+   "id": "sync",
+   "app": "orca",
+   "title": "Sync service",
+   "agent": "pi",
+   "mins": 8,
+   "every": 40,
+   "you": "Sync service",
+   "steps": [
+    {
+     "name": "Bash",
+     "input": {
+      "command": "tools/check.sh",
+      "description": "Run the three checks"
+     }
+    }
+   ],
+   "shown": 1,
+   "goesOn": true
+  },
+  {
+   "id": "docs",
+   "app": "claude-code",
+   "title": "Docs site",
+   "agent": "claude",
+   "mins": 3,
+   "every": 40,
+   "you": "Docs site",
+   "steps": [
+    {
+     "name": "Read",
+     "input": {
+      "file_path": "README.md"
+     }
+    },
+    {
+     "name": "Bash",
+     "input": {
+      "command": "npm run build",
+      "description": "Build the site"
+     }
+    }
+   ],
+   "shown": 2,
+   "goesOn": true
+  },
+  {
+   "id": "settings",
+   "app": "claude-code",
+   "title": "Settings page",
+   "agent": "claude",
+   "mins": 9,
+   "every": 40,
+   "you": "Settings page",
+   "steps": [
+    {
+     "name": "Read",
+     "input": {
+      "file_path": "packages/side-pane/src/phone.ts"
+     }
+    },
+    {
+     "name": "Edit",
+     "input": {
+      "file_path": "packages/side-pane/src/shell.css"
+     }
+    },
+    {
+     "name": "Bash",
+     "input": {
+      "command": "npm test -- side-pane",
+      "description": "Run the side pane tests"
+     }
+    }
+   ],
+   "shown": 3,
+   "goesOn": true
+  },
+  {
+   "id": "sync",
+   "app": "codex",
+   "title": "Sync service",
+   "agent": "codex",
+   "mins": 4,
+   "every": 40,
+   "you": "Sync service",
+   "steps": [
+    {
+     "name": "Bash",
+     "input": {
+      "command": "tools/check.sh",
+      "description": "Run the three checks"
+     }
+    }
+   ],
+   "shown": 1,
+   "goesOn": true
+  },
+  {
+   "id": "ios",
+   "app": "codex",
+   "title": "iOS build",
+   "agent": "codex",
+   "mins": 6,
+   "every": 40,
+   "you": "iOS build",
+   "steps": [
+    {
+     "name": "Bash",
+     "input": {
+      "command": "tools/check.sh",
+      "description": "Run the three checks"
+     }
+    },
+    {
+     "name": "Bash",
+     "input": {
+      "command": "tools/release.sh 0.1.30",
+      "description": "Build and sign 0.1.30"
+     }
+    }
+   ],
+   "shown": 2,
+   "goesOn": true
+  },
+  {
+   "id": "tokens",
+   "app": "cursor",
+   "title": "Theme tokens",
+   "agent": "cursor",
+   "mins": 2,
+   "every": 40,
+   "you": "Theme tokens",
+   "steps": [
+    {
+     "name": "Grep",
+     "input": {
+      "pattern": "data-appearance-trigger",
+      "path": "packages/side-pane"
+     }
+    },
+    {
+     "name": "Edit",
+     "input": {
+      "file_path": "packages/side-pane/src/shell.css"
+     }
+    }
+   ],
+   "shown": 2,
+   "goesOn": true
+  },
+  {
+   "id": "brush",
+   "app": "opencode",
+   "title": "Brush mission",
+   "agent": "opencode",
+   "mins": 5,
+   "every": 60,
+   "you": "Carry on with the Brush mission from where it stopped.",
+   "steps": [
+    {
+     "name": "Read",
+     "input": {
+      "file_path": "BRUSH-STATE.md"
+     }
+    },
+    {
+     "name": "Edit",
+     "input": {
+      "file_path": "apps/brush/src/canvas/stroke.ts"
+     }
+    },
+    {
+     "name": "Bash",
+     "input": {
+      "command": "npm test -- brush",
+      "description": "Run the Brush tests"
+     }
+    }
+   ],
+   "shown": 2,
+   "says": "Done."
+  },
+  {
+   "id": "strokes",
+   "app": "opencode",
+   "title": "Stroke smoothing",
+   "agent": "opencode",
+   "mins": 8,
+   "every": 40,
+   "you": "Stroke smoothing",
+   "steps": [
+    {
+     "name": "Edit",
+     "input": {
+      "file_path": "apps/brush/src/canvas/stroke.ts"
+     }
+    },
+    {
+     "name": "Bash",
+     "input": {
+      "command": "npm test -- brush",
+      "description": "Run the Brush tests"
+     }
+    }
+   ],
+   "shown": 2,
+   "goesOn": true
+  },
+  {
+   "id": "notes",
+   "app": "goose",
+   "title": "Release notes",
+   "agent": "goose",
+   "mins": 3,
+   "every": 40,
+   "you": "Release notes",
+   "steps": [
+    {
+     "name": "Read",
+     "input": {
+      "file_path": "RELEASES.md"
+     }
+    },
+    {
+     "name": "Bash",
+     "input": {
+      "command": "vale launch/post.md",
+      "description": "Check the prose"
+     }
+    }
+   ],
+   "shown": 2,
+   "goesOn": true
+  },
+  {
+   "id": "pricing",
+   "app": "pi",
+   "title": "Pricing copy",
+   "agent": "pi",
+   "mins": 2,
+   "every": 40,
+   "you": "Pricing copy",
+   "steps": [
+    {
+     "name": "Read",
+     "input": {
+      "file_path": "README.md"
+     }
+    },
+    {
+     "name": "Bash",
+     "input": {
+      "command": "vale launch/post.md",
+      "description": "Check the prose"
+     }
+    }
+   ],
+   "shown": 2,
+   "goesOn": true
+  },
+  {
+   "id": "landing",
+   "app": "hermes",
+   "title": "Landing page",
+   "agent": "hermes",
+   "mins": 5,
+   "every": 40,
+   "you": "Landing page",
+   "steps": [
+    {
+     "name": "Bash",
+     "input": {
+      "command": "npm run build",
+      "description": "Build the site"
+     }
+    }
+   ],
+   "shown": 1,
+   "goesOn": true
+  }
+ ]
+}

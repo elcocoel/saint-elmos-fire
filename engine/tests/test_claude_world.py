@@ -331,3 +331,15 @@ def test_native_only_claude_surfaces_have_mountable_reasons(monkeypatch):
     assert {section["id"] for section in sections if section.get("unavailable")} == {
         "remote-control", "artifacts", "cloud-sessions",
     }
+
+
+def test_claude_codes_list_is_on_unless_the_user_said_something(monkeypatch):
+    from pathlib import Path
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "connections" / "claude-code"))
+    from claude_cli import ClaudeAgentOptions, build_env
+
+    monkeypatch.delenv("CLAUDE_CODE_ENABLE_TODO_TOOLS", raising=False)
+    assert build_env(ClaudeAgentOptions())["CLAUDE_CODE_ENABLE_TODO_TOOLS"] == "1"
+    monkeypatch.setenv("CLAUDE_CODE_ENABLE_TODO_TOOLS", "0")
+    assert build_env(ClaudeAgentOptions())["CLAUDE_CODE_ENABLE_TODO_TOOLS"] == "0"

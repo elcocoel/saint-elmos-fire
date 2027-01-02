@@ -15,12 +15,13 @@
 //   - An edit that can no longer be saved goes back into the chat box after its draft (`handBack`, Orca's hand-back),
 //     and the notice is said by the host (`notice`) instead of a toast. Orca's reopen-on-newer-text after "changed"
 //     is not ported: the edit is in the chat box, and Edit opens the newer text.
+//   - What the person pointed at on a page stays out of the field; Save puts it back (engine queue_routes.py).
 //   - A finger's keyboard comes with the press on Edit and waits for the engine's answer (@elmo/ui/finger-focus).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { holdKeyboard } from '@elmo/ui/finger-focus';
 import type { QueuedMessage } from '@elmo/orca-client/companion-api';
 import { queuedMessageEditText } from '@elmo/orca-chat/generated/chat.js';
-import type { QueuedMessageCard } from '../../../shared/queued-cards';
+import { queuedMessageOwnWords, type QueuedMessageCard } from '../../../shared/queued-cards';
 
 export const QUEUED_EDIT_LEASE_RENEW_MS = 30_000;
 
@@ -70,7 +71,8 @@ const newEditId = () => `${Date.now()}-${(++editSerial).toString(16)}${Math.rand
 
 /** Orca's queuedMessageEditableText, lifted: a command, an automation's run, or a block an edit can't carry is not a draft. */
 function editableText(message: QueuedMessage): string | null {
-  return queuedMessageEditText(message.body);
+  const words = queuedMessageEditText(message.body);
+  return words === null ? null : queuedMessageOwnWords(message.body, words);
 }
 
 export function useOrcaQueuedEdit(args: {

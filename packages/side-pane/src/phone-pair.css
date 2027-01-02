@@ -3,6 +3,8 @@
 
 .fm-phone-row-state { color: var(--type-item-secondary-tone); font: var(--type-item-secondary); }
 
+/* in front of Settings too (first-run.css puts that window one step over the others), which opens it */
+.fm-backdrop.fm-phone-layer { z-index: calc(var(--layer-window) + 2); }
 .fm-phone-window { width: var(--overlay-width-panel); }
 .fm-phone-body { align-items: center; }
 

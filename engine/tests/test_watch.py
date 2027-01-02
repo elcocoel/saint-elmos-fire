@@ -119,6 +119,31 @@ def test_the_hub_shares_one_watch_per_chat_and_caps_them():
     run(scenario())
 
 
+def test_a_slow_app_does_not_hold_the_snapshot_and_the_chat_follows(monkeypatch):
+    monkeypatch.setattr("fire_engine.watch.FIRST_READ_S", 0.01)
+
+    async def scenario():
+        there, asked = asyncio.Event(), []
+
+        async def history(session_id, _limit):
+            asked.append(session_id)
+            await there.wait()
+            return {"items": [_msg("a1", 1, "Hello")]}
+
+        hub = WatchHub(history)
+        watch, queue = hub.subscribe("mango~c")
+        await hub.ready(watch)
+        assert (watch.snapshot()["read"], watch.snapshot()["error"], watch.snapshot()["items"]) == (False, None, [])
+        _same, second = hub.subscribe("mango~c")
+        await hub.ready(watch)
+        assert asked == ["mango~c"], "one read, also for a second page"
+        there.set()
+        for frames in (queue, second):
+            assert [(await asyncio.wait_for(frames.get(), 1))["event"] for _ in range(2)] == ["watch_item", "watch_state"]
+        await hub.close()
+    run(scenario())
+
+
 def test_the_watch_never_writes():
     """The only Orca call a watch makes is history."""
     source = (Path(__file__).resolve().parents[1] / "fire_engine" / "watch.py").read_text()

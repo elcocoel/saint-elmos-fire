@@ -18,7 +18,9 @@ def note(what, detail):
 note("run", args)
 while args[:1] == ["-c"]:
     args = args[2:]
-if args[:2] in (["mcp", "add"], ["mcp", "remove"]):
+if args == ["mcp", "add", "--help"]:  # OpenCode 2's words: Fire asks whether it knows --global
+    print("opencode mcp add <name> [--global] -- <command>")
+elif args[:2] in (["mcp", "add"], ["mcp", "remove"]):
     note("settings", args)
     plain = [a for a in args[2:] if not a.startswith("-")]
     if name == "opencode":

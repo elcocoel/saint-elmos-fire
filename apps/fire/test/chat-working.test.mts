@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { PlacedChat } from '@elmo/orca-client/orca-tree';
-import { chatWorking, marksChat } from '@elmo/composer-voice/chat-working';
+import { chatWorking, laneWorking, marksChat } from '@elmo/composer-voice/chat-working';
 
 const chat = (state: PlacedChat['state'], outcome: string | null = null) => ({ sessionId: 'c1', state, outcome }) as unknown as PlacedChat;
 
@@ -19,6 +19,16 @@ test("the lane's chat: the lane's own fact, at once, whatever the list still say
   assert.equal(chatWorking(chat('idle'), true), true, 'a turn just started, the list a beat behind');
   assert.equal(chatWorking(chat('working'), false), false, 'a turn just ended, the list a beat behind');
   assert.equal(chatWorking(chat('done', 'failure'), true), true);
+});
+
+test("the lane's own fact is for the chat it holds, whichever app's it is", () => {
+  const lane = { selectedView: {}, selectedOrcaChatId: 'codex~c1', liveState: 'started', voiceWorking: false };
+  assert.equal(laneWorking(lane, 'codex~c1'), true);
+  assert.equal(laneWorking({ ...lane, liveState: null }, 'codex~c1'), false);
+  assert.equal(laneWorking({ ...lane, liveState: null, voiceWorking: true }, 'codex~c1'), true);
+  assert.equal(laneWorking(lane, 'c2'), null);
+  assert.equal(laneWorking(lane, null), null);
+  assert.equal(laneWorking({ ...lane, selectedView: undefined }, 'codex~c1'), null);
 });
 
 test('a chat that needs the user says that, never "working"', () => {

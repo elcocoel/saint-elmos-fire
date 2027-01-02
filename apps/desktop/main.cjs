@@ -38,15 +38,17 @@ const target = (win ? 'win' : 'linux') + '-' + process.arch;
 // and packages) carry no chip in their names, so its are in folders of their own; the x64 ones stay as they are.
 const OWN = target === 'win-arm64' ? '-arm64' : '';
 const store = new Payloads(path.join(data, 'payload' + OWN), path.join(resources, 'FirstPayload'), target, app.getVersion());
-const appUpdate = new AppUpdate({data, target, version: app.getVersion(), feeds: store.feeds, log: line => engineLog(line)});
+// Files opened with Fire, until the page asks for them (files.opened). An update starts the new Fire without them.
+const toOpen = app.isPackaged ? desktop.openedFiles(process.argv.slice(1)) : [];
+const appUpdate = new AppUpdate({data, args: process.argv.slice(1).filter(arg => arg.startsWith('-')), target, version: app.getVersion(), feeds: store.feeds, log: line => engineLog(line)});
 // This is the old app's copy that shows the updating screen, and on Windows installs the new one (app-update.cjs finish, cover).
 const finishing = process.argv.includes('--finish-update');
 const secret = crypto.randomBytes(32).toString('hex');
 const capabilities = ['versions','openExternal','window.state','keepAwake','voice.state','voice.background',
   'menuBar','sleep','wake','update.status','update.install','update.apply','update.app','file.open','file.save',
-  'window.open','window.focus','window.close','window.list','windows'];
-// Only the main window notifies, so a second window never repeats a notification.
-const MAIN_ONLY = new Set(['notify']);
+  'window.open','window.focus','window.close','window.list','windows','files.opened','paste'];
+// Only the main window notifies, so a second window never repeats a notification, and only it shows an opened file.
+const MAIN_ONLY = new Set(['notify','notify.permission','files.opened']);
 let page, splash, broker, tray, awake, origin, web, epoch = 0, failures = 0, timer, probation, canUseSetupWatchdog = false;
 // Fire's other windows (windows.cjs): key -> BrowserWindow, each the same engine page. `list` is read from
 // windows.json when the main window first opens; until every saved window is back (`restored`) nothing is written, so
@@ -76,8 +78,31 @@ function show() {
   const w = page || splash;
   if (w) forward(w);
 }
+/** The page is on screen with the chats and panes it opens with: it asks for the files opened with Fire. */
+function offerFiles(w) { w.fireOpens = true; if (toOpen.length) emit('files.opened', {}, [w]); }
 /** Only a minimised window is restored: a maximised one would get small. */
 function forward(w) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); }
+/** Neither system asks for an app, so Fire does, as the Mac does: no system notification before the user pressed
+ *  "Allow system notifications". Their yes is a file beside the windows' list. */
+const mayNotify = () => fs.existsSync(path.join(app.getPath('userData'), 'notifications-allowed'));
+const notices = new Set(); // a notification that is let go of never says it was pressed
+/** A system notification, and whether the system took it; a press on it brings Fire forward, as the Mac does by itself
+ *  (GNOME on Wayland lets no app do that, and says "Fire is ready" instead, to press).
+ *  Windows plays its own sound with it. Linux plays none, so there the page plays Fire's (`sound: false`). */
+function notify({title, body, sound}) {
+  if (!mayNotify()) return {delivered:false};
+  return new Promise(done => {
+    const notice = new Notification({title:String(title),body:String(body || ''),silent:sound !== true});
+    const gone = () => notices.delete(notice);
+    notices.add(notice);
+    notice.on('show',() => done({delivered:true,sound:win}));
+    notice.on('failed',() => {gone(); done({delivered:false});});
+    notice.on('click',() => {gone(); show();});
+    notice.on('close',gone);
+    notice.show();
+    setTimeout(() => done({delivered:false}),2000).unref(); // a system that says nothing at all
+  });
+}
 /** Fire's page windows: the main one, then the others. */
 function pageWindows() { return [page, ...extras.values()].filter(w => w && !w.isDestroyed()); }
 function windowOf(contents) { return pageWindows().find(w => w.webContents === contents) || null; }
@@ -304,7 +329,7 @@ function recolour() {
   splashPage().executeJavaScript('window.FireSplash && FireSplash.colours(' + JSON.stringify(colours) + ')').catch(() => {});
 }
 function state(w = page) {
-  return {focused: w.isFocused(), visible: w.isVisible() && !w.isMinimized(),
+  return {focused: w.isFocused() && !w.fireBehind, visible: w.isVisible() && !w.isMinimized(),
     occluded: w.isMinimized() || !w.isVisible()};
 }
 function updateTray() {
@@ -405,11 +430,14 @@ function secureSession() {
   if (spelling.length) web.setSpellCheckerLanguages(spelling);
   web.on('will-download',(event,item,wc) => {
     // A picture in the page's own text (data:) has no address; the page can't start such a download, only the menu's Save.
-    const own = new URL(item.getURL()).origin === origin || saving.delete(item.getURL());
+    const asked = saving.get(item.getURL());
+    const own = saving.delete(item.getURL()) || new URL(item.getURL()).origin === origin;
     if (!windowOf(wc) || !trusted(wc.mainFrame) || !own) return event.preventDefault();
     // Without a title of its own Electron shows the download's address: a raw blob:.
-    const name = path.basename(item.getFilename());
-    item.setSaveDialogOptions({title:name, defaultPath:name});
+    const name = asked || path.basename(item.getFilename());
+    // Windows alone would start in Documents.
+    item.setSaveDialogOptions({title:name, defaultPath:path.join(savedIn || app.getPath('downloads'), name)});
+    item.once('done', (_event, state) => { if (state === 'completed') savedIn = path.dirname(item.getSavePath()); });
   });
 }
 /** A loaded page is still blank: the shells' shared probe (fire-splash/door-probe.js) says when Fire is there. Four
@@ -449,6 +477,7 @@ async function ready(generation) {
   await painted(w);
   if (generation !== epoch || w.isDestroyed()) return;
   updating = false;
+  offerFiles(w);
   if (covered) {
     w.webContents.navigationHistory.clear();  // nothing to go back to: a restart leaves an empty page behind
     w.fireUncover();
@@ -466,8 +495,9 @@ async function ready(generation) {
   });
   onProbation(generation);
 }
-// The data: pictures the user is saving from the menu (systemMenu).
-const saving = new Set();
+// The pictures without an address of their own (data:, blob:) the user is saving from the menu (systemMenu), and their names.
+const saving = new Map();
+let savedIn; // the folder the last download went to, while Fire is open
 /** The system's own menu where the page has none of its own, and the keys for its text's size (menus.cjs). */
 function systemMenu(w) {
   const contents = w.webContents;
@@ -476,7 +506,7 @@ function systemMenu(w) {
   contents.on('context-menu', (_event, params) => {
     const rows = menus.contextRows(params, contents, {origin,
       copyText: text => clipboard.writeText(text),
-      savePicture: source => { if (source.startsWith('data:')) saving.add(source); contents.downloadURL(source); }});
+      savePicture: (source, name) => { if (/^(data|blob):/.test(source)) saving.set(source, name); contents.downloadURL(source); }});
     // At the click's own place: on Wayland nothing says where the pointer is.
     if (rows.length) Menu.buildFromTemplate(rows).popup({window: w, x: params.x, y: params.y, sourceType: params.menuSourceType});
   });
@@ -492,6 +522,14 @@ function pageWindow(key, number, bounds) {
       '--fire-caps=' + JSON.stringify(capabilitiesOf(key)),'--fire-window=' + JSON.stringify({key, number})],
     contextIsolation:true,sandbox:true,nodeIntegration:false,autoplayPolicy:'no-user-gesture-required',backgroundThrottling:false}});
   for (const event of ['focus','blur','show','hide','minimize','restore']) w.on(event, () => {if (!w.isDestroyed()) emit('window.state',state(w),[w]);});
+  // Windows lets no window come in front of the one the user works in. Opened there, Electron still says it has the
+  // focus, and no blur follows; whether Windows draws it as the active one (WM_NCACTIVATE) is what is true.
+  if (win) w.hookWindowMessage(0x86, active => {
+    const behind = !active.readUInt32LE(0);
+    if (behind === !!w.fireBehind) return;
+    w.fireBehind = behind;
+    setImmediate(() => {if (!w.isDestroyed()) emit('window.state',state(w),[w]);});
+  });
   for (const event of ['restore','unmaximize','leave-full-screen']) w.on(event, () => setTimeout(() => refit(w), 100));
   for (const event of ['move','resize','maximize','unmaximize','enter-full-screen','leave-full-screen']) w.on(event, scheduleSave);
   w.webContents.setWindowOpenHandler(({url}) => { if (new URL(url).origin !== origin) external(url).catch(() => {}); return {action:'deny'}; });
@@ -524,7 +562,7 @@ function createMain(bounds) {
 /** The main window again, from the tray or a second launch, while other Fire windows are still open. */
 function reopenMain() {
   const {bounds, maximized} = mainPlace(null), w = createMain(bounds);
-  w.loadURL(origin).then(() => { if (w.isDestroyed()) return; if (maximized) maximize(w); checked(w).show(); w.focus(); }).catch(() => {});
+  w.loadURL(origin).then(() => { if (w.isDestroyed()) return; if (maximized) maximize(w); checked(w).show(); w.focus(); offerFiles(w); }).catch(() => {});
   updateTray();
 }
 // Every display; the primary one alone if the system won't list them (Orca: screen queries can throw).
@@ -957,6 +995,7 @@ ipcMain.handle('fire:command',async (event,m) => {
       w.close(); break;
     }
     case 'window.list': return {windows:openEntries()};
+    case 'files.opened': return {paths:sender.fireOpens ? toOpen.splice(0) : []};
     case 'update.status':
       if (sender !== page) return updateStatus();
       if (m.seen === true) updateFailed = null;
@@ -964,7 +1003,13 @@ ipcMain.handle('fire:command',async (event,m) => {
     case 'update.install': lookForApp().catch(() => {}); await store.stage(); return updateStatus();
     case 'update.apply': return applyUpdate();
     case 'openExternal': await external(m.url); break;
-    case 'notify': new Notification({title:String(m.title),body:String(m.body || '')}).show(); break;
+    // Into the field that has the keyboard, as Ctrl+V: reading the clipboard stays refused.
+    case 'paste': if (sender.isFocused()) event.sender.paste(); break;
+    // Whoever turned Fire's off in the system itself gets the toast's own failure.
+    case 'notify.permission':
+      if (m.request === true) fs.writeFileSync(path.join(app.getPath('userData'), 'notifications-allowed'), '', {mode:0o600});
+      return {permission:mayNotify() ? 'allowed' : 'notDetermined'};
+    case 'notify': return notify(m);
     case 'keepAwake': keepAwake(m.active === true); break;
     case 'voice.state': listening=m.active === true; muted=m.muted === true; micWindow=listening ? sender : null; keepAwake(listening); updateTray(); break;
     case 'menuBar': trayVisible=m.visible === true; updateTray(); break;
@@ -995,9 +1040,13 @@ if (finishing) {
     if (splash) await wait(TAKEOVER);
   }).catch(error => engineLog('App update: ' + error.message)).finally(() => app.exit());
 }
-else if (!app.requestSingleInstanceLock()) app.quit();
+else if (!app.requestSingleInstanceLock({files:toOpen})) app.quit();
 else {
-  app.on('second-instance',show);
+  app.on('second-instance',(_event, _args, _folder, more) => {
+    toOpen.push(...(more?.files ?? []));
+    show();
+    if (page?.fireOpens) offerFiles(page);
+  });
   // At quit every window keeps its place in the list, for the next launch.
   app.on('before-quit',() => {saveList();quitting=true;shutdown.abort();epoch++; clearTimeout(timer);clearTimeout(probation);broker?.stdin.end();});
   app.on('window-all-closed',() => {if (!quitting && !page && !splash) app.quit();});
@@ -1012,7 +1061,7 @@ else {
     followSavedMode();
     fs.mkdirSync(logs,{recursive:true,mode:0o700});
     app.setAppUserModelId(desktop.APP_ID);
-    if (Notification.isSupported()) capabilities.push('notify');
+    if (Notification.isSupported()) capabilities.push('notify','notify.permission');
     secureSession(); updateTray();
     updateReady = appUpdate.start();
     updateReady.catch(error => engineLog('App update: ' + error.message));

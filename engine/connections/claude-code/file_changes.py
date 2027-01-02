@@ -6,6 +6,8 @@ edit (``toolUseResult``, live and in its transcript), else the call's input.
 
 from __future__ import annotations
 
+import json
+import re
 from pathlib import Path
 
 from saint_elmo_kit.tool_facts import patch_change, text_change
@@ -13,6 +15,8 @@ from saint_elmo_kit.tool_facts import patch_change, text_change
 FILE_TOOLS = ("Edit", "MultiEdit", "Write")
 #: A larger file isn't read for a preview: the edit shows on its own words.
 READ_MAX = 2_000_000
+#: A call a rule of the user's settings turned away: of its reason the transcript (and Orca) keeps only these words.
+BY_RULE = re.compile(r"Permission to .+ has been denied\.", re.DOTALL)
 
 
 def _words(value) -> str | None:
@@ -90,4 +94,15 @@ def found_pages(name: str, detail) -> list[dict]:
             for page in one["content"]]
 
 
-__all__ = ["done_changes", "found_pages", "planned_changes"]
+def pages_said(said: str) -> list[dict]:
+    """The same pages out of the text Claude Code gives its model for the search: all that Orca keeps of it."""
+    pages = []
+    for links in re.findall(r"^Links: (\[.*\])$", said, re.M):
+        try:
+            pages += json.loads(links)
+        except ValueError:
+            pass
+    return pages
+
+
+__all__ = ["BY_RULE", "done_changes", "found_pages", "pages_said", "planned_changes"]

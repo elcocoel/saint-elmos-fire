@@ -11,6 +11,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import re
 import shlex
 import uuid
 from dataclasses import dataclass
@@ -23,6 +24,7 @@ from saint_elmo_kit.tool_facts import patch_change
 QUESTION, PERMISSIONS = "item/tool/requestUserInput", "item/permissions/requestApproval"
 #: A connected server asks the user something, or Codex asks whether it may run a server's tool: the same request.
 SERVER_ASKS = "mcpServer/elicitation/request"
+POWERSHELL = re.compile(r"(?:^|[\\/])(?:powershell|pwsh)(?:\.exe)?$", re.I)  # the shell Codex starts on Windows
 COMMAND, FILES = "item/commandExecution/requestApproval", "item/fileChange/requestApproval"
 #: The requests the user answers. Codex's others (a sign-in's proof, a tool of the client's own) are none of theirs.
 FOR_THE_USER = (QUESTION, PERMISSIONS, COMMAND, FILES, SERVER_ASKS)
@@ -53,7 +55,8 @@ def lasting_choices(decisions: list | None) -> list[tuple[dict, dict, str]]:
     for decision in decisions or []:
         match decision:
             case {"acceptWithExecpolicyAmendment": {"execpolicy_amendment": [*words]}} if words and all(isinstance(w, str) for w in words):
-                shell = len(words) == 3 and words[0].rsplit("/", 1)[-1] in ("bash", "zsh", "sh") and words[1] in ("-lc", "-c")
+                shell = len(words) == 3 and (words[0].rsplit("/", 1)[-1] in ("bash", "zsh", "sh") and words[1] in ("-lc", "-c") or
+                                             POWERSHELL.search(words[0]) and words[1].lower() in ("-command", "-c"))
                 ident, word, covers = "acceptAlways", approval_words.ALWAYS, words[2] if shell else shlex.join(words)
             case {"applyNetworkPolicyAmendment": {"network_policy_amendment": {"host": str(covers), "action": "allow" | "deny" as action}}}:
                 ident, word = ("allowHost", approval_words.ALWAYS) if action == "allow" else ("denyHost", approval_words.NEVER)

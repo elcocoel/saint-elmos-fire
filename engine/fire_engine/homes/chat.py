@@ -27,7 +27,7 @@ from websockets.exceptions import ConnectionClosed
 from fire_engine import desktop_platform
 from fire_engine.homes.client import HomeRpcError
 from fire_engine.homes.supervisor import Homes, chat_id, short_title, split_chat_id, tree_state, _folder, _ms
-from fire_engine.orca_chat import ChatInfo, OptionRefused, OrcaCallError, PAGE_S, SendReceipt, _context_view, payload_fingerprint
+from fire_engine.orca_chat import ChatInfo, OptionRefused, OrcaCallError, PAGE_S, SendReceipt, _context_view, patch_view, payload_fingerprint
 from fire_engine.orca_rpc import OrcaUnavailable
 from fire_engine.task_lists import with_list
 from saint_elmo_kit import approval_words, pages, pictures
@@ -67,8 +67,6 @@ MODE_KEY = "mode"
 ASKING_KEYS = (*PERMISSION_KEYS, MODE_KEY)
 #: Shown elsewhere in the composer: the model picker's list and its Effort row.
 MODEL_KEYS = ("model", "effort")
-#: How much of one file's patch travels with its row; the rest is read when the user asks for it (home_tool_detail).
-PATCH_HEAD = 16_000
 STALE_QUESTION = "This question changed. Look again"
 #: A page a server asked for: Orca's two choices for one, and AHP's answer for each.
 PAGE_CHOICES = ({"id": "open", "label": approval_words.OPEN, "kind": "approve"}, {"id": "decline", "label": approval_words.DENY, "kind": "deny"})
@@ -94,7 +92,8 @@ async def _confirm_write(client, seq: int, operation: str, timeout: float, obser
 
 
 def _queued_body(message: dict) -> dict:
-    return {"blocks": [{"type": "text", "text": str((message.get("message") or {}).get("text") or "")}]}
+    """A waiting card's words and its pictures, as Orca's. Its other files stay out: Orca edits no card that has them."""
+    return {"blocks": [one for one in message_blocks(message.get("message") or {}) if one["type"] != "file-ref"]}
 
 
 def _queued_fingerprint(session_id: str, message: dict) -> str:
@@ -161,12 +160,6 @@ def _call_changes(call: dict) -> list[dict]:
             ] if isinstance(changes, list) else []
 
 
-def _patch(change: dict) -> dict:
-    patch = change["patch"]
-    return {"head": patch[:PATCH_HEAD], "truncated": len(patch) > PATCH_HEAD or change.get("truncated") is True,
-            "byteLength": len(patch)}
-
-
 def _call_output(call: dict) -> str:
     """What a call printed, as far as the chat holds it: a running one, so far."""
     return "\n".join(str(block.get("text") or "") for block in call.get("content") or []
@@ -213,7 +206,7 @@ def _call_items(call: dict, item_id: str, *, tool_details: bool) -> list[dict]:
         done = status == "completed" and not failed
         if any(change["path"] in str(name) for change in changes):  # the file is said beside the name, once
             name = call.get("toolName") or name
-        rows = [{"kind": "diff", "path": change["path"], "patch": _patch(change)} if done else
+        rows = [{"kind": "diff", "path": change["path"], "patch": patch_view(change)} if done else
                 {"kind": "tool-call", "name": name, "state": state, "input": json.dumps({"path": change["path"]}, ensure_ascii=False)}
                 for change in changes]
     else:
@@ -1246,7 +1239,7 @@ def page_of(state: dict, limit: int = 30, *, tool_details: bool = False, app: st
                         **({"subject": {"kind": "plan", "text": call["toolInput"]}}
                            if (call.get("_meta") or {}).get(PLAN) and call.get("toolInput") else {}),
                         # what it would write, shown before the user says yes
-                        **({"changes": [{"path": c["path"], "patch": _patch(c)} for c in _call_changes(call)]}
+                        **({"changes": [{"path": c["path"], "patch": patch_view(c)} for c in _call_changes(call)]}
                            if pending and _call_changes(call) else {})},
                         **({"nativeItemId": call["_meta"]["saint-elmo/nativeItemId"]}
                            if "saint-elmo/nativeItemId" in (call.get("_meta") or {}) else {})})

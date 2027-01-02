@@ -15,9 +15,10 @@ import { useDismiss } from '@elmo/ui/dismiss';
 import { SurfaceHead } from '@elmo/ui/SurfaceHead';
 import './phone-pair.css';
 
-/** build: the app's build as its web view last said it ("early": before it said, build 5 or earlier; null: not seen yet). */
-type Device = { id: string; name: string; paired_at?: number | null; build?: string | null };
-const buildLabel = (build?: string | null) => build === 'early' ? ' · Build 5 or earlier' : build ? ` · Build ${build}` : '';
+/** build: the app's build as its web view last said it ("early": before it said, build 5 or earlier; null: not seen yet).
+ *  connected: Fire is open on it and reaches this machine now. */
+type Device = { id: string; name: string; paired_at?: number | null; build?: string | null; connected?: boolean };
+const buildLabel = (build?: string | null) => build === 'early' ? 'Build 5 or earlier' : build ? `Build ${build}` : '';
 export type PhoneState = { available: boolean; on: boolean; devices: Device[]; showMobileButton?: boolean; relay?: boolean;
   error?: { code: string; text: string } | null };
 type Ticket = { svg: string; expires_at: number };
@@ -124,8 +125,8 @@ export function useRemovePhone(onChange?: (next: Device[]) => void) {
   }
   return { remove, busy, error };
 }
-/** Beside a paired device's name: that it is on, and which build of the app it runs. */
-export const phoneOnline = (device: Device) => `On${buildLabel(device.build)}`;
+/** Beside a paired device's name: that it is on, while it is connected, and which build of the app it runs. */
+export const phoneOnline = (device: Device) => [device.connected && 'On', buildLabel(device.build)].filter(Boolean).join(' · ');
 
 export function PhoneDeviceRows({ devices, onChange }: { devices: Device[]; onChange?: (next: Device[]) => void }) {
   const { remove, busy, error } = useRemovePhone(onChange);
@@ -190,7 +191,8 @@ export function usePairingCode(state: PhoneState | null) {
   return { ticket, devices, setDevices, relay, error };
 }
 
-/** The pairing window: the QR, one line, the paired phones. Closing it turns the door off unless a phone is paired. */
+/** The pairing window: the QR, one line, the paired phones. Closing it turns the door off unless a phone is paired, or was
+ *  removed and hasn't heard it yet. */
 export function PhonePairWindow({ onClose }: { onClose: () => void }) {
   const frame = useRef<HTMLDivElement>(null);
   const [state] = usePhoneState();
@@ -202,7 +204,7 @@ export function PhonePairWindow({ onClose }: { onClose: () => void }) {
   useDismiss(true, close, [frame]);
 
   return createPortal(
-    <div className="fm-backdrop" onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
+    <div className="fm-backdrop fm-phone-layer" onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
       <div ref={frame} className="fm-window fm-phone-window" role="dialog" aria-modal="true"
         aria-labelledby="fm-phone-title" data-surface-human-only="" tabIndex={-1}>
         <SurfaceHead id="fm-phone-title" icon={<DeviceMobile aria-hidden="true" />} title="Pair a phone" onClose={close} />

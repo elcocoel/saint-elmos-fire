@@ -26,7 +26,12 @@ final class ListeningTests: XCTestCase {
                 const track = new Track(); return { getAudioTracks: () => [track] };
               } },
             };
-            window.AudioContext = class {};
+            window.AudioContext = class {
+              constructor() { this.on = []; this.state = 'running'; }
+              addEventListener(_, act) { this.on.push(act); }
+              async resume() { log.push('started again'); }
+              becomes(state) { this.state = state; this.on.forEach((act) => act()); }
+            };
             window.AudioBufferSourceNode = class { start() {} };
             window.WebSocket = class { send() {} };
             """)
@@ -37,13 +42,17 @@ final class ListeningTests: XCTestCase {
                      "navigator.mediaDevices.getUserMedia({ audio: true })", "document.hidden = true",
                      "fireShell.send({ type: 'voice.state', active: true }).then((said) => log.push('seen ' + said.visible))",
                      "tracks.at(-1).stop()", "navigator.mediaDevices.getUserMedia({ audio: true })", "tracks.at(-1).ends()",
+                     "var sound = new AudioContext()", "sound.becomes('interrupted')", "sound.becomes('running')",
+                     "document.hidden = false", "sound.becomes('interrupted')",
                      "fireShell.send({ type: 'voice.state', active: false })", "log.push('end')"] { page.evaluateScript(step) }
         return page.evaluateScript("log").toArray().map { "\($0)" }
     }
 
     func testFireListensTheSameWithAndWithoutTheTest() throws {
         let alone = try day(Listening.script(.init()))
-        XCTAssertEqual(alone, ["voice.background", "play-and-record", "auto", "refused", "play-and-record", "seen false", "stopped", "auto", "end"])
+        // No kind of sound is ever said: iOS shows a page that says one as a song.
+        // A sound interrupted while Fire is away is started again, once; with Fire on the screen it is the page's own.
+        XCTAssertEqual(alone, ["voice.background", "refused", "seen false", "stopped", "started again", "end"])
         #if DEBUG
             XCTAssertEqual(try day(Listening.script(PocketTest.watching)), alone)
         #endif
@@ -51,7 +60,7 @@ final class ListeningTests: XCTestCase {
 
     func testWithoutTheTestNothingIsNotedOrCounted() {
         let script = Listening.script(.init())
-        for word in ["postMessage", "note(", "WebSocket", "AudioContext", "peak", "AudioBufferSourceNode"] {
+        for word in ["audioSession", "getUserMedia", "postMessage", "note(", "WebSocket", "peak", "AudioBufferSourceNode"] {
             XCTAssertFalse(script.contains(word), word)
         }
     }

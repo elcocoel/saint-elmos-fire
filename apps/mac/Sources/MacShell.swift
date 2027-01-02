@@ -50,6 +50,9 @@ final class MacShell: NSObject, NSApplicationDelegate, WKUIDelegate, WKDownloadD
     var keys: [UInt32: RegisteredKey] = [:]
     var nextKey: UInt32 = 3
     var pendingLinks: [String] = []
+    var pendingFiles: [String] = []
+    /// The main page is on screen: the splash is gone.
+    var painted = false
     var downloads: [ObjectIdentifier: WKDownload] = [:]
     var downloadFiles: [ObjectIdentifier: (partial: URL, target: URL, replace: Bool)] = [:]
     var wantsFocus = false
@@ -111,12 +114,18 @@ final class MacShell: NSObject, NSApplicationDelegate, WKUIDelegate, WKDownloadD
         let update = appMenu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates(_:)), keyEquivalent: "")
         update.target = self
         update.setAccessibilityIdentifier("updater.checkForUpdates")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Hide Fire", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
+            .keyEquivalentModifierMask = [.command, .option]
+        appMenu.addItem(withTitle: "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
+        appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Quit Fire", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         let appItem = NSMenuItem()
         appItem.submenu = appMenu
         bar.addItem(appItem)
         let edit = NSMenu(title: "Edit")
-        for (title, action, key) in [("Undo", "undo:", "z"), ("Cut", "cut:", "x"), ("Copy", "copy:", "c"),
+        for (title, action, key) in [("Undo", "undo:", "z"), ("Redo", "redo:", "Z"), ("Cut", "cut:", "x"), ("Copy", "copy:", "c"),
                                      ("Paste", "paste:", "v"), ("Select All", "selectAll:", "a")] {
             edit.addItem(withTitle: title, action: NSSelectorFromString(action), keyEquivalent: key)
         }

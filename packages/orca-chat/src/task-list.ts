@@ -5,7 +5,8 @@
 // Ported glue: the words of src/renderer/src/components/native-chat/tools/tasks/NativeChatTaskList.tsx (statusLabel,
 //   taskProgressLabel, "Tasks"), in Orca's English.
 // Fire's: which items those messages are made of. `tasks` is the form of the apps other than Orca
-//   (engine/saint_elmo_kit/task_list.py), written as Orca's own update_steps call.
+//   (engine/saint_elmo_kit/task_list.py), written as Orca's own update_steps call. And `finished`: the finished steps in
+//   the order they were finished, which the engine reads from the list's earlier states (engine/fire_engine/task_lists.py).
 import { translate as t } from '@/i18n/i18n'
 import {
   nativeChatCompletedTaskCount,
@@ -13,17 +14,19 @@ import {
   type NativeChatTask,
   type NativeChatTaskList
 } from '../lift/src/shared/native-chat/input/task-lists/native-chat-task-list'
-import { nativeChatDockedTaskList } from '../lift/src/shared/native-chat/input/task-lists/native-chat-task-list-state'
+import { nativeChatDockedTaskList, nativeChatTaskListFromCall } from '../lift/src/shared/native-chat/input/task-lists/native-chat-task-list-state'
 import {
   isTaskListProviderFrame,
   projectNativeChatTaskListFrame
 } from '../lift/src/shared/native-chat/input/task-lists/native-chat-task-list-frames'
 import type { NativeChatMessage } from '../lift/src/shared/native-chat/native-chat-types'
 
-export { nativeChatCompletedTaskCount, nativeChatTaskLabel }
+export { isTaskListProviderFrame, nativeChatCompletedTaskCount, nativeChatTaskLabel }
 export type { NativeChatTask, NativeChatTaskList }
+/** `finished`: the finished steps' words in the order they were finished, where that is not the app's own. */
+export type DockedTaskList = NativeChatTaskList & { finished?: string[] }
 
-type Body = { kind?: string; role?: string; name?: string; input?: unknown; state?: string; text?: string; providerFrame?: unknown }
+type Body = { kind?: string; role?: string; name?: string; input?: unknown; state?: string; text?: string; providerFrame?: unknown; finished?: string[] }
 type Item = { itemId: string; sequence: number; turnScope?: { turnItemId?: string }; body: Body }
 
 /** One item as the message Orca reads its list or its turn from; null for every other item. */
@@ -49,7 +52,7 @@ function message({ itemId, body }: Item): NativeChatMessage | null {
 const messages = new WeakMap<Body, NativeChatMessage | null>()
 
 /** The chat's list as Orca docks it, of its items as Orca's journal holds them; null when there is none to show. */
-export function dockedTaskList(items: readonly Readonly<Record<string, unknown>>[]): NativeChatTaskList | null {
+export function dockedTaskList(items: readonly Readonly<Record<string, unknown>>[]): DockedTaskList | null {
   const rows: { item: Item; message: NativeChatMessage }[] = []
   for (const raw of items) {
     const item = raw as unknown as Item & { agentId?: string }
@@ -66,7 +69,10 @@ export function dockedTaskList(items: readonly Readonly<Record<string, unknown>>
     if (role === 'user' && !openers.has(turn)) openers.set(turn, id)
     return openers.get(turn)
   })
-  return nativeChatDockedTaskList(rows.map((row) => row.message), turnKeys)
+  const list = nativeChatDockedTaskList(rows.map((row) => row.message), turnKeys)
+  const finished = list && rows.findLast(({ item, message: { blocks } }) => item.body.finished
+    && blocks.some((block) => block.type === 'tool-call' && nativeChatTaskListFromCall(block) === list))?.item.body.finished
+  return finished ? { ...list, finished } : list
 }
 
 export function taskStatusLabel(task: NativeChatTask): string {

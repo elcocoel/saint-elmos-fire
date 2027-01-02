@@ -353,8 +353,12 @@ export function hostMessageWords(item: Record<string, unknown>, context?: HostMe
 // ── the to-do list above the message box (src/task-list.ts) ──
 export type NativeChatTask = { content: string; status: 'pending' | 'in_progress' | 'completed' | 'skipped' | 'failed'; activeForm?: string }
 export type NativeChatTaskList = { tasks: NativeChatTask[]; explanation?: string; planId?: string }
+/** `finished`: the finished steps' words in the order they were finished, where that is not the app's own. */
+export type DockedTaskList = NativeChatTaskList & { finished?: string[] }
 /** The chat's list as Orca docks it, of its items as Orca's journal holds them; null when there is none to show. */
-export function dockedTaskList(items: readonly Readonly<Record<string, unknown>>[]): NativeChatTaskList | null
+export function dockedTaskList(items: readonly Readonly<Record<string, unknown>>[]): DockedTaskList | null
+/** An app's message that only carries its list (Codex's plan update): Orca reads the list from it and draws no row of its own. */
+export function isTaskListProviderFrame(frame: { provider: string; kind: string } | undefined): boolean
 export function nativeChatCompletedTaskCount(list: NativeChatTaskList): number
 export function nativeChatTaskLabel(task: NativeChatTask): string
 export function taskStatusLabel(task: NativeChatTask): string

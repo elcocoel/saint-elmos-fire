@@ -15,8 +15,9 @@ import type { OrcaTree, PlacedChat } from '@elmo/orca-client/orca-tree';
 import { useChatLifecycle } from '@elmo/chat-lifecycle/ChatLifecycle';
 import { allLayouts, useSplitStore, workspaceOfTab } from '@elmo/transcript/orca/store/split-store';
 import { groupKeys } from '@elmo/transcript/orca/store/window-groups';
-import { connectedTab, groupOfTab, isChatTab, isFileTab, isTerminalTab, newGroupId, parseFileTab, type SplitState } from '@elmo/transcript/orca/store/split-model';
+import { connectedTab, groupOfTab, isBrowserTab, isChatTab, isFileTab, isTerminalTab, newGroupId, parseFileTab, type SplitState } from '@elmo/transcript/orca/store/split-model';
 import { terminalTabFacts } from '@elmo/side-pane/terminal-tabs';
+import { browserTabTitle } from './browser/browser-tabs';
 import type { TabGroupLayoutNode } from '@elmo/transcript/orca/shared/tab-types';
 import { setBrief, type CapabilityAnswer, type SurfaceAction, type SurfaceRequest } from '@elmo/surface/actions';
 import { useSurfaceActions, useSurfaceBridge, useSurfaceControlActions } from '@elmo/surface/bridge';
@@ -118,6 +119,7 @@ function makeActions(latest: Latest, undos: { current: DoorUndo<FireSnap>[] }, l
   const fileTitle = (id: string) => {
     const file = parseFileTab(id);
     if (isTerminalTab(id)) return terminalTabFacts(id)?.title ?? 'Terminal';
+    if (isBrowserTab(id)) return browserTabTitle(id);
     return file ? file.path.split('/').pop() || file.path : null;
   };
 
@@ -172,6 +174,7 @@ function makeActions(latest: Latest, undos: { current: DoorUndo<FireSnap>[] }, l
               const file = parseFileTab(tab);
               const chat = file ? undefined : kit.byId(tab);
               if (isTerminalTab(tab)) return { kind: 'terminal', id: tab, title: fileTitle(tab), active: tab === group.activeTabId };
+              if (isBrowserTab(tab)) return { kind: 'browser', id: tab, title: fileTitle(tab), active: tab === group.activeTabId };
               return file
                 ? { kind: 'file', id: tab, title: fileTitle(tab), path: file.path, active: tab === group.activeTabId }
                 : { kind: 'chat', id: tab, title: chat?.title ?? tab, agent: chat?.agent ?? null, state: chat ? kit.brief(chat).state : null, active: tab === group.activeTabId };
@@ -301,7 +304,7 @@ function makeActions(latest: Latest, undos: { current: DoorUndo<FireSnap>[] }, l
       const tab = found[0]!;
       if (isTerminalTab(tab)) return fail('unavailable', 'Only the user closes a terminal: its ✕ asks first while a command runs.', { view: view() });
       const before = pick(split());
-      if (isFileTab(tab)) {
+      if (isFileTab(tab) || isBrowserTab(tab)) {
         split().closeTab(tab);
         remember(`close ${titleOf(tab)}`, before);
         return ok({ said: `${titleOf(tab)} closed.`, undo: 'undo', view: view() });

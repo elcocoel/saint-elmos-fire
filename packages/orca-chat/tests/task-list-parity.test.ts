@@ -31,3 +31,10 @@ test("Orca's own chats: a list tool's call, and Codex's plan as a provider frame
   assert.equal(dockedTaskList([{ ...frame, agentId: 'helper' }]), null)
   assert.equal(taskProgressLabel(1, 2), '1 of 2 tasks completed')
 })
+
+test('the order its steps were finished in comes with the list it was told of', () => {
+  const told = (item: ReturnType<typeof tasks>, finished: string[]) => ({ ...item, body: { ...item.body, finished } })
+  const items = [told(tasks(1, 'a', 'completed', 'completed'), ['Step 2', 'Step 1']), tasks(2, 'a', 'completed', 'in_progress')]
+  assert.equal(dockedTaskList(items)?.finished, undefined)
+  assert.deepEqual(dockedTaskList(items.slice(0, 1))?.finished, ['Step 2', 'Step 1'])
+})

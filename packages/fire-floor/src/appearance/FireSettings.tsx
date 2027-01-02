@@ -5,6 +5,8 @@ import { orcaTurnDiff } from '@elmo/transcript/orca/shared/native-chat-edit-diff
 import SupportSettings, { Report } from './SupportSettings';
 import { reportAction } from './report';
 import NotificationSettings from '../notifications/NotificationSettings';
+import PhoneNotificationSetting from '../notifications/PhoneNotificationSetting';
+import { usePhoneNotify } from '../notifications/phone-link';
 import KeyboardShortcuts from './KeyboardShortcuts';
 import ConnectedUpdates from './ConnectedUpdates';
 import WindowSettings, { FloatingWorkspaceSettings } from './WindowSettings';
@@ -388,9 +390,11 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
     ...(floatingEnabled ? [{ label: 'Terminal directory', keywords: 'choose clear floating workspace folder' }, { label: 'Floating workspace button', keywords: 'location' }] : []),
     { label: 'Allow publishing public artifact links', keywords: 'artifacts share' },
   ];
+  const [phoneNotify] = usePhoneNotify();
   const fireRows: Partial<Record<SettingsCategory, SettingsTab['rows']>> = {
     daily: [
       ...(tabPrefs && setTabPreferences ? [{ label: 'Closing a pinned tab' }] : []),
+      ...(phoneNotify ? [{ label: 'System notifications' }] : []),
       { label: 'Manage sessions', group: 'Orca', keywords: 'terminal recovery daemon restart kill refresh' },
       { label: 'Maximum running terminals', group: 'Orca', keywords: 'terminal limit' },
       ...(shortcutsEnabled ? [{ label: 'Legacy shortcuts', group: 'Orca', keywords: 'import shortcuts' }] : []),
@@ -537,6 +541,7 @@ function SettingsWindow({ chatItems, prefs, update, close, workspaceSettings, ra
                 <TerminalSettings workspace={workspaceSettings?.workspace} area="daily" closeSettings={close} />
                 <WindowSettings area="daily" />
                 {notificationsEnabled && notifications && <NotificationSettings notifications={notifications} homes={rail.homes} navigation={null} />}
+                <PhoneNotificationSetting />
                 {shortcutsEnabled && <AfterFirstPaint><KeyboardShortcuts navigation={null} onPendingChange={reporter('shortcuts')} /></AfterFirstPaint>}
               </>}
               {category === 'appearance' && <>

@@ -262,6 +262,7 @@ def test_a_choice_that_lasts_says_what_for_and_goes_back_whole():
     assert [(o["label"], d, c) for o, d, c in lasting([rule("git", "add"), "accept", host("allow"), host("deny")])] == [
         ("Always allow", rule("git", "add"), "git add"), ("Always allow", host("allow"), "a.example"), ("Always deny", host("deny"), "a.example")]
     assert lasting([rule("/bin/zsh", "-lc", "npm test")])[0][2] == "npm test"
+    assert lasting([rule(r"C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe", "-Command", "npm test")])[0][2] == "npm test"
     assert lasting([rule("bash", "-lc", "a\nb"), rule(), {"other": {}}]) == lasting(None) == []
 
 

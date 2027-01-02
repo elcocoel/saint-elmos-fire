@@ -48,6 +48,20 @@ final class LineTests: XCTestCase {
         XCTAssertEqual(link.line, FireLink.Line(text: "Unpaired", forget: true, revoked: true))
     }
 
+    /// Removed on the Mac while the page is open: the page hears its line end, and the phone asks the Mac then, not at the
+    /// next of its rounds (30 s).
+    func testRemovedWhileOpenIsSaidAtOnce() async {
+        let prober = FakeProber([label: (.verified(ProbeAnswer()), 0.01)])
+        let link = FireLink(pairing: pairing, prober: prober)
+        defer { link.stop() }
+        link.start()
+        await until { link.reach.state.connected }
+        prober.set(label, .revoked)
+        link.box.bridge?.heard(["word": "removed"])
+        await until(2.5) { link.line != nil }
+        XCTAssertEqual(link.line, FireLink.Line(text: "Unpaired", forget: true, revoked: true))
+    }
+
     /// Out of reach may be gone for good: another computer can be paired from the line. Nothing offers to forget this one.
     func testOutOfReachOffersToPairAnother() async {
         let link = FireLink(pairing: pairing, prober: FakeProber([:]))

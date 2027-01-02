@@ -27,12 +27,8 @@ function room(width: number, height: number, low: boolean, strip?: object): void
   window.dispatchEvent(Object.assign(new Event('fire:box'), { detail: { word: 'room', width, height, low, ...(strip ? { strip } : {}) } }));
 }
 
-// An app from before the folding phone says no room, and keeps the layout it always had.
-test('the page and the app part phone and tablet at the same width', { skip: !swift.includes('struct Room') && 'this app says no room yet' }, () => {
+test('the page and the app part phone and tablet at the same width', () => {
   assert.equal(Number(/static let edge: CGFloat = (\d+)/.exec(swift)?.[1]), PHONE_EDGE);
-});
-
-test('the page asks for the phone at one width', () => {
   assert.equal(Number(/max-width: (\d+)rem/.exec(NARROW_QUERY)?.[1]) * 16, PHONE_EDGE);
 });
 

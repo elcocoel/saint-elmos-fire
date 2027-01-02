@@ -49,7 +49,7 @@ import { readLastChat, readPanelState, writeLastChat, writePanelOpen } from './l
 import { usePanelSize } from './panel-width';
 import { PanelSash } from './panel-parts';
 import { SidePanel } from './SidePanel';
-import { usePhoneSheet } from './phone-sheet';
+import { TO_CHAT, usePhoneSheet } from './phone-sheet';
 import { OrcaMenu } from '@elmo/chat-lifecycle/OrcaMenu';
 import { UpdateLink } from './UpdateLink';
 import { useModelLine } from '@elmo/orca-client/chat-facts';
@@ -330,6 +330,12 @@ export const CompanionShell = memo(function CompanionShell({
     onSelect(sessionId);
     setSheet(false);
   };
+  // A pressed notification shows its chat: whatever stands over the chats goes.
+  useEffect(() => {
+    const toChat = () => { leavePage.current(); setTerminal(undefined); showChats(); setSheet(false); };
+    window.addEventListener?.(TO_CHAT, toChat);
+    return () => window.removeEventListener?.(TO_CHAT, toChat);
+  }, [showChats]);
   // A bot's row puts the phone's sheet away, as a chat's row does.
   const openBot = useMemo(() => (onOpenBot ? (botId: string) => { leavePage.current(); showChats(); onOpenBot(botId); setSheet(false); } : null), [onOpenBot, showChats]);
   const needs = needsYou([...allChats(tree), ...hiddenNeedingYou(tree)]); // a hidden chat that needs you counts

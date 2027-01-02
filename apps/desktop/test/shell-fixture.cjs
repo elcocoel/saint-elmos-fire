@@ -47,7 +47,7 @@ class BrowserWindow extends EventEmitter {
   step(name) { this.seen.steps.push(name + (fs.existsSync(path.join(root, 'local/Fire/app-update/opened')) ? ', told' : '')); }
   setOpacity(value) { this.step('opacity ' + value); } showInactive() { this.visible = true; } focus() {}
   maximize() { this.seen.maximized = true; this.step('maximized'); } isVisible() { return !!this.visible; } isMinimized() { return false; } isMaximized() { return false; }
-  isFullScreen() { return false; } isFocused() { return false; }
+  isFullScreen() { return false; } isFocused() { return false; } hookWindowMessage() {}
   setMinimumSize() {} setMenu() {} setMenuBarVisibility() {} isDestroyed() { return this.destroyed; }
   getBounds() { return {x: 0, y: 0, width: 1040, height: 740}; } getContentBounds() { return this.getBounds(); }
   destroy() { if (!this.destroyed) { this.destroyed = true; this.emit('closed'); } }

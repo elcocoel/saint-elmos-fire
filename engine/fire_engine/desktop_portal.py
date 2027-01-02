@@ -70,4 +70,39 @@ async def _ask(start, title):
         bus.disconnect()
 
 
-__all__ = ["pick_folder"]
+def read_keyring(asked):
+    """The first secret in the login keyring that fits one of ``asked`` (each a description: name to value), as bytes; None
+    when it is locked, there is none or nothing answers. It never asks the person to unlock it."""
+    try:
+        return asyncio.run(asyncio.wait_for(_keyring(asked), ANSWER_S))
+    except Exception as exc:  # no session bus, no keyring, no answer
+        logger.info("keyring: %s: %s", type(exc).__name__, exc)
+        return None
+
+
+async def _keyring(asked):
+    from dbus_next import Message, MessageType, Variant
+    from dbus_next.aio import MessageBus
+
+    bus = await MessageBus().connect()
+
+    async def call(member, signature, body):
+        answer = await bus.call(Message(destination="org.freedesktop.secrets", path="/org/freedesktop/secrets",
+                                        interface="org.freedesktop.Secret.Service", member=member, signature=signature, body=body))
+        if answer.message_type == MessageType.ERROR:
+            raise OSError(answer.error_name)
+        return answer.body
+
+    try:
+        _, session = await call("OpenSession", "sv", ["plain", Variant("s", "")])
+        for about in asked:
+            open_now, _locked = await call("SearchItems", "a{ss}", [about])
+            for secret in ((await call("GetSecrets", "aoo", [open_now, session]))[0].values() if open_now else ()):
+                if value := bytes(secret[2]):
+                    return value
+        return None
+    finally:
+        bus.disconnect()
+
+
+__all__ = ["pick_folder", "read_keyring"]

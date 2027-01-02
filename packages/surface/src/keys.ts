@@ -38,6 +38,8 @@ export const WHEN: Record<string, (event: KeyboardEvent) => boolean> = {
   noOverlay: () => !(dismissLayerOpen() && document.querySelector('[role="dialog"],[role="menu"],[role="listbox"],[aria-modal="true"]')),
   /** Not typing in a field. */
   notEditing: (event) => !(event.target as Element | null)?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])'),
+  /** Not in a browser's page, where this key is back or forward, as in any browser. */
+  notBrowser: (event) => !(event.target as Element | null)?.closest?.('.fm-browser'),
   /** Not in a menu, nor renaming a tab or a row. */
   notMenu: (event) => !(event.target as Element | null)?.closest?.('[role="menu"], [data-tab-rename-input], [data-row-rename-input]'),
 };

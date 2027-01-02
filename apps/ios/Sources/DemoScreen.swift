@@ -2,33 +2,25 @@ import SwiftUI
 import UIKit
 import WebKit
 
-/// The demo, for someone who has no Fire on a computer: Fire's own page, from the app itself, with one made-up chat.
-/// demo.js answers the page from answers.json (apps/ios/demo). Nothing leaves the phone, no microphone opens, no agent runs.
+/// The demo, for someone who has no Fire on a computer: Fire's own page, from the app itself, with the story in
+/// apps/ios/demo/story.json. demo.js answers the page from answers.json. Nothing leaves the phone, no microphone opens, no agent runs.
 struct DemoScreen: View {
     @EnvironmentObject private var phone: Phone
     @StateObject private var demo = DemoPage()
 
     var body: some View {
         ZStack(alignment: .top) {
-            Color(uiColor: demo.ground).ignoresSafeArea()
+            // Until the page has drawn, the pairing screen stays in sight behind it.
+            if demo.shown { Color(uiColor: demo.ground).ignoresSafeArea() }
             WebPage(box: demo.box)
                 .ignoresSafeArea(.all, edges: .bottom)
-                .ignoresSafeArea(.container, edges: demo.pad ? [] : .all)
+                .ignoresSafeArea(.container, edges: demo.whole ? .all : .horizontal)
                 .opacity(demo.shown ? 1 : 0)
-            if demo.shown {
-                if demo.pad { PadTopBand(edges: demo.edges) }
-                // The app's one line, where it stands over the page of a paired computer (FireScreen). Here it stays.
-                VStack {
-                    LinePill(text: "This is a demo.") { PillButton(title: "Pair", id: "demo.pair") { phone.demo = false } }
-                        .accessibilityElement(children: .contain)
-                    Spacer()
-                }
-                .padding(.horizontal, 16)
-                .transition(.opacity)
-            }
+            if demo.shown, !demo.whole { PadTopBand(edges: demo.edges) }
         }
         .animation(.easeOut(duration: 0.4), value: demo.shown)
-        .onChange(of: demo.scheme, initial: true) { _, now in phone.pageScheme = now }
+        .onChange(of: demo.shown ? demo.scheme : LaunchTheme.scheme(in: LaunchTheme.saved), initial: true) { _, now in phone.pageScheme = now }
+        .onChange(of: demo.left) { phone.demo = false }
         .onDisappear { phone.pageScheme = nil }
     }
 }
@@ -37,10 +29,12 @@ struct DemoScreen: View {
 final class DemoPage: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
     let box: PageBox
     let edges: PadEdges
-    let pad = UIDevice.current.userInterfaceIdiom == .pad
+    @Published private(set) var whole: Bool
     @Published private(set) var shown = false
     @Published private(set) var ground: UIColor = .systemBackground
     @Published private(set) var scheme: ColorScheme?
+    /// Pair a phone was pressed in the page: the way out, to the pairing screen.
+    @Published private(set) var left = false
     private let page: WKWebView
     private var watch: NSKeyValueObservation?
     private var theme: LaunchTheme?
@@ -57,10 +51,14 @@ final class DemoPage: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         edges = PadEdges(config.userContentController)
         page = PageView(frame: .zero, configuration: config)
         box = PageBox(page: page)
+        whole = box.whole
         super.init()
         edges.webView = page
+        box.onWhole = { [weak self] in self?.whole = $0 }
+        box.onRoom = { [weak self] in self?.edges.measureCorner() }
         box.bridge?.ours = { $0.protocol == DemoFiles.scheme }
         theme = LaunchTheme(config.userContentController, keeps: false) { [weak self] in self?.scheme = $0 }
+        config.userContentController.add(DemoPair { [weak self] in self?.left = true }, name: "demoPair")
         page.navigationDelegate = self
         page.uiDelegate = self
         page.allowsBackForwardNavigationGestures = false
@@ -84,7 +82,7 @@ final class DemoPage: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
     private static func rest(_ view: UIView) {
         let off = 0.4  // --opacity-disabled
         for part in view.subviews {
-            if ["box.plus", "box.permission", "box.model", "box.voice", "box.orb"].contains(part.accessibilityIdentifier) {
+            if ["box.voice", "box.orb"].contains(part.accessibilityIdentifier) {
                 part.alpha = off
                 part.isUserInteractionEnabled = false
                 part.accessibilityTraits.insert(.notEnabled)
@@ -103,12 +101,29 @@ final class DemoPage: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { box.reset() }
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { shown = true }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { if !shown { Task { await watchPaint() } } }
+
+    /// A finished load is still a blank page (FireScreen, `watchPaint`): the demo shows once a chat's words stand in it. Six seconds at most.
+    private func watchPaint() async {
+        let end = Date().addingTimeInterval(6)
+        while Date() < end {
+            if (try? await page.evaluateJavaScript("document.querySelector('.fm-transcript-viewport')?.innerText.trim().length > 40")) as? Bool == true { break }
+            try? await Task.sleep(nanoseconds: 60_000_000)
+        }
+        shown = true
+    }
 
     func webView(
         _ webView: WKWebView, decideMediaCapturePermissionsFor origin: WKSecurityOrigin, initiatedBy frame: WKFrameInfo,
         type: WKMediaCaptureType
     ) async -> WKPermissionDecision { .deny }
+}
+
+/// The page's one word to the app (demo.js, `/api/phone/pair`).
+private final class DemoPair: NSObject, WKScriptMessageHandler {
+    private let pressed: () -> Void
+    init(_ pressed: @escaping () -> Void) { self.pressed = pressed }
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) { pressed() }
 }
 
 /// The page's files, out of the app.
@@ -118,7 +133,7 @@ final class DemoFiles: NSObject, WKURLSchemeHandler {
     private static let types = [
         "html": "text/html", "js": "text/javascript", "mjs": "text/javascript", "css": "text/css", "svg": "image/svg+xml",
         "json": "application/json", "webp": "image/webp", "png": "image/png", "woff2": "font/woff2", "woff": "font/woff",
-        "ttf": "font/ttf", "wasm": "application/wasm",
+        "ttf": "font/ttf", "ogg": "audio/ogg", "wasm": "application/wasm",
     ]
 
     static func text(_ name: String) -> String {

@@ -1504,9 +1504,6 @@ function canHttpLinkOpenInSourceGroup(_workspaceId, _sourceTabId, _url, _sourceO
 }
 
 // packages/orca-terminal/lift/src/renderer/src/lib/browser/navigation/http-link-destinations.ts
-function httpLinkDirectClickDestination(destinations, shiftKey) {
-  return shiftKey ? destinations.alternate ?? destinations.primary : destinations.primary;
-}
 function httpLinkDestinationLabel(destination, t = translate) {
   return destination === "orca" ? t("auto.components.terminal.pane.TerminalLinkActionPopover.orcaBrowser", "Orca Browser") : t("auto.components.terminal.pane.TerminalLinkActionPopover.systemBrowser", "System Browser");
 }
@@ -3102,18 +3099,21 @@ function terminalLinksInLine(lineText) {
   }));
   return [...urls, ...files].sort((a, b) => a.start - b.start);
 }
-var FIRE_HTTP_LINK_DESTINATIONS = { primary: "system" };
+var destinationsOf = (own) => own ? { primary: "system", alternate: "orca" } : { primary: "system" };
 function activateTerminalLink(event, link, context, open) {
   if (link.kind === "url") {
+    const own = open.fire;
     if (isTerminalLinkDirectActivation(event)) {
-      httpLinkDirectClickDestination(FIRE_HTTP_LINK_DESTINATIONS, Boolean(event?.shiftKey));
-      open.url(link.url);
+      if (own && event?.shiftKey) own.open(link.url);
+      else open.url(link.url);
       return true;
     }
+    const actions = buildHttpLinkActions(destinationsOf(own), (where) => where === "orca" && own ? own.open(link.url) : open.url(link.url));
     return requestTerminalLinkAction(event, context, {
       destination: link.url,
       kind: "url",
-      ...buildHttpLinkActions(FIRE_HTTP_LINK_DESTINATIONS, () => open.url(link.url))
+      ...actions,
+      ...own && actions.alternate ? { alternate: { ...actions.alternate, label: own.label } } : {}
     });
   }
   if (isTerminalLinkDirectActivation(event)) {
@@ -3188,7 +3188,6 @@ export {
   ADD_TO_CHAT_WORDS,
   DARK_BG_MIN_CONTRAST,
   DEFAULT_LINK_OPENING_SETTINGS,
-  FIRE_HTTP_LINK_DESTINATIONS,
   FIRE_TERMINAL_MENU_LEAVES_OUT,
   FORK_WORDS,
   HAND_OFF_WORDS,

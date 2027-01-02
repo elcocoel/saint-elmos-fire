@@ -42,6 +42,13 @@ const rpmDepends = ['hicolor-icon-theme', 'gtk3', 'libnotify', 'nss', 'libXScrnS
 // folders are polkit's, never Fire's .rpm's.
 const policyFolder = '/usr/share/polkit-1/actions';
 const policy = `${path.join(packaging,'com.elementarycomplexity.fire.update.policy')}=${policyFolder}/com.elementarycomplexity.fire.update.policy`;
+// Fire under "Open with" in the file manager. A desktop's own list of defaults keeps the app that opens a type now. For a
+// type no list names, the first app that names it exactly becomes its default, and Fire's entry sorts early: so only types
+// GNOME's and KDE's lists both name. `text/plain` brings Markdown and code with it, as their wider type, which never makes
+// a default; naming text/markdown takes it from the text editor. Video is left out: where the listed player is missing,
+// Fire came before the one installed. Not electron-builder's fileAssociations, which also define the types anew.
+const mimeTypes = ['text/plain','application/pdf','image/png','image/jpeg','image/gif','image/webp','image/bmp','image/avif',
+  'image/svg+xml','audio/mpeg'];
 module.exports = {
   appId:'com.elementarycomplexity.fire',productName:'Fire',asar:true,npmRebuild:false,afterPack,
   ...(linux && {extraMetadata:{desktopName:'com.elementarycomplexity.fire.desktop'}}),
@@ -70,7 +77,7 @@ module.exports = {
   linux:{target:['AppImage','deb','rpm'],category:'Utility',syncDesktopName:true,executableName:'fire-desktop',
     icon:path.join(input,'icons'),artifactName:'Fire-linux-${arch}.${ext}',
     maintainer:'Elco <fire@dearsaintelmo.com>',vendor:'Elco',
-    synopsis,description,
+    synopsis,description,mimeTypes,
     desktop:{entry:{Comment:synopsis,GenericName:'Voice assistant',Keywords:'voice;agent;agents;AI;speech;assistant;'}}},
   // A package's file names follow its own system's convention: fire-desktop_0.2.1_amd64.deb, fire-desktop-0.2.1-1.x86_64.rpm
   // (name, version, release 1, arch). Each system removes the alternative where its own guidelines say: Debian in prerm,

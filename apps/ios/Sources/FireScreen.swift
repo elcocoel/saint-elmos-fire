@@ -31,15 +31,15 @@ struct FireScreen: View {
     var body: some View {
         ZStack(alignment: .top) {
             Color(uiColor: link.pageBackground).ignoresSafeArea()
-            // The page runs under the home indicator and pads itself with env(safe-area-inset-*). The iPhone's page runs
-            // under the status bar too; the iPad's stays below its band. The keyboard's room is WebPage's own: SwiftUI's
+            // The page runs under the home indicator and to both sides, and pads itself with env(safe-area-inset-*). In the
+            // phone's layout it runs under the status bar too; in the tablet's it stays below its band, if there is one. The keyboard's room is WebPage's own: SwiftUI's
             // keyboard region also takes the iPad's floating keyboard, shrinking the page for a patch it doesn't cover.
             WebPage(box: link.box)
                 .ignoresSafeArea(.all, edges: .bottom)
-                .ignoresSafeArea(.container, edges: link.padEdges == nil ? .all : [])
+                .ignoresSafeArea(.container, edges: link.whole ? .all : .horizontal)
                 .opacity(link.shown ? 1 : 0)
-            if let edges = link.padEdges, link.shown {
-                PadTopBand(edges: edges)
+            if !link.whole, link.shown {
+                PadTopBand(edges: link.padEdges)
             }
             // Until the page is there, the line stands on the splash.
             if let line, link.shown {
@@ -67,6 +67,7 @@ struct FireScreen: View {
             link.onLearned = { [weak phone] answer, address, identity in
                 phone?.learned(answer, verifiedAt: address, for: identity)
             }
+            link.onRevoked = { [weak phone] pairing in phone?.revoked(pairing) }
             link.start()
         }
         // The camera over the page takes this view away too, and gives it back: the page keeps its line to the Mac then,
@@ -104,7 +105,7 @@ struct WebPage: UIViewRepresentable {
 }
 
 /// Keeps the page connected to the Mac: the page's traffic goes through the app's own tunnel, Reach picks the route,
-/// and the one line over the page says what's wrong when something is, for more than 3 s.
+/// and the one line over the page says what's wrong when something is, for more than 3 s (removed by the Mac: at once).
 @MainActor
 final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
     struct Line: Equatable {
@@ -117,8 +118,12 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         var pair = false
     }
 
-    let padEdges: PadEdges?
-    let keys: Keys?
+    let padEdges: PadEdges
+    let keys: Keys
+    /// The layout the page has now (PageBox): what of the app's stands around it.
+    @Published private(set) var layout: FireLayout
+    /// It has the top of the screen too, and there is no band over it.
+    @Published private(set) var whole: Bool
     let downloads = Downloads()
     /// The app's build number (CFBundleVersion), digits only.
     static let build: String = {
@@ -140,6 +145,8 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
     @Published private(set) var pageScheme: ColorScheme?
     /// The Mac's word on its routes, for the pairing in the Keychain.
     var onLearned: ((SessionAnswer, String?, String) -> Void)?
+    /// The Mac says this phone isn't paired.
+    var onRevoked: ((Pairing) -> Void)?
 
     private var theme: LaunchTheme?
     private var tunnel: Tunnel?
@@ -179,19 +186,29 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
             }
         #endif
         if let corner = ScreenCorner.script() { config.userContentController.addUserScript(corner) }
-        padEdges = UIDevice.current.userInterfaceIdiom == .pad ? PadEdges(config.userContentController) : nil
-        keys = UIDevice.current.userInterfaceIdiom == .pad ? Keys() : nil
+        padEdges = PadEdges(config.userContentController)
         webView = PageView(frame: .zero, configuration: config)
-        box = PageBox(page: webView)
-        padEdges?.webView = webView
-        keys?.page = webView
+        let box = PageBox(page: webView)
+        self.box = box
+        layout = box.layout
+        whole = box.whole
+        keys = Keys(speaks: { [weak box] in FireLayout.device == .pad || box?.layout == .pad })
+        padEdges.webView = webView
+        keys.page = webView
         super.init()
+        box.onLayout = { [weak self] in
+            self?.layout = $0
+            self?.keys.tell()
+        }
+        box.onWhole = { [weak self] in self?.whole = $0 }
+        box.onRoom = { [weak self] in self?.padEdges.measureCorner() }
         theme = LaunchTheme(config.userContentController) { [weak self] scheme in
             if self?.pageScheme != scheme { self?.pageScheme = scheme }
         }
         box.bridge?.ours = { [weak self] origin in
             origin.protocol == "https" && self?.ours(host: origin.host, port: origin.port) == true
         }
+        box.bridge?.removed = { [weak self] in self?.reach.look() }  // the page's word is only a hint: the Mac itself is asked
         var pocketed = true
         #if targetEnvironment(simulator)
             // Proof runs: `-no-pocket` leaves the page as main has it, to compare.
@@ -206,6 +223,9 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
                 Listening.start(config.userContentController)
             #endif
         }
+        NotifyDoor.open(webView, look: { [weak self] in self?.reach.look() }) { [weak self] origin in
+            origin.protocol == "https" && self?.ours(host: origin.host, port: origin.port) == true
+        }
         webView.navigationDelegate = self
         webView.uiDelegate = self
         downloads.trust = { [weak self] challenge in
@@ -218,6 +238,7 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         webView.allowsBackForwardNavigationGestures = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.scrollView.bounces = false
+        if #available(iOS 26, *) { webView.scrollView.topEdgeEffect.isHidden = true }  // iOS's own band behind the clock
         webView.isOpaque = false
         webView.backgroundColor = .clear
         webView.accessibilityIdentifier = "fire.page"
@@ -271,20 +292,10 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
 
     private func watchPath() {
         path?.cancel()
-        let path = NWPathMonitor()
-        path.pathUpdateHandler = { [weak self] update in
-            var next = NetPath(update)
-            #if targetEnvironment(simulator)
-                // Proof runs can't take the Mac's own network down: `-offline` stands in for a phone with none.
-                if ProcessInfo.processInfo.arguments.contains("-offline") { next = .none }
-            #endif
-            Task { @MainActor in
-                self?.log("path \(next.satisfied ? "up" : "down") local=\(next.local) \(next.interfaces.sorted())")
-                self?.reach.pathChanged(next)
-            }
+        path = NetPath.watch { [weak self] next in
+            self?.log("path \(next.satisfied ? "up" : "down") local=\(next.local) \(next.interfaces.sorted())")
+            self?.reach.pathChanged(next)
         }
-        path.start(queue: .main)
-        self.path = path
     }
 
     func start() {
@@ -353,13 +364,18 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
 
     private func changed(_ state: ReachState) {
         log("\(state) routes=\(reach.verified)")
+        if state == .revoked { onRevoked?(pairing) }
         lineTimer?.cancel()
         guard let text = state.line(pairing.name) else {
             line = nil
             return
         }
         let next = Line(text: text, forget: state.endsPairing, revoked: state == .revoked, settings: state == .networkOff, pair: state == .cantReach)
-        // Only when something is wrong for more than 3 s.
+        // The Mac's own word is final. Anything else is said only when it is wrong for more than 3 s.
+        if next.revoked {
+            line = next
+            return
+        }
         lineTimer = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             guard !Task.isCancelled, let self else { return }
@@ -419,7 +435,7 @@ final class FireLink: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         box.reset()
-        keys?.tell()
+        keys.tell()
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

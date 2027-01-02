@@ -86,6 +86,10 @@ function anchorRect(sessionId: string, anchor?: Element | null): DOMRect | null 
   return element ? element.getBoundingClientRect() : null;
 }
 
+/** The pane that shows this chat's tab. */
+const paneOfTab = (sessionId: string) => document.querySelector(`[data-tab-id="${CSS.escape(sessionId)}"]`)
+  ?.closest<HTMLElement>('[data-tab-group-id]')?.dataset.tabGroupId;
+
 /** The context's value, the same object while what it holds stays the same (the chats in flight, those starting, the
  *  tab preferences, which actions there are): its functions call this render's own. The host's functions are new
  *  whenever its tree is, and every row in the side panel reads this context, so a new value on every tree drew every
@@ -152,6 +156,14 @@ export function ChatLifecycleProvider({
   // When each closed chat closed, so Reopen Closed Tab can weigh the newest against a closed terminal (Orca's one stack).
   const closedTimes = useRef(new Map<string, number>());
   const previousPanes = useRef(new Map<string, string>());
+  // Those whose closed tab only hid them (they kept running): they come back by being shown again.
+  const hiddenTabs = useRef(new Set<string>());
+  const remember = useCallback((sessionId: string, groupId: string | undefined, hidden: boolean) => {
+    if (groupId) previousPanes.current.set(sessionId, groupId);
+    if (hidden) hiddenTabs.current.add(sessionId); else hiddenTabs.current.delete(sessionId);
+    recentlyClosed.current = [sessionId, ...recentlyClosed.current.filter((id) => id !== sessionId)];
+    closedTimes.current.set(sessionId, Date.now());
+  }, []);
   const { line: toast, say, dismiss: dismissToast } = useToastLine();
   const [failure, setFailure] = useState<{ failure: Failure; closed?: () => void } | null>(null);
   const notifyFailure = useCallback((next: Failure | null, closed?: () => void) => setFailure((now) => (
@@ -168,12 +180,9 @@ export function ChatLifecycleProvider({
   const doClose = useCallback(async (sessionId: string, stop: boolean, rect: DOMRect | null, pin?: PinClose) => {
     mark(sessionId, true);
     try {
-      const groupId = pin ? document.querySelector(`[data-tab-id="${CSS.escape(sessionId)}"]`)
-        ?.closest<HTMLElement>('[data-tab-group-id]')?.dataset.tabGroupId : undefined;
+      const groupId = pin ? paneOfTab(sessionId) : undefined;
       await closeChat(sessionId, stop, fetch, pin);
-      if (groupId) previousPanes.current.set(sessionId, groupId);
-      recentlyClosed.current = [sessionId, ...recentlyClosed.current.filter((id) => id !== sessionId)];
-      closedTimes.current.set(sessionId, Date.now());
+      remember(sessionId, groupId, false);
       onClosed(sessionId);
       await refreshTree();
     } catch (error) {
@@ -183,22 +192,25 @@ export function ChatLifecycleProvider({
     } finally {
       mark(sessionId, false);
     }
-  }, [mark, onClosed, refreshTree, say]);
+  }, [mark, onClosed, refreshTree, remember, say]);
 
-  // The x. Out of the panes and the ordinary list; the chat keeps running in Orca.
-  const hide = useCallback((sessionId: string) => {
+  // The x. Out of the panes and the ordinary list; the chat keeps running in Orca. A tab closed so can be reopened.
+  const hide = useCallback((sessionId: string, closedTab = false) => {
+    const groupId = closedTab ? paneOfTab(sessionId) : undefined;
     mark(sessionId, true);
     void hideChat(sessionId)
       .then(async () => {
+        if (closedTab) remember(sessionId, groupId, true);
         onClosed(sessionId);
         await refreshTree();
       })
       .catch((error: unknown) => say(error instanceof Error ? error.message : String(error)))
       .finally(() => mark(sessionId, false));
-  }, [mark, onClosed, refreshTree, say]);
+  }, [mark, onClosed, refreshTree, remember, say]);
 
   // From the hidden fold back into the focused pane (listed first, so the panes' prune keeps it).
   const show = useCallback((sessionId: string) => {
+    recentlyClosed.current = recentlyClosed.current.filter((id) => id !== sessionId);
     mark(sessionId, true);
     void showChat(sessionId)
       .then(async () => {
@@ -263,7 +275,7 @@ export function ChatLifecycleProvider({
   const bringBack = useCallback((sessionId: string, home: string | null) => {
     recentlyClosed.current = recentlyClosed.current.filter((id) => id !== sessionId);
     mark(sessionId, true);
-    void reopenChat(sessionId)
+    void (hiddenTabs.current.has(sessionId) ? showChat(sessionId) : reopenChat(sessionId))
       .then(async () => {
         if (home) pickHome(home); // each app has its own panes: the chat comes back in its own app's
         await refreshTree();
@@ -361,6 +373,8 @@ export function ChatLifecycleProvider({
     else close(liveControls ? (confirmPinned ? 'protect' : 'force') : undefined);
   }, [askPinned, chatState, confirmActive, confirmPinned, doClose, liveControls]);
   const reopenLast = () => {
+    // One that undo already brought back is no longer closed.
+    recentlyClosed.current = recentlyClosed.current.filter((id) => !hiddenTabs.current.has(id) || !paneOfTab(id));
     const id = recentlyClosed.current[0];
     if (!id) return null;
     bringBack(id, liveControls ? null : homeOfId(id));
@@ -375,7 +389,8 @@ export function ChatLifecycleProvider({
     () => ({ requestClose, hide, show, openChatMenu, rename, reopen, startIn, launch, launching, openInOrca, startBotChat, continueInTerminal, pending, notify: say, notifyFailure }),
     [requestClose, hide, show, openChatMenu, rename, reopen, startIn, launch, launching, openInOrca, startBotChat, continueInTerminal, pending, say, notifyFailure],
   );
-  // Without the live tabs a chat of an app connected on its own still comes back (its app reopens it); Orca's own doesn't.
+  // Without the live tabs a chat of an app connected on its own still comes back (its app reopens it), and so does any chat
+  // its closed tab only hid; one of Orca's own that was closed doesn't.
   const lastClosed = recentlyClosed.current[0];
   // The question before an action is the window's own, with the live tabs or without: a terminal of any app asks it.
   const always = { ...base, askConfirm: live.askConfirm };
@@ -383,7 +398,7 @@ export function ChatLifecycleProvider({
     ...always, liveTabs: live.prefs, setTabPreferences: live.savePreferences, closeSplitPane: live.closeSplitPane,
     previewClosed: live.preview, openCrewParty: live.openParty, fork: live.fork, reopenLast, lastClosedAt: closedAt, askPinnedClose: live.askPinned,
     sessionHistory: live.history,
-  } : lastClosed && homeOfId(lastClosed) === null ? always : { ...always, reopenLast, lastClosedAt: closedAt });
+  } : lastClosed && homeOfId(lastClosed) === null && !hiddenTabs.current.has(lastClosed) ? always : { ...always, reopenLast, lastClosedAt: closedAt });
 
   const appDelete = useAppDelete(menu, { title: (id) => titleRef.current?.(id), say, refreshTree });
 

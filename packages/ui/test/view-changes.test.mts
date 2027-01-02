@@ -63,3 +63,22 @@ test('a topic that changes during every read still shows', async () => {
     globalThis.window = original;
   }
 });
+
+test('in the iPhone app, a line the Mac ended because it removed this phone is told to the app, and no other', async () => {
+  const told: object[] = [];
+  const scope: Record<string, unknown> = { webkit: { messageHandlers: { fireBox: { postMessage: (word: object) => told.push(word) } } } };
+  const feed = fakeViewFeed(scope);
+  const original = globalThis.window;
+  globalThis.window = scope as unknown as Window & typeof globalThis;
+  const off = onViewChange('phone', () => {});
+  try {
+    feed.disconnect({ code: 1006, reason: '' });
+    await wait(550);
+    assert.deepEqual(told, []);
+    feed.disconnect({ code: 1008, reason: 'removed' });
+    assert.deepEqual(told, [{ word: 'removed' }]);
+  } finally {
+    off();
+    globalThis.window = original;
+  }
+});

@@ -1,0 +1,489 @@
+{
+ "helper": "0.45.1",
+ "tools": [
+  {
+   "annotations": {
+    "openWorldHint": true,
+    "readOnlyHint": false
+   },
+   "description": "Open a web page in the tab beside this chat, where your user sees it: use this before any other browser. This computer's own addresses too (http://localhost:3000). Answers with its controls, and with its text when that is short. One page at a time: read it before you open the next.",
+   "inputSchema": {
+    "properties": {
+     "url": {
+      "description": "URL to open.",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "browser_open",
+   "title": "Open page"
+  },
+  {
+   "annotations": {
+    "openWorldHint": true,
+    "readOnlyHint": true
+   },
+   "description": "What can be used on the page, each with a ref to act on. Only needed when you don't know it yet: every action answers with what it changed.",
+   "inputSchema": {
+    "properties": {
+     "compact": {
+      "default": false,
+      "description": "Leave out empty structure.",
+      "type": "boolean"
+     },
+     "depth": {
+      "description": "Limit tree depth.",
+      "minimum": 0,
+      "type": "integer"
+     },
+     "includeUrls": {
+      "default": false,
+      "description": "Include href URLs on links.",
+      "type": "boolean"
+     },
+     "interactive": {
+      "default": true,
+      "description": "false: the page's text too.",
+      "type": "boolean"
+     },
+     "selector": {
+      "description": "Only what matches this CSS selector.",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "browser_snapshot",
+   "title": "Snapshot page"
+  },
+  {
+   "annotations": {
+    "openWorldHint": true,
+    "readOnlyHint": false
+   },
+   "description": "Click an element, a checkbox too. A file it downloads is in the answer, with its path.",
+   "inputSchema": {
+    "properties": {
+     "button": {
+      "default": "left",
+      "description": "Mouse button. Defaults to left.",
+      "enum": [
+       "left",
+       "right",
+       "middle",
+       "back",
+       "forward"
+      ],
+      "type": "string"
+     },
+     "modifiers": {
+      "description": "Keys held during the click: alt, control, meta, shift.",
+      "items": {
+       "type": "string"
+      },
+      "minItems": 1,
+      "type": "array"
+     },
+     "newTab": {
+      "default": false,
+      "description": "Open a link in a new tab.",
+      "type": "boolean"
+     },
+     "selector": {
+      "description": "Element @ref (@e4), or a CSS selector.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "selector"
+    ],
+    "type": "object"
+   },
+   "name": "browser_click",
+   "title": "Click element"
+  },
+  {
+   "annotations": {
+    "openWorldHint": true,
+    "readOnlyHint": false
+   },
+   "description": "Clear and fill a field: also a date (2027-01-31), time, color or range.",
+   "inputSchema": {
+    "properties": {
+     "selector": {
+      "description": "Element @ref (@e4), or a CSS selector.",
+      "type": "string"
+     },
+     "text": {
+      "description": "Text to fill.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "selector",
+     "text"
+    ],
+    "type": "object"
+   },
+   "name": "browser_fill",
+   "title": "Fill input"
+  },
+  {
+   "annotations": {
+    "openWorldHint": true,
+    "readOnlyHint": false
+   },
+   "description": "Type into an element key by key, for a field that reacts to each key.",
+   "inputSchema": {
+    "properties": {
+     "clear": {
+      "default": false,
+      "description": "Clear the field before typing.",
+      "type": "boolean"
+     },
+     "delayMs": {
+      "description": "Delay between keystrokes.",
+      "minimum": 0,
+      "type": "integer"
+     },
+     "selector": {
+      "description": "Element @ref (@e4), or a CSS selector.",
+      "type": "string"
+     },
+     "text": {
+      "description": "Text to type.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "selector",
+     "text"
+    ],
+    "type": "object"
+   },
+   "name": "browser_type",
+   "title": "Type text"
+  },
+  {
+   "annotations": {
+    "openWorldHint": true,
+    "readOnlyHint": false
+   },
+   "description": "Press a key at the current focus.",
+   "inputSchema": {
+    "properties": {
+     "key": {
+      "description": "Key name such as Enter, Tab, or Control+a.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key"
+    ],
+    "type": "object"
+   },
+   "name": "browser_press",
+   "title": "Press key"
+  },
+  {
+   "annotations": {
+    "openWorldHint": true,
+    "readOnlyHint": false
+   },
+   "description": "Select one or more options in a select element, by value or label.",
+   "inputSchema": {
+    "properties": {
+     "by": {
+      "description": "Match only values or only labels.",
+      "enum": [
+       "value",
+       "label"
+      ],
+      "type": "string"
+     },
+     "selector": {
+      "description": "Element @ref (@e4), or a CSS selector.",
+      "type": "string"
+     },
+     "values": {
+      "description": "Option values or labels to select.",
+      "items": {
+       "type": "string"
+      },
+      "minItems": 1,
+      "type": "array"
+     }
+    },
+    "required": [
+     "selector",
+     "values"
+    ],
+    "type": "object"
+   },
+   "name": "browser_select",
+   "title": "Select options"
+  },
+  {
+   "annotations": {
+    "openWorldHint": true,
+    "readOnlyHint": false
+   },
+   "description": "Scroll the page or an element.",
+   "inputSchema": {
+    "properties": {
+     "amount": {
+      "default": 300,
+      "description": "Pixels to scroll.",
+      "type": "integer"
+     },
+     "direction": {
+      "default": "down",
+      "enum": [
+       "up",
+       "down",
+       "left",
+       "right"
+      ],
+      "type": "string"
+     },
+     "selector": {
+      "description": "Optional element selector to scroll.",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "browser_scroll",
+   "title": "Scroll page"
+  },
+  {
+   "annotations": {
+    "openWorldHint": true,
+    "readOnlyHint": true
+   },
+   "description": "Wait for an element to reach a state.",
+   "inputSchema": {
+    "properties": {
+     "selector": {
+      "description": "Element @ref (@e4), or a CSS selector.",
+      "type": "string"
+     },
+     "state": {
+      "description": "Element state to wait for.",
+      "enum": [
+       "visible",
+       "hidden",
+       "attached",
+       "detached"
+      ],
+      "type": "string"
+     },
+     "waitTimeoutMs": {
+      "description": "Most time to wait.",
+      "minimum": 1,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "selector"
+    ],
+    "type": "object"
+   },
+   "name": "browser_wait_for_selector",
+   "title": "Wait for selector"
+  },
+  {
+   "annotations": {
+    "openWorldHint": true,
+    "readOnlyHint": true
+   },
+   "description": "Wait for text to appear.",
+   "inputSchema": {
+    "properties": {
+     "text": {
+      "type": "string"
+     },
+     "waitTimeoutMs": {
+      "description": "Most time to wait.",
+      "minimum": 1,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "type": "object"
+   },
+   "name": "browser_wait_for_text",
+   "title": "Wait for text"
+  },
+  {
+   "annotations": {
+    "openWorldHint": true,
+    "readOnlyHint": false
+   },
+   "description": "Capture a screenshot and return the saved path. Small PNG/JPEG screenshots are also returned as image content.",
+   "inputSchema": {
+    "properties": {
+     "annotate": {
+      "default": false,
+      "description": "Number visible elements in the screenshot. A failed annotated screenshot keeps the previous refs.",
+      "type": "boolean"
+     },
+     "format": {
+      "description": "Screenshot format.",
+      "enum": [
+       "png",
+       "jpeg"
+      ],
+      "type": "string"
+     },
+     "fullPage": {
+      "default": false,
+      "type": "boolean"
+     },
+     "quality": {
+      "description": "JPEG quality.",
+      "maximum": 100,
+      "minimum": 0,
+      "type": "integer"
+     },
+     "selector": {
+      "description": "Optional @ref or CSS selector to capture.",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "browser_screenshot",
+   "title": "Take screenshot"
+  },
+  {
+   "annotations": {
+    "openWorldHint": true,
+    "readOnlyHint": true
+   },
+   "description": "Read the page's text, or one element's. On a long page give find.",
+   "inputSchema": {
+    "properties": {
+     "selector": {
+      "description": "Element @ref, or a CSS selector. The whole page without it.",
+      "type": "string"
+     },
+     "find": {
+      "description": "Only the lines with these words, and those beside them.",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "browser_get_text",
+   "title": "Get text"
+  },
+  {
+   "annotations": {
+    "openWorldHint": true,
+    "readOnlyHint": false
+   },
+   "description": "Run JavaScript in the page and return its result.",
+   "inputSchema": {
+    "properties": {
+     "script": {
+      "description": "JavaScript expression or script to evaluate.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "script"
+    ],
+    "type": "object"
+   },
+   "name": "browser_eval",
+   "title": "Evaluate JavaScript"
+  },
+  {
+   "annotations": {
+    "openWorldHint": true,
+    "readOnlyHint": false
+   },
+   "description": "Go back in history.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "browser_back",
+   "title": "Back"
+  },
+  {
+   "annotations": {
+    "openWorldHint": true,
+    "readOnlyHint": false
+   },
+   "description": "Go forward in history.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "browser_forward",
+   "title": "Forward"
+  },
+  {
+   "annotations": {
+    "openWorldHint": true,
+    "readOnlyHint": false
+   },
+   "description": "Reload the page.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "browser_reload",
+   "title": "Reload"
+  },
+  {
+   "annotations": {
+    "openWorldHint": true,
+    "readOnlyHint": false
+   },
+   "description": "Close the window a page opened: the page before it is back.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "browser_tab_close",
+   "title": "Tab close"
+  },
+  {
+   "annotations": {
+    "openWorldHint": true,
+    "readOnlyHint": false
+   },
+   "description": "Accept the dialog the page shows (alert, confirm, prompt).",
+   "inputSchema": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "description": "The answer to a prompt."
+     }
+    },
+    "type": "object"
+   },
+   "name": "browser_dialog_accept",
+   "title": "Dialog accept"
+  },
+  {
+   "annotations": {
+    "openWorldHint": true,
+    "readOnlyHint": false
+   },
+   "description": "Dismiss the dialog the page shows.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "browser_dialog_dismiss",
+   "title": "Dialog dismiss"
+  }
+ ]
+}

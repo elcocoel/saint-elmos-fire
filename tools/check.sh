@@ -91,6 +91,15 @@ if [[ -d packages/orca-windows ]] && step orca-windows; then
     npm run --silent test:orca-windows
 fi
 
+# Orca's browser picker and agent cursor, copied byte for byte (packages/orca-browser/lift): the copy against its manifest,
+# the two bundles (the engine's orca_pick.js and the page's cursor), its typecheck and the tests.
+if [[ -d packages/orca-browser ]] && step orca-browser; then
+    node packages/orca-browser/tools/check_lift.mjs
+    node packages/orca-browser/tools/bundle.mjs --check
+    node_modules/.bin/tsc --noEmit -p packages/orca-browser/tsconfig.json
+    npm run --silent test:orca-browser
+fi
+
 # Orca's bot settings, copied byte for byte (packages/orca-bots/lift, its pages as references in lift/ref): the copy
 # against its manifest, Orca's words and the generated module against their source, the package's typecheck and tests,
 # and the 51 rows of Orca's bot settings and operations against Fire (rows.json, tools/check_rows.mjs).

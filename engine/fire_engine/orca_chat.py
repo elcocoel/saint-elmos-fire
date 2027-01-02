@@ -31,15 +31,19 @@ from fire_engine import orca_live, preview_mode
 from fire_engine.homes.client import HomeWriteRefused, agent_request
 from fire_engine.orca_bots import place_bots
 from fire_engine.orca_rpc import OrcaRpc, OrcaUnavailable
-from fire_engine.task_lists import is_list_tool
+from fire_engine.task_lists import claude_code, is_list_tool
 from fire_engine.visual_images import visual_page
 from saint_elmo_kit.approval_words import orca_words
 from saint_elmo_kit.outcome import outcome
 from saint_elmo_kit.opened_pull_requests import opened
+from saint_elmo_kit.tool_facts import FOUND, found_meta
 from fire_engine.home_sections import orca_rail_profile, ssh_port_scope
 from fire_engine.workspace_sidebar import WorkspaceSidebar, workspace_facts
 
+_claude = claude_code("file_changes")
 APPROVAL_FINGERPRINT_METHOD = "agentSession.respondTo:approval"
+#: How much of one file's patch travels with its row; the rest is read when the user asks for it (home_tool_detail).
+PATCH_HEAD = 16_000
 PAGE_S = 300.0  # a page's own button runs a tool of its app
 WRITE_TIMEOUT_S = 20.0  # the spike's mutate() timeout
 PERSONS_ALONE = "Only the user answers a request or changes what a chat may do. Ask the user to do it in Fire."
@@ -211,6 +215,9 @@ def orca_passthrough(item: dict) -> dict:
                 printed = output.get("head") if isinstance(output, dict) else text
                 if isinstance(printed, str) and "/pull/" in printed and (made := opened(_command(body.get("input")), printed)):
                     body["pullRequests"] = made
+            if (body.get("name") == "WebSearch" and body.get("state") == "completed" and "webSearchResults" not in body
+                    and isinstance(whole, str) and (found := found_meta(_claude.pages_said(whole)))):
+                body["webSearchResults"] = found[FOUND]
         raw_input = body.get("input")
         if raw_input is not None:
             text = raw_input if isinstance(raw_input, str) else json.dumps(raw_input, ensure_ascii=False, default=str)
@@ -233,9 +240,47 @@ def orca_passthrough(item: dict) -> dict:
     return view
 
 
+def patch_view(change: dict) -> dict:
+    """A changed file's patch as the page gets it: its beginning, and whether there is more to read."""
+    patch = change["patch"]
+    return {"head": patch[:PATCH_HEAD], "truncated": len(patch) > PATCH_HEAD or change.get("truncated") is True,
+            "byteLength": len(patch)}
+
+
+def made_change(body: dict) -> dict | None:
+    """The file a finished edit of Claude Code's changed, as on its own connection: Claude's own patch, which Orca keeps
+    beside the call (``editPatch``), else the call's words. A file written without one is a new file: its call says it all."""
+    given, patch = body.get("input"), body.get("editPatch")
+    if body.get("kind") != "tool-call" or body.get("state") != "completed" or not isinstance(given, dict):
+        return None
+    if not isinstance(patch, dict) and body.get("name") == "Write":
+        return None
+    changes = _claude.done_changes(str(body.get("name")), given, {"structuredPatch": patch.get("hunks")} if isinstance(patch, dict) else None)
+    return changes[0] if changes else None
+
+
+def refused(body: dict) -> dict | None:
+    """A call of Claude Code's that a rule turned away, as on its own connection: its row holds Claude's sentence, open. Orca
+    tells it a second time, as a notice that names the call: that one is ``said``, a kind the page has no row for."""
+    frame, output = body.get("providerFrame") or {}, body.get("output")
+    if body.get("kind") == "tool-call" and body.get("state") == "failed":
+        said = output.get("head") if isinstance(output, dict) and output.get("truncated") is not True else output
+        return {**body, "refused": said} if isinstance(said, str) and _claude.BY_RULE.fullmatch(said) else None
+    if (frame.get("provider"), frame.get("kind")) == ("claude", "message:system:permission_denied"):
+        names_it = '"tool_use_id"' in str((frame.get("payload") or {}).get("head"))
+        return {"kind": "said"} if names_it and _claude.BY_RULE.fullmatch(str(body.get("text"))) else None
+    return None
+
+
 def normalize_item(item: dict) -> dict:
     """ItemView. Tool output is never forwarded."""
     body = item.get("body") or {}
+    if change := made_change(body):
+        body = {"kind": "diff", "path": change["path"], "patch": patch_view(change)}
+        item = {**item, "body": body}
+    elif told := refused(body):
+        body = told
+        item = {**item, "body": body}
     kind = str(body.get("kind") or "unknown")
     if kind == "approval":
         body = orca_words(body)

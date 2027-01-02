@@ -1405,7 +1405,16 @@ class MiniVoicePipeline:
             async def transmit(audio_bytes: bytes, mime: str, generation: int) -> bool:
                 return await self._send_media_bytes(mime=mime, audio_bytes=audio_bytes, generation=generation, **identity)
 
+        waits = getattr(self.resources, "voice_loading", lambda: False)()
+
+        async def loaded() -> None:
+            nonlocal waits
+            if waits:
+                waits = False
+                await self._send_json({"event": "voice_loading", "on": False})
+
         async def send_media(audio_bytes: bytes, mime: str, generation: int) -> bool:
+            await loaded()
             # Never over the person (``voice_floor.py``): rendered as soon as it was ready, the
             # phrase's audio waits while the user has the floor, then goes; the phrases behind it follow in order.
             await wait_for_the_floor(self, generation)
@@ -1413,13 +1422,18 @@ class MiniVoicePipeline:
                 return False  # stopped or muted while held: withheld like any stopped phrase
             return await transmit(audio_bytes, mime, generation)
 
-        sent = await self._stack_session.speak(
-            text,
-            generation=generation,
-            send_media=send_media,
-            cancelled=lambda: self._muted(generation) or _tts_cancelled(self, generation) or _transport_detached(self),
-            **voice,
-        )
+        if waits:  # the page shows that Fire is at work until there is something to hear
+            await self._send_json({"event": "voice_loading", "on": True})
+        try:
+            sent = await self._stack_session.speak(
+                text,
+                generation=generation,
+                send_media=send_media,
+                cancelled=lambda: self._muted(generation) or _tts_cancelled(self, generation) or _transport_detached(self),
+                **voice,
+            )
+        finally:
+            await loaded()
         if sent and self._unanswered is not None:
             asked, chat, before = self._unanswered
             if generation > before and chat == self._conversation_id:

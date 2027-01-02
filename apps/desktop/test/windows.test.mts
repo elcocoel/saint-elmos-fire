@@ -156,6 +156,20 @@ test('a window brought forward keeps its size: only a minimised one is restored,
   }
 });
 
+test('files opened with Fire wait for its page: the one it was started with, then a second start\'s, in the main window, once', () => {
+  for (const system of ['win32', 'linux']) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fire-files-'));
+    try {
+      const seen = run('files', root, {WINDOWS_SYSTEM: system});
+      const started = [path.join(here, 'windows-fixture.cjs')];  // the fixture's own command line
+      assert.deepEqual([seen.held, seen.told, seen.first.value, seen.again.value], [1, 1, {paths: started}, {paths: []}], system);
+      assert.deepEqual([seen.forward, seen.toldAgain], [[false, true], 1], system);
+      assert.equal(seen.second.error, 'Unsupported shell request', 'another Fire window shows none');
+      assert.deepEqual(seen.more.value, {paths: ['/x/b.md', '/x/c d.pdf']}, system);
+    } finally { fs.rmSync(root, {recursive: true, force: true}); }
+  }
+});
+
 test('Windows on ARM keeps its own programs beside an x64 Fire\'s, on an ARM Python; every other system keeps what it has', () => {
   const at = (system: string, chip: string) => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fire-folders-'));
@@ -182,6 +196,8 @@ test('the shell opens, lists, focuses and closes windows; quitting keeps them an
     assert.deepEqual(second.bounds, {x: 276, y: 54, width: 1040, height: 740}, 'a step right and down from the main window, its title bar on screen too');
     assert.deepEqual([second.notify, second.windowCaps], [false, allCaps], 'only the main window notifies');
     assert.equal(third.focused, true, 'New Window\'s keys open a window in front');
+    assert.deepEqual(first.notices.map((n: {value: object}) => n.value), [{permission: 'notDetermined'}, {delivered: false},
+      {permission: 'allowed'}, {delivered: true, sound: false}], 'nothing is shown before the user allowed it');
     assert.deepEqual(first.secondNotify, {error: 'Unsupported shell request'});
     assert.deepEqual(first.secondState.value, {focused: false, visible: true, occluded: false});
     assert.deepEqual(first.list.value.windows.map((w: {title: string}) => w.title), ['Fire', 'Fire 2', 'Fire 3']);
@@ -300,6 +316,14 @@ test('a maximized window on Wayland asks for its full size before its first pict
       for (const w of [seen.splash, seen.main, seen.saved]) assert.equal(w.maximized, true, 'and it is maximized');
     } finally { fs.rmSync(root, {recursive: true, force: true}); }
   }
+});
+
+test('Windows: Fire opened behind the window the user works in does not count as in front', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fire-windows-'));
+  try {
+    assert.deepEqual(run('behind', root, {WINDOWS_SYSTEM: 'win32'}),
+      {electron: true, behind: [false, false], front: [true, true], left: [false, false]});
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
 });
 
 test('Windows: an engine restart gives every window to one splash, which stays until the window stands over it', () => {

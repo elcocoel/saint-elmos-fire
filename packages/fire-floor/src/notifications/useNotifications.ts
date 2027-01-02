@@ -5,7 +5,13 @@ import type { OrcaTree, TreeChat, TreeWorkspace } from '@elmo/orca-client/orca-t
 import { TERMINAL_BELL_EVENT, type TerminalBell } from '@elmo/side-pane/terminal-attention';
 import { acceptsNotice, deliveries, lines, noticeBody, notificationsEnabled, type Notice, type NotificationSettings } from './rules';
 
-type NativeResult = { delivered?: boolean; permission?: string; focused?: boolean };
+type NativeResult = {
+  delivered?: boolean;
+  /** False where the system shows a notification without a sound (Linux): then the page plays it. */
+  sound?: boolean;
+  permission?: string;
+  focused?: boolean;
+};
 type NativeCall = { type: string; [key: string]: unknown };
 const RECONNECT_MS = [500, 1_000, 2_000, 5_000];
 /** A bell rung again within this long is the same ring (a terminal's own, or Orca's for the same workspace). */
@@ -109,7 +115,9 @@ export function useNotifications(context: Context) {
       ? native({ type: 'notify', title: message, body, id: notice.id, sound: systemSound }).catch(() => undefined)
       : undefined;
     const sound = async () => {
-      if (!channels.sound || (systemSound && (await system)?.delivered)) return;
+      if (!channels.sound) return;
+      const shown = systemSound ? await system : undefined;
+      if (shown?.delivered && shown.sound !== false) return;
       try {
         if (settings.preset === 'custom') await playAudio('/api/notifications/sound', settings.volume);
         else if (settings.preset === 'system' && window.fireShell?.capabilities.includes('notify.sound')) {

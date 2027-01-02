@@ -38,6 +38,7 @@
       "@elmo/orca-sidebar/generated/*": ["./packages/orca-sidebar/src/generated/*"],
       "@elmo/orca-terminal/generated/*": ["./packages/orca-terminal/src/generated/*"],
       "@elmo/orca-windows/generated/*": ["./packages/orca-windows/src/generated/*"],
+      "@elmo/orca-browser/generated/*": ["./packages/orca-browser/src/generated/*"],
       "@elmo/orca-bots/generated/*": ["./packages/orca-bots/src/generated/*"],
       "@elmo/orca-chat/generated/*": ["./packages/orca-chat/src/generated/*"]
     }

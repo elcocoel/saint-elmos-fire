@@ -52,8 +52,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.elementarycomplexity.fire
         PRODUCT_NAME: Fire
         INFOPLIST_FILE: Info.plist
-        CURRENT_PROJECT_VERSION: 14
-        MARKETING_VERSION: 0.2.10
+        CURRENT_PROJECT_VERSION: 15
+        MARKETING_VERSION: 0.2.11
         CODE_SIGN_ENTITLEMENTS: Fire.entitlements
         CODE_SIGN_STYLE: Manual
   hud-modifier-monitor:

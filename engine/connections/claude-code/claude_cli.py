@@ -416,6 +416,7 @@ def build_env(options: ClaudeAgentOptions) -> dict[str, str]:
     if options.client_app is not None:
         env["CLAUDE_AGENT_SDK_CLIENT_APP"] = options.client_app
     env.setdefault("CLAUDE_CODE_SDK_READS_SESSION_STATE", "1")
+    env.setdefault("CLAUDE_CODE_ENABLE_TODO_TOOLS", "1")  # its to-do list, off by itself; the user's own word wins
     if options.cwd:
         env["PWD"] = options.cwd
     return env

@@ -73,7 +73,7 @@ def test_outside_a_world_live_keep_and_the_installed_app_are_off():
     assert env == {"FIRE_ORCA_LIVE": "0", "FIRE_ORCA_LIVE_APP": engine_env.NOWHERE, "FIRE_ORCA_APPS": "",
                    "FIRE_ORCA_RUNTIME": engine_env.NO_RUNTIME, "FIRE_STATE": "/tmp/x",
                    "FIRE_FENCE_CHOSEN": "FIRE_STATE", "FIRE_BOXES_ADOPT": "0", "FIRE_ORCA_CONNECTED": "1",
-                   "FIRE_OTHER_PROGRAM": "0"}
+                   "FIRE_OTHER_PROGRAM": "0", "FIRE_NOTIFY_URL": ""}
     assert engine_env.engine_env({})["FIRE_ORCA_APPS"] == ""
     assert not Path(engine_env.NO_RUNTIME).exists()
     # a runtime file the caller (or a scratch world) names stays, through the engine's own fence too

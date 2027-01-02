@@ -142,6 +142,21 @@ def mount(app: FastAPI, lane: ChatLane, history, *, boxes: Boxes | None = None, 
         except OrcaCallError as exc:
             return _error(str(exc), 422)
 
+    async def keep(chat: str, name: str, data: bytes) -> dict | Response:
+        """A file of Fire's own making into the chat's store, as if the page had uploaded it: ``{path, name, byteLength}``."""
+        if (denied := refused(chat)) is not None:
+            return denied
+        app = app_of(chat)
+        result = await orca(app.store(chat, name, data) if app else lane._chat.upload_bytes(chat, name, data))
+        if isinstance(result, Response):
+            return result
+        stored = result.get("path")
+        if not isinstance(stored, str) or not (app.is_stored(chat, stored) if app else att.is_store_path(stored)):
+            return _error(f"{lane.app_name(chat)}'s upload reply was unreadable.", 502)
+        return {"path": stored, "name": result.get("name") or name, "byteLength": result.get("byteLength", len(data))}
+
+    app.state.keep_attachment = keep
+
     @app.post("/api/chats/{chat}/attachments/start")
     async def attachment_start(chat: str, request: Request):
         if (denied := refused(chat)) is not None:
@@ -245,14 +260,8 @@ def mount(app: FastAPI, lane: ChatLane, history, *, boxes: Boxes | None = None, 
             data = await (convert_bytes(source, kind) if app else convert_file(source, kind))
         except ConvertFailed as exc:
             return _error(str(exc), 422)
-        result = await orca(app.store(chat, converted_name(name), data) if app else lane._chat.upload_bytes(chat, converted_name(name), data))
-        if isinstance(result, Response):
-            return result
-        stored = result.get("path")
-        if not isinstance(stored, str) or not (app.is_stored(chat, stored) if app else att.is_store_path(stored)):
-            return _error(f"{lane.app_name(chat)}'s upload reply was unreadable.", 502)
-        return {"ok": True, "path": stored, "name": result.get("name") or converted_name(name),
-                "byteLength": result.get("byteLength", len(data))}
+        result = await keep(chat, converted_name(name), data)
+        return result if isinstance(result, Response) else {"ok": True, **result}
 
     @app.get("/api/visual-frame")
     async def visual_frame():
@@ -330,7 +339,7 @@ if (parent !== window) {
             data = base64.b64decode(result["content"], validate=True)
         except (binascii.Error, ValueError):
             return _error(f"{lane.app_name(chat)}'s image reply was unreadable.", 502)
-        headers = {**IMAGE_HEADERS, "Cache-Control": STORE_CACHE if in_store else "private, no-cache"}
+        headers = {**IMAGE_HEADERS, **file_links.own_name(path), "Cache-Control": STORE_CACHE if in_store else "private, no-cache"}
         return Response(data, media_type=mime, headers=headers)
 
     @app.get("/api/chats/{chat}/attachment-text")

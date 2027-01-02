@@ -1,0 +1,8 @@
+{
+ "manifest_version": 3,
+ "name": "Fire",
+ "version": "1",
+ "description": "Films a chat's page for the person who looks at it (film.py). Its key only makes its name the same everywhere.",
+ "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAv4ttKHX08fTG93I+Zpqs8KUZB44g5v5hVTRPGjoDLn5sHmofFYdFUoDmqDLLinnqGLfHf4k+FWEUPLDxqPHMvKtLOYrNgM/ak3o+kBQ9wVFCpxFT06sCkx5359LEhBvK0NEgAA/1/sledGybs2G6n9M2voQquj69yY+FwfZIJOTOragwdzQbeVf5yR1/lvohIcIaPlU4J8GtjPgeZ2Khebaa2zk+DFeZxXzUqnpu75cFfBlKMTLke1IZMNZQiDDegdNcfDkCmpFTe0LA+EcY1qnvnbBVzcflQfzNO+2hZlsPD2Kh5cXQ2FWQAFwKh5+HxDmVCp08f2QS/9aC8/iaCwIDAQAB",
+ "permissions": ["tabCapture", "debugger"]
+}

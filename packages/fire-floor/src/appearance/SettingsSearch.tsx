@@ -1,9 +1,10 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import { SearchField } from '@elmo/ui/SearchField';
 import { systemWord } from '@elmo/ui/client-platform';
-import { shortcutsEnabled } from '@elmo/ui/shortcuts';
+import { shortcutPlatform, shortcutsEnabled } from '@elmo/ui/shortcuts';
 import { useScopedCommands } from '@elmo/surface/keys';
 import { fail, ok } from '@elmo/surface/command-kit';
+import { windowCapability } from './window-preferences';
 
 // Page keywords describe controls that Fire actually renders. Results name the page and its owner.
 // A connected app's pages bring their own words: their groups' and settings' names and help.
@@ -12,8 +13,8 @@ const categoryKeywords: Record<string, string> = {
     'Tabs preview reuse files Workspaces Open in apps closing delete confirmation middle click paste selection',
     'keyboard shortcuts', shortcutsEnabled ? 'key bindings keys commands conflicts modified unassigned keybindings file' : '',
     'auto save delay spellcheck markdown review notes terminal interaction right-click to paste focus follows mouse copy on select clipboard OSC 52',
-    'trim gutter on copy scroll to bottom on input scroll speed scrollback rows word separators Option Alt GPU acceleration',
-    'window minimize tray keep awake agent dashboard',
+    'trim gutter on copy scroll to bottom on input scroll speed scrollback rows word separators GPU acceleration', shortcutPlatform() === 'darwin' ? 'Option Alt' : '',
+    windowCapability('window.tray') ? 'minimize tray' : '', 'window keep awake agent dashboard',
   ].join(' '),
   appearance: [
     'appearance themes light dark system font effects sidebar tint status bar explorer git ignored files show hide',

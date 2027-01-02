@@ -331,6 +331,31 @@ test('every door: the focus lost with no message being spoken lets the mic go at
   }
 });
 
+test('the voice at work: from the end of speech until the words are out, and while the answer waits for its voice', async () => {
+  const renderer = await mount(() => undefined);
+  try {
+    await chooseTestChat();
+    await act(async () => { await vm.startListening(); });
+    const session = sessions[0]!;
+    const told = (frame: Record<string, unknown>) => act(async () => { session.wire?.decodeInbound?.(frame); });
+    assert.equal(vm.voiceWorking, false);
+    await told({ event: 'speech_end' });
+    assert.equal(vm.voiceWorking, true);
+    await told({ event: 'state', state: 'quiet' });
+    assert.equal(vm.voiceWorking, false, 'also when nothing was heard: no final comes then');
+    await told({ event: 'voice_loading', on: true });
+    await told({ event: 'state', state: 'quiet' });
+    assert.equal(vm.voiceWorking, true);
+    await told({ event: 'voice_loading', on: false });
+    assert.equal(vm.voiceWorking, false);
+    await told({ event: 'voice_loading', on: true });
+    await act(async () => { vm.stopListening(); });
+    assert.equal(vm.voiceWorking, false, 'voice off');
+  } finally {
+    await act(async () => { vm.stopListening(); renderer.unmount(); });
+  }
+});
+
 test('2: the live line grows in place: one row, its words never replaced by the latest pause', async () => {
   const renderer = await mount(() => undefined);
   try {

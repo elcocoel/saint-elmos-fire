@@ -1,0 +1,20 @@
+{
+  "_source": "stablyai/orca 1.4.328, src/main/browser/cookies/sources/browser-cookie-source-profiles.ts (CHROMIUM_BROWSERS). MIT License, Copyright (c) 2026 Lovecast Inc. (THIRD-PARTY-NOTICES.md)",
+  "_what": "The browsers a person can bring their sign-ins over from: where each keeps its profiles (mac: in Library/Application Support; windows: in %LOCALAPPDATA%; linux: in ~/.config, a Flatpak's or a Snap's own folder) and what the system keeps its key under. A system left out: not offered there.",
+  "browsers": [
+    {"id": "chrome", "name": "Google Chrome", "service": "Chrome Safe Storage", "account": "Chrome", "keyring": ["chrome"],
+      "mac": "Google/Chrome", "windows": "Google/Chrome/User Data", "linux": "google-chrome", "flatpak": "com.google.Chrome"},
+    {"id": "edge", "name": "Microsoft Edge", "service": "Microsoft Edge Safe Storage", "account": "Microsoft Edge", "keyring": ["chromium", "microsoft-edge"],
+      "mac": "Microsoft Edge", "windows": "Microsoft/Edge/User Data", "linux": "microsoft-edge", "flatpak": "com.microsoft.Edge"},
+    {"id": "arc", "name": "Arc", "service": "Arc Safe Storage", "account": "Arc", "mac": "Arc/User Data"},
+    {"id": "brave", "name": "Brave", "service": "Brave Safe Storage", "account": "Brave", "keyring": ["brave"],
+      "mac": "BraveSoftware/Brave-Browser", "windows": "BraveSoftware/Brave-Browser/User Data", "linux": "BraveSoftware/Brave-Browser",
+      "flatpak": "com.brave.Browser", "snap": "snap/brave/current/.config/BraveSoftware/Brave-Browser"},
+    {"id": "chromium", "name": "Chromium", "service": "Chromium Safe Storage", "account": "Chromium", "keyring": ["chromium"],
+      "mac": "Chromium", "windows": "Chromium/User Data", "linux": "chromium", "flatpak": "org.chromium.Chromium", "snap": "snap/chromium/common/chromium"},
+    {"id": "comet", "name": "Comet", "service": "Comet Safe Storage", "account": "Comet", "mac": "Comet", "windows": "Perplexity/Comet/User Data"},
+    {"id": "helium", "name": "Helium", "service": "Helium Storage Key", "account": "Helium", "mac": "net.imput.helium"},
+    {"id": "vivaldi", "name": "Vivaldi", "service": "Vivaldi Safe Storage", "account": "Vivaldi", "keyring": ["chrome"],
+      "mac": "Vivaldi", "windows": "Vivaldi/User Data", "linux": "vivaldi", "flatpak": "com.vivaldi.Vivaldi", "snap": "snap/vivaldi/current/.config/vivaldi"}
+  ]
+}

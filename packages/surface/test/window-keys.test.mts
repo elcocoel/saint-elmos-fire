@@ -95,6 +95,16 @@ test('`when` keeps a key from a moment it leaves alone; a held key runs only row
   assert.deepEqual(asked, ['viewer.zoom'], 'held: the zoom repeats');
 });
 
+test('in a browser page Mod+[ is the page\'s Back, not the pane before', () => {
+  const ran = (target: unknown) => {
+    const calls: string[] = [];
+    runKey(key('Meta+BracketLeft', { target }).event, ordered('window'), ((request: { action: string }) => { calls.push(request.action); return { ok: false, code: 'unavailable', message: '' }; }) as never);
+    return calls.includes('pane.prev');
+  };
+  assert.equal(ran(null), true);
+  assert.equal(ran({ closest: (s: string) => (s === '.fm-browser' ? {} : null) }), false);
+});
+
 test('a command can do its part and pass the key on (the composer\'s Enter still sends)', () => {
   const { event, log } = key('Meta+Enter');
   const took = runKey(event, ordered('window'), (request: { action: string }) => (request.action === 'composer.alternateSend'

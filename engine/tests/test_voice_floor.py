@@ -225,3 +225,19 @@ def test_nobody_speaking_nothing_held():
 
     h = run(scenario())
     assert len(media_at(h.frames)) == 2
+
+
+def test_an_answer_that_waits_for_its_voice_to_load_says_so_until_it_can_be_heard():
+    async def scenario():
+        async with Harness() as h:
+            answers = iter([True])  # the first phrase finds the voice loading, the next one finds it up
+            h.pipeline.resources.voice_loading = lambda: next(answers, False)
+            unrequested_turn(h)
+            async with asyncio.timeout(5):
+                while not h.events("output_end"):
+                    await asyncio.sleep(0.01)
+            return h
+    h = run(scenario())
+    assert [f["on"] for f in h.events("voice_loading")] == [True, False]
+    ons = [i for i, f in enumerate(h.frames) if f.get("event") == "voice_loading"]
+    assert ons[0] < ons[1] < min(media_at(h.frames)), "over as its sound goes out"

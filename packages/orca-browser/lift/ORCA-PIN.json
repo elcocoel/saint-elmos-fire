@@ -1,0 +1,30 @@
+{
+  "orca": {
+    "version": "1.4.329",
+    "tag": "v1.4.329",
+    "commit": "5295be1d143c49f3fa2756b27820b05b69a9fdff",
+    "repository": "https://github.com/stablyai/orca",
+    "license": "MIT, LICENSE beside this file",
+    "tarballSha256": "bc58ceee2a101a50e55b848d18fb6316c951751769bf1dc31f6227fcb477448b"
+  },
+  "why": "Pointing at a thing on a page in Fire's browser is Orca's own picker: what stands under the pointer (through frames and shadow roots, at any scale), what is said of it, what is left out (secrets), and the note the agent gets. Orca's agent cursor is drawn over the page while an agent works on it. Orca runs the picker in an Electron page and its own overlay; Fire's engine runs the same pieces in its browser's page (src/in-page.ts) and Fire's pane draws the outline, as the page there is a picture.",
+  "entries": [
+    "src/main/browser/element-grab/grab-guest-foundation-script.ts",
+    "src/shared/browser/element-grab/browser-composed-tree-script.ts",
+    "src/shared/browser/element-grab/browser-picker-frame-dom.ts",
+    "src/main/browser/element-grab/grab-guest-content-script.ts",
+    "src/main/browser/element-grab/grab-guest-element-context-script.ts",
+    "src/main/browser/element-grab/grab-guest-react-script.ts",
+    "src/main/browser/element-grab/browser-grab-payload.ts",
+    "src/shared/browser/annotations/browser-element-clipboard.ts",
+    "src/renderer/src/components/browser-pane/agent-cursor/agent-cursor-motion.ts"
+  ],
+  "assets": [
+    "LICENSE"
+  ],
+  "shims": {
+    "src/main/browser/document-preview/doc-preview-grant-registry.ts": "Orca's record of the files it shows through its own preview address reaches Electron. Fire's browser opens a file by its own address, so there is never such a page.",
+    "src/shared/execution-host/execution-host.ts": "Orca's hosts reach every settings, repository and workspace type. The carried address code asks it which system a typed file path is of; the picker types none."
+  },
+  "packages": {}
+}

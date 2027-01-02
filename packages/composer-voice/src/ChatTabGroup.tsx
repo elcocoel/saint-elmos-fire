@@ -101,13 +101,15 @@ function ViewSwitchButton({ view, onSwitch }: ViewSwitch) {
   );
 }
 
-export function ChatTabGroup({ newChatTarget, newTerminal, handoff, handoffAvailable = true, chatActions = true, onHandedOff,
+export function ChatTabGroup({ newChatTarget, newTerminal, newBrowser, handoff, handoffAvailable = true, chatActions = true, onHandedOff,
   onCloseTab, onFileTabContextMenu, paneExpanded, onTogglePaneExpand, viewSwitch, forkSource, ...panel }: Omit<
   PanelProps, 'actions' | 'newTab' | 'closeAction' | 'onTabContextMenu'
 > & {
   newChatTarget: NewChatTarget | null;
   /** The "+" menu's New Terminal for this pane (Fire's floor); none where terminals aren't offered. */
   newTerminal?: NewTerminal | null;
+  /** The "+" menu's Browser: the page beside this pane's chat; none without a chat. */
+  newBrowser?: NewTerminal | null;
   handoff?: ComponentProps<typeof PaneHandOff>['startRequest'];
   handoffAvailable?: boolean;
   chatActions?: boolean;
@@ -135,7 +137,7 @@ export function ChatTabGroup({ newChatTarget, newTerminal, handoff, handoffAvail
         else if (!isChatTab(sessionId) || isAgentTab(sessionId)) return; // a terminal's or a terminal agent's: no chat menu
         else lifecycle?.openChatMenu?.(sessionId, { x: event.clientX, y: event.clientY }, { anchor: event.currentTarget, groupId: panel.groupId, splitPane: panel.hasSplitGroups, otherTabs: panel.tabs.filter((tab) => tab.id !== sessionId).map((tab) => tab.id) });
       }}
-      newTab={<TabBarNewChat target={newChatTarget} newTerminal={newTerminal} />}
+      newTab={<TabBarNewChat target={newChatTarget} newTerminal={newTerminal} newBrowser={newBrowser} />}
       actions={chatActions ? (
         <>
           {showPaneMenu ? <>

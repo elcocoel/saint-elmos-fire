@@ -162,6 +162,7 @@
 .fm-overlay-control[aria-checked='true'] { border-color: transparent; background: var(--overlay-item-selected); font-weight: var(--font-weight-medium); }
 .fm-overlay-control--primary { border-color: transparent; background: var(--accent); color: var(--accent-foreground); }
 .fm-overlay-control--primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.05); }
+.fm-overlay-control--primary:focus-visible { filter: brightness(1.05); }
 .fm-overlay-control:disabled { opacity: var(--opacity-disabled); cursor: default; }
 .fm-overlay-control:focus-visible { outline: 0; box-shadow: var(--shadow-ring); }
 
@@ -185,7 +186,7 @@
   background: var(--text-primary);
   color: var(--overlay-surface);
 }
-.fm-overlay-control--prominent.fm-overlay-control--primary:hover:not(:disabled) { border-color: var(--accent); }
+.fm-overlay-control--prominent.fm-overlay-control--primary:is(:hover, :focus-visible):not(:disabled) { border-color: var(--accent); }
 .fm-overlay-control--prominent svg { width: var(--icon-menu); height: var(--icon-menu); flex: none; }
 .fm-disclosure-summary { width: fit-content; max-width: 100%; list-style: none; }
 .fm-disclosure-summary::-webkit-details-marker { display: none; }
@@ -396,6 +397,7 @@ textarea { resize: none; }
 }
 .fm-overlay-control--danger { border-color: transparent; background: var(--status-error); color: var(--overlay-surface); }
 .fm-overlay-control--danger:hover:not(:disabled) { background: var(--status-error); filter: brightness(1.08); }
+.fm-overlay-control--danger:focus-visible { filter: brightness(1.08); }
 
 /* ── Rule 7: one outline per stack ───────────────────────────────────────────────────────────────
  * A surface keeps its own edge; nothing inside it is outlined again. Buttons, selectors, fields, chips, tiles and
@@ -480,7 +482,8 @@ textarea { resize: none; }
   :is(button, summary, a, [tabindex]:not([tabindex='-1']), [role='radio'], [role='menuitem'], [role='menuitemradio']):focus-visible {
   outline: 0 !important;
   box-shadow: none !important;
-  background: var(--overlay-item-selected);
+  /* A filled one keeps the fill its words are read on. */
+  &:not(.fm-overlay-control--primary, .fm-overlay-control--danger) { background: var(--overlay-item-selected); }
 }
 :is(.fm-popover, .fm-window, .fr-panel, .se-floating-surface) :is(input, textarea):focus-visible,
 :is(.fm-popover, .fm-window, .fr-panel, .se-floating-surface) .fm-model-search:focus-within {

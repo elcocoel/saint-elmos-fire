@@ -146,12 +146,13 @@ export function RequestOption({ label, description, picked, ...button }: {
 }
 
 /** The field a question is typed in. */
-export function RequestField({ multiline, value, disabled, placeholder, onText }: {
-  multiline?: boolean; value: string; disabled?: boolean; placeholder?: string; onText: (value: string) => void }) {
-  const field = { 'aria-label': 'Type your answer', placeholder: placeholder ?? 'Type your answer', value, disabled };
+export function RequestField({ ask = 'Type your answer', type, multiline, value, disabled, placeholder, onText }: {
+  /** What goes in it, where the card has more than one. */
+  ask?: string; type?: 'password'; multiline?: boolean; value: string; disabled?: boolean; placeholder?: string; onText: (value: string) => void }) {
+  const field = { 'aria-label': ask, placeholder: placeholder ?? ask, value, disabled };
   return multiline
     ? <textarea className="fm-question-field" {...field} onChange={(event) => onText(event.target.value)} />
-    : <input className="fm-question-field" {...field} onChange={(event) => onText(event.target.value)} />;
+    : <input className="fm-question-field" type={type} autoComplete={type && 'off'} {...field} onChange={(event) => onText(event.target.value)} />;
 }
 
 /** The line for what the agent should do in place of what it asked: as tall as its words. */

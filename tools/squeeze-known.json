@@ -2,6 +2,7 @@
   "now": {
     ".fm-row .fm-row-text .fm-label": "open: at 700 wide with both side panels out, each is 160 wide; which gives way is a choice about the window, not a row",
     ".fm-row .fm-row-text .fm-row-facts": "open: at 700 wide with both side panels out, each is 160 wide; which gives way is a choice about the window, not a row",
+    ".fm-row-wrap .fm-row.fm-row--workspace .fm-label": "open: at 700 wide with both side panels out (a bot's page is one since 1 January), each is 160 wide; which gives way is a choice about the window, not a row",
     ".fm-row-wrap .fm-row.fm-row--workspace .fm-ws-status": "open: at 700 wide with both side panels out, each is 160 wide; which gives way is a choice about the window, not a row"
   },
   "longer": {

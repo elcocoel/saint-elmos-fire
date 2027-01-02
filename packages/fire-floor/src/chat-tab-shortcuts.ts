@@ -6,8 +6,9 @@ import type { ChatLifecycle } from '@elmo/chat-lifecycle/lifecycle-context';
 import { pickHome, pickedHome } from '@elmo/orca-client/homes';
 import { activateChatTab } from '@elmo/orca-client/live-chat-controls';
 import { homeOfId } from '@elmo/orca-client/offers';
-import { isAgentTab, isChatTab, isFileTab, isTerminalTab, type SplitState } from '@elmo/transcript/orca/store/split-model';
+import { isAgentTab, isBrowserTab, isChatTab, isFileTab, isTerminalTab, type SplitState } from '@elmo/transcript/orca/store/split-model';
 import { lastClosedTerminalAt, reopenClosedTerminal, requestTerminalClose } from './terminal-tabs';
+import { closeBrowserTab } from './browser/browser-tabs';
 import { useSplitStore } from '@elmo/transcript/orca/store/split-store';
 import { surfaceActions } from '@elmo/surface/actions';
 import { beginChange } from '@elmo/surface/commands';
@@ -16,13 +17,15 @@ import type { CallContext } from '@elmo/surface/actions';
 
 type Group = SplitState['groups'][string];
 
-const tabKind = (id: string | null | undefined) => (isFileTab(id) ? 'file' : isTerminalTab(id) ? 'terminal' : 'chat');
+const tabKind = (id: string | null | undefined) => (isFileTab(id) ? 'file' : isTerminalTab(id) ? 'terminal' : isBrowserTab(id) ? 'browser' : 'chat');
 
 /** The strip's × and a terminal agent's dismiss. Hide a chat in the tree too, or bot sync puts it back. */
 export function closePaneTab(id: string, life: ChatLifecycle | null) {
   if (isTerminalTab(id)) void requestTerminalClose(id, life);
+  else if (isBrowserTab(id)) closeBrowserTab(id);
   else if (isFileTab(id) || !life) useSplitStore.getState().closeTab(id);
-  else (life.hide ?? life.requestClose)(id);
+  else if (life.hide) life.hide(id, true);
+  else life.requestClose(id);
 }
 
 export function nextChatTab(group: Group, direction: number, sameType: boolean, recent: boolean): string | undefined {
@@ -105,7 +108,7 @@ function tabCommands(lifecycle: () => ChatLifecycle | null) {
       const done = beginChange(context, { panes: true });
       // undo brings a chat back the way it went: a hidden chat is shown again (as chats.hide's undo), a chat the live
       // tabs closed is reopened (as tab.reopen); a file tab comes back with the panes.
-      if (isFileTab(active)) {
+      if (isFileTab(active) || isBrowserTab(active)) {
         split.closeTab(active);
         done('closing a tab');
       } else if (life.liveTabs && !isAgentTab(active)) {
@@ -116,7 +119,7 @@ function tabCommands(lifecycle: () => ChatLifecycle | null) {
           await keepPlace(active, panes);
         });
       } else if (life.hide) {
-        life.hide(active);
+        life.hide(active, true);
         done('closing a tab', undefined, { hid: [active] });
       } else {
         split.closeTab(active);

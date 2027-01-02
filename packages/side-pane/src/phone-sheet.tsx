@@ -1,5 +1,8 @@
 import { useEffect, useRef, type TouchEvent as ReactTouchEvent } from 'react';
 
+/** Said on the window when a chat is to be seen now: the sheet goes, and a page over the chats too. */
+export const TO_CHAT = 'fire:to-chat';
+
 /** The sheet and its scrim share a parent so a swipe can start on either. */
 export function usePhoneSheet(open: boolean, onClose: () => void, side: 'left' | 'right' = 'left') {
   useEffect(() => {

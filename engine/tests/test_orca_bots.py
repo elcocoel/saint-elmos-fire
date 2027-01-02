@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from conftest import FakeResources
 from fire_engine.app import create_app
 from fire_engine.chat_lifecycle import ChatLifecycle
+from fire_engine.hidden_chats import HiddenChats
 from fire_engine.lane import ChatLane
 from fire_engine.orca_bots import arranged, avatar_view, is_dark, place_bots, row_line, row_status, sidebar_order
 from fire_engine.orca_chat import OrcaChat, build_tree
@@ -221,6 +222,36 @@ def test_the_tree_lists_bots_and_a_new_chat_with_one_starts_on_its_own_agent(bot
     assert ("bots.session.start", {"botId": SCOUT}) in rpc.calls  # no agent named: the bot's own
     assert agent.status_code == 403  # an agent never starts a chat with a bot by itself
     assert bad.status_code == 400
+
+
+def test_a_closed_empty_side_chat_orca_hands_out_again_is_shown_again(bots_app, tmp_path):
+    guard, rpc, lane, _ = bots_app
+    lane.hidden_chats = HiddenChats(tmp_path)
+    call = rpc.call
+
+    async def reusing(method, params, timeout_s=8.0):  # Orca answers with the empty side chat it still has open
+        if method == "bots.session.start" and "side-1" in rpc.open:
+            return {"ok": True, "result": {"sessionId": "side-1"}}
+        return await call(method, params, timeout_s)
+
+    rpc.call = reusing
+    with TestClient(guard, base_url=BASE) as client:
+        def ask():
+            return client.post(f"/api/bots/{SCOUT}/chats", headers=ORIGIN, json={"agent": "claude"}).json()["sessionId"]
+
+        def scout():
+            bots = next(p for p in client.get("/api/tree").json()["projects"] if p["id"] == "bots")
+            node = next(w for w in bots["workspaces"] if w["bot"]["name"] == "Scout")
+            return [[c["sessionId"] for c in node.get(fold) or []] for fold in ("chats", "hidden")]
+
+        first = ask()
+        client.post(f"/api/chats/{first}/hide", headers=ORIGIN, json={"doors": ["fire", "phone"]})
+        closed = scout()
+        again = ask()
+        shown = scout()
+    assert first == again == "side-1"
+    assert closed == [[HOME_CHAT], ["side-1"]] and shown == [[HOME_CHAT, "side-1"], []]
+    assert lane.hidden_chats.doors_of("side-1") == ["phone"]  # another door's closed chats are its own
 
 
 def test_an_uploaded_picture_is_served_and_a_mascot_is_not(bots_app):

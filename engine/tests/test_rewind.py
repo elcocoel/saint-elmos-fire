@@ -84,3 +84,28 @@ def test_a_claude_code_chat_gone_back_in_shows_what_stayed(module, tmp_path):
     after = reader.read_new()
     assert after[0] == {"type": "chat/truncated", "before": second}
     assert [words for words, _, _ in reader.begun] == ["First", "Fourth"]
+
+
+def test_a_claude_code_command_is_shown_and_gone_back_to_as_it_was_typed(module, tmp_path):
+    """As Claude Code 2.1.358 keeps a "/goal": its name and its words in marks of its own."""
+    transcript = module("claude-code", "transcript")
+    path = tmp_path / "chat.jsonl"
+    kept = ("<command-name>/goal</command-name>\n            <command-message>goal</command-message>\n"
+            "            <command-args>the harbour plan is ready</command-args>")
+    path.write_text(json.dumps({"type": "user", "uuid": "one", "turnOrigin": "sdk", "message": {"content": kept}}) + "\n")
+    reader = transcript.TranscriptReader(path, lambda name, _input: (name, name, name))
+    assert reader.read_new()[0]["message"] == {"text": "/goal the harbour plan is ready"}
+    assert point_of([_turn("a", "/goal the harbour plan is ready")], 0, [(words, uuid) for words, uuid, _ in reader.begun]) == "one"
+    assert transcript.typed("What does <command-name>/goal</command-name> mean?") == "What does <command-name>/goal</command-name> mean?"
+
+
+def test_an_opencode_goal_is_found_by_opencodes_own_mark(module):
+    """As OpenCode 2.7.0 keeps it: a message in its own words that names the goal; the rounds after it name the same one."""
+    chats = module("opencode", "server_chats")
+
+    def own(goal, words):
+        return {"type": "synthetic", "text": words, "metadata": {"source": "goal", "goalID": goal}}
+    messages = [{"type": "user", "text": "Hello"}, own("g1", "A goal is now active. Objective: the plan is ready"),
+                own("g1", "Go on. Objective: the plan is ready"), own("g2", "A goal is now active. Objective: the plan")]
+    assert chats.goals_given(messages, ["Hello", "/goal the plan", "/goal the plan is ready", "/goal clear"]) == {
+        1: "/goal the plan is ready", 3: "/goal the plan"}

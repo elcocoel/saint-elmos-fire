@@ -345,6 +345,43 @@ def test_remove_kills_the_token_and_drops_live_connections(running):
     assert running.loopback("POST", "/api/phone/devices/phone-1/revoke")[0] == 404
 
 
+def test_the_mac_says_which_device_is_connected(running, monkeypatch):
+    monkeypatch.setattr(phone_door, "GONE_S", 0.5)
+    published = []
+    changed = running.phone.changed
+    monkeypatch.setattr(running.phone, "changed", lambda: (published.append(1), changed()))
+    code, token = _paired(running)
+    _paired(running, "Other", "phone-2")
+    published.clear()
+
+    def connected() -> dict:
+        return {d["id"]: d["connected"] for d in running.loopback("GET", "/api/phone")[1]["devices"]}
+
+    def becomes(want: bool) -> None:
+        deadline = time.monotonic() + 10
+        while connected()["phone-1"] is not want and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert connected() == {"phone-1": want, "phone-2": False}
+
+    def line():
+        return client.open_ws(code, {**_bearer(token), "Origin": f"https://127.0.0.1:{running.phone_port}"},
+                              "/ws/view-changes")
+
+    becomes(False)
+    client.request(code, "GET", "/phone/session", headers=_bearer(token))  # the app looking for a route isn't Fire open on it
+    becomes(False)
+    first = line()
+    becomes(True)
+    first.close()  # the page changes its route: a new line within a moment, and nobody is told of it
+    second = line()
+    time.sleep(1)
+    becomes(True)
+    assert len(published) == 1
+    second.close()
+    becomes(False)
+    assert len(published) == 2
+
+
 def test_the_window_closing_turns_the_door_off_unless_a_phone_is_paired(running):
     running.code()
     assert running.loopback("POST", "/api/phone/close")[1]["on"] is False
@@ -352,8 +389,79 @@ def test_the_window_closing_turns_the_door_off_unless_a_phone_is_paired(running)
     _paired(running)
     status, body = running.loopback("POST", "/api/phone/close")
     assert body["on"] is True and _listening(running.phone_port)
-    running.loopback("POST", "/api/phone/devices/phone-1/revoke")
-    assert running.loopback("POST", "/api/phone/close")[1]["on"] is False
+
+
+def _off(port: int) -> bool:
+    deadline = time.monotonic() + 15
+    while _listening(port) and time.monotonic() < deadline:
+        time.sleep(0.1)
+    return not _listening(port)
+
+
+@pytest.mark.parametrize("restart", [False, True])
+def test_a_removed_last_phone_hears_it_and_then_the_door_goes_off(tmp_path, stacks, restart):
+    with Running(tmp_path) as r:
+        code, token = _paired(r)
+        r.loopback("POST", "/api/phone/devices/phone-1/revoke")
+        assert r.loopback("POST", "/api/phone/close")[1]["on"] is True
+        if not restart:
+            _hears_it(r, code, token)
+    if restart:
+        with Running(tmp_path) as again:
+            _hears_it(again, {**code, "p": again.phone_port}, token)
+    with Running(tmp_path) as later:
+        assert not later.phone.on
+
+
+def _hears_it(r: Running, code: dict, token: str) -> None:
+    for _ in range(2):  # hearing it is not enough: an app from before this asks again at each start
+        status, _, body = client.request(code, "GET", "/phone/session", headers=_bearer(token))
+        assert status == 401 and json.loads(body)["code"] == "revoked"
+    assert client.request(code, "POST", "/phone/forget", headers=_bearer("made-up"))[0] == 401
+    assert r.phone.on
+    assert client.request(code, "POST", "/phone/forget", headers=_bearer(token))[0] == 200
+    assert _off(r.phone_port) and not r.phone.on
+
+
+def test_a_phone_that_forgets_this_mac_leaves_nothing_here(running):
+    code, token = _paired(running)
+    other_code, other = _paired(running, "Other", "phone-2")
+    running.phone._tickets.clear()  # the pairing window's code has run out
+    cookie = {"Cookie": f"fire_phone={token}"}
+    assert client.request(code, "POST", "/phone/forget", headers=cookie)[0] == 401  # the app's own call, never a page's
+    assert client.request(code, "POST", "/phone/forget", headers=_bearer(token))[0] == 200
+    assert [d["id"] for d in running.loopback("GET", "/api/phone")[1]["devices"]] == ["phone-2"]
+    assert client.request(other_code, "GET", "/phone/session", headers=_bearer(other))[0] == 200
+    assert client.request(other_code, "POST", "/phone/forget", headers=_bearer(other))[0] == 200
+    assert running.loopback("GET", "/api/phone")[1]["devices"] == []
+    assert _off(running.phone_port)
+
+
+def test_a_late_goodbye_leaves_a_phone_paired_again_alone(running):
+    _, old = _paired(running)
+    code, token = _paired(running)
+    assert client.request(code, "POST", "/phone/forget", headers=_bearer(old))[0] == 401
+    assert client.request(code, "GET", "/phone/session", headers=_bearer(token))[0] == 200
+
+
+def test_a_removed_phone_is_waited_for_thirty_days(tmp_path):
+    clock = Clock()
+    folder = tmp_path / "phone"
+    folder.mkdir()
+
+    def needed() -> bool:
+        return PhoneDoor(folder, clock=clock)._needed()
+
+    assert not needed()  # nobody ever paired
+    (folder / "devices.json").write_text('{"devices": []}')  # removed before this file said which
+    assert needed()
+    door = PhoneDoor(folder, clock=clock)
+    door.devices["phone-1"] = {"id": "phone-1", "name": "Phone", "token_sha256": "a" * 64, "paired_at": 1}
+    door.revoke("phone-1")
+    clock.now += 29 * 86400
+    assert needed()
+    clock.now += 2 * 86400
+    assert not needed()
 
 
 def test_the_loopback_routes_keep_the_loopback_guard(running):
@@ -730,3 +838,49 @@ def test_pair_and_revoke_publish_in_owner_window(running):
         status, removed = running.loopback("POST", "/api/phone/devices/live-phone/revoke")
         assert status == 200 and removed["devices"] == []
         assert next_phone(view) == {"topic": "phone"}
+
+
+# ── notifications with Fire closed on the phone (fire_engine/phone_notify.py) ───────────────────────────────────────
+
+
+def test_the_apple_address_comes_with_a_session_and_goes_without_one(running, monkeypatch):
+    monkeypatch.setenv("FIRE_NOTIFY_URL", "http://127.0.0.1:9/")
+    code, token = _paired(running)
+    address, on = "ab" * 32, lambda value: {**_bearer(token), "X-Fire-Notify": value}
+    kept = lambda: running.phone.devices["phone-1"].get("notify")  # noqa: E731
+    assert client.request(code, "GET", "/phone/session", headers=_bearer(token))[0] == 200 and kept() is None
+    assert client.request(code, "GET", "/api/phone-notify", headers=on(address))[0] == 200 and kept() is None
+    assert client.request(code, "GET", "/phone/session", headers=on("not an address"))[0] == 200 and kept() is None
+    assert client.request(code, "GET", "/phone/session", headers=on(address))[0] == 200 and kept() == address
+    assert address in running.phone.devices_path.read_text()
+    assert address not in json.dumps(running.loopback("GET", "/api/phone/devices")[1])
+    assert client.request(code, "GET", "/phone/session", headers=_bearer(token))[0] == 200 and kept() is None  # off
+    assert address not in running.phone.devices_path.read_text()
+    client.request(code, "GET", "/phone/session", headers=on(address))
+    assert client.request(code, "POST", "/phone/forget", headers=_bearer(token))[0] == 200
+    assert address not in running.phone.devices_path.read_text()
+
+
+def test_a_pressed_notification_finds_its_chat_for_its_own_phone_only(running, monkeypatch):
+    monkeypatch.setenv("FIRE_NOTIFY_URL", "http://127.0.0.1:9/")
+    code, token = _paired(running)
+    client.request(code, "GET", "/phone/session", headers={**_bearer(token), "X-Fire-Notify": "ab" * 32})
+    number = "01" * 16
+    running.engine.phone_notify.numbers[number] = {"device": "phone-1", "home": "orca", "chat": "c", "at": time.time()}
+    ask = lambda who, what: client.request(code, "GET", f"/api/phone-notify/{what}", headers=_bearer(who))  # noqa: E731
+    status, _, body = ask(token, number)
+    assert status == 200 and json.loads(body) == {"home": "orca", "chat": "c"}
+    assert ask(token, "0" * 32)[0] == 404 and ask(token, "x")[0] == 404
+    for where, status, gone in (("away", 200, {"phone-1"}), ("front", 200, set()), ("there", 404, set())):
+        said = client.request(code, "POST", f"/api/phone-notify/{where}", headers=_bearer(token))
+        assert said[0] == status and running.engine.phone_notify.put_away == gone
+    _, other = _paired(running, "Other phone", "phone-2")
+    assert ask(other, number)[0] == 404
+
+
+def test_without_a_server_no_phone_is_offered_notifications(running, monkeypatch):
+    monkeypatch.setenv("FIRE_NOTIFY_URL", "")
+    code, token = _paired(running)
+    assert client.request(code, "GET", "/api/phone-notify", headers=_bearer(token))[2] == b'{"offered":false}'
+    client.request(code, "GET", "/phone/session", headers={**_bearer(token), "X-Fire-Notify": "ab" * 32})
+    assert "notify" not in running.phone.devices["phone-1"]

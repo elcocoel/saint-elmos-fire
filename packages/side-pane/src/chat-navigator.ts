@@ -3,7 +3,7 @@
 //   GET /api/chats/{id}/history?before=SEQ   the items just before a sequence (agentSession.history "before")
 import { answered } from '@elmo/orca-client/request-error';
 import type { ItemView } from '@elmo/orca-client/companion-api';
-import type { NativeChatRailOutlineEntry } from './orca/components/native-chat/viewport/rail/native-chat-message-rail-items';
+import { railWords, type NativeChatRailOutlineEntry } from './orca/components/native-chat/viewport/rail/native-chat-message-rail-items';
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -68,7 +68,7 @@ export function olderOutline(outline: readonly OutlineEntry[], held: number | nu
     .filter((entry) => entry.sequence < held)
     .map((entry) => ({
       id: entry.itemId,
-      text: entry.preview.replace(/\s+/g, ' ').trim(),
+      text: railWords(entry.preview, entry.imageCount > 0),
       hasImages: entry.imageCount > 0,
       reply: entry.reply,
       turnKey: entry.turnKey,

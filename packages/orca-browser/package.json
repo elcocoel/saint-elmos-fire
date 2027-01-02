@@ -1,0 +1,8 @@
+{
+  "name": "@elmo/orca-browser",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "description": "Orca's browser picker (what stands under the pointer, all it says of it, and the note it writes for an agent) and its agent cursor, copied verbatim in lift/ from one Orca release, with Fire's bridge to both. Type-checks and tests under its own tsconfig."
+}

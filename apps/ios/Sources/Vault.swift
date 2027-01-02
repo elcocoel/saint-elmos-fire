@@ -39,7 +39,7 @@ enum Vault {
         let files = FileManager.default, support = home.appending(path: "Library/Application Support")
         let mark = support.appending(path: "installed")
         guard !files.fileExists(atPath: mark.path) else { return }
-        if !ranBefore(home) { pairing = nil }
+        if !ranBefore(home) { (pairing, notify) = (nil, nil) }
         try? files.createDirectory(at: support, withIntermediateDirectories: true)
         files.createFile(atPath: mark.path, contents: nil)
     }
@@ -55,6 +55,22 @@ enum Vault {
         get { read("pairing").flatMap { try? JSONDecoder().decode(Pairing.self, from: $0) } }
         set {
             if let newValue { savePairing(newValue) } else { delete("pairing") }
+        }
+    }
+
+    /// The pairings this phone let go of that their Macs haven't heard about (Goodbye.swift).
+    static var letGo: [LetGo] {
+        get { read("let-go").flatMap { try? JSONDecoder().decode([LetGo].self, from: $0) } ?? [] }
+        set {
+            if let data = try? JSONEncoder().encode(newValue), !newValue.isEmpty { write("let-go", data) } else { delete("let-go") }
+        }
+    }
+
+    /// Notifications, while they are on (Notify.swift).
+    static var notify: Notify.On? {
+        get { read("notify").flatMap { try? JSONDecoder().decode(Notify.On.self, from: $0) } }
+        set {
+            if let newValue, let data = try? JSONEncoder().encode(newValue) { write("notify", data) } else { delete("notify") }
         }
     }
 

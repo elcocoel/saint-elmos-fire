@@ -447,6 +447,10 @@ def create_app(*, port: int, lane: ChatLane | None = None, resources: Resources 
     app.state.heard = heard
     app.state.view_changes = view_changes
     view_changes.mount(app, door_id)
+    from fire_engine.browser import routes as browser_routes
+
+    browser_routes.mount(app, chat_voices.state_root, view_changes)  # the browser beside a chat (fire_engine/browser)
+    lane.told = browser_routes.Pointed(chat_voices.state_root).told
 
     # ── replay: Fire's speech list and audio (fire_engine/speech_replay.py) ──
     from fire_engine import speech_replay

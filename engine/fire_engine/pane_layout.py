@@ -277,7 +277,7 @@ def mount(app, state_root: Path, *, door: str, limited: bool = False) -> None:
     async def set_pane_layout(request: Request):
         who = keeper()
         if who is None or "authorization" in request.headers:
-            return JSONResponse({"ok": False, "code": "not_kept", "message": "Only the Mac's window and an iPad keep their panes here."},
+            return JSONResponse({"ok": False, "code": "not_kept", "message": "Only the computer's window and an iPad keep their panes here."},
                                 status_code=403)
         raw = await request.body()
         if len(raw) > MAX_BODY:

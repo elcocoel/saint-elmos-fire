@@ -493,7 +493,8 @@ cmd_up() {
     {
       print '#!/bin/zsh'
       print -r -- "export FIRE_SCRATCH_CODEX_HOME=${(qq)SH}"
-      print -r -- "exec ${(qq)REPO}/.venv/bin/python ${(qq)REPO}/engine/tests/fake_apps/scratch_codex.py \"\$@\""
+      # It runs as "codex", as the real one does: Orca sends to an agent in a terminal by the program it sees there.
+      print -r -- "exec -a codex ${(qq)REPO}/.venv/bin/python ${(qq)REPO}/engine/tests/fake_apps/scratch_codex.py \"\$@\""
     } > "$S/bin/codex"
     chmod 700 "$S/bin/codex" || die "cannot install fixture codex"
     orcad_path=$S/bin:$orcad_path

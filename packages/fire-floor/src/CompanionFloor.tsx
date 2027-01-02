@@ -96,6 +96,8 @@ import { ExplorerContext, type ExplorerClipboard, type ExplorerOpen } from './ex
 import { browseWorkspaces } from '@elmo/side-pane/workspace-sidebar';
 import { useHideOtherDeviceWorkspaces, useSidebarPreferences, useWorkspaceVisibility } from '@elmo/side-pane/workspace-preferences';
 import { notificationLocations } from './notifications/locations';
+import { usePressedNotification } from './notifications/phone-link';
+import { TO_CHAT } from '@elmo/side-pane/phone-sheet';
 import { MESSAGE_SENT } from '@elmo/side-pane/update-link';
 import { TERMINAL_OPEN_FILE_EVENT, type TerminalOpenFile } from '@elmo/side-pane/terminal-open-file';
 import { TERMINAL_AGENT_SESSION_EVENT, type TerminalAgentSessionRequest } from '@elmo/side-pane/terminal-agent-session';
@@ -111,6 +113,7 @@ import { allChats, allHelperChats, allHiddenChats, type PlacedChat, type TreeWor
 import { writeLastChat } from '@elmo/side-pane/last-chat';
 import { useLaneFollowsPane } from './lane-follows-pane';
 import { useOpening } from './opening';
+import { openTabOf, useOpenedFiles } from './opened-files';
 import { botOpener } from './open-bot';
 import { layoutOfGroup, setBotLookup, setClaimLookup, setOnePane, setWorkspaceLookup, useSplitStore } from '@elmo/transcript/orca/store/split-store';
 import { MAIN_GROUP, claimIn, groupKeys, workspaceIn, type GroupClaim } from '@elmo/transcript/orca/store/window-groups';
@@ -122,14 +125,18 @@ import { useGroupDrag } from './window-group-drag';
 import { botFacts, botHomes, botOfChat, setBotRegistry } from '@elmo/orca-client/bot-space-facts';
 import { writeBot } from '@elmo/orca-client/bot-settings';
 import { reopenChat } from '@elmo/orca-client/chat-lifecycle-api';
-import { agentTabId, connectedTab, emptyFloor, groupOfTab, fileTabId, isAgentTab, isChatTab, isFileTab, isTerminalTab, leafIds, parseFileTab, type SplitState } from '@elmo/transcript/orca/store/split-model';
+import { agentTabId, connectedTab, emptyFloor, groupOfTab, fileTabId, isAgentTab, isBrowserTab, chatOfBrowserTab, isChatTab, isFileTab, isTerminalTab, leafIds, parseFileTab, type SplitState } from '@elmo/transcript/orca/store/split-model';
 import { liveHandles, rememberTerminalTab, terminalTabFacts, useTerminalTabsFacts } from '@elmo/side-pane/terminal-tabs';
 import type { TerminalHost } from '@elmo/side-pane/CompanionShell';
 import { usePhone } from '@elmo/side-pane/phone';
+import { BrowserTabBody, browserPaneTab, openBrowserTab, openedByHand, openInBrowser, paneOfChat, useAgentsBrowserTabs, useBrowserTitles } from './browser/browser-tabs';
+import type { Pointed } from './browser/pointed';
+import { nativeChatAttachFailedNotice } from '@elmo/composer-voice/orca/components/native-chat/attachments/intake/native-chat-attachment-notices';
 import { openNewTerminal, TerminalTabBody, terminalPaneTab, useNewTerminalCommand, type TerminalPlace } from './terminal-tabs';
 import { agentView, flipAgentView, forkSourceOf, setAgentView, TerminalAgentBody, useAgentView } from './terminal-agents';
 import { TerminalAgentDock } from './terminal-voice';
 import { FileOpenContext, type FileOpener } from '@elmo/transcript/file-open-context';
+import { PageOpenContext } from '@elmo/transcript/page-open-context';
 import { File as FileGlyph } from '@phosphor-icons/react';
 import { usePrimarySelectionPaste } from '@elmo/ui/primary-selection';
 import { FilePicker } from '@elmo/files/FilePicker';
@@ -157,14 +164,14 @@ import type { DoorKit } from '@elmo/surface/door-actions';
 import type { SurfaceAction } from '@elmo/surface/actions';
 import { newSurfaceTabId } from '@elmo/surface/bridge';
 import { paneCensus } from './pane-census';
-import { chatWorking } from '@elmo/composer-voice/chat-working';
+import { chatWorking, laneBusy as busyLane } from '@elmo/composer-voice/chat-working';
 import { CrewContext, mergeLiveCrew, useCrewPoll } from '@elmo/orca-client/crew';
 import { appNameOf, appsOnScreen, ORCA_HOME, pickHome, useAppOfChat, usePickedHome } from '@elmo/orca-client/homes';
 import { useKeptPanes } from '@elmo/orca-client/older-chats';
 import { useTreeScope } from '@elmo/orca-client/tree-scope';
 import { ScopeEmpty, useScopeAdmits } from './scope-empty';
 import { useMeetsApp, Welcome } from './welcome';
-import { homeOfId, useOffers } from '@elmo/orca-client/offers';
+import { homeOfId, offers, useOffers } from '@elmo/orca-client/offers';
 import { useFireSetup } from '@elmo/composer-voice/FireSetup';
 import { SetupRailButton } from '@elmo/first-run/SetupRailButton';
 import { useSetupOpen } from '@elmo/first-run/setup-store';
@@ -356,6 +363,14 @@ function ChatWorkspace({ door }: { door: FloorDoor }) {
   const chatsKept = useRef<ChatsById>();
   const chatsById: ChatsById = chatsKept.current = steadyChats(chatsKept.current, chatsMade);
   const [windowId] = useState(newSurfaceTabId);
+  usePressedNotification(({ home, chat }, first) => {
+    if (first) pickHome(home);
+    if (home !== pickedApp || treeHome !== home || !chatsById.has(chat)) return false;
+    setSettingsOpen(false);
+    window.dispatchEvent(new Event(TO_CHAT));
+    useSplitStore.getState().openChat(chat);
+    return true;
+  }, [pickedApp, treeHome, chatsById]);
   // One latest state for every app (continuity.ts): sent when Fire is left, the other apps read when it is back.
   const continuityNow = useRef({ chats: chatsById, app: pickedApp, treeHome });
   continuityNow.current = { chats: chatsById, app: pickedApp, treeHome };
@@ -384,7 +399,8 @@ function ChatWorkspace({ door }: { door: FloorDoor }) {
   // Fire opens on its splash until this window works (opening.ts).
   const focusedChat = connected && isChatTab(connected) && !isAgentTab(connected) ? connected : null;
   const laneHasWords = useFloorVMSelector((vm) => vm.selectedOrcaItems.length > 0);
-  useOpening({ setup: useSetupOpen(), listed: !!tree && treeHome === pickedApp, chat: focusedChat,
+  const setupOpen = useSetupOpen();
+  useOpening({ setup: setupOpen, listed: !!tree && treeHome === pickedApp, chat: focusedChat,
     named: !!focusedChat && chatsById.has(focusedChat), lane: selectedOrcaChatId, words: laneHasWords });
   useEffect(() => { if (connected && laneReady) writeLastChat(connected); }, [connected, laneReady]);
 
@@ -443,7 +459,7 @@ function ChatWorkspace({ door }: { door: FloorDoor }) {
       const file = parseFileTab(tabId);
       if (file) return byChat.get(file.sessionId) ?? workspaceOfFileOwner(file.sessionId);
       if (isTerminalTab(tabId)) return terminalTabFacts(tabId)?.workspace ?? null;
-      return byChat.get(tabId) ?? null;
+      return byChat.get(chatOfBrowserTab(tabId) ?? tabId) ?? null;
     });
     // Workspace groups: a workspace is claimed as itself, a bot's home as its bot (Orca's claim kinds); a workspace the
     // tree no longer lists (removed or archived) closes its group.
@@ -592,6 +608,22 @@ function ChatWorkspace({ door }: { door: FloorDoor }) {
     window.addEventListener(TERMINAL_OPEN_FILE_EVENT, open);
     return () => window.removeEventListener(TERMINAL_OPEN_FILE_EVENT, open);
   }, []);
+  // A file opened with Fire from outside it: a tab in the focused pane, or the tab it is open in already. Never the
+  // preview tab, which the next file would take.
+  useOpenedFiles(setupOpen, (path) => {
+    const store = useSplitStore.getState();
+    const panes = [store.groups, ...Object.values(store.others).map((layout) => layout.groups)].flatMap((groups) => Object.values(groups));
+    const workspaces = tree ? new Map(groupableWorkspaces(tree).map((entry) => [entry.id, entry] as const)) : undefined;
+    const open = openTabOf(path, panes.flatMap((pane) => pane.tabOrder), (owner) => {
+      const id = workspaceOfFileOwner(owner);
+      if (!id) return chatsById.get(owner)?.workspace.railSsh ? null : '';
+      const workspace = workspaces?.get(id);
+      return workspace && !workspace.railSsh ? workspace.path ?? null : null;
+    });
+    const pane = open ? panes.find((entry) => entry.tabOrder.includes(open))!.id : store.focusedGroupId;
+    const tab = open ?? fileTabId('', path);
+    if (pane) store.openFileInPane(tab, pane); else store.openFile(tab);
+  });
   // A terminal's menu (Orca's Add to chat, Fork Agent Session…, Hand off): words into a chat's composer, unsent, as Orca's
   // addQuoteToAgent puts them; a plain terminal agent (its terminal in front) takes them as a paste without its Enter.
   const agentSession = useRef({ openChat: split.openChat, refreshTree, drafts, chatsById });
@@ -800,6 +832,7 @@ function groupableWorkspaces(tree: NonNullable<ReturnType<typeof useOrcaTree>['t
 
 function paneTab(sessionId: string, chat: PlacedChat | undefined, voiceOn: string | null, laneWorking: boolean | null = null): PaneTab {
   if (isTerminalTab(sessionId)) return terminalPaneTab(sessionId);
+  if (isBrowserTab(sessionId)) return browserPaneTab(sessionId);
   const file = parseFileTab(sessionId);
   if (file) {
     return {
@@ -935,6 +968,8 @@ type LeafActions = {
   notify: (text: string) => void;
   /** New Terminal from a pane's "+": a terminal tab in that pane. */
   newTerminal: (groupId: string) => void;
+  /** Something on a page the person pointed at, for that chat's message box. */
+  point: (chat: string, pointed: Pointed) => void;
 };
 type PaneLeafProps = LeafEdges & {
   groupId: string;
@@ -981,12 +1016,17 @@ const PaneLeaf = memo(function PaneLeaf({ groupId, group, isFocused, hasSplitGro
   const active = group.activeTabId;
   // A terminal tab's title and working light follow its host's (terminalPaneTab reads them), so the strip draws again.
   useTerminalTabsFacts();
+  useBrowserTitles();
   const file = active ? parseFileTab(active) : null;
   const newTerminal = useMemo(() => (terminals ? { run: () => actions.newTerminal(groupId) } : null), [terminals, actions, groupId]);
+  const pagesChat = paneChat(group) ?? null;
+  const newBrowser = useMemo(() => (pagesChat ? { run: () => { openedByHand.add(pagesChat); openBrowserTab(pagesChat); } } : null), [pagesChat]);
+  const openPage = useMemo(() => (pagesChat ? (url: string) => openInBrowser(pagesChat, url) : null), [pagesChat]);
   const fileChat = file ? chatsById.get(file.sessionId) : undefined;
   const laneWorking = (id: string | null) => (id !== null && id === laneChat ? laneBusy : null);
   const tabOf = (id: string) => {
     const tab = paneTab(id, chatsById.get(id), connected, laneWorking(id));
+    if (id === active && isBrowserTab(id)) return { ...tab, status: undefined }; // its question is in view
     if (!orcaFiles || !isFileTab(id)) return tab;
     return {...tab, pinnedFile: group.pinnedFileIds?.includes(id),
       makePermanent: reusePreview && group.previewFileId === id ? () => actions.makePermanent(id) : undefined};
@@ -1008,6 +1048,7 @@ const PaneLeaf = memo(function PaneLeaf({ groupId, group, isFocused, hasSplitGro
         onFileTabContextMenu={actions.fileMenu}
         newChatTarget={paneNewChatTarget(groupId, fileChat)}
         newTerminal={newTerminal}
+        newBrowser={newBrowser}
       >
         <Suspense fallback={null}>
           <FileViewer
@@ -1025,7 +1066,8 @@ const PaneLeaf = memo(function PaneLeaf({ groupId, group, isFocused, hasSplitGro
             openIn={hasOpenIn && file.sessionId && !fileChat?.workspace.railSsh ? (facts, anchor) => {
               const workspace = workspaceOfFileOwner(file.sessionId) ??
                 (!homeOfId(file.sessionId) && facts.inWorkspace ? fileChat?.workspace.id : undefined);
-              if (facts.watch && !workspace) { actions.notify('This workspace is gone'); return; }
+              // Only a file Orca follows needs its workspace; one on this machine's disk opens by its full path.
+              if (facts.watch && !facts.localWatch && !homeOfId(file.sessionId) && !workspace) { actions.notify('This workspace is gone'); return; }
               const path = workspace ? (facts.relativePath ?? file.path).replace(/^\//, '') : facts.path;
               actions.openIn({ path, workspace, label: facts.name, anchor });
             } : undefined}
@@ -1042,6 +1084,18 @@ const PaneLeaf = memo(function PaneLeaf({ groupId, group, isFocused, hasSplitGro
     return <AgentPaneLeaf groupId={groupId} group={group} active={active} chat={chatsById.get(active)} tabs={group.tabOrder.map(tabOf)}
       isFocused={isFocused} hasSplitGroups={hasSplitGroups} edges={edges} actions={actions} newTerminal={newTerminal}
       newChatTarget={paneNewChatTarget(groupId, chatsById.get(paneChat(group) ?? ''))} />;
+  }
+  if (active && isBrowserTab(active)) {
+    const chat = chatOfBrowserTab(active);
+    const owner = chatsById.get(chat ?? '');
+    return (
+      <ChatTabGroup groupId={groupId} tabs={group.tabOrder.map(tabOf)} activeTabId={active} isFocused={false} dimmed={false}
+        hasSplitGroups={hasSplitGroups} edges={edges} chatActions={false} onActivateTab={(tabId) => actions.activate(groupId, tabId)}
+        onCloseTab={actions.close} onFileTabContextMenu={actions.fileMenu} newChatTarget={paneNewChatTarget(groupId, owner)}
+        newTerminal={newTerminal} newBrowser={newBrowser}>
+        <BrowserTabBody id={active} working={chatWorking(owner, laneWorking(chat))} onPoint={actions.point} />
+      </ChatTabGroup>
+    );
   }
   if (active && isTerminalTab(active)) {
     // A terminal in front: the pane's chat stays the voice's (never the terminal), and the strip's "+" still offers both.
@@ -1061,6 +1115,7 @@ const PaneLeaf = memo(function PaneLeaf({ groupId, group, isFocused, hasSplitGro
         onFileTabContextMenu={actions.fileMenu}
         newChatTarget={paneAgentTarget(group, chatsById)}
         newTerminal={newTerminal}
+        newBrowser={newBrowser}
         viewSwitch={detected ? { view: 'terminal', onSwitch: () => continueInChat(groupId, active, detected) } : undefined}
       >
         <TerminalTabBody id={active} />
@@ -1083,17 +1138,20 @@ const PaneLeaf = memo(function PaneLeaf({ groupId, group, isFocused, hasSplitGro
       onFileTabContextMenu={actions.fileMenu}
       newChatTarget={paneNewChatTarget(groupId, active ? chatsById.get(active) : undefined)}
       newTerminal={newTerminal}
+      newBrowser={newBrowser}
       onHandedOff={onHandedOff}
       forkSource={forkSourceOf(active ? chatsById.get(active) : undefined)}
     >
       <FileOpenContext.Provider value={actions.opener(groupId)}>
-        <FloorPaneBody
-          projectCrewDraft={projectCrewDraft}
-          sessionId={active}
-          chat={active ? chatsById.get(active) : undefined}
-          focused={isFocused}
-          onFocus={active ? onFocus : undefined}
-        />
+        <PageOpenContext.Provider value={openPage}>
+          <FloorPaneBody
+            projectCrewDraft={projectCrewDraft}
+            sessionId={active}
+            chat={active ? chatsById.get(active) : undefined}
+            focused={isFocused}
+            onFocus={active ? onFocus : undefined}
+          />
+        </PageOpenContext.Provider>
       </FileOpenContext.Provider>
     </ChatTabGroup>
   );
@@ -1124,7 +1182,7 @@ function AgentPaneLeaf({ groupId, group, active, chat, tabs, isFocused, hasSplit
       edges={edges}
       chatActions={false}
       viewSwitch={viewSwitch}
-      working={chatWorking(chat, null)}
+      working={chatWorking(chat, live && vm.voiceWorking ? true : null)}
       onActivateTab={(tabId) => actions.activate(groupId, tabId)}
       onCloseTab={actions.close}
       onFileTabContextMenu={actions.fileMenu}
@@ -1180,13 +1238,14 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
   // Read by selector (floor-vm-store.tsx): the strips and pane wrappers draw when these change, not on each commit of
   // the view model; the pane bodies read the rest themselves (FloorPaneBody).
   const laneChat = useFloorVMSelector((vm) => (vm.selectedView ? vm.selectedOrcaChatId : null));
-  const laneBusy = useFloorVMSelector((vm) => vm.liveState !== null);
+  const laneBusy = useFloorVMSelector(busyLane);
   const selectedOrcaChatId = useFloorVMSelector((vm) => vm.selectedOrcaChatId);
   const hasSelectedView = useFloorVMSelector((vm) => !!vm.selectedView);
   const queuedCount = useFloorVMSelector((vm) => vm.selectedQueue.queuedMessages.length);
   const drafts = useFloorVMSelector((vm) => vm.drafts);
   const draftScope = useFloorVMSelector((vm) => vm.draftScope);
   const setSelectedDraft = useFloorVMSelector((vm) => vm.setSelectedDraft);
+  const addDraftAttachment = useFloorVMSelector((vm) => vm.addDraftAttachment);
   const draftSource = useMemo(() => ({ drafts, draftScope, setSelectedDraft }), [drafts, draftScope, setSelectedDraft]);
   const laneWorking = (id: string | null) => (id !== null && id === laneChat ? laneBusy : null);
 
@@ -1194,6 +1253,7 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
   // it back); its right-click menu has "Stop and close", Orca's close (asked first when the chat works).
   const lifecycle = useChatLifecycle();
   useChatTabShortcuts(lifecycle);
+  useAgentsBrowserTabs();
   const activate = (groupId: string, id: string) => {
     split.activateTab(groupId, id);
     if (lifecycle?.liveTabs && chatsById.get(id)?.tab) void activateChatTab(id).catch(() => {});
@@ -1336,6 +1396,17 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
       if (place) void openNewTerminal(place, lifecycle?.notify);
       else lifecycle?.notify?.('Choose a workspace first');
     },
+    // The chat takes focus, so the next words, typed or said, go with what was pointed at.
+    point: (chat, { file, name, error, more }) => {
+      if (!file) { lifecycle?.notify?.(nativeChatAttachFailedNotice([name], error)); return; }
+      addDraftAttachment(chat, file);
+      const now = useSplitStore.getState();
+      const pane = paneOfChat(now, chat);
+      if (more || !pane) return;
+      now.activateTab(pane, chat);
+      requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(
+        `[data-tab-group-id="${CSS.escape(pane)}"] textarea.se-composer-textarea`)?.focus());
+    },
   };
   const actions = useMemo<LeafActions>(() => ({
     activate: (...args) => leafActions.current.activate(...args),
@@ -1351,6 +1422,7 @@ export const FloorConversation = memo(function FloorConversation({ projectCrewDr
     openIn: (...args) => leafActions.current.openIn(...args),
     notify: (...args) => leafActions.current.notify(...args),
     newTerminal: (...args) => leafActions.current.newTerminal(...args),
+    point: (...args) => leafActions.current.point(...args),
   }), []);
   // Workspace groups (window-groups.ts): each group's panes are drawn from its own layout; only the focused group's
   // focused pane is the voice's, and only the focused group zooms.

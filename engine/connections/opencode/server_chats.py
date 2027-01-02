@@ -25,6 +25,22 @@ logger = logging.getLogger(__name__)
 CONTINUED = {"text": "OpenCode continued on its own.", "origin": {"kind": "systemNotification"}}
 
 
+def goals_given(messages, typed):
+    """Where a goal began: the message OpenCode wrote in its own words for a "/goal", and the user's line (of ``typed``) whose
+    words it repeats. It marks each with its goal; those after the first only go on with it."""
+    found, known = {}, set()
+    given = sorted((line for line in set(typed) if (forms.slash(line) or ("", ""))[0] == "goal" and forms.slash(line)[1]), key=len, reverse=True)
+    for n, message in enumerate(messages):
+        mark = message.get("metadata") or {}
+        if message["type"] != "synthetic" or mark.get("source") != "goal" or mark.get("goalID") in known:
+            continue
+        known.add(mark.get("goalID"))
+        words = " ".join(forms.said(message).split())
+        if line := next((line for line in given if forms.slash(line)[1] in words), None):
+            found[n] = line
+    return found
+
+
 class ServerChats(AcpHome):
     def __init__(self, host, client, *args, **kwargs):
         super().__init__(host, client, *args, **kwargs)
@@ -131,8 +147,10 @@ class ServerChats(AcpHome):
             messages, _ = await self.server._messages(chat.vendor_id, None)
         except NativeError as exc:
             raise AcpError(getattr(exc, "said", None) or "OpenCode's server didn't answer.") from exc
-        which = point_of(self.host.states[chat.channel]["turns"], at,
-                         [(told_apart(forms.said(message))[0], n) for n, message in enumerate(messages) if message["type"] == "user"])
+        turns = self.host.states[chat.channel]["turns"]
+        goals = goals_given(messages, [turn["message"]["text"] for turn in turns])
+        which = point_of(turns, at, [(goals.get(n) or told_apart(forms.said(message))[0], n) for n, message in enumerate(messages)
+                                     if message["type"] == "user" or n in goals])
         if which is None:
             return None
         await self.server.rewind(chat.vendor_id, messages[which]["id"])

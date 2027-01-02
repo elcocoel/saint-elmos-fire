@@ -9,7 +9,7 @@ import {createRequire} from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import {test} from 'node:test';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const shell = path.join(here, '..');
@@ -31,6 +31,16 @@ test('Overlay scroll bars, one enable-features for both systems', () => {
   assert.deepEqual(desktop.scrollbarSwitches(), [['enable-features', 'OverlayScrollbar']]);
   assert.doesNotMatch(fs.readFileSync(path.join(shell, 'main.cjs'), 'utf8'), /appendSwitch\(\s*'enable-features'/,
     'a second enable-features would replace this one');
+});
+
+test('The files Fire was started with: paths and file:// addresses, no switches, folders or files that are gone', () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'fire-opened-'));
+  const note = path.join(folder, 'mes notes é.md'), other = path.join(folder, 'b.pdf');
+  for (const file of [note, other]) fs.writeFileSync(file, '');
+  try {
+    assert.deepEqual(desktop.openedFiles(['--no-sandbox', pathToFileURL(note).href, 'b.pdf', folder, path.join(folder, 'gone.md'), 'https://a.b/c.md'], folder),
+      [note, other]);
+  } finally { fs.rmSync(folder, {recursive: true}); }
 });
 
 // builder.cjs as package-desktop.sh reads it, for one target.

@@ -4,7 +4,7 @@ export function fakeViewFeed(scope: Record<string, unknown>) {
 
   class Socket {
     onmessage?: (event: { data: string }) => void;
-    onclose?: () => void;
+    onclose?: (event?: { code: number; reason: string }) => void;
 
     constructor(address: URL) {
       if (address.pathname !== '/ws/view-changes') return;
@@ -12,9 +12,9 @@ export function fakeViewFeed(scope: Record<string, unknown>) {
       queueMicrotask(() => this.onmessage?.({ data: '{"reset":true}' }));
     }
 
-    close() {
+    close(event?: { code: number; reason: string }) {
       sockets.delete(this);
-      this.onclose?.();
+      this.onclose?.(event);
     }
   }
 
@@ -23,8 +23,8 @@ export function fakeViewFeed(scope: Record<string, unknown>) {
     emit(topic: string, value?: unknown) {
       for (const socket of sockets) socket.onmessage?.({ data: JSON.stringify({ topic, value }) });
     },
-    disconnect() {
-      for (const socket of sockets) socket.close();
+    disconnect(event?: { code: number; reason: string }) {
+      for (const socket of sockets) socket.close(event);
     },
     count() { return sockets.size; },
   };

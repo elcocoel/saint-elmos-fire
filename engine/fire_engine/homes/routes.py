@@ -295,6 +295,14 @@ class Runtime:
         if orca_home is not None:
             orca_home.on_change(lambda _on: self._window_tools_wake.set())
         self.homes.on_entries_changed = self._window_tools_wake.set
+        self.in_orca = None  # Fire's browser in Orca's own list of tool servers (fire_engine/browser/in_orca.py)
+        self._in_orca_task: asyncio.Task | None = None
+        if orca_home is not None and not orca_home.stand_in:
+            from fire_engine.browser.in_orca import OrcaEntry
+            from fire_engine.orca_rpc import OrcaRpc
+
+            self.in_orca = OrcaEntry(self.root, address, orca_home, OrcaRpc(orca_home.runtime_json))
+            orca_home.on_change(lambda _on: self.in_orca.wake.set())
         if changes is not None:
             self.homes.on_change = lambda: changes.publish("homes")
             self.homes.on_setup = lambda home: changes.publish(f"setup:{home}")
@@ -322,6 +330,8 @@ class Runtime:
         await self.homes.start()
         self._window_tools_task = asyncio.get_running_loop().create_task(
             self.window_tools.run(self._window_tools_wake), name="fire-window-tools")
+        if self.in_orca is not None:
+            self._in_orca_task = asyncio.get_running_loop().create_task(self.in_orca.run(), name="fire-browser-in-orca")
         self.setup.start()
 
     async def close(self) -> None:
@@ -329,6 +339,10 @@ class Runtime:
             self._window_tools_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await self._window_tools_task
+        if self._in_orca_task is not None:
+            self._in_orca_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._in_orca_task
         await self.outside.close()
         await self.setup.close()
         await self.homes.close()

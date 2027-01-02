@@ -111,6 +111,7 @@ WINDOWS = "C:\\Users\\u\\AppData\\Local\\Programs\\Orca\\Orca.exe"
     (["/opt/Orca/orca-ide", "", "   "], {}, True),  # a running one: Chromium wrote its words anew
     (["/opt/Orca/orca-ide", "orca://share/x"], {}, True),
     (["/opt/Orca/orca-ide", "--updated"], {}, True),
+    (["/opt/Orca/orca-ide", "/home/u/My notes.md"], {}, True),  # a document opened with it
     (["/opt/Orca/orca-ide", "--type=zygote", "--no-zygote-sandbox"], {}, False),
     (["/opt/Orca/orca-ide --type=renderer --lang=en"], {}, False),  # a helper's, in one string
     (["/opt/Orca/orca-ide", "--serve", "--serve-port", "35303", "--user-data-dir=/p/browser-sidecar-profile"], {}, False),
@@ -134,6 +135,7 @@ def test_an_appimages_app_is_the_file_not_the_mount_it_runs_from(monkeypatch):
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows paths")
 def test_the_windows_app_is_told_from_its_terminal_daemon():
     assert desktop.orca_app_of((WINDOWS, [WINDOWS], {})) == Path(WINDOWS)
+    assert desktop.orca_app_of((WINDOWS, [WINDOWS, "C:\\Users\\u\\My notes.md"], {})) == Path(WINDOWS)
     assert desktop.orca_app_of((WINDOWS, [WINDOWS, "--max-semi-space-size=4", "C:\\x\\daemon-entry.js"], {})) is None
 
 

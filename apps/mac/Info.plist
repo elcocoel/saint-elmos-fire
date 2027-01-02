@@ -6,6 +6,118 @@
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
 	<string>Fire</string>
+	<!-- Fire under "Open with", never as anybody's default. macOS gives a file to the app that claims its exact type,
+	     whatever the rank, so Fire names only the types an app of macOS' own claims as exactly (TextEdit, Preview, Music,
+	     QuickTime Player), and the extensions macOS has no type for. public.plain-text holds Markdown and most code.
+	     Not here, because Fire would take them from the app that has them: JSON, YAML, TOML, XML, CSS, SVG, FLAC, Ogg,
+	     WebM and .ts. The user still picks Fire for those with "Other…". -->
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.plain-text</string>
+				<string>com.adobe.pdf</string>
+				<string>public.png</string>
+				<string>public.jpeg</string>
+				<string>com.compuserve.gif</string>
+				<string>org.webmproject.webp</string>
+				<string>com.microsoft.bmp</string>
+				<string>com.microsoft.ico</string>
+				<string>public.avif</string>
+				<string>public.mp3</string>
+				<string>com.microsoft.waveform-audio</string>
+				<string>com.apple.m4a-audio</string>
+				<string>public.aac-audio</string>
+				<string>public.mpeg-4</string>
+				<string>com.apple.m4v-video</string>
+				<string>com.apple.quicktime-movie</string>
+			</array>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+		</dict>
+		<dict>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>abap</string>
+				<string>apex</string>
+				<string>astro</string>
+				<string>bat</string>
+				<string>cjs</string>
+				<string>clj</string>
+				<string>cls</string>
+				<string>cmd</string>
+				<string>conf</string>
+				<string>cs</string>
+				<string>cts</string>
+				<string>cu</string>
+				<string>cuh</string>
+				<string>dart</string>
+				<string>dockerfile</string>
+				<string>env</string>
+				<string>erl</string>
+				<string>ex</string>
+				<string>fish</string>
+				<string>gjs</string>
+				<string>go</string>
+				<string>gql</string>
+				<string>gradle</string>
+				<string>graphql</string>
+				<string>groovy</string>
+				<string>gts</string>
+				<string>gvy</string>
+				<string>gy</string>
+				<string>hcl</string>
+				<string>hrl</string>
+				<string>hs</string>
+				<string>jenkinsfile</string>
+				<string>jsonc</string>
+				<string>jsonl</string>
+				<string>jsp</string>
+				<string>jspf</string>
+				<string>jsx</string>
+				<string>just</string>
+				<string>kt</string>
+				<string>kts</string>
+				<string>lean</string>
+				<string>less</string>
+				<string>liquid</string>
+				<string>lua</string>
+				<string>mdx</string>
+				<string>mermaid</string>
+				<string>mmd</string>
+				<string>nim</string>
+				<string>nimble</string>
+				<string>nims</string>
+				<string>prisma</string>
+				<string>ps1</string>
+				<string>qmd</string>
+				<string>rmarkdown</string>
+				<string>rmd</string>
+				<string>rs</string>
+				<string>scala</string>
+				<string>scss</string>
+				<string>sol</string>
+				<string>sv</string>
+				<string>svelte</string>
+				<string>svh</string>
+				<string>tf</string>
+				<string>trigger</string>
+				<string>twig</string>
+				<string>typ</string>
+				<string>v</string>
+				<string>vh</string>
+				<string>vue</string>
+				<string>zig</string>
+			</array>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+		</dict>
+	</array>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIconFile</key>
@@ -54,6 +166,8 @@
 	<string>Fire listens for the modifier gesture you enable to summon the HUD.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Fire uses the local network to connect your devices.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>Fire passes the location to its window when a page requests it.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Fire passes the microphone to its window for voice conversations.</string>
     <key>FireReleaseRepository</key>

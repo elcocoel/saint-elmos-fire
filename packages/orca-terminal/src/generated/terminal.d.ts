@@ -79,7 +79,8 @@ export declare function activateTerminalLink(
   event: MouseEvent | undefined,
   link: TerminalFoundLink,
   context: TerminalLinkActionContext | null | undefined,
-  open: { url: (url: string) => void; file: (path: string, line: number | null, column: number | null) => void }
+  open: { url: (url: string) => void; file: (path: string, line: number | null, column: number | null) => void;
+    fire?: { label: string; open: (url: string) => void } | null }
 ): boolean
 export declare const TERMINAL_LINK_POPOVER_WORDS: { copyLink: string; copyFilePath: string; copied: string; settings: string }
 export declare function terminalContextTranscript(terminal: { buffer: unknown; cols: number }): string | null

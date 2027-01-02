@@ -13,6 +13,9 @@ settings:
     FIRE_STORE_BUILD: "NO"
     FIRE_STORE_CONDITION_YES: FIRE_STORE
     FIRE_STORE_CONDITION_NO: ""
+    # Notifications with Fire closed (Notify.swift): Apple gives them to the store's signing alone.
+    FIRE_ENTITLEMENTS_YES: FirePhone.entitlements
+    FIRE_ENTITLEMENTS_NO: ""
 targets:
   FirePhone:
     type: application
@@ -50,6 +53,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.dearsaintelmo.fire.phone
         PRODUCT_NAME: Fire
         INFOPLIST_FILE: Info.plist
+        CODE_SIGN_ENTITLEMENTS: $(FIRE_ENTITLEMENTS_$(FIRE_STORE_BUILD))
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1,2"
         CURRENT_PROJECT_VERSION: 1

@@ -1,0 +1,107 @@
+/* fire host file: a chat's browser page in its tab, in our tokens only. The row is the terminal's bar with the window's own
+ * icon buttons; the address is a field like the window's others. */
+
+.fm-browser { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; background: var(--background); color: var(--text-primary); }
+.fm-browser-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-bottom: var(--stroke) solid var(--hairline);
+}
+.fm-browser-bar .fm-icon { flex: none; }
+.fm-browser-bar .fm-icon:disabled { opacity: var(--opacity-disabled); cursor: default; }
+.fm-browser-address {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: var(--overlay-control-height);
+  padding: 0 var(--space-2);
+  border: var(--stroke) solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: var(--type-item);
+}
+.fm-browser-address:focus-within { box-shadow: var(--shadow-ring); }
+.fm-browser-address svg { flex: none; width: var(--icon-menu); height: var(--icon-menu); color: var(--type-item-secondary-tone); }
+.fm-browser-address input { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; outline: 0; text-overflow: ellipsis; }
+.fm-browser-address input::placeholder { color: var(--type-item-secondary-tone); }
+
+/* A question of the page's, over the page and nothing else of the window. */
+.fm-browser-asks { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; padding: var(--space-4); background: var(--overlay-backdrop); }
+.fm-browser-question { display: grid; width: min(100%, var(--overlay-width-panel)); max-height: 100%; min-height: 0; border-radius: var(--radius-control); background: var(--overlay-surface); box-shadow: var(--overlay-shadow); outline: 0; }
+
+.fm-browser-coming { position: absolute; inset: 0; display: grid; place-items: center; }
+.fm-browser-view { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+.fm-browser-page { position: absolute; inset: 0 auto auto 0; display: block; cursor: var(--page-cursor, default); touch-action: none; }
+.fm-browser[data-pointing] .fm-browser-page { cursor: crosshair; }
+.fm-browser-outline {
+  position: absolute;
+  border: var(--stroke-heavy) solid var(--border-focus);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+}
+/* The keys' field: at the page's caret, seen by nobody but an input method. */
+.fm-browser-keys {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: var(--stroke);
+  height: var(--space-4);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  outline: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  resize: none;
+}
+/* Where the system's picker for a day, a time or a colour opens: over the page's own field, which shows it. */
+.fm-browser-day { position: absolute; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+
+/* The agent at work (agent-at-work.ts): Orca's layer, in Fire's colours. It takes no press, so the page stays the person's. */
+.browser-agent-cursor-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; contain: strict; }
+.browser-agent-cursor { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.browser-agent-cursor-layer[data-agent-active] > .browser-agent-cursor { will-change: transform, opacity; }
+.browser-agent-cursor-glyph {
+  --browser-agent-cursor-fill: var(--foreground);
+  --browser-agent-cursor-outline: var(--background);
+  transition: opacity calc(var(--duration-moderate) * 2) var(--ease-default);
+  filter: drop-shadow(0 0 var(--space-1) color-mix(in srgb, var(--border-focus) 85%, transparent))
+    drop-shadow(0 0 var(--space-3) color-mix(in srgb, var(--border-focus) 45%, transparent));
+}
+.browser-agent-cursor-ring {
+  position: absolute;
+  inset: calc(var(--space-3) * -1) auto auto calc(var(--space-3) * -1);
+  width: var(--space-6);
+  height: var(--space-6);
+  border: var(--stroke-heavy) solid var(--border-focus);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--border-focus) 18%, transparent);
+  opacity: 0;
+}
+.browser-agent-cursor-glow { position: absolute; inset: 0; opacity: 0; transition: opacity var(--duration-moderate) var(--ease-out); }
+.browser-agent-cursor-layer[data-agent-active] > .browser-agent-cursor-glow { opacity: 1; }
+.browser-agent-cursor-glow::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 var(--stroke) color-mix(in srgb, var(--border-focus) 35%, transparent),
+    inset 0 0 var(--space-8) color-mix(in srgb, var(--border-focus) 30%, transparent);
+  animation: browser-agent-glow-breathe var(--duration-pulse) var(--ease-default) infinite;
+}
+@keyframes browser-agent-glow-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .browser-agent-cursor-glyph, .browser-agent-cursor-glow { transition: none; }
+  .browser-agent-cursor-glow::before { animation: none; }
+}
+/* In the tab: the same arrow over the page's mark, which dims under it. */
+.fm-glyph:has(> .fm-browser-arrow) { position: relative; }
+.fm-glyph:has(> .fm-browser-arrow) > svg:first-child { opacity: var(--opacity-unavailable); }
+.fm-glyph > .fm-browser-arrow { position: absolute; inset: 0; margin: auto; fill: var(--foreground); stroke: var(--background); stroke-width: var(--stroke-heavy); stroke-linejoin: round; overflow: visible; }

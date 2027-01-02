@@ -12,7 +12,8 @@
 //      with no turn, the assistant text before the next user message), as Orca's assistantReplyProse
 //      words it (code fences, rules and markdown markers dropped, cut to 200 characters); an outline
 //      entry's own reply is the fallback, as in Orca.
-//   3. Capacity, outline merge and tick sampling are Orca's code unchanged.
+//   3. The words leave out the note of a thing the person pointed at (`railWords`).
+//   4. Capacity, outline merge and tick sampling are Orca's code unchanged.
 import type { ItemView } from '@elmo/orca-client/companion-api'
 
 /** Ticks up to this count sit at the roomy pitch; past it they pack tight. */
@@ -63,6 +64,13 @@ function sequenceOf(item: ItemView): number {
 function imageCountOf(item: ItemView): number {
   const blocks = (item as { orca?: { body?: { blocks?: unknown } } }).orca?.body?.blocks
   return Array.isArray(blocks) ? blocks.filter((block) => (block as { type?: unknown })?.type === 'image-ref').length : 0
+}
+
+/** A message's words on the rail. What the person pointed at on a page is a picture there, as in the transcript
+ *  (withoutPointedNotes); a preview comes cut short and on one line, so the note's opening words mark it. */
+export function railWords(text: string, hasImages: boolean): string {
+  const line = text.replace(/\s+/g, ' ').trim()
+  return hasImages ? line.replace(/(?:^| )Attached browser context from .*$/, '') : line
 }
 
 function isUserMessage(item: ItemView): boolean {
@@ -147,8 +155,8 @@ export function buildNativeChatRailItems(
   const items: NativeChatRailItem[] = []
   const users = loaded.filter(isUserMessage).sort((a, b) => sequenceOf(a) - sequenceOf(b))
   for (const [slotIndex, message] of users.entries()) {
-    const text = (message.text ?? '').replace(/\s+/g, ' ').trim()
     const hasImages = imageCountOf(message) > 0
+    const text = railWords(message.text ?? '', hasImages)
     const prior = previous[items.length]
     items.push(
       prior?.id === message.itemId &&

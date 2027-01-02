@@ -3,6 +3,17 @@
 // only, from the lane's own working fact; the tab and the pane say it for every chat in view, selected or not.
 import { rowState, type PlacedChat } from '@elmo/orca-client/orca-tree';
 
+/** What the lane says of itself: the facts of the view model that count. */
+type Lane = { selectedView?: unknown; selectedOrcaChatId: string | null; liveState: unknown; voiceWorking: boolean };
+
+/** The chat the lane holds is at work: its turn runs, or Fire hears the last words out. */
+export const laneBusy = (lane: Pick<Lane, 'liveState' | 'voiceWorking'>): boolean => lane.liveState !== null || lane.voiceWorking;
+
+/** The lane's own fact for this chat; null for any chat it does not hold. The same for every app: Orca's status stream
+ *  knows Orca's chats only. */
+export const laneWorking = (lane: Lane, id: string | null): boolean | null =>
+  (id !== null && lane.selectedView && id === lane.selectedOrcaChatId ? laneBusy(lane) : null);
+
 /** The lane's own fact for the chat it holds (`laneWorking`: true or false; null for any other chat), the listed state for
  *  the rest. A chat that needs the user (an approval, a question) says that instead, never "working". */
 export function chatWorking(chat: PlacedChat | undefined, laneWorking: boolean | null): boolean {

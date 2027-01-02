@@ -13,6 +13,7 @@ import { actionLabel, pickHome } from '@elmo/orca-client/homes';
 
 register('data:text/javascript,' + encodeURIComponent("export async function load(url, context, next) { return url.endsWith('.css') ? { format: 'module', source: 'export default {};', shortCircuit: true } : next(url, context); }"));
 const { ASK_AGAIN_MS } = await import('@elmo/orca-client/ask-again');
+const { closeSetup, setupOpen } = await import('@elmo/first-run/setup-store');
 const { startPlace, useMeetsApp, Welcome } = await import('../src/welcome');
 
 const ROOT = new URL('../../../', import.meta.url);
@@ -228,9 +229,12 @@ test('an agent installed while the card says there is none: the card says so by 
       await later();
       assert.equal(asks(), 0, 'nothing is asked before the press');
       await w.press('New chat');
-      assert.match(w.card(), /No agents installed hereAdd project/);
+      assert.deepEqual([w.title(), w.sentence(), w.buttons().length], ['No app is connected', '', 1]);
+      await w.press('Connect');
+      assert.ok(setupOpen(), 'the way into Setup');
+      closeSetup();
       await later();
-      assert.match(w.card(), /No agents installed here/, `${how}: still true`);
+      assert.equal(w.title(), 'No app is connected', `${how}: still true`);
       agents = ['claude'];
       await later();
       assert.deepEqual([w.sentence(), w.buttons().length], ['Want to start a chat?', 1], how);

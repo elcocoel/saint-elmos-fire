@@ -59,7 +59,7 @@ struct PairScreen: View {
                 } else if eye == .none {
                     Paste(places: places) { text in
                         if let link = PairingLink(text: text) {
-                            Task { await phone.pair(link) }
+                            phone.take(link)
                         } else {
                             phone.notFires()
                         }
@@ -88,7 +88,7 @@ struct PairScreen: View {
         if eye == .on, !phone.demo {
             Scanner { text in
                 guard let link = PairingLink(text: text) else { return phone.notFires() }
-                Task { await phone.pair(link) }
+                phone.take(link)
             }
             .accessibilityIdentifier("pair.camera")
         } else {

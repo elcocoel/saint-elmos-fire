@@ -24,10 +24,12 @@ export type WatchedChat = Readonly<{
   actionable: readonly string[];
   /** The chat was read, or can't be: until then `items` is empty because nothing is known yet, not because the chat is. */
   ready: boolean;
+  /** The engine has said that the chat's app hasn't given the chat yet: it is still starting, or slow. */
+  waiting: boolean;
 }>;
 
 const NONE: readonly string[] = Object.freeze([]);
-const EMPTY: WatchedChat = Object.freeze({ items: [], working: false, error: null, seenAt: new Map(), queue: EMPTY_CHAT_QUEUE, actionable: NONE, ready: false });
+const EMPTY: WatchedChat = Object.freeze({ items: [], working: false, error: null, seenAt: new Map(), queue: EMPTY_CHAT_QUEUE, actionable: NONE, ready: false, waiting: false });
 
 type Frame = Readonly<{
   event: string;
@@ -68,12 +70,13 @@ export function useChatWatch(sessionId: string | null): WatchedChat {
     let queue: ChatQueue = EMPTY_CHAT_QUEUE;
     let actionable: readonly string[] = NONE;
     let read = false;
+    let answered = false; // the feed's snapshot came
     const seen = seenAt.current;
     const note = (item: ItemView) => {
       if (!seen.has(item.itemId)) seen.set(item.itemId, new Date().toISOString());
       items.set(item.itemId, item);
     };
-    const commit = () => setView({ sessionId, view: { items: [...items.values()], working, error, seenAt: seen, queue, actionable, ready: read || error !== null } });
+    const commit = () => setView({ sessionId, view: { items: [...items.values()], working, error, seenAt: seen, queue, actionable, ready: read || error !== null, waiting: answered && !read && error === null } });
 
     const source = openEventStream(`/api/chats/${encodeURIComponent(sessionId)}/watch`);
     source.onerror = () => {
@@ -99,6 +102,7 @@ export function useChatWatch(sessionId: string | null): WatchedChat {
           queue = queueOf(frame.queue);
           actionable = frame.actionablePromptIds ?? NONE;
           read = frame.read !== false;
+          answered = true;
           break;
         case 'watch_item':
           if (frame.item) note(frame.item);

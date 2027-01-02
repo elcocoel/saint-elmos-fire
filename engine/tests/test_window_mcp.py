@@ -7,6 +7,7 @@ import json
 import subprocess
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -24,8 +25,12 @@ def test_each_app_gets_the_server_for_this_chat_only():
     codex = window_mcp.codex_config(ENV, chat="codex~b")
     assert codex["mcp_servers.fire_window.default_tools_approval_mode"] == "approve"
     assert codex["mcp_servers.fire_window.env"]["FIRE_CHAT"] == "codex~b"
-    (acp,) = window_mcp.acp_servers(ENV, chat="opencode~c")
+    acp, page = window_mcp.acp_servers(ENV, chat="opencode~c")
     assert acp["name"] == "fire_window" and {"name": "FIRE_CHAT", "value": "opencode~c"} in acp["env"]
+    # The browser comes to the same chat, and nothing of it is allowed in advance: the app asks as for any tool.
+    assert page["name"] == "fire_browser" and {"name": "FIRE_CHAT", "value": "opencode~c"} in page["env"]
+    assert "fire_browser" in claude[0] and "fire_browser" not in claude[1]
+    assert "mcp_servers.fire_browser.default_tools_approval_mode" not in codex
 
 
 class Relay(BaseHTTPRequestHandler):
@@ -142,6 +147,37 @@ def test_a_server_for_several_chats_says_which_one_calls():
         server.shutdown()
     assert "names this chat (chat)" in json.loads(out.stdout.splitlines()[0])["result"]["instructions"]
     assert [call.get("chat") for call in ListRelay.seen if call["operation"] == "invoke"] == ["opencode~ses_a", "opencode~ses_b", None]
+
+
+def test_a_browser_call_acts_on_the_page_of_the_chat_it_names(monkeypatch, tmp_path):
+    """One server for several chats (OpenCode) opens the page of the chat that calls; the engine starts the browser and says
+    where the helper's sockets go; the agent gets the helper's words once."""
+    from fire_engine import browser_mcp
+
+    asked = []
+    monkeypatch.setattr(window_mcp, "post", lambda url, body, headers, wait: asked.append(url) or {
+        "ok": True, "helper": "helper", "folder": str(tmp_path), "sockets": "/short"})
+    monkeypatch.setattr(window_mcp, "_connection", lambda: ("http://127.0.0.1:1", {"Authorization": "x"}))
+    monkeypatch.setattr(window_mcp, "_CALLING", ["opencode~ses_a"])
+    monkeypatch.setattr(browser_mcp.subprocess, "run", lambda argv, env, stdout, **_: asked.append((argv[-2], env)) or stdout.write(
+        json.dumps({"content": [{"type": "text", "text": "Opened"}], "structuredContent": {"command": "helper"}}).encode()))
+    assert browser_mcp.call_tool("browser_back", {}) == {"content": [{"type": "text", "text": "Opened"}]}
+    ready, (tool, env), said = asked
+    assert ready.endswith("/api/browser/ready") and tool == "agent_browser_back"
+    assert env["AGENT_BROWSER_CDP"].endswith("?chat=opencode~ses_a") and env["AGENT_BROWSER_SOCKET_DIR"] == "/short"
+
+
+def test_a_call_answers_while_the_helper_it_started_goes_on_running(monkeypatch, tmp_path):
+    from fire_engine import browser_mcp
+
+    helper = tmp_path / "helper"
+    helper.write_text("#!/bin/sh\nsleep 8 &\necho '{\"content\": []}'\n")  # what it leaves behind holds the call's own output
+    helper.chmod(0o700)
+    monkeypatch.setattr(browser_mcp, "_ready", lambda chat: {"helper": str(helper), "folder": str(tmp_path), "sockets": "/short"})
+    monkeypatch.setattr(window_mcp, "_connection", lambda: ("http://127.0.0.1:1", {}))
+    monkeypatch.setattr(window_mcp, "_CALLING", ["opencode~ses_a"])
+    began = time.monotonic()
+    assert browser_mcp.call_tool("browser_back", {}) == {"content": []} and time.monotonic() - began < 5
 
 
 def test_the_window_is_reached_past_a_web_proxy(monkeypatch, tmp_path):

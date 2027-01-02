@@ -4,8 +4,8 @@
 //
 // The press is a pane's "+" (ChatLifecycle's launch): the app's own agent and default model, in the folder its tree names
 // (`start`), else its workspace in use. Only when that can't work does the card say the one thing in the way, with the
-// button that solves it: the app's own next step when it isn't connected, Add project when there is no folder or agent
-// to start with, Try again (and Add project, whose dialog picks another folder and model) when the app refused. A folder
+// button that solves it: the app's own next step when it isn't connected, Add project when there is no folder to start in,
+// the chats panel's "No app is connected" with setup's window when there is no agent to start, Try again (and Add project, whose dialog picks another folder and model) when the app refused. A folder
 // or an agent that is there after all takes its sentence away by itself.
 'use client';
 
@@ -17,6 +17,7 @@ import { useCompanionValue } from '@elmo/orca-client/companion-projection';
 import { actionButton, actOnHome, ORCA_HOME, useHomes, usePickedHome } from '@elmo/orca-client/homes';
 import { homeOfId } from '@elmo/orca-client/offers';
 import type { OrcaTree, TreeStart } from '@elmo/orca-client/orca-tree';
+import { openSetup } from '@elmo/first-run/setup-store';
 import { reasonForPeople } from '@elmo/orca-client/request-error';
 import { getLines } from '@elmo/ui/size';
 import { browseWorkspaces } from '@elmo/side-pane/workspace-sidebar';
@@ -73,7 +74,7 @@ function writeInBox(): () => void {
 }
 
 /** `lacks`: what wasn't there when the press asked; once it is, the sentence is over. */
-type Trouble = Readonly<{ reason: string; solve: 'folder' | 'again'; lacks?: 'folder' | 'agent' }>;
+type Trouble = Readonly<{ reason: string; solve: 'folder' | 'setup' | 'again'; lacks?: 'folder' | 'agent' }>;
 
 export function Welcome({ workspace }: { workspace?: string | null }) {
   const app = usePickedHome();
@@ -116,7 +117,7 @@ export function Welcome({ workspace }: { workspace?: string | null }) {
       if (press.current !== mine) return;
       const agent = defaultAgent ?? agents[0];
       if (agent) launch({ ...at, app }, agent, { opened: writeInBox, failed });
-      else stop({ reason: 'No agents installed here', solve: 'folder', lacks: 'agent' });
+      else stop({ reason: 'No app is connected', solve: 'setup', lacks: 'agent' });
     }, (error: unknown) => failed(error instanceof Error ? error.message : ''));
   }, [pressed, placeId, app, launch, stop]);
 
@@ -127,13 +128,14 @@ export function Welcome({ workspace }: { workspace?: string | null }) {
   const said = ready ? trouble?.reason : home.reason || (home.state === 'starting' ? 'Connecting…' : undefined);
   // The headline, and the one sentence under it: a reason has the ask's place.
   const welcomes = ready && !first.includes(app);
-  const sentence = said || (welcomes ? ASK : undefined);
+  const none = ready && trouble?.solve === 'setup' ? trouble.reason : undefined;
+  const sentence = none ? undefined : said || (welcomes ? ASK : undefined);
   const start = () => { press.current = ++presses; setTrouble(null); setPressed(true); };
 
   return (
     <section className="fm-line fm-welcome" role="status" aria-busy={pressed || undefined} data-welcome={app}>
       <div className="fm-welcome-words">
-        <h2 className="fm-welcome-title">{!ready ? home.name : welcomes ? `Welcome to ${home.name} in Fire.` : ASK}</h2>
+        <h2 className="fm-welcome-title">{none ?? (!ready ? home.name : welcomes ? `Welcome to ${home.name} in Fire.` : ASK)}</h2>
         {(step ? getLines({ ...home, reason: sentence }) : [sentence]).map((line) => line && <p key={line} className="fm-welcome-sentence">{line}</p>)}
       </div>
       <div className="fm-window-actions fm-welcome-actions">
@@ -141,6 +143,7 @@ export function Welcome({ workspace }: { workspace?: string | null }) {
           onClick={() => void actOnHome(app, home.action!).catch((error: unknown) =>
             lifecycle?.notify?.(error instanceof Error ? error.message : String(error)))}>{step.label}</button>
           : trouble?.solve === 'folder' ? <button type="button" className={PRIMARY} data-welcome-folder="" onClick={addFolder}>Add project</button>
+          : none ? <button type="button" className={PRIMARY} data-welcome-setup="" onClick={openSetup}>Connect</button>
             : <>
               {trouble && <button type="button" className={OTHER} data-welcome-folder="" onClick={addFolder}>Add project</button>}
               <button type="button" className={PRIMARY} data-welcome-new-chat="" disabled={pressed} onClick={start}>

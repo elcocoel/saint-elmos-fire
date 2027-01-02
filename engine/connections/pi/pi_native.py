@@ -137,7 +137,8 @@ def sdk_root(program):
     # Pi's own installer puts a launcher there instead of the program, and Node.js beside it where there was none.
     package = package_root(program)
     if package and (package / "dist" / "index.js").is_file():
-        node = shutil.which("node", path=env.get("PATH")) or shutil.which("node", path=os.pathsep.join(map(str, own_node(env))))
+        # That one first, as the launcher has it: the machine's own may be too old for Pi (Ubuntu's is).
+        node = shutil.which("node", path=os.pathsep.join([*map(str, own_node(env)), env.get("PATH") or ""]))
         if node:
             return node, package / "dist", env
     raise AcpError("The installed Pi executable does not expose its SDK.")

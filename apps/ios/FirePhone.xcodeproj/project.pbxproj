@@ -20,7 +20,9 @@
 		3BF82A3A0E47D9AF07AC6E78 /* DemoScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0248A70C5BC58B415A925259 /* DemoScreen.swift */; };
 		43A83B3AF621DF4089750850 /* Updates.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE490F7F4F0BBF6763213EDB /* Updates.swift */; };
 		473AFD01A56A442B5B98A3ED /* Downloads.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FC7FD1F4D2841A321201FE7 /* Downloads.swift */; };
+		49BCFB4EF10B9E9F62A5ACE3 /* Goodbye.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BE1EE55B15BC6D4EEAEEBF5 /* Goodbye.swift */; };
 		4C1B2E5FFBE192CDFE7EB577 /* Pairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = BECD430C90FA45D14B914079 /* Pairing.swift */; };
+		4D3937EDB200D453C6BB86C6 /* Notify.swift in Sources */ = {isa = PBXBuildFile; fileRef = 642170FD58FD18AC8E48C562 /* Notify.swift */; };
 		545E4F98D841A091B73CC1D8 /* PairingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F0400B58A963237C770F93A /* PairingTests.swift */; };
 		56930BED84F8687E047AC200 /* DMSans-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 6165811088DEB7BD3618F257 /* DMSans-Regular.ttf */; };
 		68519B54134DC332E0CAD01A /* text-change.cases.json in Resources */ = {isa = PBXBuildFile; fileRef = E6EA4280CB4A57BD82AA81D3 /* text-change.cases.json */; };
@@ -30,6 +32,7 @@
 		730E8D3D9135E8DED26D9E33 /* TunnelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020825BAEBB5479C7D32AFE4 /* TunnelTests.swift */; };
 		77C08DC008A77741B8BEE418 /* FireScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32553B0E162DA5F22DC8C07E /* FireScreen.swift */; };
 		87B3048A21D440C2DE44A0D9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 194864545C4D8175BFFA8A49 /* Assets.xcassets */; };
+		8B104ECC4C74F098B7B0762E /* NotifyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AEE59672B39027B5E79AA4A /* NotifyTests.swift */; };
 		8CBC605A3A2C3631C648B1AE /* StoreBuildTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8E074C284EF6FE08EE46304 /* StoreBuildTests.swift */; };
 		9927B184EF29778859E769B2 /* LineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 405F253B9BF2A2240782F555 /* LineTests.swift */; };
 		9B9519F5AB1E15D96AC029E7 /* BoxKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 206A30FF7510AEB2B5D9E354 /* BoxKeys.swift */; };
@@ -51,10 +54,12 @@
 		D0E90F0328051595E7B1B1A0 /* UpdateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E7FC6680FF0A08B2462D5A0 /* UpdateTests.swift */; };
 		D39159C4B87512820070F435 /* TypingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21DDD3C446EF2B714C53A876 /* TypingTests.swift */; };
 		D70F25E9FC57B303CB3A4C95 /* Syne-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B848F682BF861C250661F1C7 /* Syne-SemiBold.ttf */; };
+		E1AAC36A2285B4D008B9C329 /* RoomTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CBA16DBB46E2D14021796B9 /* RoomTests.swift */; };
 		EC0D0707C3D374F247FE4E26 /* PicturePlace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37E52CB5C9A00CAA87CEFDE9 /* PicturePlace.swift */; };
 		F0166D3FE326F390E36E5DBD /* ClockGround.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8EC2315E977276A0E6C2015 /* ClockGround.swift */; };
 		F0253BB0509F2EC98E81FB40 /* screen-corners.json in Resources */ = {isa = PBXBuildFile; fileRef = 4CDEA86D53C7B17318CEEFF9 /* screen-corners.json */; };
 		F12FB14FC0B18DFAFFD225D2 /* Reach.swift in Sources */ = {isa = PBXBuildFile; fileRef = 137D67ABA5404782BB24EE48 /* Reach.swift */; };
+		F50E6B62904EB76B789492BD /* GoodbyeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50AEBB5DE1AA11B36A975103 /* GoodbyeTests.swift */; };
 		F597041BB7D91FD68DEC9E41 /* ScreenCornerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8F7C12E1368B605229BCE72 /* ScreenCornerTests.swift */; };
 		F684276A9C61714973675BCD /* FilesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA1BE44B3B464F46AEDBF4EF /* FilesTests.swift */; };
 		FE58784A4266D7AC03ED1BD4 /* ClockGroundTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74160F99C352D6129B7D7AD6 /* ClockGroundTests.swift */; };
@@ -95,6 +100,7 @@
 		47D30DDBDA8F88785CDBC66F /* BoxControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxControls.swift; sourceTree = "<group>"; };
 		48A86C935BD60568D69B3915 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		4CDEA86D53C7B17318CEEFF9 /* screen-corners.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "screen-corners.json"; sourceTree = "<group>"; };
+		50AEBB5DE1AA11B36A975103 /* GoodbyeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoodbyeTests.swift; sourceTree = "<group>"; };
 		52E66D9CFACEA81A403EBE2D /* ProxyReachTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProxyReachTests.swift; sourceTree = "<group>"; };
 		53063E64BCC1337C5E18FC00 /* FireLook.generated.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FireLook.generated.swift; sourceTree = "<group>"; };
 		5687B08C42D8F0F88FE36AAC /* BoxDock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxDock.swift; sourceTree = "<group>"; };
@@ -102,11 +108,15 @@
 		5E35169FF8CE715CAB3AB42A /* Typing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Typing.swift; sourceTree = "<group>"; };
 		5E5959147AE46DDED3688F50 /* Vault.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Vault.swift; sourceTree = "<group>"; };
 		6165811088DEB7BD3618F257 /* DMSans-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "DMSans-Regular.ttf"; sourceTree = "<group>"; };
+		642170FD58FD18AC8E48C562 /* Notify.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notify.swift; sourceTree = "<group>"; };
 		6ACCB51B31FF0169D2D77A12 /* PadEdges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadEdges.swift; sourceTree = "<group>"; };
 		6CE677DA4B3D7E3623CC95DF /* BoxPickers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxPickers.swift; sourceTree = "<group>"; };
 		74160F99C352D6129B7D7AD6 /* ClockGroundTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClockGroundTests.swift; sourceTree = "<group>"; };
+		8CBA16DBB46E2D14021796B9 /* RoomTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomTests.swift; sourceTree = "<group>"; };
 		8D5D020BC9F4CA50B3E79BE2 /* KeysTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeysTests.swift; sourceTree = "<group>"; };
 		8F0400B58A963237C770F93A /* PairingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingTests.swift; sourceTree = "<group>"; };
+		9AEE59672B39027B5E79AA4A /* NotifyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotifyTests.swift; sourceTree = "<group>"; };
+		9BE1EE55B15BC6D4EEAEEBF5 /* Goodbye.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Goodbye.swift; sourceTree = "<group>"; };
 		A8587BEEDDB4290F08AD09D8 /* Splash.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Splash.swift; sourceTree = "<group>"; };
 		A8A8D2B11359106941621905 /* FirePhoneApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirePhoneApp.swift; sourceTree = "<group>"; };
 		ACFEA576A0AC30192B08A7BD /* PocketTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PocketTest.swift; sourceTree = "<group>"; };
@@ -165,13 +175,16 @@
 				74160F99C352D6129B7D7AD6 /* ClockGroundTests.swift */,
 				0BC6F545B3F11A29435ECC7C /* CoverTests.swift */,
 				BA1BE44B3B464F46AEDBF4EF /* FilesTests.swift */,
+				50AEBB5DE1AA11B36A975103 /* GoodbyeTests.swift */,
 				23288DF153B8D468E3D1D710 /* InstallTests.swift */,
 				8D5D020BC9F4CA50B3E79BE2 /* KeysTests.swift */,
 				405F253B9BF2A2240782F555 /* LineTests.swift */,
 				1E5AB14301819EA73AF3E91F /* ListeningTests.swift */,
+				9AEE59672B39027B5E79AA4A /* NotifyTests.swift */,
 				8F0400B58A963237C770F93A /* PairingTests.swift */,
 				52E66D9CFACEA81A403EBE2D /* ProxyReachTests.swift */,
 				D3D673AF877F733C048F4235 /* ReachTests.swift */,
+				8CBA16DBB46E2D14021796B9 /* RoomTests.swift */,
 				D8F7C12E1368B605229BCE72 /* ScreenCornerTests.swift */,
 				E8E074C284EF6FE08EE46304 /* StoreBuildTests.swift */,
 				020825BAEBB5479C7D32AFE4 /* TunnelTests.swift */,
@@ -208,9 +221,11 @@
 				53063E64BCC1337C5E18FC00 /* FireLook.generated.swift */,
 				A8A8D2B11359106941621905 /* FirePhoneApp.swift */,
 				32553B0E162DA5F22DC8C07E /* FireScreen.swift */,
+				9BE1EE55B15BC6D4EEAEEBF5 /* Goodbye.swift */,
 				E8C6F1EBEDDC2A059CF6358B /* Keys.swift */,
 				204767CAAFC980A90CAFECF4 /* Listening.swift */,
 				EE27D8AFF4D86E8BC541841B /* Look.swift */,
+				642170FD58FD18AC8E48C562 /* Notify.swift */,
 				6ACCB51B31FF0169D2D77A12 /* PadEdges.swift */,
 				BECD430C90FA45D14B914079 /* Pairing.swift */,
 				5C8D1C11357FDD28DF447D05 /* PairScreen.swift */,
@@ -380,9 +395,11 @@
 				9C26CF241C2335147800202A /* FireLook.generated.swift in Sources */,
 				9CFEF65F24F8CB6E1E2B80AC /* FirePhoneApp.swift in Sources */,
 				77C08DC008A77741B8BEE418 /* FireScreen.swift in Sources */,
+				49BCFB4EF10B9E9F62A5ACE3 /* Goodbye.swift in Sources */,
 				A5AC90B6E7F21DB0B9D9708F /* Keys.swift in Sources */,
 				CF1DBB42E4A861770DBD3FA6 /* Listening.swift in Sources */,
 				2E9B539A128C9E4217257F2E /* Look.swift in Sources */,
+				4D3937EDB200D453C6BB86C6 /* Notify.swift in Sources */,
 				7015F6573A7E382F06689EF0 /* PadEdges.swift in Sources */,
 				AF41BB78B90C759FFC23ABBC /* PairScreen.swift in Sources */,
 				4C1B2E5FFBE192CDFE7EB577 /* Pairing.swift in Sources */,
@@ -406,13 +423,16 @@
 				FE58784A4266D7AC03ED1BD4 /* ClockGroundTests.swift in Sources */,
 				360F3F83EB46E09473296E32 /* CoverTests.swift in Sources */,
 				F684276A9C61714973675BCD /* FilesTests.swift in Sources */,
+				F50E6B62904EB76B789492BD /* GoodbyeTests.swift in Sources */,
 				9F3C357A42ECE90B5E178A0F /* InstallTests.swift in Sources */,
 				6C22CCD0EA5602A9A63D902C /* KeysTests.swift in Sources */,
 				9927B184EF29778859E769B2 /* LineTests.swift in Sources */,
 				B233B0D773C6248DFE9CEB17 /* ListeningTests.swift in Sources */,
+				8B104ECC4C74F098B7B0762E /* NotifyTests.swift in Sources */,
 				545E4F98D841A091B73CC1D8 /* PairingTests.swift in Sources */,
 				BB4BA4EED00707131D897670 /* ProxyReachTests.swift in Sources */,
 				20E1B908857AA502199B965E /* ReachTests.swift in Sources */,
+				E1AAC36A2285B4D008B9C329 /* RoomTests.swift in Sources */,
 				F597041BB7D91FD68DEC9E41 /* ScreenCornerTests.swift in Sources */,
 				8CBC605A3A2C3631C648B1AE /* StoreBuildTests.swift in Sources */,
 				730E8D3D9135E8DED26D9E33 /* TunnelTests.swift in Sources */,
@@ -471,6 +491,8 @@
 				DEVELOPMENT_TEAM = 8A58BDNCCC;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				FIRE_ENTITLEMENTS_NO = "";
+				FIRE_ENTITLEMENTS_YES = FirePhone.entitlements;
 				FIRE_STORE_BUILD = NO;
 				FIRE_STORE_CONDITION_NO = "";
 				FIRE_STORE_CONDITION_YES = FIRE_STORE;
@@ -532,6 +554,8 @@
 				DEVELOPMENT_TEAM = 8A58BDNCCC;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
+				FIRE_ENTITLEMENTS_NO = "";
+				FIRE_ENTITLEMENTS_YES = FirePhone.entitlements;
 				FIRE_STORE_BUILD = NO;
 				FIRE_STORE_CONDITION_NO = "";
 				FIRE_STORE_CONDITION_YES = FIRE_STORE;
@@ -601,6 +625,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "$(FIRE_ENTITLEMENTS_$(FIRE_STORE_BUILD))";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				FIRE_UPDATES_MANIFEST = "https://api.elementarycomplexity.dev/updates/ios/manifest.plist";
@@ -626,6 +651,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "$(FIRE_ENTITLEMENTS_$(FIRE_STORE_BUILD))";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				FIRE_UPDATES_MANIFEST = "https://api.elementarycomplexity.dev/updates/ios/manifest.plist";

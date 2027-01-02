@@ -96,8 +96,11 @@ final class BoxTests: XCTestCase {
     private var window: UIWindow?
     private func box() -> (PageBox, BoxBridge) {
         let page = PageView(frame: .zero, configuration: .init())
-        let box = PageBox(page: page)
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 428, height: 926))
+        // The device's own kind of window: the room decides the layout, not the device. It is said, for an open folding phone's
+        // own screen has the tablet's.
+        let size = UIDevice.current.userInterfaceIdiom == .pad ? CGSize(width: 1210, height: 834) : CGSize(width: 428, height: 926)
+        let box = PageBox(page: page, room: Room(width: size.width, height: size.height))
+        let window = UIWindow(frame: CGRect(origin: .zero, size: size))
         box.frame = window.bounds
         window.addSubview(box)
         window.layoutIfNeeded()
@@ -793,6 +796,7 @@ final class BoxTests: XCTestCase {
         var app = start()
         XCTAssertFalse(app.failed)
         app.box(true)  // and the app never answers again
+        let left = app  // an app that stopped throws nothing away
         app = start()
         XCTAssertTrue(app.failed)
         XCTAssertFalse(start().failed, "that once")
@@ -811,6 +815,12 @@ final class BoxTests: XCTestCase {
         app.box(true)
         app.box(false)
         XCTAssertFalse(start().failed, "covered by a sheet")
+
+        var screen: BoxTrial? = start()
+        screen?.box(true)
+        screen = nil
+        XCTAssertFalse(start().failed, "its screen was thrown away, and the app kept running")
+        withExtendedLifetime(left) {}
     }
 
     /// The themes as the page says them: what is read stands at 4.5 to 1, what is only seen at 3.

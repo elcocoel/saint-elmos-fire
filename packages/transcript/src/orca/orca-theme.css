@@ -8,7 +8,7 @@
  *      the Fire token that plays that role (Orca's own rule, our values):
  *        card -> --surface-card · foreground -> --text-primary · muted-foreground -> --text-secondary
  *        border -> --hairline · muted (hover fill) -> --tint · accent (drag ghost) -> --surface-elevated
- *        tab-active-indicator -> --accent (Orca: the theme's tab indicator, else the foreground).
+ *        tab-active-indicator -> --group-line, the focused group's line (Orca: the theme's tab indicator, else the foreground).
  *      Orca's own --accent name is never defined here: ours is the brand accent.
  *   2. The active / inactive tab fills keep Orca's light and dark rules (light recesses the inactive tab
  *      by 4% of the foreground; dark lifts the active one by 6%), keyed to Fire's appearance attributes.
@@ -50,7 +50,7 @@
 .fm-shell .bg-tab-bar { background-color: var(--orca-tab-bar); }
 .fm-shell .bg-tab-active { background-color: var(--orca-tab-active); }
 .fm-shell .bg-tab-inactive { background-color: var(--orca-tab-inactive); }
-.fm-shell .bg-tab-active-indicator { background-color: var(--accent); }
+.fm-shell .bg-tab-active-indicator { background-color: var(--group-line); }
 .fm-shell .text-tab-active-foreground { color: var(--type-item-tone); }
 .fm-shell .text-tab-inactive-foreground { color: var(--type-item-secondary-tone); }
 .fm-shell .hover\:text-tab-active-foreground:hover { color: var(--type-item-tone); }

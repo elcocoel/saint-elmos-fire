@@ -80,6 +80,7 @@ from saint_elmo_kit.usage_days import UsageDays  # noqa: E402
 from saint_elmo_kit.opened_pull_requests import opened_meta  # noqa: E402
 from saint_elmo_kit.tool_facts import GIVEN, PLAN, REFUSED, WORDS, changes_meta, found_meta, output, steered_id, steered_part  # noqa: E402
 from file_changes import done_changes, found_pages, planned_changes  # noqa: E402
+from todo_list import list_after  # noqa: E402
 from transcript import TranscriptReader, epoch, iso, shortened, text_of  # noqa: E402
 from saint_elmo_kit.host import (  # noqa: E402
     ALREADY_EXISTS, CONFLICT, INVALID_PARAMS, NOT_FOUND, PERMISSION_DENIED, ROOT, SESSION_EXISTS, Conn, Host, RpcError,
@@ -332,6 +333,7 @@ class Chat:
     waiters: dict = field(default_factory=dict)  # toolCallId / requestId -> Future
     pages: dict = field(default_factory=dict)  # (server, its id of a page it asked for) -> requestId
     background: dict = field(default_factory=dict)  # task id -> work id
+    todo: dict = field(default_factory=dict)  # its to-do list (todo_list.py); one with its transcript's reader
     paused: str | None = None
     status_word: str = "idle"
     status_bits: int = IDLE
@@ -992,6 +994,7 @@ class ClaudeCodeHome:
             reader, built = await asyncio.to_thread(read)
             if self.chats.get(chat.chat) is not chat:
                 return
+            chat.todo = reader.todo
             if chat.shared:
                 reader.skip_own, chat.follower = True, reader
                 if not reader.runs_own:
@@ -1312,7 +1315,7 @@ class ClaudeCodeHome:
         and turns as they are, its transcript still followed for what the other program writes."""
         chat = Chat(w.sid, w.title, w.folder, w.cli_session, self._adopted_settings(w), created_at=w.created_at,
                     has_history=True, closed=w.archived, shared=True)
-        w.reader.skip_own, chat.follower = True, w.reader
+        w.reader.skip_own, chat.follower, chat.todo = True, w.reader, w.reader.todo
         chat.last_active, chat.status_word, chat.status_bits = w.last_active, w.status_word, w.status_bits
         self.window.pop(w.chat, None)
         self.chats[chat.chat] = chat
@@ -2183,6 +2186,8 @@ class ClaudeCodeHome:
                 **({REFUSED: True} if refused and not ok else {}), **cut}
         self._emit(chat, {"type": "chat/toolCallComplete", "turnId": turn.id, "toolCallId": tc.id, "result": result,
                           **({"_meta": meta} if meta else {})})
+        if ok and (steps := list_after(chat.todo, tc.name, tc.input, detail)):
+            self._emit(chat, {"type": "chat/responsePart", "turnId": turn.id, "part": steps})
 
     def _on_result(self, chat: Chat, msg: ResultMessage) -> None:
         taken = set(msg.user_message_uuids or ([msg.user_message_uuid] if msg.user_message_uuid else []))
@@ -3055,7 +3060,7 @@ async def main() -> None:
     # The chats this bridge runs are the user's own, not children of whatever Claude Code session started the bridge:
     # Leave out parent session IDs and sockets. Keep explicit CLI and profile configuration, including OAuth.
     profile_env = {"CLAUDE_CODE_CLI", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN",
-                   "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"}
+                   "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "CLAUDE_CODE_ENABLE_TODO_TOOLS"}
     for name in [n for n in os.environ if n == "CLAUDECODE" or n.startswith(("CLAUDE_CODE_", "CLAUDE_AGENT_SDK_"))
                  or n in ("CLAUDE_PID", "CLAUDE_EFFORT", "AI_AGENT", "__CFBundleIdentifier")]:
         if name not in profile_env:

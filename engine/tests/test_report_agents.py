@@ -41,7 +41,7 @@ def _codex(env):
 
 
 def _acp(env):
-    (server,) = window_mcp.acp_servers(env, chat="opencode~c")
+    server, _page = window_mcp.acp_servers(env, chat="opencode~c")
     return [server["command"], *server["args"]], {one["name"]: one["value"] for one in server["env"]}
 
 

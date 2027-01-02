@@ -389,6 +389,9 @@ type PaneProps = {
 
 /** Right at the foot: the part pixels a browser rounds a scroll by. */
 const VIEW_FOOT_PX = 4;
+/** How long after a move WebKit's answer to it can still come. */
+const ECHO_MS = 1000;
+const HANDS = ['wheel', 'touchstart', 'touchmove', 'pointerdown', 'keydown'] as const;
 
 /**
  * Fire: keep a reader who was at the foot there when the transcript grows without a row change.
@@ -404,6 +407,11 @@ const VIEW_FOOT_PX = 4;
  * There only a reader right at the foot is kept at it: one who pulled the chat up a little, as a finger does while the
  * phone's keyboard goes, keeps the place it was pulled to.
  * The assignment fires a scroll at the foot, which re-engages Fire's policy.
+ * WebKit can answer it with a place short of the foot: its scrolling still has the sizes of a moment ago, those of a
+ * layout in between when an answer grows several times at once. That is no reader scrolling up, so a scroll to somewhere
+ * between where the foot just was and where it is now is put at the foot once more, once for each move, and never after
+ * the reader's own hand. Of a chat that had nothing to scroll yet only the very top counts: after a reload the page puts a
+ * chat back at the row that was being read (page-follow.ts), which lies between.
  */
 function useStayAtFootOnGrowth<T extends HTMLElement>(threshold = FOOT_THRESHOLD_PX): {
   ref: (node: T | null) => void;
@@ -424,13 +432,35 @@ function useStayAtFootOnGrowth<T extends HTMLElement>(threshold = FOOT_THRESHOLD
       const observer = new ResizeObserver((changed) => {
         const after = viewport.scrollHeight;
         const slack = changed.some((entry) => entry.target === content) ? threshold : VIEW_FOOT_PX;
-        const wasAtFoot = before.current.content - viewport.scrollTop - before.current.view <= slack;
+        const wasEnd = before.current.content - before.current.view;
+        const wasAtFoot = wasEnd - viewport.scrollTop <= slack;
         before.current = { content: after, view: viewport.clientHeight };
-        if (wasAtFoot && !viewport.parentElement?.hasAttribute('data-chat-find-open')) viewport.scrollTop = after;
+        if (!wasAtFoot || finding()) return;
+        const from = Math.max(0, Math.min(viewport.scrollTop, wasEnd));
+        viewport.scrollTop = after;
+        if (viewport.scrollTop - from > VIEW_FOOT_PX) left = [...left.filter(recent), { place: from, at: performance.now() }];
       });
+      let left: { place: number; at: number }[] = [];
+      const recent = (one: { at: number }) => performance.now() - one.at < ECHO_MS;
+      const finding = () => viewport.parentElement?.hasAttribute('data-chat-find-open');
+      const onScroll = () => {
+        if (!left.length || viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <= VIEW_FOOT_PX || finding()) return;
+        const top = viewport.scrollTop;
+        const echo = left.findLast(({ place, at }) => recent({ at }) && (place > 0 ? top >= place - VIEW_FOOT_PX : top <= VIEW_FOOT_PX));
+        if (!echo) return;
+        left = left.filter((one) => one !== echo);
+        viewport.scrollTop = viewport.scrollHeight;
+      };
+      const onHand = () => { left = []; };
+      viewport.addEventListener('scroll', onScroll, { passive: true });
+      for (const hand of HANDS) viewport.addEventListener(hand, onHand, { passive: true });
       observer.observe(content);
       observer.observe(viewport);
-      detach.current = () => observer.disconnect();
+      detach.current = () => {
+        observer.disconnect();
+        viewport.removeEventListener('scroll', onScroll);
+        for (const hand of HANDS) viewport.removeEventListener(hand, onHand);
+      };
     },
     [threshold],
   );

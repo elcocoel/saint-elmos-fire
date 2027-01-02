@@ -48,6 +48,8 @@ MAX_TOTAL_DOWNLOAD_REQUESTS = 4096
 MAX_RETRY_AFTER_S = 120
 MAX_REDIRECTS = 5
 CHUNK = 1 << 20
+#: What a download nobody waits for has on its way at most, in bytes: a tenth of a second of a 5 Mbit line.
+GENTLE_WINDOW = 64 * 1024
 
 RETRYABLE_HTTP_STATUSES = frozenset({408, 416, 425, 429, 500, 502, 503, 504})
 RETRYABLE_ERRNOS = frozenset({errno.ECONNRESET, errno.ECONNREFUSED, errno.ECONNABORTED, errno.ETIMEDOUT, errno.EPIPE,
@@ -175,10 +177,34 @@ class _HttpResponse:
                     pass
 
 
-def open_https(url: str, headers: dict, *, timeout: float = DOWNLOAD_IDLE_TIMEOUT_S) -> _HttpResponse:
+def _small_window(address: tuple, timeout: float, _source=None) -> socket.socket:
+    """A connection that never has more than GENTLE_WINDOW on its way: what the line has to spare, and no queue on it that
+    the person's own traffic would stand in. Only set before it connects does every system keep to it."""
+    failed: OSError | None = None
+    for family, kind, protocol, _name, place in socket.getaddrinfo(*address, 0, socket.SOCK_STREAM):
+        sock = socket.socket(family, kind, protocol)
+        try:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, GENTLE_WINDOW)
+            sock.settimeout(timeout)
+            sock.connect(place)
+            return sock
+        except OSError as err:
+            failed = err
+            sock.close()
+    raise failed or OSError("no address")
+
+
+def open_gently(url: str, headers: dict) -> _HttpResponse:
+    """``open_https`` for what nobody waits for."""
+    return open_https(url, headers, timeout=20, gently=True)
+
+
+def open_https(url: str, headers: dict, *, timeout: float = DOWNLOAD_IDLE_TIMEOUT_S, gently: bool = False) -> _HttpResponse:
     parts = urlsplit(url)
     conn = http.client.HTTPSConnection(parts.hostname, parts.port or 443, timeout=timeout,
                                        context=download_tls_context())
+    if gently:
+        conn._create_connection = _small_window  # http.client's own place for how it connects
     path = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
     conn.request("GET", path, headers={"User-Agent": "fire-voice-boxes", "Accept-Encoding": "identity", **headers})
     sock = conn.sock  # the connection lets go of it once a "Connection: close" answer is read

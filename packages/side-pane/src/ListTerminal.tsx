@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { paste } from '@elmo/ui/paste';
 import { shortcutsEnabled } from '@elmo/ui/shortcuts';
 import { useScopedCommands } from '@elmo/surface/keys';
 import { fail, ok } from '@elmo/surface/command-kit';
@@ -193,7 +194,7 @@ export function ListTerminal({ home, handle: initialHandle, binding, title, canS
       if (!usable(context) || !field || field.disabled || at(context) !== field) return fail('unavailable', 'The input doesn’t have the keyboard.');
       const start = field.selectionStart ?? field.value.length;
       const end = field.selectionEnd ?? field.value.length;
-      void navigator.clipboard.readText().then(text => {
+      void paste(field, text => {
         if (handleRef.current === handle && field.isConnected && document.activeElement === field) field.setRangeText(text, start, end, 'end');
       }).catch(() => setError('Couldn’t paste'));
       return ok({ said: 'The clipboard is pasted.' });

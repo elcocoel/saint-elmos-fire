@@ -32,7 +32,7 @@ export type ChatLifecycle = {
   requestClose: (sessionId: string, anchor?: Element | null, state?: string | null) => void;
   /** The x. The chat leaves this door's panes and ordinary list and keeps running; it waits in
    *  its workspace's "hidden" fold. Never asks, never reaches Orca. Optional, so older test providers still type. */
-  hide?: (sessionId: string) => void;
+  hide?: (sessionId: string, closedTab?: boolean) => void;
   /** A hidden chat back in the ordinary list, opened in the focused pane. */
   show?: (sessionId: string) => void;
   /** A chat's menu (right-click on a pane tab or a panel row): Hide (or Show), then "Stop and close", then

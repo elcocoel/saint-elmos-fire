@@ -43,7 +43,7 @@ import { menuEnd } from '@elmo/ui/signs-edge';
 import { useDismiss } from '@elmo/ui/dismiss';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { CaretRight, CircleNotch, GearSix, Plus, TerminalWindow } from '@phosphor-icons/react';
+import { CaretRight, CircleNotch, GearSix, Globe, Plus, TerminalWindow } from '@phosphor-icons/react';
 import { getShortcutState, shortcutLabel, subscribeToShortcuts } from '@elmo/ui/shortcuts';
 import { surfaceActions } from '@elmo/surface/actions';
 import { action, fail, ok } from '@elmo/surface/command-kit';
@@ -64,6 +64,7 @@ import { BotNewChatMenu } from './BotNewChatMenu';
 
 export const NEW_TAB_LABEL = 'New tab';
 export const NEW_TERMINAL_LABEL = 'New Terminal';
+export const BROWSER_LABEL = 'New Browser Tab';
 /** A pane's way to open a terminal as one of its tabs (the host's; none where terminals aren't offered). */
 export type NewTerminal = { run: () => void };
 /** Orca's tab.newAgent on macOS (Mod+Alt+T), as Orca's formatKeybinding writes it. */
@@ -111,7 +112,9 @@ function blurActive(): void {
 
 /** The "+" at the end of a pane's tab strip and its menu: New Terminal (when the pane offers it), then the agents.
  *  Nothing when neither a chat nor a terminal can start here. */
-export function TabBarNewChat({ target, newTerminal }: { target: NewChatTarget | null; newTerminal?: NewTerminal | null }) {
+export function TabBarNewChat({ target, newTerminal, newBrowser }: { target: NewChatTarget | null; newTerminal?: NewTerminal | null;
+  /** The browser page beside the pane's chat. */
+  newBrowser?: NewTerminal | null }) {
   const lifecycle = useChatLifecycle();
   const [open, setOpen] = useState(false);
   const [askHome, setAskHome] = useState(false);
@@ -127,9 +130,9 @@ export function TabBarNewChat({ target, newTerminal }: { target: NewChatTarget |
   const canStart = useOffers(target?.worktreeId, 'start');
   const cannot = useNotOffered(target?.worktreeId, 'start');
   const chats = !!lifecycle?.launch && !!target && (canStart || !!cannot);
-  if (!lifecycle || (!chats && !newTerminal)) return null;
+  if (!lifecycle || (!chats && !newTerminal && !newBrowser)) return null;
   const busy = (target && lifecycle.launching?.has(launchKey(target))) ?? false;
-  const opens = (chats && canStart) || !!newTerminal;
+  const opens = (chats && canStart) || !!newTerminal || !!newBrowser;
   return (
     <>
       <Tooltip label={opens ? NEW_TAB_LABEL : cannot ?? NEW_TAB_LABEL} side="bottom">
@@ -183,6 +186,7 @@ export function TabBarNewChat({ target, newTerminal }: { target: NewChatTarget |
           lifecycle={lifecycle}
           target={chats && canStart ? target : null}
           newTerminal={newTerminal ?? null}
+          newBrowser={newBrowser ?? null}
           anchor={button}
           onClose={(returnFocus) => {
             setOpen(false);
@@ -199,6 +203,7 @@ function NewChatMenu({
   lifecycle,
   target,
   newTerminal,
+  newBrowser,
   anchor,
   onClose,
 }: {
@@ -206,6 +211,7 @@ function NewChatMenu({
   /** The agents' place; null: the create row alone. */
   target: NewChatTarget | null;
   newTerminal: NewTerminal | null;
+  newBrowser: NewTerminal | null;
   anchor: RefObject<HTMLButtonElement | null>;
   /** `returnFocus`: an Escape gives focus back to the "+"; anything else leaves no focus behind. */
   onClose: (returnFocus: boolean) => void;
@@ -255,13 +261,13 @@ function NewChatMenu({
   // first button (Orca's row takes the keys first).
   const focused = useRef(false);
   useEffect(() => {
-    if (focused.current || (choices.state === 'loading' && !newTerminal)) return;
+    if (focused.current || (choices.state === 'loading' && !newTerminal && !newBrowser)) return;
     const first = root.current?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])');
     if (first) {
       first.focus({ focusVisible: false } as FocusOptions);
       focused.current = true;
     }
-  }, [choices, newTerminal]);
+  }, [choices, newTerminal, newBrowser]);
 
   const start = (agent: string) => {
     onClose(false);
@@ -275,6 +281,10 @@ function NewChatMenu({
   const openTerminal = () => {
     onClose(false);
     newTerminal?.run();
+  };
+  const openBrowser = () => {
+    onClose(false);
+    newBrowser?.run();
   };
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -320,10 +330,10 @@ function NewChatMenu({
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
     >
-      {newTerminal ? (
+      {newTerminal || newBrowser ? (
         <>
           <div className="fm-tab-new-create" role="group" aria-label="New tab actions">
-            <Tooltip label={terminalShortcut ? `${NEW_TERMINAL_LABEL} ${terminalShortcut}` : NEW_TERMINAL_LABEL} side="bottom">
+            {newTerminal ? <Tooltip label={terminalShortcut ? `${NEW_TERMINAL_LABEL} ${terminalShortcut}` : NEW_TERMINAL_LABEL} side="bottom">
               <button
                 type="button"
                 role="menuitem"
@@ -335,7 +345,13 @@ function NewChatMenu({
               >
                 <TerminalWindow aria-hidden="true" />
               </button>
-            </Tooltip>
+            </Tooltip> : null}
+            {newBrowser ? <Tooltip label={BROWSER_LABEL} side="bottom">
+              <button type="button" role="menuitem" className="fm-tab-new-create-item" aria-label={BROWSER_LABEL}
+                data-create-row-item="browser" onClick={openBrowser}>
+                <Globe aria-hidden="true" />
+              </button>
+            </Tooltip> : null}
           </div>
           {target ? <div className="fm-tab-new-separator" role="separator" /> : null}
         </>

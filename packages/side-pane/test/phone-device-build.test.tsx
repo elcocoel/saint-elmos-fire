@@ -11,12 +11,14 @@ register('data:text/javascript,' + encodeURIComponent(
 
 const { PhoneDeviceRows } = await import('../src/PhonePair.tsx');
 
-test('each device shows the build it runs, an app from before it said, or nothing before it is seen', () => {
+test('each device shows the build it runs, an app from before it said, or nothing before it is seen; "On" only while connected', () => {
   const html = renderToStaticMarkup(<PhoneDeviceRows devices={[
-    { id: 'a', name: 'iPad', build: '6' },
-    { id: 'b', name: 'iPhone', build: 'early' },
-    { id: 'c', name: 'New phone', build: null },
+    { id: 'a', name: 'iPad', build: '6', connected: true },
+    { id: 'b', name: 'iPhone', build: 'early', connected: true },
+    { id: 'c', name: 'New phone', build: null, connected: true },
+    { id: 'd', name: 'iPad away', build: '6', connected: false },
+    { id: 'e', name: 'New and away', build: null, connected: false },
   ]} />);
   const states = [...html.matchAll(/class="fm-phone-device-state">([^<]*)</g)].map((m) => m[1]);
-  assert.deepEqual(states, ['On · Build 6', 'On · Build 5 or earlier', 'On']);
+  assert.deepEqual(states, ['On · Build 6', 'On · Build 5 or earlier', 'On', 'Build 6', '']);
 });

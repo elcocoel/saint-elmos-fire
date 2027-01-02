@@ -60,6 +60,18 @@ test('with Orca off, the chats of Hermes and Codex come back, the last closed fi
   assert.equal((await page.reopen()).ok, false, 'nothing left to bring back');
 });
 
+test('a chat whose tab closed by the key or its ×, which hides it, comes back by being shown', async (t) => {
+  const page = mount(t);
+  pickHome('codex');
+  useSplitStore.getState().openChat('codex~a');
+  await act(async () => { await runCommand('tab.close'); await settle(); });
+  assert.deepEqual(page.hidden, ['codex~a']);
+  assert.ok((await page.reopen()).ok);
+  assert.deepEqual(page.opened, ['codex~a in codex']);
+  assert.deepEqual(page.reopened, [], 'its app never closed it');
+  useSplitStore.getState().closeTab('codex~a');
+});
+
 test("a chat of Orca's own still needs the live tabs", async (t) => {
   const page = mount(t);
   await page.close('0c0f5a5e');

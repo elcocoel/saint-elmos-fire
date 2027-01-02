@@ -81,6 +81,15 @@ test('a cancelled turn marks its assistant rows interrupted', () => {
   assert.equal(rows[0].complete, true);
 });
 
+test("Codex's plan update through Orca draws no row: the list above the message box is read from it", () => {
+  const body = { kind: 'status', text: 'codex · notification:turn/plan/updated', providerFrame: { provider: 'codex', kind: 'notification:turn/plan/updated', payload: { head: '{"plan":[]}', truncated: false } } };
+  const items: ItemView[] = [
+    { itemId: 'p', sequence: 1, kind: 'status', text: body.text, turnItemId: 't1', orca: { body } },
+    { itemId: 's', sequence: 2, kind: 'status', text: 'Compacting', turnItemId: 't1' },
+  ];
+  assert.deepEqual(orcaTranscript(items, EP, { working: false, seenAt }).map((row) => row.id), ['s']);
+});
+
 test('reasoning, tool calls and status are Fire native-work rows; approvals and turns draw nothing', () => {
   const rows = orcaTranscript([
     turnItem('t1', 1, 'completed', 'success'),

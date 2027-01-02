@@ -213,39 +213,44 @@ final class PocketTest: NSObject, WKScriptMessageHandler {
         opens: """
           const say = (word, more) => { try { webkit.messageHandlers.\(handler).postMessage({ word, ...more }); } catch {} };
           const note = (text) => say('note', { text });
-
-        """,
-        counts: """
-        , told = false, second = 0;
-          let frames = 0, sent = 0, answers = 0, replies = 0, peak = 0
-        """,
-        settled: """
+          const live = new Set();
+          let voice = false, told = false, second = 0;
+          let frames = 0, sent = 0, answers = 0, replies = 0, peak = 0;
+          const settle = () => {
+            const on = live.size > 0;
             if (on !== told) { told = on; say('mic', { on }); }
-
-        """,
-        sound: """
+          };
           navigator.audioSession?.addEventListener?.('statechange', () => {
             if (told && navigator.audioSession.state) note('the phone\\'s sound is ' + navigator.audioSession.state);
           });
 
         """,
         spoken: """
-                if (voice !== !!message.active) note('Fire\\'s voice is ' + (message.active ? 'on' : 'off'));
-
-        """,
-        asked: """
-            if (document.hidden) note('the page asks for the microphone while hidden: iOS answers when Fire is on the screen');
-
-        """,
-        ended: """
-        () => { note('iOS ended the microphone'); over(); }
-        """,
-        muted: """
-                track.addEventListener('mute', () => note('iOS muted the microphone'));
-                track.addEventListener('unmute', () => note('iOS gave the microphone back'));
+              if (message?.type === 'voice.state' && voice !== !!message.active) {
+                voice = !!message.active;
+                note('Fire\\'s voice is ' + (voice ? 'on' : 'off'));
+              }
 
         """,
         hears: """
+
+          // It wraps the call Fire's page already makes for the microphone and changes none of its answers.
+          const devices = navigator.mediaDevices, ask = devices.getUserMedia.bind(devices);
+          devices.getUserMedia = async (wants) => {
+            if (!wants?.audio) return ask(wants);
+            if (document.hidden) note('the page asks for the microphone while hidden: iOS answers when Fire is on the screen');
+            const stream = await ask(wants);
+            for (const track of stream.getAudioTracks()) {
+              const stop = track.stop.bind(track), over = () => { live.delete(track); settle(); };
+              track.stop = () => { stop(); over(); };
+              track.addEventListener('ended', () => { note('iOS ended the microphone'); over(); });
+              track.addEventListener('mute', () => note('iOS muted the microphone'));
+              track.addEventListener('unmute', () => note('iOS gave the microphone back'));
+              live.add(track);
+            }
+            settle();
+            return stream;
+          };
 
           const heard = (event) => {
             const samples = event.inputBuffer.getChannelData(0);

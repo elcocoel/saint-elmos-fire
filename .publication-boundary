@@ -32,6 +32,7 @@ packages/hud/
 packages/layout/
 packages/saint-elmo-contract/
 packages/orca-bots/
+packages/orca-browser/
 packages/orca-chat/
 packages/orca-client/
 packages/orca-sidebar/
@@ -42,6 +43,7 @@ packages/surface/
 packages/tokens/
 packages/transcript/
 packages/ui/
+services/notify/
 tools/git-hooks/
 tools/orca-client/
 tools/release/
@@ -110,6 +112,7 @@ CLAUDE.md
 tools/check-boundary.mjs
 LICENSE
 packages/orca-bots/lift/
+packages/orca-browser/lift/
 packages/orca-chat/lift/
 packages/orca-sidebar/lift/
 packages/orca-terminal/lift/

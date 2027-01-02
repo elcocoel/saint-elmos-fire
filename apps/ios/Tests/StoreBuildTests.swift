@@ -31,8 +31,9 @@ final class StoreBuildTests: XCTestCase {
         }
         for word in ["listening-log.txt", "KEPT LISTENING", "setInspectable:"] { XCTAssertEqual(held(word), debug, word) }
         XCTAssertFalse(held("_supportsImagePaste"), "UIKit's own, not the app's to answer")
-        // Every build listens with the screen off.
-        for word in ["voice.background", "play-and-record"] { XCTAssertTrue(held(word), word) }
+        // Every build listens with the screen off, and none says it plays: iOS would show it as a song (Listening.swift).
+        XCTAssertTrue(held("voice.background"))
+        XCTAssertFalse(held("play-and-record"))
     }
 
     func testTheAppsOwnList() {

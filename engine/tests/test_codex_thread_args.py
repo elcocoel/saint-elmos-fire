@@ -5,6 +5,7 @@ reviewer); and a mission's roots and Fire's window tools, both ``config`` overri
 
 from __future__ import annotations
 
+import importlib
 import importlib.util
 import json
 import sqlite3
@@ -164,3 +165,36 @@ def test_every_change_in_the_chat_is_sent_with_what_the_config_of_its_folder_clo
     updates = [row["params"]["sandboxPolicy"] for row in asked if row.get("method") == "thread/settings/update"]
     assert len(updates) == 2 and all(one["excludeSlashTmp"] and one["excludeTmpdirEnvVar"] for one in updates), updates
     assert [row["params"].get("cwd") for row in asked if row.get("method") == "config/read"][-1] == str(root.resolve()), "a project may have a config of its own"
+
+
+@pytest.mark.parametrize("answer, on", [
+    ({"config": {}, "origins": {}}, True),
+    ({"config": {}}, True),  # a Codex that names no origins
+    ({"config": {}, "origins": {"tools.update_plan.enabled": {"name": {"type": "user"}}}}, False),  # the user's own word, yes or no
+    (RuntimeError("invalid configuration"), False),
+])
+def test_codexs_list_is_on_unless_the_user_said_something(monkeypatch, answer, on):
+    import asyncio
+    import sys
+
+    monkeypatch.syspath_prepend(str(LIBRARY_DIR / "codex"))
+    kept = {name: sys.modules.pop(name, None) for name in ("base", "native")}  # OpenCode's bridge has a native.py too
+    try:
+        native = importlib.import_module("native")
+    finally:
+        for name, module in kept.items():
+            sys.modules.pop(name, None)
+            if module is not None:
+                sys.modules[name] = module
+
+    monkeypatch.delenv(native.window_mcp.MCP_PREFS_ENV, raising=False)
+
+    class Rpc:
+        async def call(self, method, params):
+            assert (method, params["cwd"]) == ("config/read", "/work")
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+    config = asyncio.run(native.window("chat", Rpc(), "/work")).get("config", {})
+    assert config.get("tools.update_plan.enabled") is (True if on else None)

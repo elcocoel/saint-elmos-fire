@@ -68,6 +68,19 @@ def test_more_abbreviations_end_no_sentence():
     assert _whole_and_by_character(text) == ["See Fig. 2 and approx. 3 GB, cf. the docs.", "Next one here."]
 
 
+@pytest.mark.parametrize("text", [
+    "Wir treffen uns am 23. November um zehn Uhr.", "Der Termin ist am 1. Mai.",
+    "Vi mødes den 23. november klokken ti.", "Tapaamme 23. marraskuuta kello kymmenen."])
+def test_a_date_is_said_in_one_piece(text):
+    assert _whole_and_by_character(text) == [text]
+
+
+def test_a_number_still_ends_a_sentence_before_another_word():
+    for after in ("Morgen messen wir es noch einmal.", "Maier misst es noch einmal."):
+        text = "Das Ergebnis der Messung ist 23. " + after
+        assert _whole_and_by_character(text) == ["Das Ergebnis der Messung ist 23.", after]
+
+
 def test_a_long_sentence_is_cut_at_its_last_clause_mark_before_the_cap():
     from fire_engine.speech_text import MAX_CHARS
     first = "This sentence keeps going " + "and going " * 12 + "until a comma,"

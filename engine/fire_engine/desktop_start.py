@@ -6,6 +6,10 @@ from pathlib import Path
 
 from .desktop_bootstrap import environment, setup
 
+#: How setup runs uv: with the shell's settings and desktop_bootstrap's. They end with setup, as on the Mac, where only
+#: engine/bootstrap has them. The engine hands its environment on to other apps, and their installers run uv too.
+SETUP_ONLY = ("UV_CACHE_DIR", "UV_PYTHON_INSTALL_DIR", "UV_PYTHON_PREFERENCE", "UV_NO_CONFIG", "UV_NO_PROGRESS")
+
 
 def main():
     engine = Path.cwd()
@@ -19,6 +23,8 @@ def main():
     python = setup(engine, env)
     if python is None:
         return 78
+    for key in SETUP_ONLY:
+        env.pop(key, None)
     cmd = [str(python), "-m", "fire_engine", *sys.argv[1:]]
     # Shells key the end of setup on this exact line; the plain one after it, in the same write, is what the splash keeps.
     sys.stdout.write(f"progress: Starting Fire on port {port}...\nprogress: Starting\u2026\n")

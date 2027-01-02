@@ -21,7 +21,7 @@ import { canCloseTerminalPane, terminalPaneCloseLabel } from '@/components/termi
 import { resolveTerminalMinimumContrastRatio, DARK_BG_MIN_CONTRAST, LIGHT_BG_MIN_CONTRAST } from '../lift/src/shared/terminal-themes/terminal-contrast-correction'
 import { DEFAULT_LINK_OPENING_SETTINGS } from '../lift/src/shared/settings/default-link-opening-settings'
 import { normalizeTerminalMinimumContrastRatio, MIN_TERMINAL_CONTRAST_RATIO, MAX_TERMINAL_CONTRAST_RATIO } from '../lift/src/shared/terminal-themes/terminal-minimum-contrast-settings'
-import { buildHttpLinkActions, httpLinkDirectClickDestination, type HttpLinkActionDestinations } from '@/lib/browser/navigation/http-link-destinations'
+import { buildHttpLinkActions, type HttpLinkActionDestinations } from '@/lib/browser/navigation/http-link-destinations'
 import { translate } from '@/i18n/i18n'
 import type { TerminalLinkActionContext } from '@/components/terminal-pane/links/terminal-link-action-request'
 import { readTerminalContextText } from '@/lib/agent-session/context/terminal-context-text'
@@ -96,9 +96,9 @@ export function terminalLinksInLine(lineText: string): TerminalFoundLink[] {
   return [...urls, ...files].sort((a, b) => a.start - b.start)
 }
 
-/** Where Fire opens a URL: the system browser only. Orca offers its own browser beside it
- *  (httpLinkActionDestinationsFor answers { primary: 'system', alternate: 'orca' } for a local terminal); Fire has none. */
-export const FIRE_HTTP_LINK_DESTINATIONS: HttpLinkActionDestinations = { primary: 'system' }
+/** Where Fire opens a URL: the system browser, and its own beside it where the terminal's pane has one (`fire` below), as
+ *  Orca's httpLinkActionDestinationsFor answers { primary: 'system', alternate: 'orca' } for a local terminal. */
+const destinationsOf = (own: unknown): HttpLinkActionDestinations => (own ? { primary: 'system', alternate: 'orca' } : { primary: 'system' })
 
 /** What Fire does with a link the pointer activated, as Orca's handlers do (terminal-url-link-hit-testing's
  *  handleTerminalHttpLink for URLs, terminal-link-handlers' file handler for paths): Cmd/Ctrl-click opens it directly;
@@ -108,18 +108,23 @@ export function activateTerminalLink(
   event: MouseEvent | undefined,
   link: TerminalFoundLink,
   context: TerminalLinkActionContext | null | undefined,
-  open: { url: (url: string) => void; file: (path: string, line: number | null, column: number | null) => void }
+  open: { url: (url: string) => void; file: (path: string, line: number | null, column: number | null) => void;
+    /** Fire's own browser, beside the chat of the terminal's pane. ⇧ with Cmd/Ctrl-click opens it: in Orca by a setting. */
+    fire?: { label: string; open: (url: string) => void } | null }
 ): boolean {
   if (link.kind === 'url') {
+    const own = open.fire
     if (isTerminalLinkDirectActivation(event)) {
-      httpLinkDirectClickDestination(FIRE_HTTP_LINK_DESTINATIONS, Boolean(event?.shiftKey))
-      open.url(link.url)
+      if (own && event?.shiftKey) own.open(link.url)
+      else open.url(link.url)
       return true
     }
+    const actions = buildHttpLinkActions(destinationsOf(own), (where) => (where === 'orca' && own ? own.open(link.url) : open.url(link.url)))
     return requestTerminalLinkAction(event, context, {
       destination: link.url,
       kind: 'url',
-      ...buildHttpLinkActions(FIRE_HTTP_LINK_DESTINATIONS, () => open.url(link.url))
+      ...actions,
+      ...(own && actions.alternate ? { alternate: { ...actions.alternate, label: own.label } } : {})
     })
   }
   if (isTerminalLinkDirectActivation(event)) {

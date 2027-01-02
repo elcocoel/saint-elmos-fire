@@ -255,7 +255,7 @@ LIVE_FIELDS = ("working", "latestTurn", "actionablePromptIds", "queuedMessages",
 def live_page(chat: dict, limit: int = HISTORY_LIMIT, *, held: dict | None = None) -> dict:
     """One chat's newest journal items and current operational state."""
     held_items = sorted(chat["items"].values(), key=lambda i: i.get("sequence") or 0)
-    items = with_list(held_items[-limit:], held_items)
+    items = with_list(held_items[-limit:], held_items, chat.get("told"))
     return _live_overlay({"items": items, **{name: chat[name] for name in LIVE_FIELDS if name in chat}},
                          chat, held=held)
 
@@ -345,6 +345,10 @@ class ChatLane:
         self.user_turns = UserTurns()
         # The user spoke or typed a message here: this window was used (fire_engine/pane_layout.py).
         self.on_user_turn: Callable[[], None] = lambda: None
+        # The same, with the chat: its answer may be worth a notification (fire_engine/phone_notify.py).
+        self.person_wrote: Callable[[str], None] = lambda session_id: None
+        # What goes along with a picture the person took by pointing at a page (fire_engine/browser/pointed.py).
+        self.told: Callable[[str, list], str] = lambda text, attachments: text
         self.door = "fire"
         self._sel: _Selection | None = None
         self._epoch = 0
@@ -576,9 +580,10 @@ class ChatLane:
         else:
             result = await self.lifecycle.start(self._chat.rpc, worktree, agent, model=model, effort=effort, prompt=prompt,
                                                 **({"terminal": True} if terminal else {}))
+            if prompt and not agent_request.get():
+                self.person_wrote(result["sessionId"])
             await self._listed(result["sessionId"])
-        if self.allowed is not None:
-            self.allowed.add(result["sessionId"])
+        self._asked_for(result["sessionId"])
         return result
 
     async def start_bot_chat(self, bot_id: str, *, agent: str | None = None, home: bool = False) -> dict:
@@ -597,10 +602,17 @@ class ChatLane:
         session_id = result.get("sessionId")
         if not isinstance(session_id, str) or not session_id:
             raise LifecycleRefused("Orca started no chat with the bot.")
-        if self.allowed is not None:
-            self.allowed.add(session_id)
+        self._asked_for(session_id)
         await self._listed(session_id)
         return {"ok": True, "sessionId": session_id}
+
+    def _asked_for(self, session_id: str) -> None:
+        """A chat just asked for is allowed here, and shown in this door: the app can answer with one it has open and
+        empty (Orca does, for a bot's side chat), and the user may have closed that one here, which only hides it."""
+        if self.allowed is not None:
+            self.allowed.add(session_id)
+        if session_id in self.hidden_chats.hidden_in(self.door):
+            self.hidden_chats.show(session_id, [self.door])
 
     async def _listed(self, session_id: str) -> None:
         """Orca can answer before its tab list, as this engine holds it, has the new chat: wait for it, so the page that
@@ -784,8 +796,7 @@ class ChatLane:
         else:
             result = await launch_handoff(self._chat.rpc, session_id, agent, prompt, self.lifecycle, model=model, effort=effort)
             await self._listed(result["sessionId"])
-        if self.allowed is not None:
-            self.allowed.add(result["sessionId"])
+        self._asked_for(result["sessionId"])
         return result
 
     async def _layer(self, name: str, *args, **kwargs):
@@ -993,6 +1004,7 @@ class ChatLane:
         self.user_turns.mark(session_id)
         if not agent_request.get():
             self.on_user_turn()
+            self.person_wrote(session_id)
 
     async def submit(self, text: str, *, origin: Literal["voice", "typed"], queue: bool = False,
                      attachments: list | None = None) -> SendReceipt:
@@ -1007,7 +1019,8 @@ class ChatLane:
             return carried
         self._last_submit = time.monotonic()
         if attachments:
-            receipt = await self._chat.send(sel.chat.session_id, text, queue=queue, attachments=list(attachments))
+            receipt = await self._chat.send(sel.chat.session_id, self.told(text, attachments), queue=queue,
+                                            attachments=list(attachments))
         else:
             receipt = await self._chat.send(sel.chat.session_id, text, queue=queue)
         logger.info(
@@ -1037,7 +1050,7 @@ class ChatLane:
         except ChatNotAllowed as exc:
             return SendReceipt(ok=False, client_operation_id="", user_item_id="", error=str(exc))
         if attachments:
-            receipt = await self._chat.send(session_id, text, queue=queue, attachments=list(attachments))
+            receipt = await self._chat.send(session_id, self.told(text, attachments), queue=queue, attachments=list(attachments))
         else:
             receipt = await self._chat.send(session_id, text, queue=queue)
         if receipt.ok:

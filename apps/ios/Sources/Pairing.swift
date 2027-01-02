@@ -330,7 +330,27 @@ struct Door {
     func session(_ pairing: Pairing) async throws -> Session {
         var request = URLRequest(url: url("/phone/session"))
         request.setValue("Bearer \(pairing.token)", forHTTPHeaderField: "Authorization")
+        request.setValue(Notify.address(for: pairing), forHTTPHeaderField: Notify.header)  // without one they are off
         let (data, http) = try await send(request)
+        try Self.check(http, data)
+        let headers = http.allHeaderFields.reduce(into: [String: String]()) { out, field in
+            if let key = field.key as? String, let value = field.value as? String { out[key] = value }
+        }
+        var cookies = HTTPCookie.cookies(withResponseHeaderFields: headers, for: pairing.origin)
+        if !cookies.contains(where: { $0.name == "fire_phone" }), let own = Self.cookie(pairing) { cookies.append(own) }
+        return Session(cookies: cookies, answer: http.url == request.url ? SessionAnswer(data, pairing: pairing) : nil)
+    }
+
+    /// POST /phone/forget with the bearer token: this phone has let go of the pairing, and the Mac does too.
+    func forget(_ pairing: Pairing) async throws {
+        var request = URLRequest(url: url("/phone/forget"))
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(pairing.token)", forHTTPHeaderField: "Authorization")
+        let (data, http) = try await send(request)
+        try Self.check(http, data)
+    }
+
+    private static func check(_ http: HTTPURLResponse, _ data: Data) throws {
         let code = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["code"] as? String
         switch http.statusCode {
         case 200..<300: break
@@ -339,12 +359,6 @@ struct Door {
         case 421: throw Failure.misdirected
         default: throw Failure.refused(code ?? "HTTP \(http.statusCode)")
         }
-        let headers = http.allHeaderFields.reduce(into: [String: String]()) { out, field in
-            if let key = field.key as? String, let value = field.value as? String { out[key] = value }
-        }
-        var cookies = HTTPCookie.cookies(withResponseHeaderFields: headers, for: pairing.origin)
-        if !cookies.contains(where: { $0.name == "fire_phone" }), let own = Self.cookie(pairing) { cookies.append(own) }
-        return Session(cookies: cookies, answer: http.url == request.url ? SessionAnswer(data, pairing: pairing) : nil)
     }
 
     /// The contract's cookie, for a door that answered without a Set-Cookie we could read.

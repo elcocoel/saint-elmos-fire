@@ -54,6 +54,24 @@ def test_the_known_place_wins_and_only_the_named_export_counts(tmp_path):
     assert _find(tmp_path, "gone", ["shared/gone/tool"]) == {"value": None, "missing": ["gone"]}
 
 
+# 1.4.329 builds its text-recipe functions into a chunk, under names that change with every build.
+CHUNK = ("// words: recipe\nfunction a(e){return Object.hasOwn(e,`agentId`)}function b(e){throw Error(`not asked`)}"
+         "function c(e){return Object.hasOwn(e,`agentId`)}exports.x=a;exports.y=b;")
+
+
+@needs_node
+@pytest.mark.parametrize("more, found", [("", "main/chunks/node-cli-1a2b.js"), ("exports.z=c;", None)])  # two that fit are none
+def test_a_function_orca_built_into_a_chunk_is_known_by_its_own_text(tmp_path, more, found):
+    _write(tmp_path, {"main/chunks/node-cli-1a2b.js": CHUNK + more,
+                      "main/chunks/other.js": "throw Error('a chunk without the words is never loaded')"})
+    script = ("const {bundleExports} = require(process.argv[1]); const {find, inChunks, missing, found} = bundleExports(process.argv[2]);"
+              "const pick = inChunks(['recipe', 'agentId']);"
+              "const value = find('has', ['shared/has'], undefined, name => pick(name, /hasOwn/, call => call({agentId: null}) && !call({})));"
+              "console.log(JSON.stringify([typeof value, missing, found.has ?? null]))")
+    run = subprocess.run([NODE, "-e", script, ENGINE / "orca_bundle_exports.cjs", tmp_path], capture_output=True, text=True, check=True)
+    assert json.loads(run.stdout) == (["function", [], found] if found else ["undefined", ["has"], None])
+
+
 @needs_node
 def test_the_sidecar_finds_capabilities_moved_the_way_1_4_282_moved_them(tmp_path):
     fn = "exports.{} = () => {{}}"

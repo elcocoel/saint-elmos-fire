@@ -533,7 +533,7 @@ export function layoutStore(door: string, home: string, label: string): LayoutSt
     watchView('layouts', made.refresh, () => {});
     // The fixed key (layout.recover, Herdr's ctrl-alt-shift-escape) runs this, from the page's keys: the door's own layout
     // back, the user's file kept. Registered with the store, so it is there before anything else is drawn.
-    surfaceActions.register(action('app.reset', `The escape hatch (Herdr's app.reset; Control-Option-Shift-Escape): ${label}'s own layout comes back. The user's layout files are kept.`, {}, [], () =>
+    surfaceActions.register(action('app.reset', `The escape hatch (Herdr's app.reset; ${BACK_KEY_WORDS}): ${label}'s own layout comes back. The user's layout files are kept.`, {}, [], () =>
       ok({ said: made.backHome() ? `${label}'s own layout is back.` : `${label} already shows its own layout.` })));
   }
   return store;

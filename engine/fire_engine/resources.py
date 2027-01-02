@@ -134,6 +134,11 @@ class Resources:
             self.touched[ears] = now
             self.chosen.add(ears)
 
+    def voice_loading(self) -> bool:
+        """The chosen voice's worker isn't up yet: what it is asked to say now waits for its model to load."""
+        return any(getattr(self.siblings.get(key), "status", "ready") in ("idle", "loading")
+                   for key in self.chosen if key.endswith("_tts"))
+
     def voice_closed(self) -> None:
         """The socket closed: the chosen voice stays chosen until another opens."""
         self._voice_open = False

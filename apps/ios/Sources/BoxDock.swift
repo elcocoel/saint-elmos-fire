@@ -34,7 +34,7 @@ final class BoxDock: UIView, UITextViewDelegate {
     /// Something of the page's (a list, a notice) stands just over the box: nothing of the box lies on it.
     var near = false { didSet { if near != oldValue { ground.low = near } } }
     var takes = false
-    /// The pane it stands in on an iPad: how wide that is, and the chat's words in it. Nil on an iPhone: the screen.
+    /// The pane it stands in, in the tablet's layout: how wide that is, and the chat's words in it. Nil in the phone's: the screen.
     var pane: (width: CGFloat, words: CGFloat)? {
         didSet { if pane?.width != oldValue?.width || pane?.words != oldValue?.words { setNeedsLayout(); if shown { grow() } } }
     }
@@ -466,13 +466,31 @@ final class BoxDock: UIView, UITextViewDelegate {
     /// What the words leave at the field's end for Send.
     private var end: CGFloat { send.isHidden || line > 0 ? 0 : Size.row }
 
+    /// A folding phone's clock and camera stand along the box's side of the screen: how much room it has under them.
+    struct Beside: Equatable {
+        var strip: SideStrip
+        var room: CGFloat
+        /// It stands over a camera at the bottom, as on the keyboard, and not beside it.
+        var over = true
+    }
+    var beside: Beside? { didSet { if beside != oldValue { setNeedsLayout(); Task { self.grow() } } } }
+    /// It stands beside a sign, or would reach one even with one line: then it ends before them, and stays in its row.
+    private var tight: Bool { beside.map { !$0.over || $0.room < Size.clear + Size.round + Size.gap + Size.row + Size.clear } ?? false }
+
     private var inset: UIEdgeInsets {
+        var edges = UIEdgeInsets.zero
         if let pane {
             // No wider than the chat's words, and in the middle as they are.
             let side = max(0, ((pane.width - pane.words) / 2 - Size.side).rounded(.down))
-            return UIEdgeInsets(top: 0, left: side, bottom: 0, right: side)
+            (edges.left, edges.right) = (side, side)
+        } else if let safe = superview?.safeAreaInsets {
+            (edges.left, edges.right) = (safe.left, safe.right)
         }
-        return UIEdgeInsets(top: 0, left: superview?.safeAreaInsets.left ?? 0, bottom: 0, right: superview?.safeAreaInsets.right ?? 0)
+        if let strip = beside?.strip {
+            if pane == nil { if strip.right { edges.right = 0 } else { edges.left = 0 } }
+            if tight { if strip.right { edges.right = max(edges.right, strip.wide) } else { edges.left = max(edges.left, strip.wide) } }
+        }
+        return edges
     }
 
     private func wordsHeight(_ width: CGFloat) -> CGFloat {
@@ -481,7 +499,10 @@ final class BoxDock: UIView, UITextViewDelegate {
 
     private func boxHeight(_ width: CGFloat) -> CGFloat {
         let edges = field.textContainerInset.top + field.textContainerInset.bottom
-        return min(max(Size.row, ceil(wordsHeight(width))), field.high * Size.lines + edges) + line
+        var most = field.high * Size.lines + edges + line
+        // Under the signs it grows no higher than they leave it, and its words scroll.
+        if let beside, !tight { most = min(most, beside.room - 2 * Size.clear - Size.round - Size.gap) }
+        return min(max(Size.row, ceil(wordsHeight(width))) + line, most)
     }
 
     /// Where the names begin: after the modes' circle and the permission's.

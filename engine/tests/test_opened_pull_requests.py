@@ -13,10 +13,12 @@ ROW = {"name": "boats#12", "url": URL}
     "gh pr create --fill",
     "git push && GH_TOKEN=x gh pr create --title 'Sails'",
     "/bin/zsh -lc 'gh pr create --fill'",
+    '"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe" -Command \'gh pr create --fill\'',
     "gh pr create --body \"$(cat <<'EOF'\ngh pr list\nEOF\n)\"",
 ])
 def test_the_pull_request_a_command_opened(command):
     assert opened(command, f"Creating pull request\n{URL}\n") == [ROW]
+    assert opened(command, f"Creating pull request\r\n{URL}\r\n") == [ROW]  # Windows
     assert opened_meta(command, URL) == {OPENED: [ROW]}
 
 

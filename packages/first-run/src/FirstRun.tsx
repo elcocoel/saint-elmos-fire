@@ -788,7 +788,7 @@ export function FirstRun({ onClose, memoryGb, alwaysOpen = false, fetcher = fetc
         onCopied={followHere}
         machine={voice.answer ? { mac: voice.answer.mac, peakGb: voice.answer.choice.peakGb, comfortable: (voice.answer.runs ?? 'well') === 'well' } : undefined}
         answer={voice.answer} appearance={look}
-        voiceError={voice.answer?.installation?.error} saveError={languageError}
+        voiceError={voice.answer?.installation?.error} saveError={languageError} permissions={permissions}
         onPress={pressApp} onAction={pressStep} onGet={getApp} onVoice={voice.pick} onLater={later} onDone={alwaysOpen ? undefined : done} />
     );
   } else if (step === 0 && !answer) {

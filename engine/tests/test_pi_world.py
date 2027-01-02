@@ -1,4 +1,6 @@
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -448,3 +450,12 @@ def test_the_context_after_a_compaction_waits_for_the_next_reply(tmp_path):
     assert turn["usage"]["_meta"] == {"contextTokens": 10, "contextWindow": 100}
     path.write_text("".join(json.dumps(line) + "\n" for line in rows))
     assert "usage" not in session_replay(path, {"p/m": 100}).turns[0]
+
+
+def test_a_chats_tool_servers_are_registered_for_that_run_alone():
+    """chat_servers.mjs hands Pi each server Fire gives the chat; a Pi that can't take one goes on without."""
+    script = Path(__file__).resolve().parents[1] / "connections/pi/chat_servers.mjs"
+    run = "const { default: load } = await import(process.argv[1]); load({}); load({ registerMcpServer: (...a) => console.log(JSON.stringify(a)) })"
+    out = subprocess.run(["node", "--input-type=module", "-e", run, script.as_uri()], capture_output=True, text=True, timeout=30, check=True,
+                         env={"PATH": os.environ["PATH"], "FIRE_CHAT_SERVERS": json.dumps([{"name": "fire_browser", "command": "python", "args": ["-E"]}])})
+    assert json.loads(out.stdout) == ["fire_browser", {"command": "python", "args": ["-E"]}]

@@ -85,7 +85,7 @@ function Area({ id, title, lead, children }: { id: string; title: string; lead?:
   </section>;
 }
 
-export function PlainSetup({ apps, downloads, getting, errors, failures = {}, pressed, voices, voice, languages, addOn, onAddOn, onCopied, machine, answer, appearance, voiceError, saveError, onPress, onAction, onGet, onVoice, onLater, onDone }: {
+export function PlainSetup({ apps, downloads, getting, errors, failures = {}, pressed, voices, voice, languages, addOn, onAddOn, onCopied, machine, answer, appearance, voiceError, saveError, permissions, onPress, onAction, onGet, onVoice, onLater, onDone }: {
   apps: readonly AppRow[];
   /** The apps not on this machine; `getting`: those whose installer was started; `errors`: one that didn't start. */
   downloads: readonly AppDownload[]; getting: ReadonlySet<string>; errors: Readonly<Record<string, string>>;
@@ -101,12 +101,14 @@ export function PlainSetup({ apps, downloads, getting, errors, failures = {}, pr
   onCopied?: () => void;
   machine?: { mac: Mac; peakGb: number; comfortable: boolean }; answer?: ChooserAnswer | null;
   appearance?: SetupAppearance;
+  /** What the system still has to be asked, as a button of its own (AppsFrame has it in the same place). */
+  permissions?: ReactNode;
   /** Closes setup: for now, or (with an app connected) done. */
   onLater?: () => void; onDone?: () => void;
 }) {
   return (
     <FirstRunPanel plain title={PLAIN_COPY.title} onClose={onLater} band={<SetupLine onCopied={onCopied} />}
-      actions={apps.some((app) => app.connected) ? <Done onDone={onDone} /> : <Later onLater={onLater} />}
+      actions={<>{permissions}{apps.some((app) => app.connected) ? <Done onDone={onDone} /> : <Later onLater={onLater} />}</>}
       actionNote={saveError ?? undefined} actionNoteAlert={!!saveError}>
       <ScrollArea className="fr-middle"><div className="fr-quads">
         <Area id="apps" title={PLAIN_COPY.apps} lead={PLAIN_COPY.line}>

@@ -221,6 +221,9 @@ test('line words: verb by category and state, file targets by basename, commands
   assert.deepEqual([grep.verb, grep.target, grep.filePath], ['searched', 'TODO', null]);
   const bash = nativeChatToolLineLabel(toolCallFromItem(tool('Bash', { command: "bash -lc 'ls -la'" }))!);
   assert.deepEqual([bash.verb, bash.command, bash.target], ['ran', true, 'ls -la']);
+  const windows = nativeChatToolLineLabel(toolCallFromItem(tool('Bash', {
+    command: String.raw`"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'ls -la'` }))!);
+  assert.deepEqual([windows.verb, windows.command, windows.target], ['ran', true, 'ls -la']);
   const fetch = nativeChatToolLineLabel(toolCallFromItem(tool('WebFetch', { url: 'https://example.com/a', prompt: 'p' }))!);
   assert.deepEqual([fetch.verb, fetch.target, fetch.title], ['fetched', 'example.com/a', 'https://example.com/a']);
   const agent = nativeChatToolLineLabel(toolCallFromItem(tool('Agent', { description: 'Port the run', prompt: 'x' }))!);

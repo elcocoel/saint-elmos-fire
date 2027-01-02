@@ -8,13 +8,13 @@ import WebKit
 extension MacShell {
     static let capabilities = ["notify", "notify.permission", "notify.sound", "badge", "shortcut.set", "shortcut.remove", "menuBar", "loginItem",
                                "openExternal", "keepAwake", "voice.state", "update.status", "update.install", "update.apply",
-                               "window.state", "sleep", "wake", "deepLink", "versions", "files.droppedPaths"]
+                               "window.state", "sleep", "wake", "deepLink", "versions", "files.droppedPaths", "files.opened", "paste"]
     /// Fire's own windows (FireWindows.swift): open one, focus or close one by key, list them; `windows` is the event
     /// every Fire window gets when one opens or closes.
     static let windowCapabilities = ["window.open", "window.focus", "window.close", "window.list", "windows"]
     /// Only the main window has these, so a second window never repeats a notification, the badge or a shortcut.
     static let mainWindowOnly: Set<String> = ["notify", "notify.permission", "notify.sound", "badge", "shortcut.set",
-                                              "shortcut.remove", "deepLink"]
+                                              "shortcut.remove", "deepLink", "files.opened"]
     func owns(_ url: URL) -> Bool {
         guard url.scheme == "http", url.host == "127.0.0.1", url.user == nil, url.password == nil else { return false }
         return doors.values.contains { $0.port == url.port }
@@ -59,16 +59,28 @@ extension MacShell {
     }
     func application(_ application: NSApplication, open urls: [URL]) {
         pendingLinks += urls.filter { $0.scheme == "fire" }.map(\.absoluteString)
+        // Files opened with Fire (Open with, a double click, a drop on its icon): the page asks for them, files.opened.
+        let files = urls.filter(\.isFileURL).map(\.path)
+        pendingFiles += files
         if engineReady, mainPage?.isLoading == false { deliverLinks() }
+        if !files.isEmpty, main != nil { showMain() }
     }
     private func deliverLinks() {
         guard let url = mainPage?.url, owns(url) else { return }
         for link in pendingLinks { emit("deepLink", ["url": link], to: mainPage) }
         pendingLinks.removeAll()
+        if painted, !pendingFiles.isEmpty { emit("files.opened", [:], to: mainPage) }
+    }
+    /// The opened files, once: after the splash, when the window holds the chats and panes it opens with.
+    func takeOpenedFiles(for page: WKWebView?) -> [String] {
+        guard painted, let page, page === mainPage else { return [] }
+        defer { pendingFiles.removeAll() }
+        return pendingFiles
     }
     func engineStatus(_ line: String, failed: Bool) {
         engineGeneration += 1
         engineReady = false
+        painted = false
         setAwake(false)
         micPage = nil
         refreshMenuBar()
@@ -152,6 +164,7 @@ extension MacShell {
             }
             self.engine.painted()
             self.overlay.dismiss()
+            self.painted = true
             self.deliverLinks()
             self.windowChanged()
             self.restoreWindows()
@@ -273,6 +286,7 @@ extension MacShell {
         case "versions": reply(["shell": ShellContract.version, "payload": engine.version], nil); return
         case "window.state": reply(state(of: page), nil); return
         case "files.droppedPaths": reply(["paths": (page as? FireWebView)?.takeDroppedPaths() ?? []], nil); return
+        case "files.opened": reply(["paths": takeOpenedFiles(for: page)], nil); return
         case "update.status":
             var state = updateState
             if let page, page === mainPage {
@@ -298,6 +312,9 @@ extension MacShell {
                 reply(nil, "Expected a web or mail link."); return
             }
             openExternal(url)
+        case "paste": // into the field that has the keyboard, as the Edit menu's
+            guard let page, page.window?.isKeyWindow == true else { reply(nil, "The window isn't in front."); return }
+            NSApp.sendAction(NSSelectorFromString("paste:"), to: page, from: nil)
         case "notify.permission":
             guard page != nil, page === mainPage else { reply(nil, "Use Fire Setup."); return }
             let center = UNUserNotificationCenter.current()

@@ -1,0 +1,29 @@
+// packages/orca-browser: the compiler options are Orca's own (@electron-toolkit/tsconfig's tsconfig.json + .web.json,
+// which Orca's config/tsconfig.web.json extends), so Fire's copy is checked as Orca checks it. Orca's renderer imports
+// itself as '@/…' and its shared code as '#shared/…': here those are the lift's trees, not the repo's.
+{
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "jsx": "react-jsx",
+    "strict": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitAny": false,
+    "noImplicitReturns": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": { "@/*": ["lift/src/renderer/src/*"], "#shared/*": ["lift/src/shared/*"] }
+  },
+  "include": ["lift/src/**/*.ts", "lift/src/**/*.tsx", "src/**/*.ts", "tests/**/*.ts"],
+  "exclude": ["src/generated/**"]
+}

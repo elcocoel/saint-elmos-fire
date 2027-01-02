@@ -58,6 +58,21 @@ struct NetPath: Equatable {
         local = path.availableInterfaces.contains { $0.type == .wifi || $0.type == .wiredEthernet }
         interfaces = Set(path.availableInterfaces.map(\.name))
     }
+
+    /// Says the phone's network now and each time it changes, until cancelled.
+    static func watch(_ changed: @escaping @MainActor (NetPath) -> Void) -> NWPathMonitor {
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { update in
+            var next = NetPath(update)
+            #if targetEnvironment(simulator)
+                // Proof runs can't take the Mac's own network down: `-offline` stands in for a phone with none.
+                if ProcessInfo.processInfo.arguments.contains("-offline") { next = .none }
+            #endif
+            Task { @MainActor in changed(next) }
+        }
+        monitor.start(queue: .main)
+        return monitor
+    }
 }
 
 enum ReachState: Equatable {
@@ -430,6 +445,10 @@ final class Reach {
 /// A pinned look at one route: a loopback tunnel held to that route alone, and URLSession through it with the
 /// pinned delegate, so the bearer goes out only once the Mac's key matched.
 final class DoorProber: Prober {
+    /// It tells the Mac this phone let go of the pairing, in place of asking for a session (Goodbye.swift).
+    private let saysGoodbye: Bool
+    init(saysGoodbye: Bool = false) { self.saysGoodbye = saysGoodbye }
+
     func probe(_ route: Route, pairing: Pairing) async -> Probe {
         #if targetEnvironment(simulator)
             let started = Date()
@@ -453,13 +472,14 @@ final class DoorProber: Prober {
         let door = Door(pairing, timeout: route.isRelay ? 10 : 4, proxy: proxy)
         defer { door.invalidate() }
         do {
-            let session = try await door.session(pairing)
+            let session = saysGoodbye ? nil : try await door.session(pairing)
+            if saysGoodbye { try await door.forget(pairing) }
             // The system dials loopback, link-local and some IPv6 labels itself, past any proxy: then the answer came
             // from the label's own address, not from this route.
             guard remote.opened || route == .direct(pairing.labelEndpoint) else { return .unreachable }
             var address: String?
             if case .direct(let endpoint) = route { address = remote.address ?? Remote.address(of: endpoint) }
-            return .verified(ProbeAnswer(cookies: session.cookies, answer: session.answer, address: address))
+            return .verified(ProbeAnswer(cookies: session?.cookies ?? [], answer: session?.answer, address: address))
         } catch let failure as Door.Failure {
             switch failure {
             case .wrongMac: return .wrongKey

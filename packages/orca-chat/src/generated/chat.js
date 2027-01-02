@@ -13588,7 +13588,9 @@ function dockedTaskList(items) {
     if (role === "user" && !openers.has(turn)) openers.set(turn, id);
     return openers.get(turn);
   });
-  return nativeChatDockedTaskList(rows.map((row) => row.message), turnKeys);
+  const list = nativeChatDockedTaskList(rows.map((row) => row.message), turnKeys);
+  const finished2 = list && rows.findLast(({ item, message: { blocks } }) => item.body.finished && blocks.some((block) => block.type === "tool-call" && nativeChatTaskListFromCall(block) === list))?.item.body.finished;
+  return finished2 ? { ...list, finished: finished2 } : list;
 }
 function taskStatusLabel(task) {
   if (task.status === "completed") return translate("components.native-chat.taskList.completed", "Completed");
@@ -14042,6 +14044,7 @@ export {
   interactionSend,
   isAgentCliUpdateAgent,
   isOrcaChatHistoryNoticeEligible,
+  isTaskListProviderFrame,
   keyContextUsageRows,
   livePick,
   nativeChatCompletedTaskCount,

@@ -18,18 +18,19 @@ HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1(?P<rest>[^\n]*)\n.*?^\s*\2\b", re.
 TEXT = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"|(?:(?<=^)|(?<=[\s;&|(]))#[^\n]*|\\.", re.S | re.M)
 CREATE = re.compile(r"(?:^|[;&|({`\n]|\b(?:do|then|else)\s)\s*(?:(?:\w+=\S*|env|time|nohup|timeout\s+\S+)\s+)*gh\s+pr\s+create(?=$|[\s;&|)])")
 LISTS = re.compile(r"\bgh\s+(?:pr\s+(?:list|status)|search\s+prs|api)\b")
-ADDRESS = re.compile(r"^[ \t]*(https?://[^\s/@]+/([\w.-]+)/([\w.-]+)/pull/(\d+))(?:/\S*)?[ \t]*$", re.M)
-SHELL = re.compile(r"^\S*?(?:ba|z|k|da|fi)?sh(?:\.exe)?\s+-[a-zA-Z]*c\s")
+ADDRESS = re.compile(r"^[ \t]*(https?://[^\s/@]+/([\w.-]+)/([\w.-]+)/pull/(\d+))(?:/\S*)?[ \t]*\r?$", re.M)
+SHELL = re.compile(r"^\S*?(?:ba|z|k|da|fi)?sh(?:\.exe)?\s+-[a-zA-Z]*c\s"
+                   r"|^\"?(?:[^'\"]*[\\/])?(?i:(?:powershell|pwsh)(?:\.exe)?\"?(?:\s+-no(?:logo|profile))*\s+-c(?:ommand)?\s)")
 
 
 def _script(command: str) -> str:
-    """What a shell was started for (``/bin/zsh -lc '…'``), else the command itself."""
-    if SHELL.match(command):
+    """What a shell was started for (``/bin/zsh -lc '…'``, ``"C:\\…\\powershell.exe" -Command '…'``), else the command itself."""
+    if shell := SHELL.match(command):
         try:
-            words = shlex.split(command)
+            words = shlex.split(command[shell.end():])
         except ValueError:
             return command
-        return words[2] if len(words) > 2 else command
+        return words[0] if words else command
     return command
 
 

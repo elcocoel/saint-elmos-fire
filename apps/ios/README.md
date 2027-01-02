@@ -63,19 +63,27 @@ set up ([below](#optional-remote-connection)). No account, no third-party softwa
   place of one still being tried. Paste is for the Simulator.
 - **Another computer.** "Can't reach your computer. Same Wi-Fi?" offers Pair, over the page and on the launch screen. It
   opens the pairing screen, with Back in the place of Try the demo. The pairing it has is kept until a new code has paired.
-- **The demo** (`DemoScreen.swift`, `demo/`). Fire's own page, from the app itself, with two made-up chats: `demo.js` answers
-  the page from `answers.json`, which `demo/record.mjs` records from an engine with `demo/demo_home.py` as its app. A
-  message is answered there too: `words.json` holds the chats, and the answers with the words each one waits for. Nothing
-  leaves the phone. What needs a computer is disabled where it stands (`WORKS` and `KEPT` in `demo.js`). The build copies
-  `apps/fire/dist` into the app (`scripts/demo-page.sh`), so run `npm run build` first; record again when the page asks
-  the engine something new.
+- **The demo** (`DemoScreen.swift`, `demo/`). Fire's own page, from the app itself, on a made-up story: `story.json` holds its
+  apps, chats, steps, one question and one approval, and `demo.js` plays it as a small engine: chats go on while one
+  watches, a question or an approval can be answered, a chat started, a model chosen, a picture added (it stays in the
+  page's memory), a reply heard. `demo_engine.py` runs Fire's engine on the story in a scratch folder, and `record.mjs`
+  records its answers into `answers.json`; `demo_engine.py --voice` makes the replies' sound files in `voice/` without a
+  sound device. Its computer and its
+  project are called Demo, and Pair a phone, wherever Fire has it, is the way out. Nothing leaves the phone. What needs a computer, a microphone or an account is disabled where it stands
+  (`AWAY` and `SAID` in `demo.js`). The build copies `apps/fire/dist` into the app (`scripts/demo-page.sh`), so run
+  `npm run build` first; record again when the story changes or the page asks the engine something new.
 - **The camera over the page.** Take Photo covers Fire's page, and the page's line to the Mac stays open behind it: the
   photo goes up as the camera closes (`CoverTests`). The line ends only when the pairing does.
 - **Save to Photos.** iOS's own menu, on a held picture in a page an agent made (`ChatVisuals.tsx`; Fire's own pictures
   open no menu of iOS's). iOS asks with `NSPhotoLibraryAddUsageDescription`, and ends the app if that line is missing
   (`StoreBuildTests`). Fire adds pictures and never reads the library: photos for a chat come through iOS's picker.
 - **Forget this Mac.** The home-screen quick action (long-press the icon), or Forget in a new-key line. A new
-  `firephone://` link, from the Camera app, a paste or `simctl openurl`, pairs again and replaces the old pairing.
+  `firephone://` link, from the Camera app, a paste or `simctl openurl`, pairs again. For another computer than the one
+  paired, whichever way the code came, Fire asks first ("Replace ‹Mac›?"); Cancel leaves everything as it was.
+- **The other side hears it** (`Goodbye.swift`, `POST /phone/forget`). Forget, and Replace for the computer it replaces, take the phone off that Mac's list too: a Mac out of
+  reach is told when Fire is next open and can reach it, for 30 days. Removed on the Mac, the phone hears it at once
+  when Fire is open (the page hears its line to the Mac end, and the app looks), else at its next look, by any route: the Mac's phone door stays on for that, 30 days at most, though no phone is paired
+  any more. The line says "Unpaired", the pairing is gone from the Keychain, and the next start is the pairing screen.
 
 ## Build and test (headless)
 
@@ -123,15 +131,29 @@ A Development build installed this way runs until its profile expires. If the iP
 
 ## Two kinds of build
 
-One setting, `FIRE_STORE_BUILD` in `project.yml`, and it covers one thing: the app's own updates.
+One setting, `FIRE_STORE_BUILD` in `project.yml`, and it covers two things: the app's own updates, and notifications with
+Fire closed, which Apple gives to the store's signing alone.
 
 | | `NO`, every build unless said otherwise | `YES`, for the App Store |
 |---|---|---|
 | Updates of its own (`Updates.swift`, the question, the line over the page, `FireUpdatesManifest`) | in it | not in it |
+| Notifications (`FirePhone.entitlements`; the switch in Settings, offered by `Notify.swift`) | not in it, but in a Simulator with a made-up address | in it |
 
 Give it on the command line (`xcodebuild … FIRE_STORE_BUILD=YES`); it is `FIRE_STORE` in Swift and in `Info.plist`. The
 listening test with its log and the web inspector are in debug builds only, of either kind. `StoreBuildTests` reads the
 app as it was built; to run it on a release build, add `-configuration Release ENABLE_TESTABILITY=YES`.
+
+## Notifications with Fire closed
+
+Off until the person turns on "System notifications" in Fire's Settings on the phone, and until then iOS and Apple are
+asked nothing. Then the app gets the phone's Apple address and gives it to the paired computer, with each session
+(`X-Fire-Notify`); off, Forget, Replace and Remove end it (`Notify.swift`). The computer decides what is worth one
+(`engine/fire_engine/phone_notify.py`) and sends it through our server (`services/notify/`). The switch shows only with a
+computer that can send.
+
+In a Simulator the address is made up and nobody is asked. Press one without Apple: turn the switch on, then
+`xcrun simctl push <device> com.dearsaintelmo.fire.phone <file>` with `{"aps": {"alert": "Finished"}, "number": "<32 hex digits>"}`;
+the computer's `state/phone/notify.json` holds the numbers it knows.
 
 ## Fire's page on the iPad
 
@@ -165,6 +187,11 @@ The iPad shows Fire's desktop layout (rail, panel, panes), unless its window is 
 One switch says "phone": a touch screen that can't hover, at most 40rem in one direction
 (`packages/side-pane/src/phone.ts`). The shell marks the page `html[data-phone]`, and every phone rule keys on that mark.
 A Mac's window never matches, at any width.
+
+A folding phone is the iPhone closed and the iPad open: the app says how much room its window has, the page chooses the
+layout and the app follows (`Room`, `PageBox.look`). Two things give way there and nowhere else. The screen's curve is one
+number (`--fm-curve`), and buttons end before the clock and the camera, where iOS says they are (`SideStrip`). An opened image
+is the one window that stands clear of them whole.
 
 - **Safe areas.** The web view runs edge to edge (`.ignoresSafeArea(.container)`). The keyboard's room is the web
   view's own (`Typing.swift`): its bottom follows the keyboard layout guide, so the page shrinks above a docked keyboard

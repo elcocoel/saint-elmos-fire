@@ -61,7 +61,7 @@ import { useDraftKeeper } from './draft-keeper';
 import { useSelectedDraft, useWithSelectedDraft } from './draft-store';
 import type { DraftCompositionTarget } from './draft-composition-target';
 import { QueuedMessages } from './QueuedMessages';
-import { chatWorking } from './chat-working';
+import { chatWorking, laneWorking } from './chat-working';
 import { OrcaDockedTaskList } from '@elmo/transcript/orca/components/native-chat/OrcaDockedTaskList';
 import { OrcaApprovalCard } from '@elmo/transcript/orca/components/native-chat/prompts/OrcaApprovalCard';
 import { approvalRequest } from '@elmo/transcript/orca/shared/native-chat-approval-request';
@@ -354,10 +354,10 @@ export function ChatPane({ vm, sessionId, chat, live, liveAgent, options }: {
   const turns = laneTurns ?? watchTurns;
   const placeKey = sessionId ?? vm.conversationKey;
   // With no rows to draw: the chat is empty only when the lane or the feed has said so. Until then, its app isn't
-  // connected yet, or its text is on its way.
+  // connected yet or is slow to give it, or its text is on its way.
   const known = !sessionId || (fromLane ? vm.selectedOrcaChatId === sessionId : watch.ready && !watch.error);
   const app = useAppOfChat(known ? null : sessionId);
-  const emptyLine = known ? undefined : app && !app.connected ? `This chat opens when ${app.name} is connected.` : '';
+  const emptyLine = known ? undefined : app && (!app.connected || watch.waiting) ? `This chat opens when ${app.name} is connected.` : '';
 
   // Everything the rail and transcript take keeps its identity while what it comes from is unchanged, so PaneTranscript
   // draws again only for this pane's own reasons, not for every commit of the window's view model (a focus change makes
@@ -456,7 +456,7 @@ export function ChatPane({ vm, sessionId, chat, live, liveAgent, options }: {
         loadEarlier={navigator.loadEarlier ?? laneEarlier}
         agent={agent}
         agentKind={sessionId && chat?.agent ? agentOf(sessionId, chat.agent) : undefined}
-        working={chatWorking(chat, live ? status?.status === 'working' : watch.working)}
+        working={chatWorking(chat, laneWorking(vm, sessionId))}
         turns={turns}
         freshSession={live && vm.freshSessionId !== null}
         emptyLine={emptyLine}

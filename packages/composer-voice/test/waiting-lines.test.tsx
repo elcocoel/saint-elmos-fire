@@ -38,6 +38,18 @@ globalThis.fetch = (async (url: string) => (url === '/api/homes'
   ? new Response(JSON.stringify({ homes }), { status: 200, headers: { 'content-type': 'application/json' } })
   : new Response('{}', { status: 404 }))) as typeof fetch;
 
+// The watch feed's streams (openEventStream is a plain EventSource outside a page).
+const feeds: FakeStream[] = [];
+class FakeStream {
+  readyState = 1;
+  onmessage: ((message: { data: string }) => void) | null = null;
+  constructor() { feeds.push(this); }
+  addEventListener() {}
+  removeEventListener() {}
+  close() {}
+}
+scope.EventSource = Object.assign(FakeStream, { CONNECTING: 0, OPEN: 1, CLOSED: 2 });
+
 const { ChatPane } = await import('../src/ChatFloor.tsx');
 const { chatPaneTab } = await import('../src/ChatTabGroup.tsx');
 
@@ -88,6 +100,29 @@ test('a chat whose app is still connecting says when it opens; connected and kno
     } finally {
       act(() => r.unmount());
     }
+  }
+});
+
+test('an app that is connected and still slow to give its chat: the same line, never an empty page, until the chat comes', async () => {
+  homes = [home('hermes', 'Hermes', 'connected')];
+  let r!: TestRenderer.ReactTestRenderer;
+  await act(async () => { r = TestRenderer.create(<ChatPane vm={vm(null)} sessionId={HERMES_CHAT} chat={undefined} live={false} />, { createNodeMock }); await new Promise((done) => setTimeout(done, 20)); });
+  try {
+    await act(async () => { viewFeed.emit('homes'); await new Promise((done) => setTimeout(done, 20)); });
+    assert.doesNotMatch(textOf(r.root), /opens when/, 'the feed has said nothing yet');
+    const send = (frame: object) => act(() => feeds.at(-1)!.onmessage?.({ data: JSON.stringify({ sessionId: HERMES_CHAT, ...frame }) }));
+    send({ event: 'watch_snapshot', items: [], working: false, error: null, read: false });
+    assert.match(textOf(r.root), /This chat opens when Hermes is connected\./);
+    assert.doesNotMatch(textOf(r.root), FIRST);
+    send({ event: 'watch_error', error: 'Hermes didn’t answer' });
+    assert.match(textOf(r.root), /Not live · Hermes didn’t answer/);
+    assert.doesNotMatch(textOf(r.root), /opens when/, 'said once');
+    send({ event: 'watch_error', error: null });
+    send({ event: 'watch_state', working: false, actionablePromptIds: [] });
+    assert.match(textOf(r.root), FIRST, 'read, and it is empty');
+    assert.doesNotMatch(textOf(r.root), /opens when|Not live/);
+  } finally {
+    act(() => r.unmount());
   }
 });
 

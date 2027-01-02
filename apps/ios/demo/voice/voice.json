@@ -1,0 +1,87 @@
+{
+ "voice": {
+  "id": "kitten:en.ada",
+  "name": "Ada (Female, Direct)",
+  "description": "",
+  "language": "English",
+  "locale": "en",
+  "langCode": "en",
+  "gender": "female",
+  "default": false,
+  "lang": "en",
+  "engine": "kitten",
+  "clones": false
+ },
+ "said": {
+  "This is a demo, so your message stayed here. Pair your computer, and your own agent answers.": [
+   {
+    "text": "This is a demo, so your message stayed here.",
+    "file": "voice/01.ogg"
+   },
+   {
+    "text": "Pair your computer, and your own agent answers.",
+    "file": "voice/02.ogg"
+   }
+  ],
+  "The release is out, all checks green. And Codex finished the Windows build. It’s on the VM if you want to test it.": [
+   {
+    "text": "The release is out, all checks green.",
+    "file": "voice/03.ogg"
+   },
+   {
+    "text": "And Codex finished the Windows build.",
+    "file": "voice/04.ogg"
+   },
+   {
+    "text": "It’s on the VM if you want to test it.",
+    "file": "voice/05.ogg"
+   }
+  ],
+  "Fair. I’ll get someone on it.": [
+   {
+    "text": "Fair. I’ll get someone on it.",
+    "file": "voice/06.ogg"
+   }
+  ],
+  "No mistakes. Enjoy your tea.": [
+   {
+    "text": "No mistakes. Enjoy your tea.",
+    "file": "voice/07.ogg"
+   }
+  ],
+  "Fire is trending. Your tea’s getting cold.": [
+   {
+    "text": "Fire is trending. Your tea’s getting cold.",
+    "file": "voice/08.ogg"
+   }
+  ],
+  "Done.": [
+   {
+    "text": "Done.",
+    "file": "voice/09.ogg"
+   }
+  ],
+  "Fixed: the rail now sits one above the panel in the sheet.": [
+   {
+    "text": "Fixed: the rail now sits one above the panel in the sheet.",
+    "file": "voice/10.ogg"
+   }
+  ],
+  "Version 0.1.30 is out. All three checks passed.": [
+   {
+    "text": "Version 0.1.30 is out.",
+    "file": "voice/11.ogg"
+   },
+   {
+    "text": "All three checks passed.",
+    "file": "voice/12.ogg"
+   }
+  ],
+  "![splash.png](press/splash.png)": [
+   {
+    "text": "![splash.png](press/splash.png)",
+    "file": "voice/13.ogg"
+   }
+  ]
+ }
+}

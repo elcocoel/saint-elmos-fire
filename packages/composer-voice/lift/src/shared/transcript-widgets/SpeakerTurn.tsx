@@ -24,6 +24,7 @@
 //      `growing`, which draws them in blocks and parses again only the last ones. A complete turn draws as before.
 //   7. (unsent at the live edge, 12 Dec) `SpeechButton`, the round icon button of modification 3, is exported, so the
 //      host's Not sent row draws its Send and Discard with the same button (and none of its own).
+//   8. (1 Jan) The line beside an answer takes the focused group's line colour (--group-line). Was the full accent.
 import { useEffect, useRef, useState } from 'react';
 import { stripAgentMarkers, type AgentEndpoint, type DoorTransportFailure, type Turn } from "./types";
 import { MarkdownView } from './MarkdownView';
@@ -136,7 +137,7 @@ function accentBorder(intent: Props['accentIntent']): string {
   if (intent === 'crimson') return 'border-[var(--status-error)]';
   if (intent === 'cool') return 'border-[var(--text-secondary)]';
   if (intent === 'neutral') return 'border-[var(--border)]';
-  return 'border-[var(--accent)]';
+  return 'border-[var(--group-line)]';
 }
 
 // A turn recovered from the durable event stream (ADR-0078 Slice 8) instead of

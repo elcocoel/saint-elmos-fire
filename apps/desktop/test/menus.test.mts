@@ -45,7 +45,15 @@ test('selected words, a link and a picture have theirs; nothing to do is no menu
   const picture = click({mediaType: 'image', hasImageContents: true, srcURL: 'blob:' + origin + '/1'});
   assert.deepEqual(picture.names, ['Copy Image', 'Save Image As…']);
   for (const row of picture.rows) row.click();
-  assert.deepEqual(picture.did, [['copy picture', 4, 5], ['save', 'blob:' + origin + '/1']]);
+  assert.deepEqual(picture.did, [['copy picture', 4, 5], ['save', 'blob:' + origin + '/1', '']]);
+  const saved = (srcURL: string, altText: string) => {
+    const {rows, did} = click({mediaType: 'image', hasImageContents: true, srcURL, altText});
+    rows[1].click();
+    return did[0][2];
+  };
+  assert.equal(saved('blob:' + origin + '/1', 'harbour gull.png'), 'harbour gull.png', 'the name Fire shows with it');
+  assert.equal(saved('data:image/png;base64,AA', 'A gull over the harbour'), '', 'words about it are no name');
+  assert.equal(saved(origin + '/api/files/raw?path=/a/gull.png', 'other.png'), '', 'one with an address brings its own');
 });
 
 test('spelling follows the system\'s languages, in their order', () => {
@@ -69,6 +77,7 @@ test('the shell opens the menu at the click, saves only a picture asked for ther
       env: {PATH: process.env.PATH, HOME: root, WINDOWS_ROOT: root, WINDOWS_SCENARIO: 'menu'}, stdio: ['ignore', 'pipe', 'pipe']}).trim().split('\n').at(-1)!);
     assert.deepEqual(seen, {spelling: ['nl', 'en-US'], bar: false,
       keys: ['resetZoom', 'zoomIn', 'zoomIn', 'zoomIn', 'zoomOut', 'zoomOut', 'togglefullscreen'],
-      nothing: null, text: {rows: 12, x: 40, y: 50, own: true}, before: true, asked: true, saves: [false, true, false, true]});
+      nothing: null, text: {rows: 12, x: 40, y: 50, own: true}, before: true, asked: true, saves: [false, true, false, true],
+      offered: [path.join('/downloads', 'a.png'), path.join('/pictures', 'a.png')]});
   } finally { fs.rmSync(root, {recursive: true, force: true}); }
 });

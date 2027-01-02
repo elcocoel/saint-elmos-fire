@@ -25,7 +25,8 @@ from functools import partial
 from pathlib import Path
 from typing import Callable, Sequence
 
-from file_changes import done_changes, found_pages
+from file_changes import BY_RULE, done_changes, found_pages
+from todo_list import list_after
 from saint_elmo_kit import approval_words
 from saint_elmo_kit.notice import notice_part
 from saint_elmo_kit.pictures import Pictures, of_message, of_result
@@ -39,8 +40,6 @@ UNANSWERED = "No response requested."
 #: Code's own menu does. The words are all that is kept of it.
 DENIED_WITH = re.compile(r"(?:The user said no: |The user asked you to keep planning and said: |The user denied this action and said: "
                          r"|The user doesn't want to .{0,400}?the user said:\n)(.+?)(?:\n\nNote: The user's next message .*)?", re.DOTALL)
-#: A call a rule of the user's settings turned away: of its reason the file keeps only these words.
-BY_RULE = re.compile(r"Permission to .+ has been denied\.", re.DOTALL)
 MAX_PROMPT_TEXT = 20000
 SETTLE_AFTER_END_S = 3.0  # an end_turn with nothing after it for this long is the turn's end
 
@@ -105,6 +104,17 @@ def attached(text: str) -> tuple[str, list[dict]]:
                              **({"displayKind": "image"} if one["kind"].startswith("image/") else {})} for one in found]
 
 
+#: A "/" command as the file keeps it: its name and the words after it in marks, in the order of its kind.
+COMMAND = re.compile(r"\s*(?:<command-(name|message|args)>.*?</command-\1>\s*)+", re.DOTALL)
+COMMAND_PART = re.compile(r"<command-(name|args)>(.*?)</command-\1>", re.DOTALL)
+
+
+def typed(text: str) -> str:
+    """A message as the user typed it: a "/" command without Claude Code's marks, as its own window shows it."""
+    parts = dict(COMMAND_PART.findall(text)) if COMMAND.fullmatch(text) else {}
+    return f"{parts['name'].strip()} {parts.get('args', '').strip()}".strip() if parts.get("name", "").strip() else text
+
+
 #: What Fire's own Claude Code processes write in a transcript's lines (the bridge starts them with
 #: CLAUDE_CODE_ENTRYPOINT=sdk-py, as the Claude Agent SDK does).
 OWN_ENTRYPOINT = "sdk-py"
@@ -131,6 +141,7 @@ class TranscriptReader:
         #: what the chat runs on, by its last line that says so: model, effort, permissions (Claude Code's own names)
         self.runs: dict[str, str] = {}
         self.runs_own = False  # that line is Fire's own Claude Code's
+        self.todo: dict[str, dict] = {}  # its to-do list (todo_list.py)
         self.turn_count = 0
         self.begun: list[tuple[str, str, str]] = []  # the turns a message began: its words, its uuid, the turn's id
         self.before: dict[str, int] = {}  # by a message's uuid: how many of those there were before it
@@ -327,7 +338,8 @@ class TranscriptReader:
         self.turn = {"id": turn_id, "started": started, "parts": 0, "tools": {}, "open": set(), "pendingEnd": False,
                      "usage": None, "error": None}
         self.turn_count += 1
-        body, files = attached(text.strip()) if entry.get("entrypoint") == OWN_ENTRYPOINT else (text.strip(), [])
+        text = typed(text.strip())
+        body, files = attached(text) if entry.get("entrypoint") == OWN_ENTRYPOINT else (text, [])
         files = files or [of_message(path) for path in sent]  # a message sent from Fire names its own
         self.begun.append((body, entry.get("uuid"), turn_id))
         if len(body) > MAX_PROMPT_TEXT:
@@ -428,8 +440,10 @@ class TranscriptReader:
                 **({REFUSED: True} if not ok and BY_RULE.fullmatch(text) else {}), **cut}
         if not ok:
             result["error"] = {"message": text[:2000] or "The tool failed."}
+        steps = list_after(self.todo, name, tool_input, detail) if ok else None
         return [{"type": "chat/toolCallComplete", "turnId": turn["id"], "toolCallId": call, "result": result,
-                 **({"_meta": meta} if meta else {})}]
+                 **({"_meta": meta} if meta else {})},
+                *([{"type": "chat/responsePart", "turnId": turn["id"], "part": steps}] if steps else [])]
 
     def _end(self, how: str, at: float | None = None) -> list[dict]:
         turn = self.turn

@@ -12,7 +12,7 @@ enum BoxWord {
 
     /// What the page may say. Anything else is not read.
     enum Page: String {
-        case hello, show, open, words, away, hide, place, look, state, level, covered, blur, keys, stay
+        case hello, layout, show, open, words, away, hide, place, look, state, level, covered, blur, keys, stay, removed
     }
 
     /// What the dock of the page shows (native-box/dock-state.ts).
@@ -139,7 +139,8 @@ struct BoxWords {
 }
 
 /// The way out of a box that stops the app. While it comes up there is a note on the phone, gone once the app has kept
-/// running with it. A start that finds the note leaves today's box in place, that once.
+/// running with it, and gone with the screen when that is thrown away first: the next one is the same run of the app. A
+/// start that finds the note leaves today's box in place, that once.
 ///
 /// For as long as the box is in sight a thread of its own sees that the app still answers (BoxWatch). If it doesn't, the
 /// note goes up again and the app is ended: iOS keeps a report of where it stood, and the next start has today's box.
@@ -167,6 +168,9 @@ final class BoxTrial {
         // The app is put away: an app that hears of it was running, however soon it was.
         NotificationCenter.default.addObserver(self, selector: #selector(ran), name: UIApplication.willResignActiveNotification, object: nil)
     }
+
+    /// The screen was thrown away with the box in sight (Forget, say): an app that gets here was running.
+    deinit { if up { store.removeObject(forKey: Self.note) } }
 
     /// The box is in sight, or no longer.
     func box(_ on: Bool) {
@@ -272,6 +276,8 @@ final class BoxBridge: NSObject, WKScriptMessageHandler {
     private var words = BoxWords()
     /// Whether this is the paired computer's page (FireLink).
     var ours: (WKSecurityOrigin) -> Bool = { _ in false }
+    /// The computer ended the page's line: it took this phone off its list, the page says.
+    var removed: () -> Void = {}
     /// The box has the keyboard, or lets it go.
     var types: (Bool) -> Void = { _ in }
     /// Where the box stands. Nil: it doesn't.
@@ -279,11 +285,23 @@ final class BoxBridge: NSObject, WKScriptMessageHandler {
     struct Place: Equatable {
         /// How far over the page's foot, and how far while the on-screen keyboard is up.
         var foot: CGFloat, typing: CGFloat = 0
-        /// The pane's, on an iPad.
+        /// The pane's, in the tablet's layout.
         var left: CGFloat = 0, width: CGFloat?
     }
-    /// On an iPad the box stands in a pane, and a real keyboard's keys are passed on.
-    let pad: Bool
+    /// In the tablet's layout the box stands in a pane. It can change with the box in sight (PageBox.take).
+    var pad: Bool {
+        didSet {
+            guard pad != oldValue else { return }
+            if !pad { dock.pane = nil }
+            guard dock.types else { return }
+            up = keyboard()
+            sayTyping(true)
+        }
+    }
+    /// The page begins; whether it chooses the layout by the room it is told.
+    var begins: (Bool) -> Void = { _ in }
+    /// The page chose this one.
+    var layout: (FireLayout) -> Void = { _ in }
     private(set) var keys: BoxKeys?
     /// What took the box out of sight took a real keyboard from it: it has it again when it is back.
     private var resumes = false
@@ -314,8 +332,10 @@ final class BoxBridge: NSObject, WKScriptMessageHandler {
         guard let word = (body["word"] as? String).flatMap(BoxWord.Page.init) else { return }
         switch word {
         case .hello:
+            begins(body["rooms"] as? Bool == true)
             guard !trial.failed, let answer = answer(body) else { return }  // unanswered, the page keeps its own box
             say(answer)
+        case .layout: if let next = (body["layout"] as? String).flatMap(FireLayout.init) { layout(next) }
         case .show:
             wanted = true
             told = dock.wantedHeight(width: page?.bounds.width ?? 0)
@@ -371,9 +391,10 @@ final class BoxBridge: NSObject, WKScriptMessageHandler {
                 dock.type()
             }
             dock.near = body["near"] as? Bool ?? false
+        case .removed: removed()
         case .blur: letGo()
         case .stay: if pad, dock.types { (page as? PageView)?.leavesKeyboard() }
-        case .keys: if pad { keys = BoxKeys(body: body) ?? keys }
+        case .keys: keys = BoxKeys(body: body) ?? keys  // said only where a real keyboard may be
         }
     }
 
@@ -418,16 +439,16 @@ final class BoxBridge: NSObject, WKScriptMessageHandler {
 
     /// The box is out of sight with the keyboard still its own. `back`: something of the page's lies over it, for now.
     func covers(_ back: Bool) {
-        resumes = pad && back && !keyboard()
+        resumes = (pad || keys != nil) && back && !keyboard()
         letGo()
     }
 
-    /// The keyboard leaves the box. On an iPad the page has it then: Fire's shortcuts go on, and its other fields type.
+    /// The keyboard leaves the box. Where a real one may be, the page has it then: Fire's shortcuts go on, and its other fields type.
     private func letGo() {
         guard dock.types else { return }
         (page as? PageView)?.takesKeyboard()
         dock.letGo()
-        if pad { page?.becomeFirstResponder() }
+        if pad || keys != nil { page?.becomeFirstResponder() }
     }
 
     private func away() {
@@ -477,12 +498,14 @@ final class BoxBridge: NSObject, WKScriptMessageHandler {
     func typing(_ on: Bool) {
         types(on)
         up = keyboard()
-        say(pad ? ["word": "typing", "on": on, "up": up] : ["word": "typing", "on": on])
+        sayTyping(on)
     }
+
+    private func sayTyping(_ on: Bool) { say(pad ? ["word": "typing", "on": on, "up": up] : ["word": "typing", "on": on]) }
 
     /// The on-screen keyboard comes or goes while the box has it: the page makes room for it, or takes it back.
     func keyboardMoves(_ up: Bool) {
-        guard dock.types, up != self.up else { return }
+        guard pad, dock.types, up != self.up else { return }
         self.up = up
         say(["word": "typing", "on": true, "up": up])
     }

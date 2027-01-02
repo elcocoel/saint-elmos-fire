@@ -208,6 +208,7 @@ def test_a_store_image_is_served_and_cached(served, store):
     assert response.status_code == 200 and response.content == PNG
     assert response.headers["content-type"] == "image/png"
     assert "immutable" in response.headers["cache-control"]
+    assert response.headers["content-disposition"] == "inline; filename*=UTF-8''shot.png"
     assert response.headers["cross-origin-resource-policy"] == "same-origin"
     assert "sandbox" in response.headers["content-security-policy"]
     assert chat.calls == [("read", path)]

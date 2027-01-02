@@ -10,19 +10,28 @@ from fire_engine import mcp_connectors, mcp_inventory, window_mcp
 HOME=Path(os.environ['SAINT_ELMO_HOMES']).parent if os.environ.get('SAINT_ELMO_HOMES') else Path.home()/'.fire'
 STATE=HOME/'state/codex'
 HOME_ID=os.environ.get('SAINT_ELMO_HOME_ID') or 'codex'  # this app's id in Fire's list (its chats: <id>~<chat id>)
+#: Codex's own switch for its to-do list, off by itself.
+LIST='tools.update_plan.enabled'
 async def window(cid, rpc, folder=None):
     """Apply Fire's choice through app-server's per-thread config, using Codex's effective native config."""
     config = window_mcp.codex_config(chat=f"{HOME_ID}~{cid}")
+    picks = None
     preferences = os.environ.get(window_mcp.MCP_PREFS_ENV)
     if preferences:
         state = await asyncio.to_thread(mcp_connectors.Preferences(Path(preferences).parent).read)
         picks = mcp_connectors.selected(state, HOME_ID)
+    try:
+        native = await rpc.call("config/read", {"includeLayers": False, **({"cwd": str(folder)} if folder else {})})
+    except (RuntimeError, TimeoutError):
         if picks is not None:
-            params = {"includeLayers": False, **({"cwd": str(folder)} if folder else {})}
-            native = await rpc.call("config/read", params)
-            servers = dict(mcp_inventory.obj(mcp_inventory.obj(native.get("config")).get("mcp_servers")))
-            servers.pop(window_mcp.NAME, None)  # managed by the Fire connector's own selection
-            config.update(mcp_connectors.codex_overrides(servers, picks))
+            raise
+        return {"config": config} if config else {}  # what the user set isn't known, so the list stays as it is
+    if LIST not in mcp_inventory.obj(native.get("origins")):  # where each of the user's own settings comes from
+        config[LIST] = True
+    if picks is not None:
+        servers = dict(mcp_inventory.obj(mcp_inventory.obj(native.get("config")).get("mcp_servers")))
+        servers.pop(window_mcp.NAME, None)  # managed by the Fire connector's own selection
+        config.update(mcp_connectors.codex_overrides(servers, picks))
     return {"config": config} if config else {}
 
 

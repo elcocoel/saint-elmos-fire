@@ -8,7 +8,7 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 
 from fire_engine.handoff import _call, detected_chat_agents
-from fire_engine.orca_chat import PERMISSION_MODES_BY_AGENT, OrcaCallError, item_text
+from fire_engine.orca_chat import PERMISSION_MODES_BY_AGENT, OrcaCallError, item_text, made_change
 from fire_engine.orca_rpc import OrcaUnavailable
 
 
@@ -175,6 +175,8 @@ def mount_item(app, lane) -> None:
             if raw is None:
                 return JSONResponse({"error": "This item is unavailable."}, status_code=404)
             return {"text": raw if isinstance(raw, str) else json.dumps(raw, ensure_ascii=False, default=str), "partial": False}
+        if change := made_change(body):
+            return {"text": change["patch"], "partial": change.get("truncated") is True}
         if body.get("kind") == "diff":
             patch = body.get("patch")
             if isinstance(patch, dict) and isinstance(patch.get("head"), str):

@@ -461,6 +461,16 @@ class Engine:
         if settings is not None and settings.enabled and any(d.kind == "fire" for d in doors):
             self.phone = PhoneDoor(self.chat_voices.state_root / "phone", self._build_phone_app, settings=settings,
                                    changed=lambda: self.view_changes.publish("phone"), removed=self._phone_removed)
+        self.phone_notify = None
+        if self.phone is not None:
+            from fire_engine.fire_notifications import Preferences
+            from fire_engine.phone_notify import PhoneNotify
+
+            # Notifications on a phone that has Fire closed, for the phones whose person turned them on.
+            self.phone_notify = PhoneNotify(
+                self.phone, state=self._chat_state, tree=self._chat_tree,
+                settings=Preferences(self.chat_voices.state_root).read, on_screen=lambda: self.shows("phone"),
+                talking=lambda: self.phone_mounted is not None and self.phone_mounted.app.state.voice.ws is not None)
         from fire_engine.surface import SurfaceRelay
 
         # One relay for every door's open pages; an unqualified command reaches the lease's door.
@@ -544,6 +554,8 @@ class Engine:
         lane.lifecycle = self.lifecycle
         lane.layers = self.layers
         lane.hidden_chats = self.hidden_chats
+        if self.phone_notify is not None:
+            lane.person_wrote = lambda chat: self.phone_notify.wrote(chat, door.name)
         modules = [module_factory(m)(self) if isinstance(m, str) else m for m in door.modules] + list(extra)
         # /api/homes on every door: with homes off it answers Orca alone (no 404 for the page).
         modules.append(self.homes.module() if self.homes is not None else OrcaOnly(self.orca_home))
@@ -553,7 +565,9 @@ class Engine:
         if door.kind == "fire" and door.name != "phone" and os.environ.get("FIRE_NOTIFICATIONS") != "off":
             from fire_engine.fire_notifications import Module as Notifications
 
-            modules.append(Notifications())
+            modules.append(Notifications(self.phone_notify.happened) if self.phone_notify is not None else Notifications())
+        if door.name == "phone" and self.phone_notify is not None:
+            modules.append(self.phone_notify)
         guard, app = create_app(
             port=door.port, lane=lane, resources=self.resources, warm=False, chat_voices=self.chat_voices,
             web_dist=door.web_dist, modules=modules, owns_resources=False, name=door.name, lease=self.lease,
@@ -567,6 +581,24 @@ class Engine:
         app.state.away = self.away                # Fire's notification settings: the away channel and its kinds
         app.state.door_alerts = self.door_alerts
         return MountedDoor(door, guard, app)
+
+    def _chat_state(self, item) -> str | None:
+        """working, blocked, idle or done: a chat's state now, as its list row has it. None when it can't be known."""
+        from fire_engine import orca_live
+        from fire_engine.homes.supervisor import split_chat_id, tree_state
+
+        if (split := split_chat_id(item.chat)) is None:
+            live = orca_live.hub()
+            word = ((live.state.status.get(item.chat) if live is not None else None) or {}).get("status")
+            return "blocked" if word == "attention" else word
+        home = self.homes.homes.homes.get(split[0]) if self.homes is not None else None
+        summary = home.link.sessions.get(split[1]) if home is not None and home.link is not None else None
+        return tree_state(summary)[0] if summary is not None else None
+
+    async def _chat_tree(self, home: str) -> dict | None:
+        if self.projection is None:
+            return None
+        return ((await self.projection.projection.snapshot()).get("trees") or {}).get(home)
 
     def _phone_removed(self, device_id: str) -> None:
         """A paired device removed: what the engine kept for it goes too."""
@@ -841,6 +873,9 @@ class Engine:
             await asyncio.get_running_loop().run_in_executor(None, self.resources.close)
 
         stack.push_async_callback(close_resources)
+        from fire_engine.browser.routes import close_all as close_browser
+
+        stack.push_async_callback(close_browser)
         for mounted in self.by_port.values():
             await stack.enter_async_context(mounted.app.router.lifespan_context(mounted.app))
         from fire_engine import orca_live
@@ -862,6 +897,10 @@ class Engine:
                                                   tidy=OldVersions().look),
                                       name="fire-models")
         stack.push_async_callback(stop_task, samples)
+        from fire_engine.browser.comes_along import come_along
+
+        browser = asyncio.create_task(come_along(self.chat_voices.state_root), name="fire-browser-comes-along")
+        stack.push_async_callback(stop_task, browser)
         if self.projection is not None:
             self.projection.start_engine()
             stack.push_async_callback(self.projection.close_engine)
@@ -883,6 +922,7 @@ class Engine:
                     mounted.asgi.agent_token = self._agent_token
         if self.phone is not None:  # on at start only when asked or when a phone is paired (fire_engine/phone_door.py)
             stack.push_async_callback(self.phone.aclose)
+            stack.push_async_callback(self.phone_notify.close)
             await self.phone.boot()
         # Doors opened while running close first at shutdown (the stack unwinds in reverse): the follower stops,
         # then each door's listener and app.

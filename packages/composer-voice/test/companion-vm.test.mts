@@ -173,6 +173,14 @@ test('a refused chat is said in the attention row and selects nothing', async ()
   renderer.unmount();
 });
 
+test('a chat whose app has not answered yet is asked for again, with no line in the message box\'s place', async () => {
+  const renderer = await mount((call) => call.url === '/api/chats/select'
+    ? { status: 504, body: { ok: false, error: 'Mango didn’t answer' } } : undefined);
+  await act(async () => { assert.equal(await vm.selectOrcaChat(OTHER), true); });
+  assert.equal(vm.error, null, 'the chat itself says it: "Not live"');
+  renderer.unmount();
+});
+
 test('consent: the SSE card is Fire\'s shape, a tap posts Fire\'s body, and the card clears', async () => {
   const renderer = await mount((call) => call.url === '/api/consent' ? { status: 200, body: { ok: true } } : undefined);
   await chooseTestChat([], true, ['ap1']);
@@ -219,6 +227,49 @@ test('send: with no live voice session a typed turn is POST /api/turn; a refusal
   // The steer is its own function now (Orca's alternate send); unmarked it is this same send (queue-vm.test.mts).
   assert.equal(typeof vm.steerMessage, 'function');
   renderer.unmount();
+});
+
+// Modification 37: with the conversation off nothing read a chat's speech after it was opened, so an answer to typed words
+// that came while it stayed open had no Play until the chat was opened again.
+test('an answer to typed words gets its Play as it ends, and nothing plays by itself; a voice session reads its own', async () => {
+  let spoken: unknown[] = [];
+  const phrase = (turn: number) => ({ speechId: `t${turn}#0`, turnId: `t${turn}`, sequence: turn * 100_000, mime: 'audio/ogg', bytes: 0, messageId: `m${turn}` });
+  const renderer = await mount((call) => call.url.includes(`/api/sessions/${TEST}/speech?`)
+    ? { status: 200, body: { sessionId: TEST, speech: spoken } }
+    : call.url === '/api/turn' ? { status: 200, body: { ok: true } } : undefined);
+  const reads = () => calls.filter((call) => call.url.includes(`/api/sessions/${TEST}/speech?`)).length;
+  const audio = () => calls.filter((call) => call.url.includes(`/api/sessions/${TEST}/speech/`)).length;
+  const working = (now: boolean) => sse({ event: 'chat_state', sessionId: TEST, working: now, actionablePromptIds: [] });
+  const play = (turn: number) => vm.speechPlaybackByTurn[`m${turn}`]?.state;
+  await chooseTestChat();
+  await tick();
+  const opened = reads();
+  await act(async () => { assert.equal(await vm.sendMessage('a typed question'), true); });
+  await working(true);
+  await tick();
+  assert.equal(reads(), opened, 'nothing is read while it answers');
+  spoken = [phrase(1)];
+  await working(false);
+  await tick();
+  assert.equal(reads(), opened + 1, 'once');
+  assert.equal(play(1), 'ready');
+  assert.equal(audio(), 0, 'nothing is played or fetched until it is pressed');
+  await working(false);
+  await tick();
+  assert.equal(reads(), opened + 1, 'a chat at rest is not read again');
+
+  await act(async () => { await vm.startListening(); });
+  await tick();
+  const listening = reads();
+  await working(true);
+  spoken = [phrase(1), phrase(2)];
+  await working(false);
+  await tick();
+  assert.equal(reads(), listening, "the voice session's own end of output reads it");
+  await act(async () => { sessions.at(-1)!.callbacks.onOutputEnd?.(); });
+  await tick();
+  assert.equal(play(2), 'ready');
+  await act(async () => { vm.stopListening(); renderer.unmount(); });
 });
 
 test('send: with a live voice session typed words go through session.sendText, never HTTP', async () => {

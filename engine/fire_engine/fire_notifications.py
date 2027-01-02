@@ -239,8 +239,9 @@ def home_event(home: str, resource: str, before: dict | None, summary: dict, seq
 class Module:
     name = "fire-notifications"
 
-    def __init__(self) -> None:
+    def __init__(self, happened=lambda event: None) -> None:
         self.feed = Feed()
+        self.happened = happened  # every event of a chat, for the phones too (fire_engine/phone_notify.py)
         self.homes = None
         self.lane = None
 
@@ -256,11 +257,13 @@ class Module:
             hidden_chats = getattr(self.lane, "hidden_chats", None)
             event["hidden"] = bool(chat_id and hidden_chats and chat_id in hidden_chats.hidden_in("fire"))
             self.feed.publish(event)
+            self.happened(event)
 
     def _home(self, home: str, resource: str, before: dict, summary: dict, sequence: str) -> None:
         event = home_event(home, resource, before, summary, sequence)
         if event is not None:
             self.feed.publish(event)
+            self.happened(event)
 
     def start(self, app) -> None:
         orca_live.add_hook(self._orca)

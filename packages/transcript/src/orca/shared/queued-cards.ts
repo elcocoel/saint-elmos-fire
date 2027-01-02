@@ -18,6 +18,7 @@
 //   - `appSteers`: another app's chat that can't take words into a running turn keeps Orca's Steer off its cards.
 //   - A queued automation run (Orca 1.4.309, the same file :172-186, :193, :211) reads its run and its editable
 //     text through Orca's lifted readers in @elmo/orca-chat (automation-run-card.ts).
+import { withoutPointedNotes } from './native-chat-text-attachment-references';
 import { queuedAutomationRunName, queuedMessageNotEditable } from '@elmo/orca-chat/generated/chat.js';
 import {
   agentMessageDisplayText,
@@ -74,6 +75,11 @@ function imageCount(blocks: Blocks): number {
   return blocks.filter((block) => block.type === 'image-ref').length;
 }
 
+/** Host: a queued message's words as the person gave them; what they pointed at on a page is one of its pictures. */
+export function queuedMessageOwnWords(body: QueuedMessage['body'], words: string): string {
+  return imageCount(body.blocks ?? []) > 0 ? withoutPointedNotes(words) : words;
+}
+
 /** Orca's cards in queue order: each message's hold, its words, and who sent it when another agent did. */
 export function projectQueuedMessageCards(
   queuedMessages: readonly QueuedMessage[] | null | undefined,
@@ -98,7 +104,7 @@ export function projectQueuedMessageCards(
     return {
       messageId: message.messageId,
       position: message.position,
-      text: queuedMessageCardText(message.body),
+      text: queuedMessageOwnWords(message.body, queuedMessageCardText(message.body)),
       ...(runName !== null
         ? { displayText: runName }
         : from

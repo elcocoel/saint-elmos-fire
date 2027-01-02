@@ -69,7 +69,12 @@ struct Root: View {
             }
         }
         .preferredColorScheme(scheme)
-        .onChange(of: phase, initial: true) { _, _ in device = Self.deviceLook }
+        .onChange(of: phase, initial: true) { _, now in
+            device = Self.deviceLook
+            guard now == .active else { return }
+            Goodbyes.shared.look()
+            Task { await Notify.shared.active() }
+        }
         // From the pairing screen the same page goes on; any other change of Mac begins a new one.
         .onChange(of: phone.pairing.map { [$0.identity, $0.token] }) { old, now in
             if old == nil || (now != nil && splash.pairing) { splash.paired() } else { splash.open(pairing: now == nil) }
@@ -82,6 +87,13 @@ struct Root: View {
                 .accessibilityIdentifier("forget.confirm")
         } message: {
             Text("Pair again with a new code from your computer.")
+        }
+        .confirmationDialog(
+            phone.pairing.map { "Replace \($0.name)?" } ?? "", isPresented: $phone.askingToReplace,
+            titleVisibility: .visible
+        ) {
+            Button("Replace", role: .destructive) { phone.replace() }
+                .accessibilityIdentifier("replace.confirm")
         }
         #if !FIRE_STORE
             .alert(
@@ -118,6 +130,9 @@ final class Phone: ObservableObject {
     /// The code that waits for the phone's local network, which is off for Fire: read again on the way back from Settings.
     @Published private(set) var networkOff: PairingLink?
     @Published var askingToForget = false
+    /// Another computer's code came: the one paired is given up only after a yes.
+    @Published var askingToReplace = false
+    private var replacement: PairingLink?
     /// The demo is open, in place of a computer.
     @Published var demo = Trial.demo
     /// The pairing screen is open for another Mac. The one paired stays until the new code has paired.
@@ -172,7 +187,26 @@ final class Phone: ObservableObject {
             if url.scheme == "firephone" { notFires() }
             return
         }
+        take(link)
+    }
+
+    /// A code from anywhere: a link, the camera, a paste. It pairs, unless it would replace another computer: that is asked.
+    func take(_ link: PairingLink) {
+        askingToReplace = replaces(link)
+        replacement = askingToReplace ? link : nil
+        if !askingToReplace { Task { await pair(link) } }
+    }
+
+    /// The yes to the question.
+    func replace() {
+        guard let link = replacement else { return }
+        replacement = nil
         Task { await pair(link) }
+    }
+
+    /// A computer is its key, whatever address or name the code gives.
+    private func replaces(_ link: PairingLink) -> Bool {
+        pairing.map { Pin.normalize($0.fingerprint) != Pin.normalize(link.fingerprint) } ?? false
     }
 
     /// The camera read some other code. The line goes back to what to do by itself.
@@ -195,7 +229,6 @@ final class Phone: ObservableObject {
     private var newer: PairingLink?
     var codeBeingTried: PairingLink? { trying?.link }
 
-
     func pair(_ link: PairingLink) async {
         guard !pairingInFlight else {
             // The same code again changes nothing: it is being tried.
@@ -208,8 +241,14 @@ final class Phone: ObservableObject {
         var next: PairingLink? = link
         while let link = next {
             newer = nil
+            let before = pairing?.identity
             await attempt(link)
             next = newer
+            // The older code paired after all: the newer one would now replace that computer.
+            if let link = next, pairing?.identity != before, replaces(link) {
+                next = nil
+                take(link)
+            }
         }
         (trying, newer) = (nil, nil)
         pairingInFlight = false
@@ -247,7 +286,10 @@ final class Phone: ObservableObject {
                 if let old = pairing, old.fingerprint != paired.fingerprint {
                     await old.websiteDataStore.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
                 }
+                let held = Vault.pairing
                 guard Vault.savePairing(paired) else { last = .refused("Keychain"); break }
+                replaced(held, by: paired)
+                Notify.shared.paired()
                 pairLine = nil
                 pairing = paired
                 (demo, pairingAnew) = (false, false)
@@ -273,6 +315,13 @@ final class Phone: ObservableObject {
         } else {
             say(Self.words(last, paired: pairing != nil))
         }
+    }
+
+    /// Another computer took the place of the one the phone had: that one hears goodbye, as after Forget. The same
+    /// computer again is no goodbye: it knows the phone by its new pairing.
+    func replaced(_ old: Pairing?, by new: Pairing) {
+        guard let old, Pin.normalize(old.fingerprint) != Pin.normalize(new.fingerprint) else { return }
+        Goodbyes.shared.say(old)
     }
 
     /// Whether a question of iOS's stood over Fire, once it is gone.
@@ -322,19 +371,34 @@ final class Phone: ObservableObject {
 
     func forget() {
         let store = pairing?.websiteDataStore ?? .default()
+        // One the Mac ended has its goodbye already (revoked, below).
+        if let pairing, Vault.pairing?.token == pairing.token { Goodbyes.shared.say(pairing) }
         Vault.pairing = nil
+        Notify.shared.paired()
         pairing = nil
-        pairingAnew = false
+        (pairingAnew, askingToReplace) = (false, false)
         pairLine = nil
         LaunchTheme.forget()
         updateShortcut()
         store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {}
     }
 
+    /// The Mac removed this phone. The line says so over what is on screen; the pairing itself is over for good, so the
+    /// next start is the pairing screen, whether the Mac can be reached then or not.
+    func revoked(_ old: Pairing) {
+        guard let kept = Vault.pairing, kept.identity == old.identity, kept.token == old.token else { return }
+        Vault.pairing = nil
+        Notify.shared.paired()
+        LaunchTheme.forget()
+        updateShortcut()
+        old.websiteDataStore.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {}
+        Goodbyes.shared.say(old)
+    }
+
     /// Home-screen quick action: forget this Mac, from outside Fire's page.
     private func updateShortcut() {
         UIApplication.shared.shortcutItems =
-            pairing.map {
+            Vault.pairing.map {
                 [
                     UIApplicationShortcutItem(
                         type: "forget", localizedTitle: "Forget \($0.name)", localizedSubtitle: nil,
@@ -345,6 +409,15 @@ final class Phone: ObservableObject {
 }
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        Notify.shared.launched()  // before iOS says which notification opened Fire
+        return true
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken address: Data) {
+        Notify.shared.registered(address)
+    }
+
     func application(
         _ application: UIApplication, configurationForConnecting session: UISceneSession,
         options: UIScene.ConnectionOptions

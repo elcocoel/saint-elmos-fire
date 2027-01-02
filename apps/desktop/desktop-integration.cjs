@@ -1,7 +1,9 @@
 // How Fire shows on the desktop, in one place for Windows and Linux: its app id, the icon every window carries and the
 // names GTK gives its own windows. The menu entry and the hicolor icons come from the package (.deb, .rpm, the AUR's)
 // or, for the AppImage, from the user's own integration tool (Gear Lever, AppImageLauncher); Fire never writes them.
+const fs = require('node:fs');
 const path = require('node:path');
+const {fileURLToPath} = require('node:url');
 
 // builder.cjs's appId, and its Linux desktopName without ".desktop". Windows groups windows and notifications by it
 // (AppUserModelID). On Linux Electron takes CHROME_DESKTOP (desktopName) for every BrowserWindow's Wayland app_id and
@@ -47,4 +49,15 @@ function startFolder(app, enter = folder => process.chdir(folder)) {
   return null;
 }
 
-module.exports = {APP_ID, NAME, windowIcon, trayIcon, linuxSwitches, scrollbarSwitches, startFolder};
+/** The files Fire was started with (Open with, a double click, a drop on its icon), by their whole paths: Windows gives
+ *  paths, Linux' file managers paths or file:// addresses. Everything else on the command line is a switch. */
+function openedFiles(args, folder = process.cwd()) {
+  return args.filter(arg => arg && !arg.startsWith('-')).flatMap(arg => {
+    try {
+      const file = path.resolve(folder, /^file:/i.test(arg) ? fileURLToPath(arg) : arg);
+      return fs.statSync(file).isFile() ? [file] : [];
+    } catch { return []; }  // no file, or not there any more
+  });
+}
+
+module.exports = {APP_ID, NAME, windowIcon, trayIcon, linuxSwitches, scrollbarSwitches, startFolder, openedFiles};

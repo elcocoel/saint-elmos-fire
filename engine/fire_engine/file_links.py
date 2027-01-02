@@ -104,6 +104,11 @@ RAW_HEADERS = {
 _RANGE = re.compile(r"^bytes=(\d*)-(\d*)$")
 
 
+def own_name(path: str) -> dict:
+    """A file shown in place, saved under its own name: its address here ends in "raw" or "image"."""
+    return {"Content-Disposition": f"inline; filename*=UTF-8''{quote(re.split(r'[\\/]', path)[-1], safe='')}"}
+
+
 def _error(text: str, status: int) -> JSONResponse:
     return JSONResponse({"ok": False, "error": text}, status_code=status)
 
@@ -464,7 +469,7 @@ def mount(app: FastAPI, lane: ChatLane, named: NamedPaths, refused: Callable[[st
         if size > MAX_READ_BYTES and _kind not in MEDIA:
             return _error(TOO_LARGE, 413)
         etag = f'"{_version(info)}"'
-        headers = {**RAW_HEADERS, "ETag": etag}
+        headers = {**RAW_HEADERS, **own_name(found.path), "ETag": etag}
         if request.headers.get("if-none-match") == etag:
             return Response(status_code=304, headers=headers)
         start, end, partial = 0, size - 1, False

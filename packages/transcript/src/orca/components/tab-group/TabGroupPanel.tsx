@@ -39,6 +39,7 @@
 //      marked `data-in-view`. A pane with a file or a terminal in front is never `isFocused` (9), yet on a phone, which
 //      shows one pane, it is the one to show (side-pane's shell.css reads the mark). Before, a phone read `data-focused`,
 //      found no pane with it once a file stood in front, and showed every pane side by side.
+//  16. The strip has no `data-single-tab`: it only hid the open tab's line in a pane with one tab (drop-indicator.ts, 4).
 import type * as React from 'react'
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { FINGER_HOLD } from '@elmo/ui/finger-hold'
@@ -98,7 +99,6 @@ export default function TabGroupPanel({
   const rowEnd = useContext(RowEndContext)
   const inView = useContext(PaneInViewContext)
   const { suppressLeftBorder, suppressRightBorder, suppressBottomBorder } = edges
-  const singleTab = tabs.length === 1
   const rootRef = useRef<HTMLDivElement>(null)
   const [workingLight, setWorkingLight] = useState(working)
   useLayoutEffect(() => {
@@ -188,7 +188,6 @@ export default function TabGroupPanel({
           <div className="fm-tab-room min-w-0 flex-1 h-full">
             <div className="flex items-stretch h-full overflow-hidden flex-1 min-w-0">
               <div
-                data-single-tab={singleTab ? '' : undefined}
                 className="group/tab-strip relative flex min-h-0 w-max min-w-0 max-w-full shrink"
                 role="tablist"
               >

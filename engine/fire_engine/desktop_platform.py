@@ -89,6 +89,75 @@ def for_system(*, mac, windows, linux):
     return linux
 
 
+def unprotected(sealed):
+    """What Windows sealed for this account (DPAPI), opened; None where it won't, and on the other systems."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    class Blob(ctypes.Structure):
+        _fields_ = [("size", wintypes.DWORD), ("data", ctypes.POINTER(ctypes.c_char))]
+
+    held, opened = ctypes.create_string_buffer(sealed, len(sealed)), Blob()
+    given = Blob(len(sealed), ctypes.cast(held, ctypes.POINTER(ctypes.c_char)))
+    quiet = 1  # CRYPTPROTECT_UI_FORBIDDEN
+    if not ctypes.windll.crypt32.CryptUnprotectData(ctypes.byref(given), None, None, None, None, quiet, ctypes.byref(opened)):
+        return None
+    try:
+        return ctypes.string_at(opened.data, opened.size)
+    finally:
+        ctypes.windll.kernel32.LocalFree(ctypes.cast(opened.data, ctypes.c_void_p))
+
+
+def keyring_word(asked):
+    """The first secret in Linux's open login keyring (Secret Service) that fits one of these descriptions; None without one
+    (blocking, and on a thread of its own)."""
+    if not sys.platform.startswith("linux"):
+        return None
+    from fire_engine.desktop_portal import read_keyring
+    return read_keyring(asked)
+
+
+def chromium_sandbox():
+    """The sandbox helper Fire's Linux package installs (packaging/linux/after-install.sh), as an environment for a Chromium
+    Fire starts: Ubuntu refuses it a sandbox of its own. Empty where there is none to give, and on the other systems."""
+    helper = Path("/opt/Fire/chrome-sandbox")
+    if for_system(mac=False, windows=False, linux=True) and helper.is_file() and helper.stat().st_mode & 0o4000:
+        return {"CHROME_DEVEL_SANDBOX": str(helper)}
+    return {}
+
+
+#: What Chromium needs of Linux for a sandbox of its own, tried for real: Ubuntu lets a program in and then refuses it all.
+_OWN_SANDBOX = '''
+import os
+ids = (("setgroups", "deny"), ("uid_map", f"{os.getuid()} {os.getuid()} 1"), ("gid_map", f"{os.getgid()} {os.getgid()} 1"))
+try:
+    os.unshare(os.CLONE_NEWUSER)
+    for name, words in ids:
+        with open("/proc/self/" + name, "w") as out:
+            out.write(words)
+    os.unshare(os.CLONE_NEWPID | os.CLONE_NEWNET)
+except OSError:
+    print("refused")
+'''
+
+
+def chromium_runs():
+    """Whether a Chromium of Fire's can start here: without a sandbox it ends at once. Always, but on a Linux that refuses it
+    one where no package of Fire's brought the helper (``chromium_sandbox``): the AppImage on Ubuntu."""
+    if not for_system(mac=False, windows=False, linux=True) or chromium_sandbox():
+        return True
+    return _query(sys.executable, "-I", "-c", _OWN_SANDBOX) != "refused"
+
+
+def package_kind():
+    """The package this Linux installs, ``deb`` or ``rpm``; None where it is neither, and on the other systems."""
+    if for_system(mac=True, windows=True, linux=False):
+        return None
+    return next((kind for program, kind in (("dpkg", "deb"), ("rpm", "rpm")) if shutil.which(program)), None)
+
+
 def git_program(path=None):
     """The git to run, by name. On a Mac without Apple's developer tools ``/usr/bin/git`` is a stub that opens their
     install window, so there git is missing, as on any system without it: ``FileNotFoundError``."""
@@ -1417,8 +1486,9 @@ def orca_program():
 
 def orca_app_of(command):
     """The app when ``command`` (``machine_readings.process_command``'s answer) is Orca's app itself, as the user starts
-    it; else None. Not Orca run as Node (Fire's sidecar, Orca's command, the keeper's launcher, its terminal daemon: a
-    script), one of the app's own helpers, its server, or an app on a profile of its own."""
+    it, by its icon or by a document Windows opens with it (the document's path is then among its words); else None. Not
+    Orca run as Node (Fire's sidecar, Orca's command, the keeper's launcher, its terminal daemon: a script), one of the
+    app's own helpers, its server, or an app on a profile of its own."""
     if command is None:
         return None
     executable, args, env = command
@@ -1436,8 +1506,8 @@ def orca_app_of(command):
     # A running Chromium on Linux writes its words anew: a helper's in one string, the app's followed by blanks.
     first, *rest = args or [""]
     words = [f"--{word}" for word in first.split(" --")[1:]] + [word for word in rest if word.strip()]
-    if any(not word.startswith(("--", "orca:")) or word.split("=")[0] in ("--type", "--serve", "--user-data-dir")
-           for word in words):
+    if any(Path(word).suffix.lower() in ("", ".js", ".cjs", ".mjs") if not word.startswith(("--", "orca:"))
+           else word.split("=")[0] in ("--type", "--serve", "--user-data-dir") for word in words):
         return None
     # An AppImage's program runs off a mount that goes with it: the app is the file.
     return registered_app("orca") if "/.mount_" in str(path) else path

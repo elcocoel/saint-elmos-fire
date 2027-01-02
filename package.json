@@ -18,11 +18,12 @@
   },
   "scripts": {
     "build": "npm run build -w @elmo/fire",
-    "test": "NODE_OPTIONS=\"$NODE_OPTIONS --require ./packages/composer-voice/lift/test/register-css.cjs --import ./tools/test/register-css.mjs --max-old-space-size=1024\" tsx --tsconfig tsconfig.json --test --test-concurrency=1 'packages/composer-voice/lift/test/*.test.mts' 'packages/composer-voice/lift/test/*.test.tsx' 'packages/*/test/*.test.mts' 'packages/*/test/*.test.tsx' 'apps/*/test/*.test.mts' 'apps/*/test/*.test.tsx' 'apps/*/test/*.test.ts' 'tools/test/*.test.mts'",
+    "test": "NODE_OPTIONS=\"$NODE_OPTIONS --require ./packages/composer-voice/lift/test/register-css.cjs --import ./tools/test/register-css.mjs --max-old-space-size=1024\" tsx --tsconfig tsconfig.json --test --test-concurrency=1 'packages/composer-voice/lift/test/*.test.mts' 'packages/composer-voice/lift/test/*.test.tsx' 'packages/*/test/*.test.mts' 'packages/*/test/*.test.tsx' 'apps/*/test/*.test.mts' 'apps/*/test/*.test.tsx' 'apps/*/test/*.test.ts' 'tools/test/*.test.mts' 'services/*/test/*.test.mjs'",
     "test:orca-chat": "tsx --tsconfig packages/orca-chat/tsconfig.json --test --test-concurrency=1 'packages/orca-chat/tests/*.test.ts'",
     "test:orca-bots": "tsx --tsconfig packages/orca-bots/tsconfig.json --test --test-concurrency=1 'packages/orca-bots/tests/*.test.ts'",
     "test:orca-sidebar": "tsx --tsconfig packages/orca-sidebar/tsconfig.json --test --test-concurrency=1 'packages/orca-sidebar/tests/*.test.ts'",
     "test:orca-terminal": "tsx --tsconfig packages/orca-terminal/tsconfig.json --test --test-concurrency=1 'packages/orca-terminal/tests/*.test.ts'",
+    "test:orca-browser": "tsx --tsconfig packages/orca-browser/tsconfig.json --test --test-concurrency=1 'packages/orca-browser/tests/*.test.ts'",
     "test:orca-windows": "tsx --tsconfig packages/orca-windows/tsconfig.json --test --test-concurrency=1 'packages/orca-windows/tests/*.test.ts'",
     "test:voice-web": "cd packages/composer-voice/lift/voice-web && NODE_OPTIONS=\"$NODE_OPTIONS --max-old-space-size=1024\" tsx --test --test-concurrency=1 test/*.test.mjs"
   },
